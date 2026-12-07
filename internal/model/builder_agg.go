@@ -43,10 +43,10 @@ func (b *Builder) completeCall(call *Call, dep int) {
 		return // depth-0 calls never get a parent
 	}
 	for len(b.pendA) <= dep {
-		b.pendA = append(b.pendA, nil)
+		b.pendA = append(b.pendA, childQueue{})
 		b.pendSum = append(b.pendSum, [5]int64{})
 	}
-	b.pendA[dep] = append(b.pendA[dep], ChildRec{ID: call.ID, Cursor: call.Cursor, Context: call.Context, Tim: call.Tim, E: call.E, C: call.C, R: call.R, Kind: call.Kind})
+	b.pendA[dep].push(&ChildRec{ID: call.ID, Cursor: call.Cursor, Context: call.Context, Tim: call.Tim, E: call.E, C: call.C, R: call.R, Kind: call.Kind})
 	s := &b.pendSum[dep]
 	s[0] += call.E
 	s[1] += call.C
@@ -59,16 +59,17 @@ func (b *Builder) completeCall(call *Call, dep int) {
 // their time off the call's self values and tells the sink.
 func (b *Builder) attachChildrenAgg(call *Call, dep int) {
 	for d := dep + 1; d < len(b.pendA); d++ {
-		for i := range b.pendA[d] {
-			b.sink.Child(&b.pendA[d][i], call)
+		q := &b.pendA[d]
+		if q.n == 0 {
+			continue
 		}
+		q.drain(b.sink, call)
 		s := &b.pendSum[d]
 		call.SelfE -= s[0]
 		call.SelfC -= s[1]
 		call.SelfP -= s[2]
 		call.SelfCR -= s[3]
 		call.SelfCU -= s[4]
-		b.pendA[d] = b.pendA[d][:0]
 		*s = [5]int64{}
 	}
 	for _, v := range []*int64{&call.SelfE, &call.SelfC, &call.SelfP, &call.SelfCR, &call.SelfCU} {
@@ -164,11 +165,9 @@ func (b *Builder) foldWait(w *Wait, call *Call) {
 func (b *Builder) flushAgg() {
 	b.closeX()
 	for d := 1; d < len(b.pendA); d++ {
-		for i := range b.pendA[d] {
-			b.sink.Child(&b.pendA[d][i], nil)
-			b.m.Diag.OrphanCalls++
-		}
-		b.pendA[d] = b.pendA[d][:0]
+		q := &b.pendA[d]
+		b.m.Diag.OrphanCalls += q.n
+		q.drain(b.sink, nil)
 		b.pendSum[d] = [5]int64{}
 	}
 	for num, ids := range b.pendingWaits {

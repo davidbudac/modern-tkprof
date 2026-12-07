@@ -94,7 +94,7 @@ type Builder struct {
 	cur      Call         // the call being completed
 	openX    *Call        // the XCTEND that cursor-#0 waits can still join; completed by closeX
 	xbuf     Call         // storage of openX
-	pendA    [][]ChildRec // pendingDepth of an aggregate build, by depth
+	pendA    []childQueue // pendingDepth of an aggregate build, by depth
 	pendSum  [][5]int64   // E, C, P, CR, CU of the pending calls at each depth
 	waitBuf  []Wait       // waits not yet attached (pendingWaits indexes it)
 	pendWait int          // how many waitBuf entries are still in pendingWaits
