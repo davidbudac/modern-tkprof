@@ -8,8 +8,9 @@ import { useAxis } from '../data/scopedstmts'
 /**
  * The whole trace in a strip: CPU and wait classes stacked per bucket, the current time window shaded.
  * Drag sets the window; a click inside the window re-centres it, a click outside clears it. Renders nothing for documents without `stats.minimap`.
+ * The range the view under it shows is framed: `detail` (the Overview lanes' zoom), else the selected files' / sessions' range.
  */
-export function Minimap({ doc, height = 28 }: { doc: TraceDoc; height?: number }) {
+export function Minimap({ doc, height = 28, detail = null }: { doc: TraceDoc; height?: number; detail?: { startTim: number; endTim: number } | null }) {
   const mm = doc.stats.minimap
   const actions = useActions()
   const win = useStore((s) => s.window)
@@ -100,7 +101,8 @@ export function Minimap({ doc, height = 28 }: { doc: TraceDoc; height?: number }
     <div className="minimap" ref={box} style={{ blockSize: height }} role="img" aria-label="Trace activity overview; drag to set the time window"
       onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
       <canvas ref={canvas} style={{ inlineSize: width, blockSize: height }} />
-      {axis.narrowed && axis.span > 0 && <div className="minimap-sel" style={{ left: `${frac(axis.base)}%`, width: `${frac(axis.base + axis.span) - frac(axis.base)}%` }} title="range of the selected files / sessions: the axis of the lanes and the chart" />}
+      {detail ? <div className="minimap-sel" style={{ left: `${frac(detail.startTim)}%`, width: `${frac(detail.endTim) - frac(detail.startTim)}%` }} title="the zoomed range of the lanes" />
+        : axis.narrowed && axis.span > 0 && <div className="minimap-sel" style={{ left: `${frac(axis.base)}%`, width: `${frac(axis.base + axis.span) - frac(axis.base)}%` }} title="range of the selected files / sessions: the axis of the lanes and the chart" />}
       {shade && <div className="minimap-window" style={shade} />}
     </div>
   )

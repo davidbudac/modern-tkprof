@@ -2,7 +2,13 @@
 .lane-legend { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); font-size: var(--text-sm); }
 .lane-legend .k { display: inline-flex; align-items: center; gap: 0.4rem; }
 .lane-legend .swatch.phase-swatch { inline-size: 1.1rem; block-size: 0.7rem; } /* wide enough to show the phase's hatch */
-.lanes-legend { margin-block-end: var(--sp-2); }
+.lanes-legend { margin-block-end: var(--sp-2); margin-inline-start: var(--ov-gutter, 0); } /* over the plot column */
+/* the chart's series, biggest first; a click hides or shows one */
+.chart-legend { margin-inline-start: var(--ov-gutter, 0); }
+.chart-legend button.k { padding: 0.1rem 0; border: 0; background: none; color: var(--ink-2); font: inherit; cursor: pointer; }
+.chart-legend button.k[aria-pressed="false"] { color: var(--ink-3); text-decoration: line-through; }
+.chart-legend button.k[aria-pressed="false"] .swatch { opacity: 0.25; }
+@media (hover: hover) and (pointer: fine) { .chart-legend button.k:hover { color: var(--ink); } }
 .winbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); padding: var(--sp-1) var(--sp-2) var(--sp-1) var(--sp-3); border: 1px solid var(--hairline-strong); border-inline-start: 3px solid var(--c-cpu); border-radius: var(--radius); background: color-mix(in oklch, var(--c-cpu) 6%, var(--surface-raised)); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
 .winbar-range b { font-weight: 600; margin-inline-end: var(--sp-1); }
 .winbar-err { color: var(--s-critical); }

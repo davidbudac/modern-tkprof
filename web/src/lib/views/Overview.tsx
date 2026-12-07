@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ctxKey } from '../data/fileset'
 import { TimelineChart } from './TimelineChart'
 import type { TraceDoc } from '../data/doc'
@@ -8,21 +8,22 @@ import { scopeOf, type Scope } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile, type StmtWait } from '../data/derive'
-import { ticks, tickLabel, tickUnit } from '../data/scale'
+import { ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
 import { lightFill } from '../components/colors'
 import { Findings, findingText } from './Findings'
-import { Lanes, type LaneColor } from './Lanes'
+import { Lanes, LABEL_W, type LaneColor } from './Lanes'
 import { Minimap } from '../components/Minimap'
 import { MenuItem, ToolbarMenu } from '../components/ToolbarMenu'
 import { WindowBar } from '../components/WindowBar'
 import { NONE, type StmtStats } from '../data/types'
-import { scopeKey, useScope, useScopedStatements, type ScopedStatements } from '../data/scopedstmts'
+import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
 import { selectedCount, fileCount } from '../data/fileset'
 import { concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
+import { ledgerOrder, shadeCss, shadeRanks } from '../data/eventshades'
 
 const TOP_STATEMENTS = 8
 const LEDGER_ROWS = 5
@@ -46,20 +47,43 @@ export function Overview({ doc }: { doc: TraceDoc }) {
   const [laneColor, setLaneColor] = useState<LaneColor>('phase')
   const [laneWaits, setLaneWaits] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
+  // the shade of each wait event (eventshades.ts), ranked over the scope without the window: the bar, its ledger, the lanes'
+  // wait strip and the by-event chart draw an event alike, and a window never recolours one
+  const baseQ = useSourceQuery(source, scope.window ? `profile:|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}` : 'profile:-',
+    (signal) => (scope.window ? source.profile({ ...scope, window: null }, signal) : null), 'shades')
+  const lastBase = useRef<ScopeProfile | null>(null) // the scope's profile before the window, until the query above answers
+  if (!scope.window && profile.data) lastBase.current = profile.data
+  const baseProfile = scope.window ? baseQ.data ?? lastBase.current ?? profile.data ?? null : profile.data ?? null
+  const ranks = useMemo(() => shadeRanks(componentRowsFrom(doc, baseProfile, 0).filter((r) => r.kind === 'wait')), [doc, baseProfile])
+  // the same ranks keep the same map: the chart under a dragged slider is not set again
+  const ranksKey = [...ranks].join(';')
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shades = useMemo(() => ranks, [ranksKey])
+  // the chart's legend in the order of the ledger above it
+  const order = useMemo(() => (timeView === 'lanes' ? undefined : ledgerOrder(rows, timeView)), [rows, timeView])
+  // the whole-trace strip shows the lanes' zoomed range (or the selected files' / sessions' one, which it marks itself)
+  const axis = useAxis(doc)
+  const zoomTop = state.lanesZoom[state.lanesZoom.length - 1]
+  const zoom = useMemo(() => zoomedAxis(axis, zoomTop), [axis, zoomTop])
+  const hasMinimap = (doc.stats.minimap?.cpu.length ?? 0) > 0
+  const profileOk = !(profile.loading && !profile.data) && !(profile.error || (!profile.data && (scope.window || scope.contexts)))
   return (
-    <>
+    // one grid for the page: a label gutter as wide as the lanes' labels, then the plot column, where every bar and lane of
+    // the Overview starts and ends (the masthead's facts, the response-time bar, the whole-trace strip, the lanes, the chart, the statements' bars)
+    <div className="ov" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
       <section className="hero">
         <Masthead doc={doc} scope={scope} totalUs={totalUs} notes={[sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '']} />
         {lede && <p className="lede">{lede}</p>}
-        <Minimap doc={doc} />
-        <Axis totalUs={totalUs} />
-        {/* a newer snapshot of the same scope (live follow) keeps the last profile until its own arrives: the values swap in place */}
-        {profile.loading && !profile.data ? <p className="muted small"><Shimmer>Loading selection profile…</Shimmer></p>
-          : profile.error || (!profile.data && (scope.window || scope.contexts)) ? <p className="muted small">Profile of the selection unavailable.</p>
-          : <><Track rows={rows} totalUs={totalUs} /><Ledger rows={rows} totalUs={totalUs} /></>}
+        <div className={'ov-fig ov-resp' + (profileOk ? ' with-axis' : '')}>
+          <div className="ov-gut"><span className="ov-gl">Response time</span><span className="ov-gs">by event, largest first</span></div>
+          {/* a newer snapshot of the same scope (live follow) keeps the last profile until its own arrives: the values swap in place */}
+          {profile.loading && !profile.data ? <p className="muted small"><Shimmer>Loading selection profile…</Shimmer></p>
+            : !profileOk ? <p className="muted small">Profile of the selection unavailable.</p>
+            : <><Axis totalUs={totalUs} /><Track rows={rows} totalUs={totalUs} shades={shades} /><Ledger rows={rows} totalUs={totalUs} shades={shades} /></>}
+        </div>
       </section>
 
-      <section className="section">
+      <section className="section ov-time">
         <header><h2>Timeline</h2>
           <span className="hint">{timeView === 'lanes' ? 'lane per statement, by first call · drag: set window · click a block: window it · double-click: open · Esc: clear' : 'busy time per bucket · slider: set window · Esc: clear'}</span>
           <span className="tools">
@@ -77,7 +101,13 @@ export function Overview({ doc }: { doc: TraceDoc }) {
             <button aria-pressed={timeView === 'class'} onClick={() => setTimeView('class')} title="by wait class">by class</button>
           </span></span></header>
         <WindowBar doc={doc} zoom={timeView === 'lanes'} />
-        {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} /> : <TimelineChart doc={doc} by={timeView} />}
+        {hasMinimap && (
+          <div className="ov-fig ov-mini">
+            <div className="ov-gut"><span className="ov-gs">whole trace</span></div>
+            <Minimap doc={doc} detail={timeView === 'lanes' && zoom ? { startTim: zoom.base, endTim: zoom.base + zoom.span } : null} />
+          </div>
+        )}
+        {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} />}
       </section>
 
       <section className="section">
@@ -91,7 +121,7 @@ export function Overview({ doc }: { doc: TraceDoc }) {
       <Findings doc={doc} />
 
       <TraceFacts doc={doc} ss={ss} scope={scope} profile={profile.data ?? null} />
-    </>
+    </div>
   )
 }
 
@@ -111,8 +141,10 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
   const where = [info.instances.length > 1 ? `instances ${someOf(info.instances)}` : info.instances[0] && `instance ${info.instances[0]}`, info.host && `on ${info.host}`].filter(Boolean).join(' ')
   const one = (xs: string[], many: string) => (xs.length === 1 ? xs[0] : `${xs.length} ${many}`)
   const client = [someOf(info.drivers), info.services.length > 0 && `service ${someOf(info.services)}`].filter(Boolean).join(' · ')
+  const facts = [!!when, !!(info.db || info.version), info.sessions.length > 0 || !!client, info.modules.length > 0].filter(Boolean).length
   return (
-    <div className="masthead-clip"><div className="masthead">
+    // on the page grid (.ov): the time in the label gutter, the facts in four equal columns over the plot column (two below 72rem)
+    <div className="masthead" data-facts={facts}>
       <div className="mh-cell mh-time" title={TIME_NOTE}>
         <h1><span className="mh-l">Time in trace</span><span className="mh-v"><PopText text={fmtDur(totalUs)} /></span></h1>
         {note && <span className="mh-s">{note}</span>}
@@ -151,7 +183,7 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
           {info.actions.length > 0 && <span className="mh-s">{info.actions.length === 1 ? `action ${info.actions[0]}` : `${info.actions.length} actions: ${someOf(info.actions)}`}</span>}
         </div>
       )}
-    </div></div>
+    </div>
   )
 }
 
@@ -159,7 +191,8 @@ function Axis({ totalUs }: { totalUs: number }) {
   const tk = ticks(totalUs)
   return (
     <div className="axis">
-      {tk.at.map((t, i) => <i key={t} style={{ left: `${(100 * t) / totalUs}%` }}>{i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step)}</i>)}
+      {/* a tick too close to the end would run into the total (as the lanes' axis) */}
+      {tk.at.filter((t, i) => i === 0 || t < totalUs * 0.93).map((t, i) => <i key={t} style={{ left: `${(100 * t) / totalUs}%` }}>{i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step)}</i>)}
       <i className="last">{fmtDur(totalUs)}</i>
     </div>
   )
@@ -182,8 +215,11 @@ function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] 
 
 const MIN_SEG = 0.004
 
+/** A component's colour: a wait event in its shade (eventshades.ts), CPU in its own. */
+const rowColor = (r: ComponentRow, shades: Map<number, number>) => (r.kind === 'wait' ? shadeCss(r.role, shades.get(r.event) ?? 0) : `var(--c-${r.role})`)
+
 /** The response-time bar: one segment per component, on the axis above it. */
-function Track({ rows, totalUs }: { rows: ComponentRow[]; totalUs: number }) {
+function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
   const actions = useActions()
   const [ref, width] = useWidth<HTMLDivElement>()
   const shown = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
@@ -195,8 +231,10 @@ function Track({ rows, totalUs }: { rows: ComponentRow[]; totalUs: number }) {
       {big.map((r) => {
         const px = (width * r.us) / scale
         const fits = px >= r.label.length * 6.6 + 14
+        // a lighter shade (a second event of its class) is mixed toward the surface: ink reads on it in both themes
+        const shaded = r.kind === 'wait' && (shades.get(r.event) ?? 0) > 0
         return (
-          <div key={r.label} className={'seg' + (lightFill(r.role) ? ' on-light' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: `var(--c-${r.role})`, cursor: r.event !== NONE ? 'pointer' : undefined }}
+          <div key={r.label} className={'seg' + (shaded ? ' shaded' : lightFill(r.role) ? ' on-light' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: rowColor(r, shades), cursor: r.event !== NONE ? 'pointer' : undefined }}
             title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}`}
             onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
             {fits ? r.label : ''}
@@ -208,7 +246,7 @@ function Track({ rows, totalUs }: { rows: ComponentRow[]; totalUs: number }) {
   )
 }
 
-function Ledger({ rows, totalUs }: { rows: ComponentRow[]; totalUs: number }) {
+function Ledger({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
   const actions = useActions()
   const main = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
   const top = main.slice(0, LEDGER_ROWS)
@@ -224,7 +262,7 @@ function Ledger({ rows, totalUs }: { rows: ComponentRow[]; totalUs: number }) {
     <dl className="ledger">
       {top.map((r) => (
         <div key={r.label} className={r.event !== NONE ? 'row-click' : undefined} onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
-          <dt><i className="swatch" style={{ background: `var(--c-${r.role})` }} />{r.label}</dt>
+          <dt><i className="swatch" style={{ background: rowColor(r, shades) }} />{r.label}</dt>
           <dd><span><SoftText text={fmtDur(r.us)} align="end" /></span><span><SoftText text={fmtPct(r.us, totalUs)} align="end" /></span><span className="n"><SoftText text={note(r)} /></span></dd>
         </div>
       ))}
@@ -259,8 +297,8 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
         const own = findings.filter((f) => f.statement === st.id)
         return (
           <div key={st.id} className="srow row-click" onClick={() => actions.selectStmt(st.id)}>
+            <span className="id"><StmtLink doc={doc} id={st.id} /></span>
             <div className="meta">
-              <span className="id"><StmtLink doc={doc} id={st.id} /></span>
               <span className="txt mono">{preview(s.text, 300)}</span>
               <span className="t">{fmtDur(resp)}</span>
               <span className="p" title={shareNote(responseShare(st, totalUs))}>{fmtPct(resp, totalUs)}</span>
