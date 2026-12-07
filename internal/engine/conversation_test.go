@@ -226,6 +226,24 @@ func TestConversationKey(t *testing.T) {
 	}
 }
 
+// TestConversationMarks: the marked statements a conversation starts with
+// reach the notes tool, also over HTTP (mtkprof mcp in desktop bridge mode).
+func TestConversationMarks(t *testing.T) {
+	e, _ := newServed(t)
+	_, base := startFake(t, fake.Script{})
+	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
+	c := e.conversation(sid, map[string]any{"id": "fake", "kind": "openai", "baseUrl": base, "model": "m", "auth": "none"},
+		map[string]any{"notes": []any{}, "marks": []any{map[string]any{"stmt": map[string]any{"sqlId": "f6jyzt7462kx2", "hash": "00000000"}, "pinned": true, "color": "navy", "updated": 1}}})
+	r := e.req("POST", "/s/"+sid+"/api/assist/tools/notes", map[string]any{"kind": "mark"}, assist.ConversationHeader, c.ID)
+	if r.code != 200 || !strings.Contains(string(r.body), `"marks":[{"statement":"f6jyzt7462kx2","pinned":true,"color":"navy"}]`) {
+		t.Errorf("marks over HTTP: %d %s", r.code, r.body)
+	}
+	// without the conversation there are none
+	if r := e.req("POST", "/s/"+sid+"/api/assist/tools/notes", map[string]any{}); r.code != 200 || strings.Contains(string(r.body), `"marks"`) {
+		t.Errorf("no conversation: %d %s", r.code, r.body)
+	}
+}
+
 // TestConversationCancel: DELETE ends the open turn with error cancelled at
 // once, the provider's request is closed, and the conversation is gone. A
 // second message while a turn runs is a 409; a CLI agent's show call over
@@ -314,6 +332,8 @@ func TestConversationBadRequests(t *testing.T) {
 		{map[string]any{"session": sid, "provider": good, "consent": true, "binds": "none"}, 400, "binds"},
 		{map[string]any{"session": sid, "provider": good, "consent": true, "scope": map[string]any{"contexts": []int{99}}}, 400, "contexts"},
 		{map[string]any{"session": sid, "provider": good, "consent": true, "notes": []any{map[string]any{"kind": "statement"}}}, 400, "notes[0]"},
+		{map[string]any{"session": sid, "provider": good, "consent": true, "marks": []any{map[string]any{"pinned": true}}}, 400, "marks[0]"},
+		{map[string]any{"session": sid, "provider": good, "consent": true, "marks": []any{map[string]any{"stmt": map[string]any{"sqlId": "x"}, "color": "red"}}}, 400, "color"},
 		{map[string]any{"session": "snope", "provider": good, "consent": true}, 404, "no session"},
 	} {
 		r := e.req("POST", "/engine/assist/conversations", c.body)
@@ -329,6 +349,7 @@ func TestConversationBadRequests(t *testing.T) {
 	}{
 		{map[string]any{"text": " "}, "text"},
 		{map[string]any{"text": "x", "extra": 1}, "unknown field"},
+		{map[string]any{"text": "x", "marks": []any{map[string]any{"color": "cyan"}}}, "marks[0]"},
 	} {
 		if r := e.req("POST", "/engine/assist/conversations/"+cid+"/messages", c.body); r.code != 400 || !strings.Contains(string(r.body), c.msg) {
 			t.Errorf("%v: %d %s", c.body, r.code, r.body)

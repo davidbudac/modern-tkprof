@@ -453,8 +453,8 @@ mtkprof sees, with their notes and a case description, to an LLM agent.
 - `mtkprof mcp` without `MTKPROF_ENGINE` (2026-11-01) is a standalone MCP
   server for the user's own agent (Claude Code: `claude mcp add mtkprof --
   mtkprof mcp`): the same tools run in process on traces the agent opens with
-  `open_trace` (one trace set at a time), without the desktop-only `notes`,
-  `current_view` and `show`. Bind values are masked by default with a salt
+  `open_trace` (one trace set at a time), without the desktop-only `notes`
+  (with the marked statements), `current_view` and `show`. Bind values are masked by default with a salt
   random per server (`-binds keep` to show them). It holds no secret and
   calls no model; its instructions (`internal/assist/mcp_instructions.md`, the
   initialize answer) ask for `file:line` citations instead of `mtkprof:` links.
@@ -1983,3 +1983,11 @@ The owner asked: "in statements section — allow the user to pin individual sta
   file moves). The export file stays version 1 with an optional `marks` array (`cleanMarks` drops what it cannot read
   and counts it in `skipped`); older files have none, and import merges by statement, the newer `updated` winning. The
   Markdown export lists them.
+- **The assistant sees them (2026-12-07), as it sees the notes.** The desktop passes the tab's marks with its notes
+  (`marks` beside `notes` on `POST /engine/assist/conversations` and on each message, `report.Mark`, exactly the
+  schema's fields: `markOf` in `brief.ts`); the system message counts them ("The DBA pinned 1 and coloured 2
+  statements") and the `notes` tool lists them before the notes (`marks: [{statement, pinned, color}]`, a statement of
+  another trace flagged as a note's is), alone with `kind: mark`. `mtkprof mcp` in desktop bridge mode gets them through
+  the same conversation (the engine's tool route reads its notes and marks); the standalone server has neither, like
+  the notes: marks live in the desktop's `annotations.json` or the CLI page's `localStorage`, which an MCP process does
+  not read. The brief (*Copy brief*) does not list them (not asked for; it would be the next place).

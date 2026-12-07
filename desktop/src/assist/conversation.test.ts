@@ -130,7 +130,7 @@ const lines = (evs: TurnEvent[]) => new Response(evs.map((e) => JSON.stringify(e
 
 const provider = { id: 'p1', kind: 'openai' as const, name: 'Fake', auth: 'bearer' as const, baseUrl: 'http://127.0.0.1:9/v1', model: 'm' }
 const ctxOf = (client: ApiClient, extra: Partial<SendContext> = {}): SendContext => ({
-  client, session: 's1', provider, binds: 'mask', view: { view: 'overview' }, scope: { from: 0, to: 0, contexts: [] }, notes: [], ...extra,
+  client, session: 's1', provider, binds: 'mask', view: { view: 'overview' }, scope: { from: 0, to: 0, contexts: [] }, notes: [], marks: [], ...extra,
 })
 
 describe('ChatSession', () => {
@@ -142,7 +142,7 @@ describe('ChatSession', () => {
     await s.send('Where does the time go?', ctxOf(client))
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /engine/assist/conversations', 'POST /engine/assist/conversations/c1/messages'])
     expect(calls[0].body).toMatchObject({ session: 's1', consent: true, binds: 'mask', provider: { id: 'p1', kind: 'openai', baseUrl: 'http://127.0.0.1:9/v1' } })
-    expect(calls[1].body).toEqual({ text: 'Where does the time go?', view: { view: 'overview' }, notes: [] })
+    expect(calls[1].body).toEqual({ text: 'Where does the time go?', view: { view: 'overview' }, notes: [], marks: [] })
     expect(answer(s.getSnapshot().chat).state).toBe('done')
     // the next turn goes to the same conversation, without the history
     await s.send('More?', ctxOf(client))
@@ -151,6 +151,17 @@ describe('ChatSession', () => {
     // stored under the trace identity
     await new Promise((r) => setTimeout(r, 0))
     expect((await loadChat('trace-1'))?.messages).toHaveLength(4)
+  })
+
+  it('passes the pinned and coloured statements with the notes, at the start and with every message', async () => {
+    const { client, calls } = engine(() => lines(events))
+    const s = new ChatSession('trace-marks')
+    const marks = [{ stmt: { sqlId: 'f6jyzt7462kx2', hash: '0000beef' }, color: 'cyan' as const, pinned: true, updated: 1 }]
+    await s.send('Look at my pinned statements', ctxOf(client, { marks }))
+    expect(calls[0].body.marks).toEqual(marks)
+    expect(calls[1].body.marks).toEqual(marks)
+    await s.send('And now?', ctxOf(client, { marks: [] }))
+    expect(calls[2].body.marks).toEqual([]) // unpinned since: the engine's list is replaced
   })
 
   it('stops a turn mid-stream and keeps the partial answer', async () => {

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/report"
 )
 
 // events is a turn's stream as the client reads it.
@@ -464,6 +465,14 @@ func TestSystemMessage(t *testing.T) {
 		if !strings.Contains(sys, want) {
 			t.Errorf("system message lacks %q", want)
 		}
+	}
+	if strings.Contains(sys, "The DBA pinned") {
+		t.Errorf("marks named without any: %s", sys)
+	}
+	st := &report.NoteStmt{SQLID: "f6jyzt7462kx2", Hash: "00000000"}
+	sys = systemMessage(Config{Marks: []report.Mark{{Stmt: st, Pinned: true, Color: "cyan"}, {Stmt: st, Color: "lime"}, {Stmt: st}}})
+	if !strings.Contains(sys, "The DBA pinned 1 and coloured 2 statements (the notes tool, kind mark).") {
+		t.Errorf("marks: %s", sys)
 	}
 }
 

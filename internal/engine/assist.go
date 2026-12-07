@@ -174,6 +174,7 @@ type ConversationRequest struct {
 	Consent bool          `json:"consent"`
 	Case    string        `json:"case"`
 	Notes   []report.Note `json:"notes"` // absent: not supplied
+	Marks   []report.Mark `json:"marks"` // the pinned and coloured statements; absent: not supplied
 	View    *assist.View  `json:"view"`  // absent: not supplied
 	Scope   BriefScope    `json:"scope"`
 	Binds   string        `json:"binds"` // mask (default) or keep
@@ -184,6 +185,7 @@ type MessageRequest struct {
 	Text  string        `json:"text"`
 	View  *assist.View  `json:"view"`  // the view now (absent: unchanged)
 	Notes []report.Note `json:"notes"` // the notes now (absent: unchanged)
+	Marks []report.Mark `json:"marks"` // the marks now (absent: unchanged)
 }
 
 // maxMessageBytes bounds the text of one message.
@@ -216,6 +218,10 @@ func (s *Server) createConversation(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := (report.BriefOptions{Case: req.Case, Notes: req.Notes}).Check(); err != nil {
+		writeError(w, errorf(CodeBadRequest, "%v", err))
+		return
+	}
+	if err := report.CheckMarks(req.Marks); err != nil {
 		writeError(w, errorf(CodeBadRequest, "%v", err))
 		return
 	}
@@ -260,7 +266,7 @@ func (s *Server) createConversation(w http.ResponseWriter, r *http.Request) {
 		addr = a.String()
 	}
 	c, err := assist.NewConversation(assist.Config{ID: newID("c"), Session: ss.id, Provider: req.Provider, Case: req.Case, Notes: req.Notes,
-		View: req.View, Scope: assist.Scope{From: req.Scope.From, To: req.Scope.To, Contexts: req.Scope.Contexts}, Redact: redact, Files: files},
+		Marks: req.Marks, View: req.View, Scope: assist.Scope{From: req.Scope.From, To: req.Scope.To, Contexts: req.Scope.Contexts}, Redact: redact, Files: files},
 		assist.Host{Trace: s.traceOf(ss), Keys: s.keys, Logf: func(f string, a ...any) { s.logf("info", f, a...) }, Engine: addr, Token: string(s.token)})
 	if err != nil {
 		writeError(w, errorf(CodeBadRequest, "%v", err))
@@ -361,6 +367,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errorf(CodeBadRequest, "%v", err))
 		return
 	}
+	if err := report.CheckMarks(req.Marks); err != nil {
+		writeError(w, errorf(CodeBadRequest, "%v", err))
+		return
+	}
 	s.mu.Lock()
 	ss := s.sessions[c.Session()]
 	if ss != nil {
@@ -372,7 +382,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer ss.end()
-	t, err := c.Begin(r.Context(), assist.UserMessage{Text: req.Text, View: req.View, Notes: req.Notes})
+	t, err := c.Begin(r.Context(), assist.UserMessage{Text: req.Text, View: req.View, Notes: req.Notes, Marks: req.Marks})
 	if err != nil {
 		writeError(w, errorf(CodeConflict, "conversation %s: %v", c.ID(), err))
 		return
