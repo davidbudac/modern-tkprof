@@ -15,6 +15,7 @@ import { Lanes, LABEL_W, type LaneColor } from './Lanes'
 import { Minimap } from '../components/Minimap'
 import { MenuItem, ToolbarMenu } from '../components/ToolbarMenu'
 import { WindowBar } from '../components/WindowBar'
+import { ExperienceStrip } from './Experiences'
 import { NONE, type StmtStats } from '../data/types'
 import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
@@ -107,6 +108,7 @@ export function Overview({ doc }: { doc: TraceDoc }) {
             <Minimap doc={doc} detail={timeView === 'lanes' && zoom ? { startTim: zoom.base, endTim: zoom.base + zoom.span } : null} />
           </div>
         )}
+        {timeView === 'lanes' && <ExperienceStrip doc={doc} axis={zoom ?? axis} gutter />}
         {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} />}
       </section>
 

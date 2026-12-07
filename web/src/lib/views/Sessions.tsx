@@ -10,6 +10,7 @@ import { DataTable, type Column } from '../components/DataTable'
 import { LineRef } from '../components/LineRef'
 import { fileTree, isSelected, sessionLabel, toggleFile } from '../data/fileset'
 import { contextStats, emptyStats, type CtxStats } from '../data/ctxstats'
+import { ExperienceList } from './Experiences'
 
 interface CtxRow {
   ctx: Context
@@ -205,6 +206,7 @@ export function Sessions({ doc }: { doc: TraceDoc }) {
         <DataTable label={`Sessions by ${dimLabel[dim]}`} columns={groupCols} rows={groups} rowKey={(g) => g.key} defaultSort={hasStats ? { key: 'resp', dir: 'desc' } : { key: 'k', dir: 'asc' }} maxHeight="40dvh"
           selectedKey={groupSelectedKey} onRowClick={(g) => setChecked(new Set(g.ids))} />
       </section>
+      <ExperienceList doc={doc} />
     </>
   )
 }

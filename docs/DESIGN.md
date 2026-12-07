@@ -1983,3 +1983,64 @@ The owner asked: "in statements section — allow the user to pin individual sta
   file moves). The export file stays version 1 with an optional `marks` array (`cleanMarks` drops what it cannot read
   and counts it in `skipped`); older files have none, and import merges by statement, the newer `updated` winning. The
   Markdown export lists them.
+
+## User experiences (decided 2026-12-07, `docs/COMPARE-METHOD-R.md` gap 1)
+
+Method R scopes a trace to one user experience before it profiles it; a pooled or batch trace otherwise gives one blended
+profile in which the slow click is lost. mtkprof cuts every session into its experiences ("islands" between "oceans" of
+think time) and lets any of them become the scope.
+
+- **Definition.** An *ocean* is a stretch of at least `Z` (default 1 s, Method R's `mrcrop island --thinktime` default) in
+  which a session runs no database call and waits for nothing but the client. An *experience* is what lies between two
+  oceans: its calls, their waits and the short think time between them. *Activity* is every call with a clock over
+  `[tim-e, tim]` (an XCTEND over `[tim, tim+e]`, the log file sync after it) and every wait that is not an idle-class
+  wait between calls; activity less than `Z` apart is one experience; a gap of exactly `Z` cuts.
+  - Think time = an idle-class wait between calls (`Wait.Between && Wait.Idle`): `SQL*Net message from client`, and
+    `SQL*Net message from dblink` when it is between calls. It counts in the experience it overlaps, as a window counts
+    the rows that overlap it; one in an ocean (or before the first / after the last experience) is in none. A think wait
+    overlaps an experience only inside it or when Oracle records a wait inside another (a PGA memory operation during
+    a PL/SQL lock timer); one that overlaps two counts in the first.
+  - An idle wait **inside a call** never cuts (a dblink's message from dblink, a PL/SQL sleep: the call's time, as
+    everywhere else in mtkprof); a non-idle wait **between** calls (the log file sync of a commit) is the database
+    working, not think time. Rejected: cutting at the call gaps alone (it split basic_binds.trc at a 3.4 ms log file
+    sync between two calls).
+  - Without waits (level 1) the gaps between calls cut; untraced time (tracing paused) cuts like think time.
+- **Sessions.** `analyze.SessionsOf`: the contexts of one server process in one file chain (a chained file is one
+  stream; module, action and client-id changes inside an experience do not cut it). Independent files are separate
+  sessions. PX slaves attached to a coordinator are not segmented: their work is the coordinator's (as in `ResponseOf`),
+  and their contexts are in the coordinator's session's scope. Rows without a clock (`tim=0`, no timed statistics)
+  are skipped: such a trace has no experiences.
+- **Numbers of an experience** (`analyze.Experience`): start (clipped to the file's first `tim`, as `ResponseOf` clips a
+  context) and end, response = end − start, the think time before it (`gapUs`), calls and top-level calls, CPU of the
+  top-level calls, `waitUs` (non-Between) and `idleUs` (Between: the short think time inside it), unaccounted-for, the
+  entry statement (the top-level statement with the most elapsed time), the top 3 statements by self time and events by
+  time, and the largest component (CPU, an event, or unaccounted-for). Its **scope** is the window `[start, end]` + its
+  session's contexts: `ProfileOf(scope)` has its response time, CPU, waits and calls
+  (`TestExperiencesScopeProfile`, every fixture, three thresholds), so clicking one changes nothing about how a scope
+  is measured.
+- **Three paths, one builder** (`internal/analyze/experiences.go`): `ExperiencesOn` scans the calls and the waits of any
+  `Facts` (the full model; `serve -spill` and the engine scan the spill, one sequential pass, no index); the
+  aggregation-only CLI build segments while it reads (`Accumulator.WithExperiences(z)`, context by context, regrouped
+  by session at the end; one threshold, the one `report -think` asks for). The builder takes rows in any order: activity
+  merges by time, think waits that overlap nothing yet wait until the end. **No persisted format changes**: the
+  accumulator's experiences are not encoded (a decoded one has none; the engine scans its spill instead).
+- **Surfaces.**
+  - CLI: `report` and the default command print USER EXPERIENCES (the 10 longest: session, start, response, % of the
+    trace's response time, think time before, calls, lines, largest component, entry statement; `-experiences N`,
+    `-1` all, `0` none; `-think 1s`); `report -experience ID` is the report of one (its scope's profile and
+    statements); `brief` and `pivot` take `-experience ID [-think]` as their window and contexts. The engine's text
+    report lists them at 1 s.
+  - API: `GET /api/experiences?think=&contexts=&sort=id|response&limit=` (serve with `-spill`, the engine), additive.
+  - UI (`web/src/lib`): a strip under the Overview's whole-trace strip on the lanes' axis (and in the Timeline view on
+    the whole trace's axis): one block per experience from start to end, coloured by its largest component's role,
+    experiences of concurrent sessions stacked in packed rows (at most 48 rows, 96 px); hover says what it is, a click
+    scopes the app to it (`pickExperience`: window = its span, contexts = its session's, `null` when that is every
+    context). The Sessions view lists them, longest first, the row of the scoped one selected. The threshold is one
+    store value (`thinkUs`) with a select beside the strip and the list (1 ms … 60 s). The strip and the list ask for
+    the experiences of the selected files' sessions, never narrowed by the window or the session selection, so picking
+    one keeps the others in view. A source lists the 5,000 longest (`EXP_LIMIT`; counts and totals are of all).
+  - The browser's twin `data/experiences.ts` (a two-phase version of the same rules) answers for a document with facts;
+    `testdata/experiences-case.json` (written by `TestExperiencesCaseCurrent`) keeps the two equal.
+- **Not done (open)**: a pivot dimension `island`, an MCP `experiences` tool, other boundaries (`xct`, a change of
+  module/action), a histogram of the experiences' durations, *Cut this experience* in the desktop app, experiences in
+  an aggregate document without facts (`html -aggregate`).

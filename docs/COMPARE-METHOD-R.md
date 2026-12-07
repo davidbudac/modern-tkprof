@@ -219,6 +219,14 @@ CLI in `cmd/mtkprof`, the UI in `web/src/lib`, and the MCP tools in `internal/as
 
 ### 1. User-experience segmentation ("islands")
 
+**Addressed 2026-12-07** (docs/DESIGN.md § User experiences): `internal/analyze/experiences.go`, `report` USER
+EXPERIENCES / `-experience ID` / `-think`, `brief` and `pivot -experience`, `/api/experiences`, the Overview and
+Timeline strip and the Sessions list (a click scopes the app to one). Differences from the sketch below: an ocean is
+any stretch of at least Z with no call and no wait but for the client (an idle wait between calls; untraced time and
+level-1 call gaps count too), cut per session (process of a file chain), not per context; the pivot dimension, the
+`mtkprof experiences` command with its histogram, the MCP tool, the other boundaries and *Cut this experience* are
+still open.
+
 **Why it matters.** It is the step Method R treats as a precondition. Without it:
 
 - a pooled or batch trace yields one blended profile;

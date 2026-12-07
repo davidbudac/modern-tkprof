@@ -18,6 +18,7 @@ import { Chart } from '../components/Chart'
 import { DataTable, type Column } from '../components/DataTable'
 import { Minimap } from '../components/Minimap'
 import { WindowBar } from '../components/WindowBar'
+import { ExperienceStrip } from './Experiences'
 import { NoteEditor, NoteBox } from '../components/Note'
 import { makeAnnotation } from '../data/annotations'
 import '../styles/timeline.css'
@@ -180,6 +181,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
         <WindowBar doc={doc} />
         <WindowNotes doc={doc} />
         <Minimap doc={doc} height={40} />
+        <ExperienceStrip doc={doc} axis={{ base: doc.span.firstTim, span: doc.spanUs() }} gutter={false} />
         <div className="lane-legend" role="list" aria-label="Call kinds">
           {kindGroups.map((g) => (
             <span className="k" role="listitem" key={g.id}><i className="swatch phase-swatch" style={{ background: phaseBackground(g.id) }} />{g.label}</span>

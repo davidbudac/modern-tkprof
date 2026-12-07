@@ -294,6 +294,16 @@ long trace, *Zoom* (in the Overview's window row) shows only the window in the l
 blocks to click; a strip above them has *‹ Out* (the previous zoom) and *Reset*. Zooming is only a
 view: the window and the filters stay as they are.
 
+**User experiences.** Under the whole-trace strip of the Overview (and in the Timeline tab) a
+strip shows every session cut into its *experiences*: what a session does between two pauses of at
+least the think time (default 1 s; the *think ≥* menu beside the strip sets it from 1 ms to 60 s)
+in which it waits only for the client. One block per experience, coloured by its largest part
+(CPU, a wait class, unaccounted-for); experiences of sessions that ran at the same time are
+stacked. Hover says what one is (session, start and end, calls, largest part, the statement the
+client ran); a click makes its span the time window and its session the session filter, so every
+view shows that experience alone. The Sessions tab lists them, longest first (a click does the
+same). The engine computes them (`/api/experiences`); for a 2 GB trace it takes about a second.
+
 **Row flow.** In Statements, each plan has *Table | Flow*. *Flow* draws the plan as rows
 flowing from the leaves (left) through each row source to the client (right): a band is as wide
 as the rows the step handed up (√ rows by default, *linear* in the legend), its dashed outline is

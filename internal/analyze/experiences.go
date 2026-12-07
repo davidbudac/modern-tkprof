@@ -243,10 +243,15 @@ type expSession struct {
 	list   []*expAcc // by start; consecutive ones are at least z apart
 	sealed int       // list[:sealed] are sealed
 	pend   []expPend // waits after the last experience's end, until more activity shows where they belong
-	// byCtx (a context's list): think time that overlaps none of the context's
-	// experiences, kept for its session's list (regroup).
+	// think time that overlaps no experience yet: activity that comes later
+	// (a non-idle wait the scan of the waits reaches after it, or in a build
+	// another context of the session) may still reach it; placed for good by
+	// result. Mostly the oceans' own waits: about one per experience.
 	keep []expPend
-	hold bool
+	// seal: experiences far behind the newest keep only their tops (the
+	// streaming build, where a trace can hold millions; a scan keeps them all,
+	// so its numbers do not depend on the order it reads the rows in)
+	seal bool
 }
 
 type expBuilder struct {
@@ -294,7 +299,7 @@ func (b *expBuilder) session(ctx model.ID) *expSession {
 	}
 	s := b.sess[k]
 	if s == nil {
-		s = &expSession{hold: b.byCtx}
+		s = &expSession{seal: b.byCtx}
 		b.sess[k] = s
 	}
 	return s
@@ -329,8 +334,8 @@ func (b *expBuilder) call(c *model.Call, top bool) {
 	s.settle()
 }
 
-// expOpen is how many experiences of a session keep their statement maps:
-// older ones keep only their tops (seal). Activity reaches back only as far as
+// expOpen is how many experiences of a session keep their statement maps in
+// the streaming build: older ones keep only their tops (seal). Activity reaches back only as far as
 // a late recursive call's parent or a wait folded at its cursor's next call, so
 // a sealed experience is final in practice; if one merges after all, its
 // statement totals are those of its tops.
@@ -338,6 +343,9 @@ const expOpen = 1024
 
 // trim seals the experiences more than expOpen before index k.
 func (s *expSession) trim(k int) {
+	if !s.seal {
+		return
+	}
 	for ; s.sealed < k-expOpen; s.sealed++ {
 		s.list[s.sealed].seal()
 	}
@@ -475,9 +483,21 @@ func (s *expSession) settle() {
 func (s *expSession) place(p expPend) {
 	if e := s.over(p.from, p.to); e != nil {
 		s.add(e, p)
-	} else if s.hold { // another context of the session may hold it
+	} else {
 		s.keep = append(s.keep, p)
-	} // else in an ocean, or before the first experience
+	}
+}
+
+// final places the think time still unplaced: in an ocean, before the first
+// or after the last experience it is in none.
+func (s *expSession) final() {
+	keep := s.keep
+	s.keep = nil
+	for _, p := range keep {
+		if e := s.over(p.from, p.to); e != nil {
+			s.add(e, p)
+		}
+	}
 }
 
 // add counts wait p in experience e.
@@ -650,6 +670,7 @@ func (b *expBuilder) result() *Experiences {
 		if s == nil || len(s.list) == 0 || si >= n {
 			continue
 		}
+		s.final()
 		es := ExpSession{Session: si, Contexts: ctxsOf[si]}
 		var prevEnd int64
 		for k, a := range s.list {
@@ -741,14 +762,9 @@ func (b *expBuilder) regroup(of []int32, n int) {
 		t.keep = append(t.keep, s.keep...)
 	}
 	for _, t := range out {
-		if t == nil || len(t.list) == 0 {
-			continue
+		if t != nil && len(t.list) > 0 {
+			t.settle()
 		}
-		t.settle()
-		for _, p := range t.keep {
-			t.place(p)
-		}
-		t.keep = nil
 	}
 	b.sess, b.byCtx = out, false
 }

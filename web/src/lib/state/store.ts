@@ -8,6 +8,7 @@ import { pivotConfigOf, resolvePivotConfig, type PivotConfig } from '../data/piv
 import { contextsWithin, effectiveContexts, fileCount, normalizeFiles } from '../data/fileset'
 import type { KindGroup } from '../data/callkinds'
 import { startView, viewFits } from '../data/optdoc'
+import { DEFAULT_THINK_US } from '../data/experiences'
 
 export type View = 'dump' | 'opt' | 'overview' | 'statements' | 'waits' | 'blocks' | 'timeline' | 'sessions' | 'pivot' | 'events' | 'raw' | 'lines' | 'compare'
   | 'annotations' | 'reports' | 'cut' // desktop shell views
@@ -123,6 +124,8 @@ export interface State {
   /** the Files panel is open (null = the default: open for a document of several files) */
   filesOpen: boolean | null
   includeIdle: boolean
+  /** the think time that separates two user experiences of a session (data/experiences.ts), µs */
+  thinkUs: number
   inclusive: boolean // call statistics: inclusive of recursive children (true) or self (false)
   /** the Statements list's filter text, hide-SYS switch and ranking */
   stmtList: StmtListState
@@ -171,7 +174,7 @@ export interface State {
 const initial: State = {
   doc: null, compare: null, side: 'a', loading: true, error: null, view: 'overview',
   selection: { stmt: null, event: null, call: null, exec: null },
-  window: null, block: null, lanesZoom: [], contexts: null, files: null, filesOpen: null, includeIdle: true, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
+  window: null, block: null, lanesZoom: [], contexts: null, files: null, filesOpen: null, includeIdle: true, thinkUs: DEFAULT_THINK_US, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
   statementCallTypes: null,
   linesAvailable: false, lineViewer: null,
   linesApi: false, lineRefTarget: 'drawer', linesView: { file: 0, line: 1, seq: 0 }, bookmarks: [], optGo: null, optDump: 0, dumpGo: null,
@@ -339,6 +342,15 @@ function makeActions(setState: Store['setState']) {
     /** The Overview lanes show the whole axis again. */
     resetLanesZoom() { setState((s) => (s.lanesZoom.length ? { lanesZoom: [] } : {})) },
     setContexts(contexts: Set<ID> | null) { setState({ contexts }) },
+    /** The threshold of the user experiences (think time, µs). */
+    setThink(thinkUs: number) { setState({ thinkUs: Math.max(1, Math.round(thinkUs)) }) },
+    /** Scope the app to a user experience: its span becomes the window, its session's contexts the selection (all: none). */
+    pickExperience(startTim: number, endTim: number, contexts: readonly ID[]) {
+      setState((s) => {
+        const all = !!s.doc && contexts.length >= s.doc.contexts.length
+        return { window: { startTim, endTim }, block: null, ioZoom: [], contexts: all ? null : new Set(contexts) }
+      })
+    },
     setStatementCallTypes(types: Set<KindGroup> | null) { setState({ statementCallTypes: types?.size ? new Set(types) : null }) },
     toggleStatementCallType(kind: KindGroup) {
       setState((s) => {
