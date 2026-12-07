@@ -14,9 +14,15 @@
 #                                   diag_hang / diag_sysstate use SYSDBA and wait on row locks for about 20 s. By name too:
 #                                   ./run_gen.sh diag_errorstack diag_heap_pga. diag_heap_shared (the shared pool, about 31 MB) is
 #                                   not in the group; it writes out/big/diag_heap_shared.trc.
+#   ./run_gen.sh demo_pool       -> the demo's many small files: DEMO_SESSIONS (300) short web requests, DEMO_PARALLEL (10) at
+#                                   a time, one session and one trace each, into out/demo/pool/; trcsess merges them by client
+#                                   id into out/demo/pool_merged.trc (+ tkprof). Not in the default run.
+#   ./run_gen.sh demo_batch      -> the demo's huge file: one nightly-batch session, DEMO_ITER iterations (default 4,600,000,
+#                                   about 2.4 GB of trace) into out/demo/batch.trc (+ tkprof, timed). Not in the default run.
 #
 # Env: MTK_PASSWORD (default mtk), MTK_SERVICE (default //localhost:1521/pdb1.world),
-#      ORACLE_SID (default cdb1), BIG_ITER (default 120000), OUT (default ./out)
+#      ORACLE_SID (default cdb1), BIG_ITER (default 120000), OUT (default ./out),
+#      DEMO_SESSIONS (300), DEMO_PARALLEL (10), DEMO_ITER (4600000)
 # Safety: session-level parameters only; never drops/truncates/removes; only touches schema MTK. (The diag_* scenarios also run
 # a SYSDBA session for dumps, and diag_oom runs a local SYSDBA session into a memory limit: one incident in the ADR.)
 set -u
@@ -264,6 +270,35 @@ for t in $TARGETS; do
     big)
       log "big loop ($BIG_ITER iterations)"
       run_scenario big_loop "$BIG_ITER"
+      ;;
+    demo_pool)
+      # Many small files: one short session per web request (browse 60 %, order 30 %, report 10 %), kept under their
+      # ADR names; the orders queue on one shared row, a wait no single file shows the extent of.
+      n=${DEMO_SESSIONS:-300}; p=${DEMO_PARALLEL:-10}
+      log "scenario demo_pool ($n sessions, $p at a time -> $OUT/demo/pool/)"
+      mkdir -p "$OUT/demo/pool" "$OUT/log/demo_pool"; touch "$OUT/.demo_pool_marker"; sleep 1
+      seq 1 "$n" | xargs -P "$p" -I{} sh -c 'r=$1; case $((r % 10)) in 6|7|8) k=order;; 9) k=report;; *) k=browse;; esac
+        sqlplus -S -L "$2" @sc_demo_pool.sql "$k" "$r" > "$3/log/demo_pool/$r.log" 2>&1' _ {} "$CONN" "$OUT"
+      find "$TRACE_DIR" -maxdepth 1 -name "*_mtk_demo_pool.trc" -newer "$OUT/.demo_pool_marker" -exec cp -p {} "$OUT/demo/pool/" \;
+      log "demo_pool: $(ls "$OUT/demo/pool" | wc -l) files, $(du -sh "$OUT/demo/pool" | cut -f1)"
+      trcsess output="$OUT/demo/pool_merged.trc" clientid=mtk_client_demo_pool "$OUT"/demo/pool/*.trc > "$OUT/log/demo_trcsess.log" 2>&1 || log "WARN: trcsess rc=$?"
+      log "demo_pool merged: $(stat -c %s "$OUT/demo/pool_merged.trc") bytes"
+      tkprof "$OUT/demo/pool_merged.trc" "$OUT/demo/pool_merged.tkprof.txt" sys=yes waits=yes sort=prsela,exeela,fchela > /dev/null 2>&1 || log "WARN: tkprof rc=$?"
+      sqlplus -S -L "$CONN" > "$OUT/log/demo_pool_cleanup.log" 2>&1 <<'SQL'
+delete from mtk_orders where status = 'DEMO';
+commit;
+exit
+SQL
+      ;;
+    demo_batch)
+      it=${DEMO_ITER:-4600000}
+      log "scenario demo_batch ($it iterations)"
+      mkdir -p "$OUT/demo"
+      run_scenario demo_batch "$it" && mv "$OUT/demo_batch.trc" "$OUT/demo/batch.trc"
+      log "demo_batch: $(stat -c %s "$OUT/demo/batch.trc") bytes"
+      s=$(date +%s)
+      tkprof "$OUT/demo/batch.trc" "$OUT/demo/batch.tkprof.txt" sys=yes waits=yes sort=prsela,exeela,fchela > /dev/null 2>&1 || log "WARN: tkprof rc=$?"
+      log "demo_batch: tkprof took $(( $(date +%s) - s )) s"
       ;;
     ref)
       log "reference dumps"
