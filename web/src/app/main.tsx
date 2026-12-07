@@ -5,7 +5,7 @@ import '@lib/styles/tokens.css'
 import '@lib/styles/base.css'
 import '@lib/styles/app.css'
 import '@lib/styles/motion.css'
-import { SessionProvider, createClient, createSession, followLive, loadInitial, probeLines, probeLinesApi, startUrlSync } from '@lib'
+import { SessionProvider, createClient, createSession, followLive, loadInitial, persistMarksLocally, probeLines, probeLinesApi, startUrlSync } from '@lib'
 import { installSlidingPills } from '@lib/components/motion'
 import { App } from './App'
 
@@ -17,6 +17,8 @@ installSlidingPills()
 createRoot(document.getElementById('root')!).render(<StrictMode><SessionProvider session={session}><App /></SessionProvider></StrictMode>)
 
 startUrlSync(store)
+// the pinned and coloured statements come back on a reload (localStorage, per trace path)
+persistMarksLocally(store)
 void probeLines(client).then((linesAvailable) => store.setState({ linesAvailable }))
 // the Lines tab needs the engine's line endpoints; probe before the document opens, so a #view=lines link restores
 const linesApi = probeLinesApi(client).then((ok) => store.setState({ linesApi: ok }))

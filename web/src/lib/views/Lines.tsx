@@ -19,7 +19,11 @@ import { gapBefore } from '../data/gaps'
 import { HOT_SHARE, anchorOf, lineTim, lineTimesOf, type TimeAnchor } from '../data/linetime'
 import { viewSpan } from '../data/overview'
 import { toneColor } from '../data/readable'
-import { NO_HL, addHl, hlTones, setHl, slotTone, toggleHl, type HlSet } from '../data/hlset'
+import { NO_HL, addHl, hlTones, setHl, slotTone, syncMarks, toggleHl, type HlSet } from '../data/hlset'
+import { MARK_COLORS, markColorLabel, markToken } from '../data/marks'
+import { stmtRef } from '../data/annotations'
+import type { Tone } from '../data/blocklayout'
+import { useDocMarks } from '../components/StmtMark'
 import { filterChipParts, filterChipText, hlStops, linesInRuns, runFolds, type HlStops } from '../data/stmtfilter'
 import { useFileStmts } from '../data/filestmts'
 import { ChevronDownIcon, ChevronUpIcon, FunnelIcon, LanesIcon, LayersIcon, RepeatIcon } from '../components/icons'
@@ -80,6 +84,8 @@ interface LinesUi {
   filter: readonly number[]
   /** the app's selected statement as this view last saw it: a different one arrives from another view and joins the highlighted statements */
   hlSeen: number | null | undefined
+  /** the coloured statements (statement marks) of this file as this view last saw them, id → colour: a statement coloured since, or given another colour, joins the highlighted ones */
+  marksSeen: ReadonlyMap<number, string>
   /** the lines selected with Shift+click, Shift+arrows or ⌘/Ctrl+click (summed in the status bar, `y` copies them), null for none */
   lines: LineRange[] | null
   /** the side panel's tab (whether the panel is open is the global `inspect` pref) */
@@ -116,7 +122,7 @@ function uiOf(store: Store, file: number): LinesUi {
     m.set(file, (u = {
       top: 0, seqSeen: -1, jumpedFor: null, q: '', regex: false, caseSensitive: false, fromHere: false,
       hits: [], end: null, status: 'idle', error: null, searched: { q: '', regex: false, caseSensitive: false, scope: 'file' }, scope: 'file', recent: [],
-      optionsMenu: false, stepMenu: false, keys: false, picker: false, palette: false, focus: null, hl: NO_HL, filter: [], hlSeen: undefined, lines: null,
+      optionsMenu: false, stepMenu: false, keys: false, picker: false, palette: false, focus: null, hl: NO_HL, filter: [], hlSeen: undefined, marksSeen: new Map(), lines: null,
       tab: 'line', lastTab: 'line', groupHits: false, openGroups: new Set(), outline: { open: new Set(), filter: '' }, folds: [], back: [], cur: 0, pin: null, openRepeats: new Set(), asRunLine: 0,
       openFilter: { key: '', lines: new Set() },
     }))
@@ -616,6 +622,17 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
   // ---- the highlighted statements: where they show up (m / M step between the starts of their runs; the search scope "highlighted statements" reads the lines between the first and
   // the last), asked of the engine once per change of the set (the strip's binned request is the other; both are answers of `api/lines/stmts`) --------------------------------------
   const source = sourceOf(doc)
+  // the coloured statements (statement marks) of this file are highlighted in their own colour: they join the set when they are coloured or given another colour
+  // (so on the first visit), hold no slot of the palette, and leave it when their colour is taken away (`syncMarks`); taken out by hand, one stays out until then
+  const docMk = useDocMarks(doc)
+  const markTones = useMemo(() => new Map<number, Tone>([...docMk.colors].map(([id, c]) => [id, { token: markToken(c), shade: 0 }])), [docMk])
+  useEffect(() => {
+    const now = new Map<number, string>()
+    for (const [id, c] of docMk.colors) if (stmtLineIn(doc, file, id) !== undefined) now.set(id, c)
+    const next = syncMarks(ui.hl, now, ui.marksSeen)
+    ui.marksSeen = now
+    if (next !== ui.hl) set({ hl: next })
+  }, [docMk, doc, file, ui, set])
   const hl = ui.hl
   const [stopsAns, setStopsAns] = useState<{ key: string; stops: HlStops } | null>(null)
   useEffect(() => {
@@ -672,8 +689,8 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
   const stripLayers = useMemo((): StripLayer[] => {
     if (!bins) return []
     const by = new Map(bins.stmts.map((b) => [b.id, b.counts]))
-    return hl.ids.flatMap((id) => { const counts = by.get(id); return counts ? [{ id, token: slotTone(hl.slots.get(id)!).token, counts }] : [] })
-  }, [bins, hl])
+    return hl.ids.flatMap((id) => { const counts = by.get(id); return counts ? [{ id, token: (markTones.get(id) ?? slotTone(hl.slots.get(id)!)).token, counts }] : [] })
+  }, [bins, hl, markTones])
   const stripShape = useMemo(() => (bins ? { total: bins.total, size: bins.size, buckets: bins.buckets } : null), [bins])
   const bmSet = useMemo(() => new Set(bookmarks.map((b) => b.line)), [bookmarks])
   const noteSet = useMemo(() => new Map(bookmarks.filter((b) => b.note).map((b) => [b.line, b.note!])), [bookmarks])
@@ -1030,8 +1047,8 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
   const lineCard = useMemo(() => lineCardOf(decodeCtx), [decodeCtx])
 
   // ---- readable rows ---------------------------------------------------------------------------------------------------------
-  // only a highlighted statement has a colour (its slot's); every other statement is neutral in the pane
-  const tones = useMemo(() => hlTones(hl), [hl])
+  // only a highlighted statement has a colour (its slot's, or a coloured statement's own); every other statement is neutral in the pane
+  const tones = useMemo(() => hlTones(hl, markTones), [hl, markTones])
   const hlColors = useMemo(() => new Map([...tones].map(([id, t]) => [id, toneColor(t)])), [tones])
   const filtered = useMemo(() => new Set(filterIds), [filterIds])
   /** the statements' numbers in this file: the picker's time and share, the track, the lane row's `here` */
@@ -1286,6 +1303,15 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
     add('View', 'view:filterline', "Filter by the line's statement", filterLine, { keys: 'F', hint: 'show only the lines of its cursors (again: stop)', checked: lineStmt() >= 0 && filtered.has(lineStmt()) })
     add('View', 'view:clearhl', 'Stop highlighting', () => set({ hl: NO_HL }), { disabled: hl.ids.length === 0, hint: hl.ids.length > 0 ? `${fmtInt(hl.ids.length)} highlighted` : undefined })
     add('View', 'view:clearfilter', 'Stop filtering by statement', () => setFilter([]), { disabled: filterIds.length === 0, hint: filterIds.length > 0 ? `${fmtInt(filterIds.length)} ${filterIds.length === 1 ? 'statement' : 'statements'}` : undefined })
+    // statement marks: the line's statement pinned (top of the Statements list) or coloured (kept with the trace); the pinned statements of this file to go to
+    const ls = lineStmt(), lmk = ls >= 0 ? docMk.byId.get(ls) : undefined
+    const lref = ls >= 0 ? lmk?.stmt ?? stmtRef(doc.statements[ls]) : null
+    const noStmt = lref ? undefined : 'no statement at the selected line'
+    add('Statement', 'mark:pin', lmk?.pinned ? "Unpin the line's statement" : "Pin the line's statement", () => { if (lref) { actions.pinStmt(lref); flash(`${lmk?.pinned ? 'unpinned' : 'pinned'} ${nameOf(ls)}`) } },
+      { checked: !!lmk?.pinned, disabled: !lref, hint: noStmt ?? 'at the top of the Statements list; without a colour it takes one' })
+    for (const c of MARK_COLORS) add('Statement', `mark:color:${c}`, `Colour the line's statement ${markColorLabel[c].toLowerCase()}`, () => { if (lref) actions.colorStmt(lref, c) }, { checked: lmk?.color === c, disabled: !lref, hint: noStmt })
+    add('Statement', 'mark:nocolor', "Take the line's statement's colour away", () => { if (lref) actions.colorStmt(lref, null) }, { disabled: !lmk?.color })
+    for (const id of docMk.pinned) if (stmtLineIn(doc, file, id) !== undefined) add('Pinned', `mark:go:${id}`, `Go to pinned ${nameOf(id)}`, () => goToStmt(id), { hint: preview(doc.statements[id].text, 60) })
     add('View', 'view:readable', 'Formatted view', () => switchPrefs('readable', { readable: !prefs.readable }), { checked: prefs.readable, keys: 'v' })
     add('View', 'view:rddelta', 'Δ column (formatted)', () => setPrefs({ rdDelta: !prefs.rdDelta }), { checked: prefs.rdDelta, disabled: !prefs.readable, hint: 'the time from the pin or the line before' })
     for (const c of LANE_COLORS) add('View', `colour:${c.id}`, `Colour the lanes by: ${c.label}`, () => setPrefs({ laneColor: c.id }), { checked: prefs.laneColor === c.id, disabled: !prefs.readable, hint: 'formatted view' })

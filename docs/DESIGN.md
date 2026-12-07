@@ -1851,3 +1851,52 @@ the trace prints, as printed, with no sums, ratios or costs of its own (a muted 
   source, a removed join), which the trace does not explain.
 - **Scale**: columns shrink from 56 to 3 px and then scroll; step dots drop below 4 px, the ladder and its end stay.
 
+## Statement marks: pin and colour (decided 2026-12-07)
+
+The owner asked: "in statements section — allow the user to pin individual statements to the top and color code them
+(this will then be reflected in the Trace section)".
+
+- **Model: one mark per statement, two independent parts.** `StmtMark {stmt: StmtRef, color?, pinned?, updated}`
+  (`data/marks.ts`, `State.marks`): the pin orders the Statements list, the colour is what the Trace view shows. A mark
+  with neither part is removed. Pinning a statement that has no colour gives it the least used one, so a pin is visible
+  in the Trace view at once; *None* then takes the colour away and keeps the pin. A statement is named by the notes'
+  `StmtRef` (sql_id and a hash of kind + text, `resolveStmt`), never by its id, so marks survive a re-parse and apply
+  to another trace with the same statement.
+- **Six colours of their own** (`--mk-*` in tokens.css: cyan, magenta, lime, brown, navy, maroon), not the `--c-*`
+  roles nor the highlight set's `CATEGORICAL` slots, so a marked statement is never read as a wait class. Each has a
+  light and a dark value; checked in OKLab (scratch script, not kept): at least 0.11 from every `--c-*` role and from
+  each other in both themes, and at least 0.29 in lightness from the surface. A colour may repeat: the colour menu
+  picks freely; `c` and a pin take the least used one.
+- **Pinned first, whatever the sort and filter.** `pinnedFirst` is a stable partition after `filterStatements`: the
+  pinned rows keep the chosen sort among themselves, a rule closes them. A pinned statement that the filter, the
+  scope (time window, files, sessions) or *no SYS* leaves out is **not shown** (pinning does not override a
+  filter: a filtered list showing other statements would lie about the filter); a muted line under the header says
+  "N pinned statements are not listed (filter or scope)". The marks live in the store, not in the list, so no scope or
+  selection change loses one.
+- **Where the controls are**: a pin and a swatch at the end of each Statements row (shown on hover, focus and the
+  selected row; always when on), in the statement detail's title row (the header only), and in the statement popover.
+  Keys in the Statements list: `p` pins or unpins the selected statement, `c` / `C` cycle its colour forwards and
+  backwards (through *no colour*). The colour menu is a radio group (← → Home End, Enter, Esc). The Trace view's command
+  palette has *Pin the line's statement*, a *Colour the line's statement …* per colour, *Take the line's statement's colour away*, and
+  *Go to pinned …* per pinned statement with lines in the file; its statement picker lists pinned statements first.
+- **The Trace view: coloured statements join the highlight set, in their colour.** A coloured statement that has lines
+  in the shown input file is added to `LinesUi.hl` with the slot `MARKED` (−1) and its tone is its mark colour
+  (`syncMarks`, `hlTones(set, markTones)`), so everything the highlight set drives shows it with no new path: the row
+  tint and start bar in Raw and Formatted, the line strip's lanes (`fetchStmtBins`), and `m` / `M`.
+  It costs what highlighting by hand costs (one binned request per change of the set); no per-line work on
+  the server. `syncMarks` only reacts to a change of the marks (`LinesUi.marksSeen`): taking a coloured statement out
+  of the set by hand keeps it out until its colour changes or the tab is opened again; taking the colour away removes
+  it from the set. A pin without a colour has no colour in the Trace view. Links to a coloured statement (`StmtLink`:
+  the breadcrumb, the line drawer, every list) show a dot in its colour.
+- **Rejected**: a stripe in a gutter of its own for marks (a second colour channel beside the highlight tint, and per
+  line work); a colour on every Statements row's text (the bars there already carry the wait classes; the mark is the
+  4 px bar at the row's start edge); pinning that overrides the filter.
+- **Persistence: with the notes.** The desktop shell stores the marks in `annotations.json` per content identity (key
+  `marks` beside `annotations` and `bookmarks`, debounced 300 ms like them), the Notes page lists them (*Pinned and
+  coloured statements*, with the controls; a mark whose statement is not in the trace says so and can be removed), and
+  the investigation backup validates them. The CLI's page (`mtkprof serve`, `mtkprof html`) keeps them in
+  `localStorage` under `mtkprof.marks:<path>` (a trace set: its files' paths), so a reload or serving the same trace
+  again brings them back; the CLI's bookmarks stay in memory (they name line numbers, which another version of the
+  file moves). The export file stays version 1 with an optional `marks` array (`cleanMarks` drops what it cannot read
+  and counts it in `skipped`); older files have none, and import merges by statement, the newer `updated` winning. The
+  Markdown export lists them.

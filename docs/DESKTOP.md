@@ -702,6 +702,34 @@ statement text stay); the dump tab itself shows the file as it is. `mtkprof lint
 *diagnostic* and the sections with their ranges. `pivot`, `export`, `plan`, `refscript`, `compare` and `brief` stop with
 one line for a file of diagnostic dumps.
 
+## Pinned and coloured statements
+
+In **Statements**, a statement can be pinned to the top of the list and given a colour; the
+**Trace** view then shows its lines in that colour.
+
+- **Pin**: the pin at the end of a row (it shows on hover and on the selected row), the pin in
+  the statement detail's title, or `p` on the selected statement. Pinned rows stay at the top
+  whatever the sort, in the sort's order among themselves, with a rule under the last one.
+  Pinning does not override a filter: a pinned statement that the filter text, *no SYS*, the
+  time window or the session scope hides is not listed, and a line under the header says how
+  many are hidden. Pin it again (or `p`) to put it back in its place.
+- **Colour**: the swatch beside the pin opens six colours and *None*; `c` gives the selected
+  statement the next colour, `C` the previous one (after the last comes no colour). A pinned
+  statement takes a colour when you pin it (the least used one); *None* keeps the pin.
+- **In Trace**: every line of a coloured statement (its cursor, parse, binds, calls, waits,
+  plan) is tinted in its colour in Raw and Formatted, with its colour in the line map at the
+  right edge, and `m` / `M` step through its runs of lines, as for a statement highlighted
+  with `l`. The statement picker lists pinned statements first, and the command palette
+  (⌘K / Ctrl+K) has *Go to pinned …*, *Pin the line's statement* and a colour command per
+  colour. Taking a coloured statement out of the highlight in Trace leaves it out there until
+  you change its colour; its colour in Statements stays.
+- Links to a coloured statement (the breadcrumb, the line drawer, lists) show a dot in its
+  colour; the statement popover has the pin and the swatch too.
+
+Pins and colours are kept with the trace's notes (same identity, across restarts and other
+paths), listed on the **Notes** page and exported with them. `mtkprof serve` keeps them in the
+browser, per trace path.
+
 ## Notes and bookmarks
 
 Notes belong to a trace's content (its identity), not to its file name: the same trace opened
@@ -721,10 +749,12 @@ Unsaved work survives switching tabs, visiting a page and collapsing the assista
 
 The **Notes** view of a tab lists them with links (statement → its detail, execution → its row,
 window → the Timeline with the window applied, line → the Lines view), edit and delete.
+It also lists the pinned and coloured statements, with their pin and colour.
 
 - *Export ▾ → Markdown…*: a readable summary grouped by kind (trace name, identity, times).
-- *Export ▾ → JSON…*: `{version: 1, identity, trace, annotations: [...]}`.
-- *Import JSON…*: merges such a file into this trace's notes (same id: the newer one wins). A
+- *Export ▾ → JSON…*: `{version: 1, identity, trace, annotations: [...], marks: [...]}` (`marks`: the
+  pinned and coloured statements, when there are any).
+- *Import JSON…*: merges such a file into this trace's notes and marks (same id or statement: the newer one wins). A
   file written on another trace also works: statements match by sql_id and text, lines and
   windows by number.
 

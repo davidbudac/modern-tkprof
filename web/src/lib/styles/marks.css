@@ -1,0 +1,58 @@
+/* statement marks: the pin and the colour of a statement (components/StmtMark.tsx); the colours are tokens.css `--mk-*` */
+.mk-dot { display: inline-block; inline-size: 0.55rem; block-size: 0.55rem; border-radius: 50%; background: var(--mk); flex: none; vertical-align: 0.05em; margin-inline-end: 0.3em; }
+
+.mk-ctl { display: inline-flex; align-items: center; gap: 1px; flex: none; }
+.mk-ctl > button {
+  display: inline-flex; align-items: center; justify-content: center; inline-size: 1.5rem; block-size: 1.5rem; padding: 0;
+  border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink-3); cursor: pointer; font-size: var(--text-md);
+}
+.mk-ctl > button:focus-visible { outline: 2px solid var(--focus); outline-offset: -1px; }
+.mk-ctl > .mk-pin[aria-pressed="true"] { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .mk-ctl > button:hover { background: var(--wash); color: var(--ink); } }
+
+/* a swatch: filled in its colour, or a dashed ring for none */
+.mk-sw { display: block; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: var(--mk); box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--ink) 18%, transparent); }
+.mk-sw.none { background: transparent; box-shadow: none; border: 1.5px dashed currentColor; box-sizing: border-box; }
+
+/* the buttons of a list row: there on hover, focus and on the selected row, always when on */
+@media (hover: hover) and (pointer: fine) {
+  .mk-ctl.quiet-ctl:not(.is-pinned) > .mk-pin, .mk-ctl.quiet-ctl:not(.is-colored) > .mk-sw-btn { opacity: 0; }
+  :is(.item:hover, .item.on, .item:focus-within) .mk-ctl.quiet-ctl > button, .mk-ctl.quiet-ctl > button:focus-visible, .mk-ctl.quiet-ctl > button[aria-expanded="true"] { opacity: 1; }
+}
+
+/* the colour menu: a row of swatches and None, on the body under its button (placed by usePopover through --x / --y) */
+.mk-menu {
+  position: fixed; inset-block-start: var(--y, 0); inset-inline-start: var(--x, 0); z-index: 70;
+  padding: var(--sp-2); background: var(--surface-raised); color: var(--ink);
+  border: 1px solid var(--hairline-strong); border-radius: var(--radius);
+  box-shadow: 0 6px 20px color-mix(in oklch, var(--ink) 14%, transparent); font-size: var(--text-sm);
+}
+.mk-opts { display: flex; align-items: center; gap: 2px; }
+.mk-opt {
+  display: inline-flex; align-items: center; justify-content: center; min-inline-size: 1.75rem; block-size: 1.75rem; padding: 0 0.3rem;
+  border: 1px solid transparent; border-radius: var(--radius); background: transparent; color: var(--ink-2); cursor: pointer; font: inherit;
+}
+.mk-opt .mk-sw { inline-size: 1rem; block-size: 1rem; }
+.mk-opt[aria-checked="true"] { border-color: var(--ink); }
+.mk-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.mk-opt.mk-none { margin-inline-start: var(--sp-1); }
+@media (hover: hover) and (pointer: fine) { .mk-opt:hover { background: var(--wash); } }
+
+@media (forced-colors: active) {
+  .mk-sw, .mk-dot { forced-color-adjust: none; }
+  .mk-opt[aria-checked="true"] { outline: 2px solid Highlight; }
+}
+
+/* the Statements list: the row's colour as a bar at its start edge, the pin and swatch at the end of its first line, a rule under the last pinned row */
+.item:has(> .item-mk) > .txt { grid-column: 1; }
+.item > .item-mk { grid-column: 2; grid-row: 1; justify-self: end; margin-block: -0.3rem; }
+.item.marked { box-shadow: inset 4px 0 0 var(--mk); }
+.item.pin-last { border-block-end: 1px solid var(--hairline-strong); }
+.mk-hidden { display: flex; align-items: center; gap: 0.3em; }
+.mk-hidden > .icon { flex: none; }
+
+/* the statement detail's title: the controls after the sql_id's marks */
+.title > .mk-ctl { align-self: center; }
+
+/* the Trace view's statement picker: a pinned statement's pin before its sql_id */
+.sp-pin { display: inline-flex; vertical-align: -0.1em; margin-inline-end: 0.25em; color: var(--ink-2); font-size: 0.9em; }

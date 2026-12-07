@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HL_SLOTS, NO_HL, addHl, freeSlot, hlTones, removeHl, setHl, slotTone, toggleHl } from './hlset'
+import { HL_SLOTS, MARKED, NO_HL, addHl, freeSlot, hlTones, removeHl, setHl, slotTone, syncMarks, toggleHl } from './hlset'
 
 const slots = (s: ReturnType<typeof addHl>) => s.ids.map((id) => s.slots.get(id))
 
@@ -48,5 +48,32 @@ describe('the highlight set and its colour slots', () => {
     const t = hlTones(addHl(NO_HL, [8, 9]))
     expect([...t.keys()]).toEqual([8, 9])
     expect(t.get(9)).toEqual(slotTone(1))
+  })
+})
+
+describe('marked statements in the highlight set', () => {
+  const m = (...e: [number, string][]) => new Map(e)
+  it('a coloured statement joins at the end holding no slot, so the next highlight takes the lowest free slot', () => {
+    const s = syncMarks(addHl(NO_HL, [1]), m([5, 'cyan']), m())
+    expect(s.ids).toEqual([1, 5])
+    expect(s.slots.get(5)).toBe(MARKED)
+    expect(addHl(s, [9]).slots.get(9)).toBe(1)
+    expect(freeSlot([MARKED, MARKED])).toBe(0)
+  })
+  it('a statement already highlighted gives its slot up when it is coloured; its colour is the override', () => {
+    const s = syncMarks(addHl(NO_HL, [3, 4]), m([3, 'lime']), m())
+    expect(s.ids).toEqual([3, 4])
+    expect(s.slots.get(3)).toBe(MARKED)
+    const t = hlTones(s, new Map([[3, { token: '--mk-lime', shade: 0 }]]))
+    expect(t.get(3)?.token).toBe('--mk-lime')
+    expect(t.get(4)).toEqual(slotTone(1))
+  })
+  it('leaves the set when its colour is taken away; a highlight taken away by hand comes back only on a new colour', () => {
+    const on = syncMarks(NO_HL, m([5, 'cyan'], [6, 'navy']), m())
+    expect(syncMarks(on, m([6, 'navy']), m([5, 'cyan'], [6, 'navy'])).ids).toEqual([6])
+    const byHand = removeHl(on, [5])
+    expect(syncMarks(byHand, m([5, 'cyan'], [6, 'navy']), m([5, 'cyan'], [6, 'navy']))).toBe(byHand)
+    expect(syncMarks(byHand, m([5, 'lime'], [6, 'navy']), m([5, 'cyan'], [6, 'navy'])).ids).toEqual([6, 5])
+    expect(syncMarks(on, m(), m([5, 'cyan'], [6, 'navy']))).toBe(NO_HL)
   })
 })

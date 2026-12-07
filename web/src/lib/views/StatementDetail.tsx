@@ -20,6 +20,7 @@ import { Dialogue } from './Dialogue'
 import { Replay } from './Replay'
 import { planFindings, type Finding as PlanFinding } from '../data/advisor'
 import { NoteEditor, NoteBox } from '../components/Note'
+import { StmtMarkControls } from '../components/StmtMark'
 import { stmtRef, stmtNote, execNotes, execKey, makeAnnotation, type StmtRef } from '../data/annotations'
 import { planRows, planVizUrl, planVizOverride, setPlanVizOverride, canGzip, DEFAULT_PLAN_VIZ, MAX_LINK_CHARS } from '../data/planviz'
 import { StatementContext, StatementFindings, StatementLinesMenu, StatementWaits } from './StatementContext'
@@ -89,7 +90,7 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false }: { 
   ]
   return (
     <>
-      <div className="title"><h1 className="mono">{doc.label(st)}</h1><OptMark sqlId={st.sqlId} /><DumpMark by={{ sqlId: st.sqlId }} /></div>
+      <div className="title"><h1 className="mono">{doc.label(st)}</h1><OptMark sqlId={st.sqlId} /><DumpMark by={{ sqlId: st.sqlId }} /><StmtMarkControls doc={doc} id={id} keys /></div>
       <p className="stmt-facts dim" aria-label="Statement facts">
         {facts.map((f, i) => <Fragment key={i}>{i > 0 && ' · '}{f}</Fragment>)}
       </p>

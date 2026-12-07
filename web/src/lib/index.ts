@@ -124,6 +124,11 @@ export {
   mergeAnnotations, mergeBookmarks, annotationsFile, parseAnnotationsFile, annotationsMarkdown,
 } from './data/annotations'
 export type { Annotation, AnnotationKind, StmtRef, AnnotationsFile, MarkdownOptions } from './data/annotations'
+// statement marks: pinned and coloured statements
+export { MARK_COLORS, markColorLabel, markCss, markOf, mergeMarks, cleanMarks, docMarks, pinnedFirst } from './data/marks'
+export type { MarkColor, StmtMark, DocMarks } from './data/marks'
+export { persistMarksLocally, marksKey } from './state/marksPersist'
+export { StmtMarkControls, MarkDot, PinIcon, useDocMarks } from './components/StmtMark'
 export { pivotConfigOf, resolvePivotConfig, libraryFile, parseLibraryFile, mergeLibrary, describePivotConfig } from './data/pivotconfig'
 export type { PivotConfig, ContextKey, SavedPivot, LibraryFile } from './data/pivotconfig'
 export { NoteEditor, NoteBox } from './components/Note'
