@@ -3041,6 +3041,54 @@ paths:
                 $ref: "#/components/schemas/ScopeProfile"
         "400":
           $ref: "#/components/responses/SliceBadRequest"
+  /s/{id}/api/experiences:
+    get:
+      operationId: sliceExperiences
+      summary: The user experiences of the scope's sessions, cut at think time
+      description: |
+        `analyze.ExperiencesOn` (docs/DESIGN.md § User experiences): every
+        session of the scope's contexts (a process of a file chain; PX slaves
+        attached to a coordinator are part of its experiences) cut where it
+        runs no call and waits for nothing but the client for at least
+        `think` µs. An experience is a session's, whole: the window (`from`,
+        `to`) and `idle` are not read. Its scope (window [startTim, endTim]
+        + its session's `contexts`) has its numbers: `api/profile` of that
+        scope returns its response time, CPU and waits. `sort=response`
+        lists the longest first; `limit` keeps the first `limit` of the list
+        (`count`, `responseUs` and `sessions` are those of all).
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - $ref: "#/components/parameters/Contexts"
+        - name: think
+          in: query
+          description: the shortest think time that cuts, µs (an ocean; a gap of exactly think cuts)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1000000
+        - name: sort
+          in: query
+          description: id (session, then start) or response (longest first)
+          schema:
+            type: string
+            enum: [id, response]
+            default: id
+        - name: limit
+          in: query
+          description: at most this many experiences in list (0 = all)
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: the experiences
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Experiences"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
   /s/{id}/api/statements:
     get:
       operationId: sliceStatements
@@ -7785,6 +7833,152 @@ components:
         sessions:
           type: integer
           description: sessions with time in scope
+    Experiences:
+      type: object
+      description: analyze.Experiences, the answer of api/experiences
+      required: [thinkUs, count, responseUs, sessions, list]
+      properties:
+        thinkUs:
+          type: integer
+          description: the threshold, µs
+        count:
+          type: integer
+          description: experiences
+        responseUs:
+          type: integer
+          description: Σ their response times, µs
+        sessions:
+          type: array
+          description: the sessions with experiences, by session index
+          items:
+            $ref: "#/components/schemas/ExpSession"
+        list:
+          type: array
+          description: the experiences (by id, or as sort and limit ask)
+          items:
+            $ref: "#/components/schemas/Experience"
+    ExpSession:
+      type: object
+      description: analyze.ExpSession, a session of the experiences
+      required: [session, contexts, count, responseUs]
+      properties:
+        session:
+          type: integer
+          description: session index (analyze.SessionsOf)
+        contexts:
+          type: array
+          description: its contexts (with the PX slaves attached to them), the contexts of an experience's scope
+          items:
+            type: integer
+        count:
+          type: integer
+        responseUs:
+          type: integer
+    Experience:
+      type: object
+      description: analyze.Experience, one user experience of a session
+      required: [id, session, context, file, firstLine, lastFile, lastLine, startTim, endTim, startWallUs, responseUs, gapUs, calls, topCalls, cpuUs, waitUs, idleUs, unaccountedUs, entry, stmts, events, component]
+      properties:
+        id:
+          type: integer
+          description: 1.., in session then start order
+        session:
+          type: integer
+        context:
+          type: integer
+          description: the context of its first line
+        file:
+          type: integer
+          description: input file of its first line
+        firstLine:
+          type: integer
+        lastFile:
+          type: integer
+          description: input file of its last line (a chain continues in another file)
+        lastLine:
+          type: integer
+        startTim:
+          type: integer
+          description: start of its first activity (clipped to the file's first tim), tim µs
+        endTim:
+          type: integer
+          description: end of its last activity, tim µs
+        startWallUs:
+          type: integer
+          description: wall clock of startTim, µs since the epoch (0 without an anchor)
+        responseUs:
+          type: integer
+          description: endTim - startTim
+        gapUs:
+          type: integer
+          description: the think time before it since the session's previous experience (0 for the first)
+        calls:
+          type: integer
+          description: every call, recursive ones included
+        topCalls:
+          type: integer
+          description: top-level calls
+        cpuUs:
+          type: integer
+          description: Σ c of the top-level calls
+        waitUs:
+          type: integer
+          description: waits inside calls (and non-idle waits between calls)
+        idleUs:
+          type: integer
+          description: idle waits between calls (the short think time)
+        unaccountedUs:
+          type: integer
+          description: responseUs - cpuUs - waitUs - idleUs
+        entry:
+          $ref: "#/components/schemas/ExpStmt"
+        stmts:
+          type: array
+          description: the statements with the most self time (at most 3)
+          items:
+            $ref: "#/components/schemas/ExpStmt"
+        events:
+          type: array
+          description: the wait events with the most time (at most 3)
+          items:
+            $ref: "#/components/schemas/ExpEvent"
+        component:
+          $ref: "#/components/schemas/ExpComponent"
+    ExpStmt:
+      type: object
+      description: analyze.ExpStmt, a statement and its time in an experience (entry - the top-level statement with the most elapsed time; stmt -1 = none)
+      required: [stmt, us]
+      properties:
+        stmt:
+          type: integer
+        us:
+          type: integer
+    ExpEvent:
+      type: object
+      description: analyze.ExpEvent, a wait event and its time in an experience
+      required: [event, us, count]
+      properties:
+        event:
+          type: integer
+        us:
+          type: integer
+        count:
+          type: integer
+    ExpComponent:
+      type: object
+      description: analyze.ExpComponent, the largest row of an experience's profile
+      required: [name, kind, event, us]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [cpu, wait, idle, unaccounted]
+        event:
+          type: integer
+          description: the event of a wait (-1 otherwise)
+        us:
+          type: integer
     StmtStats:
       type: object
       description: analyze.StmtStats, one entry of doc.stats.statements

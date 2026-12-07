@@ -559,6 +559,24 @@ button:disabled { opacity: 0.5; cursor: default; }
 .minimap-sel { position: absolute; inset-block: 0; min-inline-size: 3px; background: color-mix(in oklch, var(--ink) 6%, transparent); border-block: 2px solid color-mix(in oklch, var(--ink) 45%, transparent); box-sizing: border-box; pointer-events: none; }
 .minimap-window { position: absolute; inset-block: 0; background: color-mix(in oklch, var(--ink) 9%, transparent); border-inline: 1px solid var(--ink-2); pointer-events: none; }
 
+/* user experiences (views/Experiences.tsx): blocks between a session's think gaps, concurrent sessions stacked */
+.exp-strip { position: relative; inline-size: 100%; cursor: pointer; background: var(--surface-sunken); border-block-end: 1px solid var(--hairline); color: var(--ink); }
+.exp-strip canvas { display: block; }
+.exp-strip.stale { opacity: 0.6; }
+.exp-tip { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: 0.1rem; max-inline-size: 280px; padding: var(--sp-1) var(--sp-2);
+  background: var(--surface-raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius); pointer-events: none;
+  box-shadow: 0 6px 20px color-mix(in oklch, var(--ink) 14%, transparent); font-size: var(--text-xs); color: var(--ink-2); }
+.exp-tip b { color: var(--ink); font-weight: 600; }
+.exp-tip .mono { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.exp-gs { display: flex; flex-wrap: wrap; align-items: center; gap: 0.1rem var(--sp-2); }
+.exp-think { display: inline-flex; align-items: center; gap: var(--sp-1); font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
+.exp-think.compact { font-size: var(--text-xs); color: var(--ink-3); }
+.exp-think select { font: inherit; color: var(--ink); background: var(--surface-raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius); padding: 0 0.2rem; }
+.exp-block { display: flex; flex-direction: column; gap: var(--sp-1); margin-block: var(--sp-2); }
+.exp-head { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.exp-head .exp-gs { display: contents; }
+.ov-exp { margin-block-start: var(--sp-1); }
+
 /* ---- notes (annotations) ------------------------------------------------- */
 :root { --c-note: light-dark(#b07800, #e0a92a); }
 .note-box { display: flex; align-items: baseline; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-inline-start: 2px solid var(--c-note); background: color-mix(in oklch, var(--c-note) 7%, transparent); border-radius: 0 var(--radius) var(--radius) 0; font-size: var(--text-md); }

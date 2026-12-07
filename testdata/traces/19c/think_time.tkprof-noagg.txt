@@ -1,0 +1,729 @@
+
+TKPROF: Release 19.0.0.0.0 - Development on Mon Dec 7 15:27:27 2026
+
+Copyright (c) 1982, 2019, Oracle and/or its affiliates.  All rights reserved.
+
+Trace file: /home/oracle/mtk_gen/out/think_time.trc
+Sort options: prsela  exeela  fchela  
+********************************************************************************
+count    = number of times OCI procedure was executed
+cpu      = cpu time in seconds executing 
+elapsed  = elapsed time in seconds executing
+disk     = number of physical reads of buffers from disk
+query    = number of buffers gotten for consistent read
+current  = number of buffers gotten in current mode (usually for update)
+rows     = number of rows processed by the fetch or execute call
+--------------------------------------------------------------------------------
+
+*** SESSION ID:(289.25072) 2026-12-07T15:27:17.677922+00:00
+
+********************************************************************************
+
+select /* think_report */ trunc(o.order_date, 'MM') month, count(*), sum(o.amount)
+  from mtk_orders o join mtk_cust c on c.id = o.cust_id
+ where c.amount > 100 group by trunc(o.order_date, 'MM') order by 1
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        5      0.02       0.02       1204       1709          0          51
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        7      0.03       0.03       1204       1709          0          51
+
+Misses in library cache during parse: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+        51         51         51  SORT ORDER BY (cr=1709 pr=1204 pw=0 time=29089 us starts=1 cost=486 size=43529 card=1501)
+        51         51         51   HASH GROUP BY (cr=1709 pr=1204 pw=0 time=29049 us starts=1 cost=486 size=43529 card=1501)
+     99931      99931      99931    HASH JOIN  (cr=1709 pr=1204 pw=0 time=21046 us starts=1 cost=479 size=2878714 card=99266)
+     19986      19986      19986     NESTED LOOPS  (cr=1210 pr=1204 pw=0 time=9628 us starts=1 cost=479 size=2878714 card=99266)
+     19986      19986      19986      NESTED LOOPS  (cr=1210 pr=1204 pw=0 time=8482 us starts=1)
+     19986      19986      19986       STATISTICS COLLECTOR  (cr=1210 pr=1204 pw=0 time=6063 us starts=1)
+     19986      19986      19986        TABLE ACCESS FULL MTK_CUST (cr=1210 pr=1204 pw=0 time=5029 us starts=1 cost=341 size=219780 card=19980)
+         0          0          0       INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=0 pr=0 pw=0 time=0 us starts=0)(object id 108613)
+         0          0          0      TABLE ACCESS BY INDEX ROWID MTK_ORDERS (cr=0 pr=0 pw=0 time=0 us starts=0 cost=137 size=90 card=5)
+    100001     100001     100001     TABLE ACCESS FULL MTK_ORDERS (cr=499 pr=0 pw=0 time=6442 us starts=1 cost=137 size=1800018 card=100001)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       5        0.00          0.00
+  direct path read                               79        0.00          0.00
+  PGA memory operation                            1        0.00          0.00
+  SQL*Net message from client                     5        4.00          4.00
+********************************************************************************
+
+SQL ID: 2zghqums5zpcu Plan Hash: 1181527510
+
+select /* think_open_orders */ id, order_date, amount, status 
+from
+ mtk_orders where cust_id = :cid order by order_date desc
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.01          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        2      0.00       0.00          0          7          0           5
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.01          0          7          0           5
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         5          5          5  SORT ORDER BY (cr=7 pr=0 pw=0 time=56 us starts=1 cost=7 size=140 card=5)
+         5          5          5   TABLE ACCESS BY INDEX ROWID BATCHED MTK_ORDERS (cr=7 pr=0 pw=0 time=42 us starts=1 cost=6 size=140 card=5)
+         5          5          5    INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=2 pr=0 pw=0 time=18 us starts=1 cost=1 size=0 card=5)(object id 108613)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       2        0.00          0.00
+  SQL*Net message from client                     2        2.00          2.00
+********************************************************************************
+
+SQL ID: 0n6qvpzakjtvb Plan Hash: 0
+
+BEGIN dbms_application_info.set_action('save'); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.01          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.01          0          0          0           1
+
+Misses in library cache during parse: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 69dc0y9fj85dv Plan Hash: 2978202447
+
+select /* think_search_orders */ count(*), sum(amount) 
+from
+ mtk_orders where cust_id between :cid and :cid + 20
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        2      0.00       0.00          0        107          0           1
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.00          0        107          0           1
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         1          1          1  SORT AGGREGATE (cr=107 pr=0 pw=0 time=619 us starts=1)
+       105        105        105   FILTER  (cr=107 pr=0 pw=0 time=872 us starts=1)
+       105        105        105    TABLE ACCESS BY INDEX ROWID BATCHED MTK_ORDERS (cr=107 pr=0 pw=0 time=767 us starts=1 cost=112 size=1100 card=110)
+       105        105        105     INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=2 pr=0 pw=0 time=29 us starts=1 cost=2 size=0 card=110)(object id 108613)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       2        0.00          0.00
+  SQL*Net message from client                     2        3.00          3.00
+********************************************************************************
+
+SQL ID: bdp29gncssq9p Plan Hash: 0
+
+BEGIN dbms_application_info.set_action('report'); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           1
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: gp8hkd5r73z4y Plan Hash: 0
+
+BEGIN :cid := 42; END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           1
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: b4t8cs11pjrgt Plan Hash: 26777049
+
+insert into mtk_orders (id, cust_id, order_date, amount, status) 
+values
+ (mtk_seq.nextval, :cid, sysdate, 7, 'THINK')
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          2          1         10           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          2          1         10           1
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  LOAD TABLE CONVENTIONAL  MTK_ORDERS (cr=6 pr=11 pw=0 time=5597 us starts=1)
+         1          1          1   SEQUENCE  MTK_SEQ (cr=1 pr=8 pw=0 time=1706 us starts=1)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  db file sequential read                         2        0.00          0.00
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.50          0.50
+********************************************************************************
+
+SQL ID: bat3x782tp8a2 Plan Hash: 257351139
+
+delete from mtk_orders 
+where
+ status = 'THINK'
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0        499          7           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0        499          7           1
+
+Misses in library cache during parse: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  DELETE  MTK_ORDERS (cr=499 pr=0 pw=0 time=1826 us starts=1)
+         1          1          1   TABLE ACCESS FULL MTK_ORDERS (cr=499 pr=0 pw=0 time=1493 us starts=1 cost=137 size=17 card=1)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 99nd83nrj1bq1 Plan Hash: 0
+
+BEGIN dbms_application_info.set_action('open'); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           1
+
+Misses in library cache during parse: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 92597g6c5qgbd Plan Hash: 2403330195
+
+select /* think_search */ id, name, amount 
+from
+ mtk_cust where id between :cid and :cid + 20 order by id
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        3      0.00       0.00          2          8          0          21
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        5      0.00       0.00          2          8          0          21
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+        21         21         21  FILTER  (cr=8 pr=2 pw=0 time=188 us starts=1)
+        21         21         21   TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=8 pr=2 pw=0 time=187 us starts=1 cost=4 size=1034 card=22)
+        21         21         21    INDEX RANGE SCAN MTK_CUST_PK (cr=4 pr=0 pw=0 time=42 us starts=1 cost=2 size=0 card=22)(object id 108610)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       3        0.00          0.00
+  asynch descriptor resize                        1        0.00          0.00
+  Disk file operations I/O                        1        0.00          0.00
+  db file sequential read                         2        0.00          0.00
+  SQL*Net message from client                     3        0.30          0.30
+********************************************************************************
+
+SQL ID: 7jf4xk7vfxp28 Plan Hash: 26777049
+
+INSERT INTO MTK_AUDIT (ID, TABLE_NAME, ROW_ID, CUST_TOTAL, USERNAME) 
+VALUES
+ (MTK_SEQ.NEXTVAL, 'MTK_ORDERS', :B1 , MTK_F(:B2 ), USER)
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          1          1          4           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          1          1          4           1
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 165     (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  LOAD TABLE CONVENTIONAL  MTK_AUDIT (cr=4 pr=1 pw=0 time=2664 us starts=1)
+         1          1          1   SEQUENCE  MTK_SEQ (cr=0 pr=0 pw=0 time=9 us starts=1)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  db file sequential read                         1        0.00          0.00
+--------------------------------------------------------------------------------
+
+SQL ID: d2xksukhx7zun Plan Hash: 0
+
+BEGIN dbms_application_info.set_action('cleanup'); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           1
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 4m7m0t6fjcs5x Plan Hash: 1935744642
+
+update seq$ set increment$=:2,minvalue=:3,maxvalue=:4,cycle#=:5,order$=:6,
+  cache=:7,highwater=:8,audit$=:9,flags=:10 
+where
+ obj#=:1
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          8          1          3           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          8          1          3           1
+
+Misses in library cache during parse: 0
+Optimizer mode: CHOOSE
+Parsing user id: SYS   (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  UPDATE  SEQ$ (cr=1 pr=8 pw=0 time=663 us starts=1)
+         1          1          1   INDEX UNIQUE SCAN I_SEQ1 (cr=1 pr=0 pw=0 time=7 us starts=1 cost=0 size=70 card=1)(object id 105)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  Disk file operations I/O                        1        0.00          0.00
+  db file scattered read                          1        0.00          0.00
+--------------------------------------------------------------------------------
+
+SQL ID: 5acqxqwgmq67g Plan Hash: 2052970972
+
+update /* think_save */ mtk_cust set amount = amount 
+where
+ id = :cid
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          2          1           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          2          1           1
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  UPDATE  MTK_CUST (cr=2 pr=0 pw=0 time=46 us starts=1)
+         1          1          1   INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 time=7 us starts=1 cost=1 size=11 card=1)(object id 108610)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 1v3pmj64jn348 Plan Hash: 381121033
+
+select decode(u.type#, 2, u.ext_username, u.name), o.name,        t.update$, 
+  t.insert$, t.delete$, t.enabled,        decode(bitand(t.property, 8192),
+  8192, 1, 0),        decode(bitand(t.property, 65536), 65536, 1, 0),       
+  decode(bitand(t.property, 131072), 131072, 1, 0),       (select o.name 
+from
+ obj$ o          where o.obj# = u.spare2 and o.type# =57),        
+  decode(bitand(t.property, 524288), 524288, 1, 0),        
+  decode(bitand(t.property, 4096),4096, 1, 0),        t.type#  from sys.obj$ 
+  o, sys.user$ u, sys.trigger$ t, sys.obj$ bo where t.baseobject=bo.obj# and 
+  bo.name = :1 and bo.spare3 = :2  and bo.type# = :3 and bo.namespace = 1  
+  and t.obj#=o.obj# and o.owner#=u.user#  and o.type# = 12 and 
+  bitand(property,16)=0 and bitand(property,8)=0  order by o.obj#
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        2      0.00       0.00          0          0          0           0
+Execute      2      0.00       0.00          0          0          0           0
+Fetch        3      0.00       0.00          0         14          0           1
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        7      0.00       0.00          0         14          0           1
+
+Misses in library cache during parse: 0
+Optimizer mode: CHOOSE
+Parsing user id: SYS   (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=0 pr=0 pw=0 time=4 us starts=1 cost=3 size=42 card=1)
+         0          0          0   INDEX RANGE SCAN I_OBJ1 (cr=0 pr=0 pw=0 time=3 us starts=1 cost=2 size=0 card=1)(object id 36)
+         1          1          1  SORT ORDER BY (cr=10 pr=0 pw=0 time=354 us starts=1 cost=11 size=315 card=1)
+         1          1          1   HASH JOIN  (cr=10 pr=0 pw=0 time=322 us starts=1 cost=7 size=315 card=1)
+         1          1          1    NESTED LOOPS  (cr=10 pr=0 pw=0 time=213 us starts=1 cost=7 size=315 card=1)
+         1          1          1     STATISTICS COLLECTOR  (cr=8 pr=0 pw=0 time=92 us starts=1)
+         1          1          1      NESTED LOOPS  (cr=8 pr=0 pw=0 time=84 us starts=1 cost=6 size=122 card=1)
+         1          1          1       HASH JOIN  (cr=5 pr=0 pw=0 time=58 us starts=1 cost=4 size=77 card=1)
+         1          1          1        NESTED LOOPS  (cr=5 pr=0 pw=0 time=55 us starts=1 cost=4 size=77 card=1)
+         1          1          1         STATISTICS COLLECTOR  (cr=3 pr=0 pw=0 time=37 us starts=1)
+         1          1          1          INDEX RANGE SCAN I_OBJ5 (cr=3 pr=0 pw=0 time=29 us starts=1 cost=3 size=48 card=1)(object id 40)
+         1          1          1         TABLE ACCESS BY INDEX ROWID BATCHED TRIGGER$ (cr=2 pr=0 pw=0 time=18 us starts=1 cost=1 size=29 card=1)
+         1          1          1          INDEX RANGE SCAN I_TRIGGER1 (cr=1 pr=0 pw=0 time=6 us starts=1 cost=0 size=0 card=2)(object id 281)
+         0          0          0        TABLE ACCESS FULL TRIGGER$ (cr=0 pr=0 pw=0 time=0 us starts=0 cost=1 size=29 card=1)
+         1          1          1       TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=3 pr=0 pw=0 time=26 us starts=1 cost=2 size=45 card=1)
+         1          1          1        INDEX RANGE SCAN I_OBJ1 (cr=2 pr=0 pw=0 time=19 us starts=1 cost=1 size=0 card=1)(object id 36)
+         1          1          1     TABLE ACCESS CLUSTER USER$ (cr=2 pr=0 pw=0 time=15 us starts=1 cost=1 size=193 card=1)
+         1          1          1      INDEX UNIQUE SCAN I_USER# (cr=1 pr=0 pw=0 time=7 us starts=1 cost=0 size=0 card=1)(object id 11)
+         0          0          0    TABLE ACCESS FULL USER$ (cr=0 pr=0 pw=0 time=0 us starts=0 cost=1 size=193 card=1)
+
+--------------------------------------------------------------------------------
+
+SQL ID: 5zdrtngrc21tb Plan Hash: 251783013
+
+SELECT NVL(MAX(AMOUNT), 0) 
+FROM
+ MTK_CUST WHERE ID = :B1 
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        1      0.00       0.00          0          3          0           1
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        3      0.00       0.00          0          3          0           1
+
+Misses in library cache during parse: 0
+Optimizer mode: ALL_ROWS
+Parsing user id: 165     (recursive depth: 2)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         1          1          1  SORT AGGREGATE (cr=3 pr=0 pw=0 time=934 us starts=1)
+         1          1          1   TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=3 pr=0 pw=0 time=927 us starts=1 cost=2 size=11 card=1)
+         1          1          1    INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 time=4 us starts=1 cost=1 size=0 card=1)(object id 108610)
+
+--------------------------------------------------------------------------------
+
+SQL ID: cxtss20c39r7t Plan Hash: 0
+
+BEGIN dbms_application_info.set_action('search'); END;
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           1
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           1
+
+Misses in library cache during parse: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       1        0.00          0.00
+  SQL*Net message from client                     1        0.00          0.00
+********************************************************************************
+
+SQL ID: 06nvwn223659v Plan Hash: 0
+
+alter session set events '10046 trace name context off'
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        2      0.00       0.00          0          0          0           0
+
+Misses in library cache during parse: 0
+Parsing user id: 165  
+********************************************************************************
+
+SQL ID: aw3r32b1kvxqs Plan Hash: 1276914333
+
+select /* think_open_cust */ id, name, amount, notes 
+from
+ mtk_cust where id = :cid
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        2      0.00       0.00          0          3          0           1
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.00          0          3          0           1
+
+Misses in library cache during parse: 1
+Misses in library cache during execute: 1
+Optimizer mode: ALL_ROWS
+Parsing user id: 165  
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         1          1          1  TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=3 pr=0 pw=0 time=14 us starts=1 cost=2 size=398 card=1)
+         1          1          1   INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 time=9 us starts=1 cost=1 size=0 card=1)(object id 108610)
+
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                       2        0.00          0.00
+  SQL*Net message from client                     2        0.20          0.20
+********************************************************************************
+
+SQL ID: 04kug40zbu4dm Plan Hash: 4006480256
+
+select policy#, action# 
+from
+ aud_object_opt$ where object# = :1 and type = 2
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        1      0.00       0.00          0          0          0           0
+Execute      1      0.00       0.00          0          0          0           0
+Fetch        1      0.00       0.00          0          8          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        3      0.00       0.00          0          8          0           0
+
+Misses in library cache during parse: 0
+Optimizer mode: CHOOSE
+Parsing user id: SYS   (recursive depth: 1)
+Number of plan statistics captured: 1
+
+Rows (1st) Rows (avg) Rows (max)  Row Source Operation
+---------- ---------- ----------  ---------------------------------------------------
+         0          0          0  TABLE ACCESS FULL AUD_OBJECT_OPT$ (cr=8 pr=0 pw=0 time=63 us starts=1 cost=4 size=114 card=1)
+
+--------------------------------------------------------------------------------
+
+SQL ID: 23wm3kz7rps5y Plan Hash: 0
+
+commit
+
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        2      0.00       0.00          0          0          0           0
+Execute      2      0.00       0.00          0          0          2           0
+Fetch        0      0.00       0.00          0          0          0           0
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total        4      0.00       0.00          0          0          2           0
+
+Misses in library cache during parse: 0
+Parsing user id: 165  
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  log file sync                                   2        0.00          0.01
+  SQL*Net message to client                       2        0.00          0.00
+  SQL*Net message from client                     2        0.00          0.00
+
+
+
+********************************************************************************
+
+OVERALL TOTALS FOR ALL NON-RECURSIVE STATEMENTS
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse       17      0.01       0.04          0          0          0           0
+Execute     17      0.00       0.01          2        502         20           9
+Fetch       14      0.03       0.03       1206       1834          0          79
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total       48      0.05       0.09       1208       2336         20          88
+
+Misses in library cache during parse: 12
+Misses in library cache during execute: 7
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  SQL*Net message to client                      26        0.00          0.00
+  SQL*Net message from client                    26        4.00         10.02
+  asynch descriptor resize                        1        0.00          0.00
+  Disk file operations I/O                        1        0.00          0.00
+  db file sequential read                         4        0.00          0.00
+  direct path read                               79        0.00          0.00
+  PGA memory operation                            2        0.00          0.00
+  log file sync                                   2        0.00          0.01
+
+
+OVERALL TOTALS FOR ALL RECURSIVE STATEMENTS
+
+call     count       cpu    elapsed       disk      query    current        rows
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+Parse        6      0.00       0.00          0          0          0           0
+Execute      6      0.00       0.00          9          2          7           2
+Fetch        5      0.00       0.00          0         25          0           2
+------- ------  -------- ---------- ---------- ---------- ----------  ----------
+total       17      0.00       0.00          9         27          7           4
+
+Misses in library cache during parse: 0
+
+Elapsed times include waiting on following events:
+  Event waited on                             Times   Max. Wait  Total Waited
+  ----------------------------------------   Waited  ----------  ------------
+  Disk file operations I/O                        1        0.00          0.00
+  db file sequential read                         1        0.00          0.00
+  db file scattered read                          1        0.00          0.00
+
+   18  user  SQL statements in session.
+    3  internal SQL statements in session.
+   21  SQL statements in session.
+********************************************************************************
+Trace file: /home/oracle/mtk_gen/out/think_time.trc
+Trace file compatibility: 12.2.0.0
+Sort options: prsela  exeela  fchela  
+       1  session in tracefile.
+      18  user  SQL statements in trace file.
+       3  internal SQL statements in trace file.
+      21  SQL statements in trace file.
+      21  unique SQL statements in trace file.
+     594  lines in trace file.
+      10  elapsed seconds in trace file.
+
+

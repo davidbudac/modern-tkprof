@@ -3,6 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
+	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"os"
 	"strings"
 
@@ -46,6 +47,8 @@ func cmdDefault(args []string) error {
 	bf := addReportBindFlags(fs, &opts.Binds)
 	fs.BoolVar(&opts.Sys, "sys", true, "include recursive SYS statements")
 	fs.IntVar(&opts.Width, "width", 120, "report width")
+	fs.IntVar(&opts.ExpList, "experiences", 10, "user experiences to list, the longest first (0 = none, -1 = all)")
+	ef := addExperienceFlags(fs)
 	facts := fs.Bool("facts", true, "HTML: include raw fact tables (needed for drill-down)")
 	pv := planVizFlag(fs)
 	nf := addFollowFlag(fs)
@@ -58,6 +61,7 @@ func cmdDefault(args []string) error {
 	}
 	opts.Thresholds = th
 	useThresholds(th)
+	expThink = int64(ef.think)
 	m, err := buildModel(files, *nf)
 	if err != nil {
 		return err
@@ -84,6 +88,10 @@ func cmdDefault(args []string) error {
 	case v.diag != nil: // a diag file: likewise
 		err = report.DiagText(f, v.diag)
 	default:
+		opts.Experiences = analyze.ExperiencesOf(m, int64(ef.think))
+		if ef.id > 0 && opts.Experiences != nil {
+			opts.Experience = ef.id
+		}
 		err = report.Text(f, m, opts)
 	}
 	if cerr := f.Close(); err == nil {

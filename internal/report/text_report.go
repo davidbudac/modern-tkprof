@@ -41,6 +41,13 @@ func writeText(out io.Writer, m *model.Model, o TextOptions) error {
 	t := &textWriter{w: bufio.NewWriter(out), m: m, o: o, stats: analyze.Statements(m), rank: map[model.ID]int{}, loc: zone(m), prof: analyze.TraceProfile(m)}
 	t.header()
 	t.files()
+	if o.Experience > 0 && o.Experiences != nil {
+		if err := t.experienceReport(); err != nil {
+			return err
+		}
+		t.footer()
+		return t.w.Flush()
+	}
 	t.traceProfile()
 	order := t.ranking()
 	t.findings()
@@ -48,6 +55,7 @@ func writeText(out io.Writer, m *model.Model, o TextOptions) error {
 		t.statement(i+1, sid)
 	}
 	t.sessions()
+	t.experiences()
 	t.timeBuckets()
 	t.footer()
 	return t.w.Flush()
@@ -349,7 +357,11 @@ func (t *textWriter) ranking() []model.ID {
 		t.rank[id] = i + 1
 	}
 	span := t.prof.TotalUs
-	t.p("STATEMENTS BY %s  (elapsed includes recursive children and idle between calls)\n", strings.ToUpper(t.o.Sort))
+	what := "elapsed includes recursive children and idle between calls"
+	if t.o.Experience > 0 {
+		what = "elapsed includes recursive children"
+	}
+	t.p("STATEMENTS BY %s  (%s)\n", strings.ToUpper(t.o.Sort), what)
 	t.rule('-')
 	t.p("%4s %11s %6s %11s %10s %9s %11s %9s %11s  %-13s %3s  %s\n", "#", "Elapsed s", "%", "Self s", "CPU s", "Execs", "Rows", "Disk", "Query", "SQL ID", "Dep", "Statement")
 	for i, id := range ids {

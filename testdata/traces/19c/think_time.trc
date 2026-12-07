@@ -1,0 +1,594 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_1180541_mtk_think_time.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 61
+Unix process pid: 1180541, image: oracle@ol9-19-dg1.localdomain
+
+
+*** 2026-12-07T15:27:17.677902+00:00 (PDB1(3))
+*** SESSION ID:(289.25072) 2026-12-07T15:27:17.677922+00:00
+*** CLIENT ID:(mtk_client_think_time) 2026-12-07T15:27:17.677925+00:00
+*** SERVICE NAME:(pdb1) 2026-12-07T15:27:17.677928+00:00
+*** MODULE NAME:(mtk_think_time) 2026-12-07T15:27:17.677930+00:00
+*** ACTION NAME:(start) 2026-12-07T15:27:17.677932+00:00
+*** CLIENT DRIVER:(SQL*PLUS) 2026-12-07T15:27:17.677935+00:00
+*** CONTAINER ID:(3) 2026-12-07T15:27:17.677937+00:00
+ 
+WAIT #140381954251896: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298006488
+WAIT #140381954251896: nam='SQL*Net message from client' ela= 137 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298008036
+CLOSE #140381954251896:c=2,e=2,dep=0,type=1,tim=846298008057
+=====================
+PARSING IN CURSOR #140381954236120 len=55 dep=0 uid=165 oct=47 lid=165 tim=846298009067 hv=406117625 ad='93161a40' sqlid='cxtss20c39r7t'
+BEGIN dbms_application_info.set_action('search'); END;
+
+END OF STMT
+PARSE #140381954236120:c=632,e=1001,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846298009067
+*** ACTION NAME:(search) 2026-12-07T15:27:17.680039+00:00
+ 
+EXEC #140381954236120:c=41,e=41,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=846298009154
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298009178
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 135 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298009323
+CLOSE #140381954236120:c=3,e=3,dep=0,type=0,tim=846298009338
+=====================
+PARSING IN CURSOR #140381954236120 len=23 dep=0 uid=165 oct=47 lid=165 tim=846298013912 hv=1852963998 ad='6fad4c38' sqlid='gp8hkd5r73z4y'
+BEGIN :cid := 42; END;
+
+END OF STMT
+PARSE #140381954236120:c=1069,e=4561,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846298013912
+BINDS #140381954236120:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1400000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3874c610  bln=22  avl=00  flg=05
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298014874
+EXEC #140381954236120:c=513,e=940,p=0,cr=0,cu=0,mis=1,r=1,dep=0,og=1,plh=0,tim=846298014888
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 154 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298015069
+CLOSE #140381954236120:c=3,e=4,dep=0,type=0,tim=846298015090
+=====================
+PARSING IN CURSOR #140381954236120 len=104 dep=0 uid=165 oct=3 lid=165 tim=846298015236 hv=2556116333 ad='8568fef8' sqlid='92597g6c5qgbd'
+select /* think_search */ id, name, amount from mtk_cust where id between :cid and :cid + 20 order by id
+END OF STMT
+PARSE #140381954236120:c=124,e=124,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846298015236
+BINDS #140381954236120:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3874c610  bln=22  avl=02  flg=05
+  value=42
+ Bind#1
+  No oacdef for this bind.
+EXEC #140381954236120:c=1278,e=2085,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=2403330195,tim=846298017350
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846298017371
+WAIT #140381954236120: nam='asynch descriptor resize' ela= 5 outstanding #aio=0 current aio limit=0 new aio limit=128 obj#=108609 tim=846298017452
+WAIT #140381954236120: nam='Disk file operations I/O' ela= 55 FileOperation=2 fileno=12 filetype=2 obj#=108609 tim=846298017503
+WAIT #140381954236120: nam='db file sequential read' ela= 13 file#=12 block#=167799 blocks=1 obj#=108609 tim=846298017534
+FETCH #140381954236120:c=186,e=186,p=1,cr=3,cu=0,mis=0,r=1,dep=0,og=1,plh=2403330195,tim=846298017567
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 120 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298017702
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298017739
+WAIT #140381954236120: nam='db file sequential read' ela= 6 file#=12 block#=167795 blocks=1 obj#=108609 tim=846298017775
+FETCH #140381954236120:c=74,e=74,p=1,cr=3,cu=0,mis=0,r=15,dep=0,og=1,plh=2403330195,tim=846298017787
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 231 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298018028
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298018048
+FETCH #140381954236120:c=0,e=11,p=0,cr=2,cu=0,mis=0,r=5,dep=0,og=1,plh=2403330195,tim=846298018056
+STAT #140381954236120 id=1 cnt=21 pid=0 pos=1 obj=0 op='FILTER  (cr=8 pr=2 pw=0 str=1 time=188 us)'
+STAT #140381954236120 id=2 cnt=21 pid=1 pos=1 obj=108609 op='TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=8 pr=2 pw=0 str=1 time=187 us cost=4 size=1034 card=22)'
+STAT #140381954236120 id=3 cnt=21 pid=2 pos=1 obj=108610 op='INDEX RANGE SCAN MTK_CUST_PK (cr=4 pr=0 pw=0 str=1 time=42 us cost=2 size=0 card=22)'
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 303574 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298321930
+CLOSE #140381954236120:c=0,e=7,dep=0,type=0,tim=846298321998
+=====================
+PARSING IN CURSOR #140381954236120 len=111 dep=0 uid=165 oct=3 lid=165 tim=846298327725 hv=1561597371 ad='8873fc70' sqlid='69dc0y9fj85dv'
+select /* think_search_orders */ count(*), sum(amount) from mtk_orders where cust_id between :cid and :cid + 20
+END OF STMT
+PARSE #140381954236120:c=1237,e=5676,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846298327725
+BINDS #140381954236120:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3874c610  bln=22  avl=02  flg=05
+  value=42
+ Bind#1
+  No oacdef for this bind.
+EXEC #140381954236120:c=840,e=915,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=2978202447,tim=846298328692
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298328713
+FETCH #140381954236120:c=514,e=612,p=0,cr=107,cu=0,mis=0,r=1,dep=0,og=1,plh=2978202447,tim=846298329338
+STAT #140381954236120 id=1 cnt=1 pid=0 pos=1 obj=0 op='SORT AGGREGATE (cr=107 pr=0 pw=0 str=1 time=619 us)'
+STAT #140381954236120 id=2 cnt=105 pid=1 pos=1 obj=0 op='FILTER  (cr=107 pr=0 pw=0 str=1 time=872 us)'
+STAT #140381954236120 id=3 cnt=105 pid=2 pos=1 obj=108611 op='TABLE ACCESS BY INDEX ROWID BATCHED MTK_ORDERS (cr=107 pr=0 pw=0 str=1 time=767 us cost=112 size=1100 card=110)'
+STAT #140381954236120 id=4 cnt=105 pid=3 pos=1 obj=108613 op='INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=2 pr=0 pw=0 str=1 time=29 us cost=2 size=0 card=110)'
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 161 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298329595
+FETCH #140381954236120:c=0,e=0,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=2978202447,tim=846298329608
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846298329615
+
+*** 2026-12-07T15:27:21.003257+00:00 (PDB1(3))
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 3002736 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301332357
+CLOSE #140381954236120:c=7,e=7,dep=0,type=0,tim=846301332437
+=====================
+PARSING IN CURSOR #140381954236120 len=53 dep=0 uid=165 oct=47 lid=165 tim=846301335971 hv=789622465 ad='80986240' sqlid='99nd83nrj1bq1'
+BEGIN dbms_application_info.set_action('open'); END;
+
+END OF STMT
+PARSE #140381954236120:c=1467,e=3503,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846301335970
+*** ACTION NAME:(open) 2026-12-07T15:27:21.006968+00:00
+ 
+EXEC #140381954236120:c=43,e=43,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=846301336083
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 2 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301336124
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 258 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301336397
+CLOSE #140381954236120:c=6,e=6,dep=0,type=0,tim=846301336417
+=====================
+PARSING IN CURSOR #140381954236120 len=82 dep=0 uid=165 oct=3 lid=165 tim=846301336542 hv=3274569432 ad='6908bf38' sqlid='aw3r32b1kvxqs'
+select /* think_open_cust */ id, name, amount, notes from mtk_cust where id = :cid
+END OF STMT
+PARSE #140381954236120:c=110,e=110,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846301336542
+BINDS #140381954236120:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3874c610  bln=22  avl=02  flg=05
+  value=42
+EXEC #140381954236120:c=613,e=613,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=1276914333,tim=846301337185
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301337200
+FETCH #140381954236120:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=0,og=1,plh=1276914333,tim=846301337225
+STAT #140381954236120 id=1 cnt=1 pid=0 pos=1 obj=108609 op='TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=3 pr=0 pw=0 str=1 time=14 us cost=2 size=398 card=1)'
+STAT #140381954236120 id=2 cnt=1 pid=1 pos=1 obj=108610 op='INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 str=1 time=9 us cost=1 size=0 card=1)'
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 165 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301337451
+FETCH #140381954236120:c=0,e=0,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=1276914333,tim=846301337464
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301337471
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 202832 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301540308
+CLOSE #140381954236120:c=6,e=6,dep=0,type=0,tim=846301540387
+=====================
+PARSING IN CURSOR #140381954236120 len=123 dep=0 uid=165 oct=3 lid=165 tim=846301551896 hv=4032812442 ad='69482150' sqlid='2zghqums5zpcu'
+select /* think_open_orders */ id, order_date, amount, status from mtk_orders where cust_id = :cid order by order_date desc
+END OF STMT
+PARSE #140381954236120:c=1758,e=11461,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846301551895
+BINDS #140381954236120:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3874c610  bln=22  avl=02  flg=05
+  value=42
+EXEC #140381954236120:c=236,e=989,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=1181527510,tim=846301552960
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301552983
+FETCH #140381954236120:c=55,e=56,p=0,cr=7,cu=0,mis=0,r=1,dep=0,og=1,plh=1181527510,tim=846301553069
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 382 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301553477
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846301553499
+FETCH #140381954236120:c=23,e=23,p=0,cr=0,cu=0,mis=0,r=4,dep=0,og=1,plh=1181527510,tim=846301553519
+STAT #140381954236120 id=1 cnt=5 pid=0 pos=1 obj=0 op='SORT ORDER BY (cr=7 pr=0 pw=0 str=1 time=56 us cost=7 size=140 card=5)'
+STAT #140381954236120 id=2 cnt=5 pid=1 pos=1 obj=108611 op='TABLE ACCESS BY INDEX ROWID BATCHED MTK_ORDERS (cr=7 pr=0 pw=0 str=1 time=42 us cost=6 size=140 card=5)'
+STAT #140381954236120 id=3 cnt=5 pid=2 pos=1 obj=108613 op='INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=2 pr=0 pw=0 str=1 time=18 us cost=1 size=0 card=5)'
+
+*** 2026-12-07T15:27:23.227615+00:00 (PDB1(3))
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 2003112 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303556713
+CLOSE #140381954236120:c=7,e=8,dep=0,type=0,tim=846303556810
+=====================
+PARSING IN CURSOR #140381954236120 len=55 dep=0 uid=165 oct=47 lid=165 tim=846303562269 hv=428628277 ad='649389b8' sqlid='bdp29gncssq9p'
+BEGIN dbms_application_info.set_action('report'); END;
+
+END OF STMT
+PARSE #140381954236120:c=297,e=5422,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=0,tim=846303562269
+*** ACTION NAME:(report) 2026-12-07T15:27:23.233676+00:00
+ 
+EXEC #140381954236120:c=476,e=476,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=846303562789
+WAIT #140381954236120: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303562827
+WAIT #140381954236120: nam='SQL*Net message from client' ela= 297 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303563142
+CLOSE #140381954236120:c=8,e=8,dep=0,type=1,tim=846303563174
+=====================
+PARSING IN CURSOR #140381954234448 len=206 dep=0 uid=165 oct=3 lid=165 tim=846303564893 hv=1904618607 ad='8ed80b20' sqlid='5hs171jsscb3g'
+select /* think_report */ trunc(o.order_date, 'MM') month, count(*), sum(o.amount)
+  from mtk_orders o join mtk_cust c on c.id = o.cust_id
+ where c.amount > 100 group by trunc(o.order_date, 'MM') order by 1
+END OF STMT
+PARSE #140381954234448:c=195,e=1708,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=1343556524,tim=846303564893
+EXEC #140381954234448:c=136,e=137,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=1343556524,tim=846303565066
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303565088
+WAIT #140381954234448: nam='direct path read' ela= 26 file number=12 first dba=167795 block cnt=5 obj#=108609 tim=846303565980
+WAIT #140381954234448: nam='direct path read' ela= 31 file number=12 first dba=169240 block cnt=8 obj#=108609 tim=846303566050
+WAIT #140381954234448: nam='direct path read' ela= 56 file number=12 first dba=169249 block cnt=15 obj#=108609 tim=846303566606
+WAIT #140381954234448: nam='direct path read' ela= 44 file number=12 first dba=169265 block cnt=15 obj#=108609 tim=846303566697
+WAIT #140381954234448: nam='direct path read' ela= 9 file number=12 first dba=169281 block cnt=7 obj#=108609 tim=846303566791
+WAIT #140381954234448: nam='direct path read' ela= 12 file number=12 first dba=169824 block cnt=8 obj#=108609 tim=846303566861
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=169833 block cnt=15 obj#=108609 tim=846303566924
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=169849 block cnt=15 obj#=108609 tim=846303566996
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=169865 block cnt=15 obj#=108609 tim=846303567129
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=169889 block cnt=15 obj#=108609 tim=846303567231
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=169986 block cnt=14 obj#=108609 tim=846303567301
+WAIT #140381954234448: nam='direct path read' ela= 22 file number=12 first dba=170000 block cnt=16 obj#=108609 tim=846303567387
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=170016 block cnt=16 obj#=108609 tim=846303567471
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170032 block cnt=16 obj#=108609 tim=846303567544
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170048 block cnt=16 obj#=108609 tim=846303567611
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170064 block cnt=16 obj#=108609 tim=846303567681
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170080 block cnt=16 obj#=108609 tim=846303567743
+WAIT #140381954234448: nam='direct path read' ela= 20 file number=12 first dba=170096 block cnt=16 obj#=108609 tim=846303567820
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170114 block cnt=14 obj#=108609 tim=846303567904
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170128 block cnt=16 obj#=108609 tim=846303567981
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170144 block cnt=16 obj#=108609 tim=846303568068
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170160 block cnt=16 obj#=108609 tim=846303568143
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170176 block cnt=16 obj#=108609 tim=846303568210
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170192 block cnt=16 obj#=108609 tim=846303568289
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170208 block cnt=16 obj#=108609 tim=846303568356
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170224 block cnt=16 obj#=108609 tim=846303568437
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170242 block cnt=14 obj#=108609 tim=846303568516
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170256 block cnt=16 obj#=108609 tim=846303568580
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170272 block cnt=16 obj#=108609 tim=846303568639
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170288 block cnt=16 obj#=108609 tim=846303568701
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170304 block cnt=16 obj#=108609 tim=846303568773
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170320 block cnt=16 obj#=108609 tim=846303568840
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170336 block cnt=16 obj#=108609 tim=846303568918
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170352 block cnt=16 obj#=108609 tim=846303568990
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170370 block cnt=14 obj#=108609 tim=846303569074
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170384 block cnt=16 obj#=108609 tim=846303569146
+WAIT #140381954234448: nam='direct path read' ela= 18 file number=12 first dba=170400 block cnt=16 obj#=108609 tim=846303569212
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170416 block cnt=16 obj#=108609 tim=846303569283
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170432 block cnt=16 obj#=108609 tim=846303569351
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170448 block cnt=16 obj#=108609 tim=846303569412
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=170464 block cnt=16 obj#=108609 tim=846303569486
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=170480 block cnt=16 obj#=108609 tim=846303569557
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170498 block cnt=14 obj#=108609 tim=846303569618
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170512 block cnt=16 obj#=108609 tim=846303569690
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170528 block cnt=16 obj#=108609 tim=846303569753
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170544 block cnt=16 obj#=108609 tim=846303569818
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170560 block cnt=16 obj#=108609 tim=846303569881
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170576 block cnt=16 obj#=108609 tim=846303569939
+WAIT #140381954234448: nam='direct path read' ela= 25 file number=12 first dba=170592 block cnt=16 obj#=108609 tim=846303570017
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170608 block cnt=16 obj#=108609 tim=846303570084
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170626 block cnt=14 obj#=108609 tim=846303570157
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170640 block cnt=16 obj#=108609 tim=846303570230
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170656 block cnt=16 obj#=108609 tim=846303570296
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170672 block cnt=16 obj#=108609 tim=846303570356
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170688 block cnt=16 obj#=108609 tim=846303570413
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170704 block cnt=16 obj#=108609 tim=846303570480
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170720 block cnt=16 obj#=108609 tim=846303570544
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170736 block cnt=16 obj#=108609 tim=846303570608
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170754 block cnt=14 obj#=108609 tim=846303570677
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170768 block cnt=16 obj#=108609 tim=846303570743
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170784 block cnt=16 obj#=108609 tim=846303570803
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170800 block cnt=16 obj#=108609 tim=846303570862
+WAIT #140381954234448: nam='direct path read' ela= 19 file number=12 first dba=170816 block cnt=16 obj#=108609 tim=846303570935
+WAIT #140381954234448: nam='direct path read' ela= 22 file number=12 first dba=170832 block cnt=16 obj#=108609 tim=846303571017
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=170848 block cnt=16 obj#=108609 tim=846303571084
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=170864 block cnt=16 obj#=108609 tim=846303571167
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=170882 block cnt=14 obj#=108609 tim=846303571231
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=170896 block cnt=16 obj#=108609 tim=846303571290
+WAIT #140381954234448: nam='direct path read' ela= 17 file number=12 first dba=170912 block cnt=16 obj#=108609 tim=846303571348
+WAIT #140381954234448: nam='direct path read' ela= 20 file number=12 first dba=170928 block cnt=16 obj#=108609 tim=846303571420
+WAIT #140381954234448: nam='direct path read' ela= 16 file number=12 first dba=170944 block cnt=16 obj#=108609 tim=846303571498
+WAIT #140381954234448: nam='direct path read' ela= 22 file number=12 first dba=170960 block cnt=16 obj#=108609 tim=846303571570
+WAIT #140381954234448: nam='direct path read' ela= 18 file number=12 first dba=170976 block cnt=16 obj#=108609 tim=846303571647
+WAIT #140381954234448: nam='direct path read' ela= 25 file number=12 first dba=170992 block cnt=16 obj#=108609 tim=846303571724
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=171010 block cnt=14 obj#=108609 tim=846303571788
+WAIT #140381954234448: nam='direct path read' ela= 14 file number=12 first dba=171072 block cnt=16 obj#=108609 tim=846303571844
+WAIT #140381954234448: nam='direct path read' ela= 15 file number=12 first dba=171088 block cnt=16 obj#=108609 tim=846303571874
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=171104 block cnt=16 obj#=108609 tim=846303571928
+WAIT #140381954234448: nam='direct path read' ela= 13 file number=12 first dba=171120 block cnt=16 obj#=108609 tim=846303571980
+FETCH #140381954234448:c=29669,e=29027,p=1204,cr=1709,cu=0,mis=0,r=1,dep=0,og=1,plh=1343556524,tim=846303594135
+WAIT #140381954234448: nam='PGA memory operation' ela= 129 which=5 bytes=4259840 where=4 obj#=108609 tim=846303594384
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 341 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303594755
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303594786
+FETCH #140381954234448:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=15,dep=0,og=1,plh=1343556524,tim=846303594798
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 289 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595108
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595153
+FETCH #140381954234448:c=0,e=16,p=0,cr=0,cu=0,mis=0,r=15,dep=0,og=1,plh=1343556524,tim=846303595166
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 226 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595409
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595433
+FETCH #140381954234448:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=15,dep=0,og=1,plh=1343556524,tim=846303595445
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 183 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595640
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846303595657
+FETCH #140381954234448:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=5,dep=0,og=1,plh=1343556524,tim=846303595670
+STAT #140381954234448 id=1 cnt=51 pid=0 pos=1 obj=0 op='SORT ORDER BY (cr=1709 pr=1204 pw=0 str=1 time=29089 us cost=486 size=43529 card=1501)'
+STAT #140381954234448 id=2 cnt=51 pid=1 pos=1 obj=0 op='HASH GROUP BY (cr=1709 pr=1204 pw=0 str=1 time=29049 us cost=486 size=43529 card=1501)'
+STAT #140381954234448 id=3 cnt=99931 pid=2 pos=1 obj=0 op='HASH JOIN  (cr=1709 pr=1204 pw=0 str=1 time=21046 us cost=479 size=2878714 card=99266)'
+STAT #140381954234448 id=4 cnt=19986 pid=3 pos=1 obj=0 op='NESTED LOOPS  (cr=1210 pr=1204 pw=0 str=1 time=9628 us cost=479 size=2878714 card=99266)'
+STAT #140381954234448 id=5 cnt=19986 pid=4 pos=1 obj=0 op='NESTED LOOPS  (cr=1210 pr=1204 pw=0 str=1 time=8482 us)'
+STAT #140381954234448 id=6 cnt=19986 pid=5 pos=1 obj=0 op='STATISTICS COLLECTOR  (cr=1210 pr=1204 pw=0 str=1 time=6063 us)'
+STAT #140381954234448 id=7 cnt=19986 pid=6 pos=1 obj=108609 op='TABLE ACCESS FULL MTK_CUST (cr=1210 pr=1204 pw=0 str=1 time=5029 us cost=341 size=219780 card=19980)'
+STAT #140381954234448 id=8 cnt=0 pid=5 pos=2 obj=108613 op='INDEX RANGE SCAN MTK_ORDERS_CUST_IX (cr=0 pr=0 pw=0 str=0 time=0 us)'
+STAT #140381954234448 id=9 cnt=0 pid=4 pos=2 obj=108611 op='TABLE ACCESS BY INDEX ROWID MTK_ORDERS (cr=0 pr=0 pw=0 str=0 time=0 us cost=137 size=90 card=5)'
+STAT #140381954234448 id=10 cnt=100001 pid=3 pos=2 obj=108611 op='TABLE ACCESS FULL MTK_ORDERS (cr=499 pr=0 pw=0 str=1 time=6442 us cost=137 size=1800018 card=100001)'
+
+*** 2026-12-07T15:27:27.269933+00:00 (PDB1(3))
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 4003074 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846307599032
+CLOSE #140381954234448:c=0,e=10,dep=0,type=0,tim=846307599133
+WAIT #0: nam='PGA memory operation' ela= 20 which=5 bytes=196608 where=4 obj#=108609 tim=846307599186
+=====================
+PARSING IN CURSOR #140381954234448 len=53 dep=0 uid=165 oct=47 lid=165 tim=846307609553 hv=3576227691 ad='8b4225c0' sqlid='0n6qvpzakjtvb'
+BEGIN dbms_application_info.set_action('save'); END;
+
+END OF STMT
+PARSE #140381954234448:c=1906,e=10349,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846307609553
+*** ACTION NAME:(save) 2026-12-07T15:27:27.280547+00:00
+ 
+EXEC #140381954234448:c=54,e=54,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=846307609660
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846307609701
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 373 driver id=1952673792 #bytes=1 p3=0 obj#=108609 tim=846307610094
+CLOSE #140381954234448:c=6,e=6,dep=0,type=0,tim=846307610136
+=====================
+PARSING IN CURSOR #140381954234448 len=116 dep=0 uid=165 oct=2 lid=165 tim=846307610433 hv=1129897465 ad='91747448' sqlid='b4t8cs11pjrgt'
+insert into mtk_orders (id, cust_id, order_date, amount, status) values (mtk_seq.nextval, :cid, sysdate, 7, 'THINK')
+END OF STMT
+PARSE #140381954234448:c=275,e=276,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846307610433
+=====================
+PARSING IN CURSOR #140381953245456 len=768 dep=1 uid=0 oct=3 lid=0 tim=846307611575 hv=2300185736 ad='90931728' sqlid='1v3pmj64jn348'
+select decode(u.type#, 2, u.ext_username, u.name), o.name,        t.update$, t.insert$, t.delete$, t.enabled,        decode(bitand(t.property, 8192),8192, 1, 0),        decode(bitand(t.property, 65536), 65536, 1, 0),       decode(bitand(t.property, 131072), 131072, 1, 0),       (select o.name from obj$ o          where o.obj# = u.spare2 and o.type# =57),        decode(bitand(t.property, 524288), 524288, 1, 0),        decode(bitand(t.property, 4096),4096, 1, 0),        t.type#  from sys.obj$ o, sys.user$ u, sys.trigger$ t, sys.obj$ bo where t.baseobject=bo.obj# and bo.name = :1 and bo.spare3 = :2  and bo.type# = :3 and bo.namespace = 1  and t.obj#=o.obj# and o.owner#=u.user#  and o.type# = 12 and bitand(property,16)=0 and bitand(property,8)=0  order by o.obj#
+END OF STMT
+PARSE #140381953245456:c=45,e=45,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846307611575
+BINDS #140381953245456:
+
+ Bind#0
+  oacdty=01 mxl=32(10) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=01 csi=873 siz=80 off=0
+  kxsbbbfp=7fad3878fcd8  bln=32  avl=10  flg=05
+  value="MTK_ORDERS"
+ Bind#1
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=32
+  kxsbbbfp=7fad3878fcf8  bln=22  avl=03  flg=01
+  value=165
+ Bind#2
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=56
+  kxsbbbfp=7fad3878fd10  bln=22  avl=02  flg=01
+  value=2
+EXEC #140381953245456:c=661,e=661,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846307612277
+FETCH #140381953245456:c=0,e=334,p=0,cr=10,cu=0,mis=0,r=1,dep=1,og=4,plh=381121033,tim=846307612620
+FETCH #140381953245456:c=0,e=5,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846307612651
+STAT #140381953245456 id=1 cnt=0 pid=0 pos=1 obj=18 op='TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=0 pr=0 pw=0 str=1 time=4 us cost=3 size=42 card=1)'
+STAT #140381953245456 id=2 cnt=0 pid=1 pos=1 obj=36 op='INDEX RANGE SCAN I_OBJ1 (cr=0 pr=0 pw=0 str=1 time=3 us cost=2 size=0 card=1)'
+STAT #140381953245456 id=3 cnt=1 pid=0 pos=2 obj=0 op='SORT ORDER BY (cr=10 pr=0 pw=0 str=1 time=354 us cost=11 size=315 card=1)'
+STAT #140381953245456 id=4 cnt=1 pid=3 pos=1 obj=0 op='HASH JOIN  (cr=10 pr=0 pw=0 str=1 time=322 us cost=7 size=315 card=1)'
+STAT #140381953245456 id=5 cnt=1 pid=4 pos=1 obj=0 op='NESTED LOOPS  (cr=10 pr=0 pw=0 str=1 time=213 us cost=7 size=315 card=1)'
+STAT #140381953245456 id=6 cnt=1 pid=5 pos=1 obj=0 op='STATISTICS COLLECTOR  (cr=8 pr=0 pw=0 str=1 time=92 us)'
+STAT #140381953245456 id=7 cnt=1 pid=6 pos=1 obj=0 op='NESTED LOOPS  (cr=8 pr=0 pw=0 str=1 time=84 us cost=6 size=122 card=1)'
+STAT #140381953245456 id=8 cnt=1 pid=7 pos=1 obj=0 op='HASH JOIN  (cr=5 pr=0 pw=0 str=1 time=58 us cost=4 size=77 card=1)'
+STAT #140381953245456 id=9 cnt=1 pid=8 pos=1 obj=0 op='NESTED LOOPS  (cr=5 pr=0 pw=0 str=1 time=55 us cost=4 size=77 card=1)'
+STAT #140381953245456 id=10 cnt=1 pid=9 pos=1 obj=0 op='STATISTICS COLLECTOR  (cr=3 pr=0 pw=0 str=1 time=37 us)'
+STAT #140381953245456 id=11 cnt=1 pid=10 pos=1 obj=40 op='INDEX RANGE SCAN I_OBJ5 (cr=3 pr=0 pw=0 str=1 time=29 us cost=3 size=48 card=1)'
+STAT #140381953245456 id=12 cnt=1 pid=9 pos=2 obj=279 op='TABLE ACCESS BY INDEX ROWID BATCHED TRIGGER$ (cr=2 pr=0 pw=0 str=1 time=18 us cost=1 size=29 card=1)'
+STAT #140381953245456 id=13 cnt=1 pid=12 pos=1 obj=281 op='INDEX RANGE SCAN I_TRIGGER1 (cr=1 pr=0 pw=0 str=1 time=6 us cost=0 size=0 card=2)'
+STAT #140381953245456 id=14 cnt=0 pid=8 pos=2 obj=279 op='TABLE ACCESS FULL TRIGGER$ (cr=0 pr=0 pw=0 str=0 time=0 us cost=1 size=29 card=1)'
+STAT #140381953245456 id=15 cnt=1 pid=7 pos=2 obj=18 op='TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=3 pr=0 pw=0 str=1 time=26 us cost=2 size=45 card=1)'
+STAT #140381953245456 id=16 cnt=1 pid=15 pos=1 obj=36 op='INDEX RANGE SCAN I_OBJ1 (cr=2 pr=0 pw=0 str=1 time=19 us cost=1 size=0 card=1)'
+STAT #140381953245456 id=17 cnt=1 pid=5 pos=2 obj=22 op='TABLE ACCESS CLUSTER USER$ (cr=2 pr=0 pw=0 str=1 time=15 us cost=1 size=193 card=1)'
+STAT #140381953245456 id=18 cnt=1 pid=17 pos=1 obj=11 op='INDEX UNIQUE SCAN I_USER# (cr=1 pr=0 pw=0 str=1 time=7 us cost=0 size=0 card=1)'
+STAT #140381953245456 id=19 cnt=0 pid=4 pos=2 obj=22 op='TABLE ACCESS FULL USER$ (cr=0 pr=0 pw=0 str=0 time=0 us cost=1 size=193 card=1)'
+CLOSE #140381953245456:c=4,e=4,dep=1,type=1,tim=846307613014
+=====================
+PARSING IN CURSOR #140381953243968 len=76 dep=1 uid=0 oct=3 lid=0 tim=846307614597 hv=1052578227 ad='93f149d8' sqlid='04kug40zbu4dm'
+select policy#, action# from aud_object_opt$ where object# = :1 and type = 2
+END OF STMT
+PARSE #140381953243968:c=53,e=53,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=4006480256,tim=846307614596
+BINDS #140381953243968:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3878ecf8  bln=22  avl=04  flg=05
+  value=108621
+EXEC #140381953243968:c=152,e=152,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=4006480256,tim=846307614793
+FETCH #140381953243968:c=62,e=62,p=0,cr=8,cu=0,mis=0,r=0,dep=1,og=4,plh=4006480256,tim=846307614861
+STAT #140381953243968 id=1 cnt=0 pid=0 pos=1 obj=531 op='TABLE ACCESS FULL AUD_OBJECT_OPT$ (cr=8 pr=0 pw=0 str=1 time=63 us cost=4 size=114 card=1)'
+CLOSE #140381953243968:c=0,e=0,dep=1,type=3,tim=846307614900
+BINDS #140381954234448:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3878fd10  bln=22  avl=02  flg=05
+  value=42
+=====================
+PARSING IN CURSOR #140381953675408 len=129 dep=1 uid=0 oct=6 lid=0 tim=846307615472 hv=2635489469 ad='93f08410' sqlid='4m7m0t6fjcs5x'
+update seq$ set increment$=:2,minvalue=:3,maxvalue=:4,cycle#=:5,order$=:6,cache=:7,highwater=:8,audit$=:9,flags=:10 where obj#=:1
+END OF STMT
+PARSE #140381953675408:c=151,e=152,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=1935744642,tim=846307615472
+BINDS #140381953675408:
+
+ Bind#0
+  oacdty=02 mxl=22(02) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=8595904f  bln=22  avl=02  flg=09
+  value=1
+ Bind#1
+  oacdty=02 mxl=22(02) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=85959061  bln=22  avl=02  flg=09
+  value=1
+ Bind#2
+  oacdty=02 mxl=22(15) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=85959073  bln=22  avl=15  flg=09
+  value=9999999999999999999999999999
+ Bind#3
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=48 off=0
+  kxsbbbfp=7fad3885cfd0  bln=22  avl=01  flg=05
+  value=0
+ Bind#4
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=24
+  kxsbbbfp=7fad3885cfe8  bln=22  avl=01  flg=01
+  value=0
+ Bind#5
+  oacdty=02 mxl=22(02) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=85959085  bln=22  avl=02  flg=09
+  value=100
+ Bind#6
+  oacdty=02 mxl=22(05) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=85959097  bln=22  avl=05  flg=09
+  value=1279667
+ Bind#7
+  oacdty=01 mxl=32(32) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=01 csi=873 siz=32 off=0
+  kxsbbbfp=859590a9  bln=32  avl=32  flg=09
+  value="--------------------------------"
+ Bind#8
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=48 off=0
+  kxsbbbfp=7fad3885cf88  bln=22  avl=02  flg=05
+  value=8
+ Bind#9
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=24
+  kxsbbbfp=7fad3885cfa0  bln=22  avl=04  flg=01
+  value=108621
+WAIT #140381953675408: nam='Disk file operations I/O' ela= 29 FileOperation=2 fileno=11 filetype=2 obj#=0 tim=846307616362
+WAIT #140381953675408: nam='db file scattered read' ela= 84 file#=11 block#=15992 blocks=8 obj#=0 tim=846307616466
+EXEC #140381953675408:c=25,e=1091,p=8,cr=1,cu=3,mis=0,r=1,dep=1,og=4,plh=1935744642,tim=846307616604
+STAT #140381953675408 id=1 cnt=0 pid=0 pos=1 obj=100 op='UPDATE  SEQ$ (cr=1 pr=8 pw=0 str=1 time=663 us)'
+STAT #140381953675408 id=2 cnt=1 pid=1 pos=1 obj=105 op='INDEX UNIQUE SCAN I_SEQ1 (cr=1 pr=0 pw=0 str=1 time=7 us cost=0 size=70 card=1)'
+CLOSE #140381953675408:c=0,e=0,dep=1,type=3,tim=846307616667
+=====================
+PARSING IN CURSOR #140381953666648 len=132 dep=1 uid=165 oct=2 lid=165 tim=846307616942 hv=4142847048 ad='80811480' sqlid='7jf4xk7vfxp28'
+INSERT INTO MTK_AUDIT (ID, TABLE_NAME, ROW_ID, CUST_TOTAL, USERNAME) VALUES (MTK_SEQ.NEXTVAL, 'MTK_ORDERS', :B1 , MTK_F(:B2 ), USER)
+END OF STMT
+PARSE #140381953666648:c=39,e=39,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=26777049,tim=846307616942
+BINDS #140381953666648:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=13 fl2=202001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad38790608  bln=22  avl=05  flg=09
+  value=1279567
+ Bind#1
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=13 fl2=202001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3878fd10  bln=22  avl=02  flg=09
+  value=42
+=====================
+PARSING IN CURSOR #140381953646880 len=56 dep=2 uid=165 oct=3 lid=165 tim=846307617477 hv=4005627691 ad='90b12dc8' sqlid='5zdrtngrc21tb'
+SELECT NVL(MAX(AMOUNT), 0) FROM MTK_CUST WHERE ID = :B1 
+END OF STMT
+PARSE #140381953646880:c=154,e=154,p=0,cr=0,cu=0,mis=0,r=0,dep=2,og=1,plh=251783013,tim=846307617477
+BINDS #140381953646880:
+
+ Bind#0
+  oacdty=02 mxl=22(21) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1206001 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3873cbd0  bln=22  avl=02  flg=05
+  value=42
+EXEC #140381953646880:c=332,e=960,p=0,cr=0,cu=0,mis=0,r=0,dep=2,og=1,plh=251783013,tim=846307618470
+FETCH #140381953646880:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=2,og=1,plh=251783013,tim=846307618506
+STAT #140381953646880 id=1 cnt=1 pid=0 pos=1 obj=0 op='SORT AGGREGATE (cr=3 pr=0 pw=0 str=1 time=934 us)'
+STAT #140381953646880 id=2 cnt=1 pid=1 pos=1 obj=108609 op='TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=3 pr=0 pw=0 str=1 time=927 us cost=2 size=11 card=1)'
+STAT #140381953646880 id=3 cnt=1 pid=2 pos=1 obj=108610 op='INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 str=1 time=4 us cost=1 size=0 card=1)'
+CLOSE #140381953646880:c=0,e=0,dep=2,type=3,tim=846307618725
+WAIT #140381953666648: nam='db file sequential read' ela= 832 file#=12 block#=174081 blocks=1 obj#=108614 tim=846307619766
+EXEC #140381953666648:c=1125,e=2899,p=1,cr=4,cu=4,mis=0,r=1,dep=1,og=1,plh=26777049,tim=846307619891
+STAT #140381953666648 id=1 cnt=0 pid=0 pos=1 obj=108614 op='LOAD TABLE CONVENTIONAL  MTK_AUDIT (cr=4 pr=1 pw=0 str=1 time=2664 us)'
+STAT #140381953666648 id=2 cnt=1 pid=1 pos=1 obj=108621 op='SEQUENCE  MTK_SEQ (cr=0 pr=0 pw=0 str=1 time=9 us)'
+CLOSE #140381953666648:c=1,e=1,dep=1,type=3,tim=846307619960
+WAIT #140381954234448: nam='db file sequential read' ela= 89 file#=12 block#=169945 blocks=1 obj#=108611 tim=846307620083
+WAIT #140381954234448: nam='db file sequential read' ela= 272 file#=12 block#=172160 blocks=1 obj#=108611 tim=846307620395
+EXEC #140381954234448:c=5286,e=10157,p=11,cr=24,cu=17,mis=1,r=1,dep=0,og=1,plh=26777049,tim=846307620633
+STAT #140381954234448 id=1 cnt=0 pid=0 pos=1 obj=108611 op='LOAD TABLE CONVENTIONAL  MTK_ORDERS (cr=6 pr=11 pw=0 str=1 time=5597 us)'
+STAT #140381954234448 id=2 cnt=1 pid=1 pos=1 obj=108621 op='SEQUENCE  MTK_SEQ (cr=1 pr=8 pw=0 str=1 time=1706 us)'
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846307620708
+
+*** 2026-12-07T15:27:27.794925+00:00 (PDB1(3))
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 503306 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308124024
+CLOSE #140381954234448:c=0,e=12,dep=0,type=0,tim=846308124118
+=====================
+PARSING IN CURSOR #140381954234448 len=68 dep=0 uid=165 oct=6 lid=165 tim=846308124333 hv=523966703 ad='80526590' sqlid='5acqxqwgmq67g'
+update /* think_save */ mtk_cust set amount = amount where id = :cid
+END OF STMT
+PARSE #140381954234448:c=0,e=179,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=846308124332
+PARSE #140381953245456:c=0,e=12,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846308124593
+BINDS #140381953245456:
+
+ Bind#0
+  oacdty=01 mxl=32(08) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=10 fl2=0001 frm=01 csi=873 siz=80 off=0
+  kxsbbbfp=7fad3878fcd8  bln=32  avl=08  flg=05
+  value="MTK_CUST"
+ Bind#1
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=32
+  kxsbbbfp=7fad3878fcf8  bln=22  avl=03  flg=01
+  value=165
+ Bind#2
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=00 fl2=1000001 frm=00 csi=00 siz=0 off=56
+  kxsbbbfp=7fad3878fd10  bln=22  avl=02  flg=01
+  value=2
+EXEC #140381953245456:c=585,e=133,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846308124749
+FETCH #140381953245456:c=29,e=28,p=0,cr=4,cu=0,mis=0,r=0,dep=1,og=4,plh=381121033,tim=846308124786
+CLOSE #140381953245456:c=3,e=3,dep=1,type=3,tim=846308124816
+BINDS #140381954234448:
+
+ Bind#0
+  oacdty=02 mxl=22(22) mxlc=00 mal=00 scl=00 pre=00
+  oacflg=03 fl2=1000000 frm=00 csi=00 siz=24 off=0
+  kxsbbbfp=7fad3878eaa8  bln=22  avl=02  flg=05
+  value=42
+EXEC #140381954234448:c=1427,e=1218,p=0,cr=6,cu=1,mis=1,r=1,dep=0,og=1,plh=2052970972,tim=846308125591
+STAT #140381954234448 id=1 cnt=0 pid=0 pos=1 obj=108609 op='UPDATE  MTK_CUST (cr=2 pr=0 pw=0 str=1 time=46 us)'
+STAT #140381954234448 id=2 cnt=1 pid=1 pos=1 obj=108610 op='INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 str=1 time=7 us cost=1 size=11 card=1)'
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308125658
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 170 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308125838
+CLOSE #140381954234448:c=0,e=2,dep=0,type=0,tim=846308125854
+=====================
+PARSING IN CURSOR #140381954234448 len=6 dep=0 uid=165 oct=44 lid=165 tim=846308125881 hv=3480936638 ad='0' sqlid='23wm3kz7rps5y'
+commit
+END OF STMT
+PARSE #140381954234448:c=0,e=12,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=846308125881
+XCTEND rlbk=0, rd_only=0, tim=846308125910
+EXEC #140381954234448:c=0,e=55,p=0,cr=0,cu=1,mis=0,r=0,dep=0,og=0,plh=0,tim=846308125960
+WAIT #140381954234448: nam='log file sync' ela= 7688 buffer#=2664 sync scn=61663057 p3=0 obj#=108611 tim=846308133657
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308133689
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 140 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308133837
+CLOSE #140381954234448:c=2,e=2,dep=0,type=1,tim=846308133853
+=====================
+PARSING IN CURSOR #140381953516968 len=56 dep=0 uid=165 oct=47 lid=165 tim=846308134690 hv=2715025236 ad='694a0078' sqlid='d2xksukhx7zun'
+BEGIN dbms_application_info.set_action('cleanup'); END;
+
+END OF STMT
+PARSE #140381953516968:c=90,e=828,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=0,tim=846308134690
+*** ACTION NAME:(cleanup) 2026-12-07T15:27:27.806057+00:00
+ 
+EXEC #140381953516968:c=447,e=447,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=846308135171
+WAIT #140381953516968: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308135204
+WAIT #140381953516968: nam='SQL*Net message from client' ela= 131 driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=846308135347
+CLOSE #140381953516968:c=6,e=6,dep=0,type=1,tim=846308135367
+=====================
+PARSING IN CURSOR #140381953658320 len=45 dep=0 uid=165 oct=7 lid=165 tim=846308138025 hv=94019906 ad='82780330' sqlid='bat3x782tp8a2'
+delete from mtk_orders where status = 'THINK'
+END OF STMT
+PARSE #140381953658320:c=845,e=2643,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=257351139,tim=846308138024
+EXEC #140381953658320:c=1436,e=1841,p=0,cr=499,cu=7,mis=0,r=1,dep=0,og=1,plh=257351139,tim=846308139901
+STAT #140381953658320 id=1 cnt=0 pid=0 pos=1 obj=108611 op='DELETE  MTK_ORDERS (cr=499 pr=0 pw=0 str=1 time=1826 us)'
+STAT #140381953658320 id=2 cnt=1 pid=1 pos=1 obj=108611 op='TABLE ACCESS FULL MTK_ORDERS (cr=499 pr=0 pw=0 str=1 time=1493 us cost=137 size=17 card=1)'
+WAIT #140381953658320: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846308139974
+WAIT #140381953658320: nam='SQL*Net message from client' ela= 143 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846308140132
+CLOSE #140381953658320:c=2,e=2,dep=0,type=0,tim=846308140152
+PARSE #140381954234448:c=1,e=1,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=846308140166
+XCTEND rlbk=0, rd_only=0, tim=846308140177
+EXEC #140381954234448:c=31,e=31,p=0,cr=0,cu=1,mis=0,r=0,dep=0,og=0,plh=0,tim=846308140205
+WAIT #140381954234448: nam='log file sync' ela= 2359 buffer#=2670 sync scn=61663060 p3=0 obj#=-1 tim=846308142572
+WAIT #140381954234448: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846308142603
+WAIT #140381954234448: nam='SQL*Net message from client' ela= 542 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=846308143156
+CLOSE #140381954234448:c=1,e=1,dep=0,type=3,tim=846308143170
+=====================
+PARSING IN CURSOR #140381953658320 len=55 dep=0 uid=165 oct=42 lid=165 tim=846308143194 hv=2217940283 ad='0' sqlid='06nvwn223659v'
+alter session set events '10046 trace name context off'
+END OF STMT
+PARSE #140381953658320:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=846308143193
+EXEC #140381953658320:c=0,e=792,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=846308144009

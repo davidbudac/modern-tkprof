@@ -61,9 +61,11 @@ func DecodeAccumulator(r io.Reader, m *model.Model) (*Accumulator, error) {
 	return a, nil
 }
 
-// accumFields is the number of fields of every struct the format covers.
+// accumFields is the number of fields of every struct the format covers
+// (Accumulator.exp, the experiences of WithExperiences, is not persisted: a
+// decoded accumulator has none).
 var accumFields = map[string]int{
-	"Accumulator": 21, "mmAcc": 5, "Minimap": 3, "facts": 8, "aggStmt": 9, "StmtStats": 33, "CallStats": 15, "Link": 3,
+	"Accumulator": 22, "mmAcc": 5, "Minimap": 3, "facts": 8, "aggStmt": 9, "StmtStats": 33, "CallStats": 15, "Link": 3,
 	"ContextStats": 9, "evAgg": 4, "idleAcc": 4, "timeline": 6, "Bucket": 9, "PXTotals": 4,
 	"execAgg": 14, "execRec": 11, "planRec": 4, "keyAgg": 2, "objKey": 2,
 }

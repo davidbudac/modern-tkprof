@@ -45,6 +45,8 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 		fmt.Sprintf("/api/statements?from=%d&to=%d", mid, m.Span.LastTim),
 		"/api/io/map?limit=500", fmt.Sprintf("/api/io/map?limit=500&from=%d&contexts=0&idle=0", mid), "/api/io/map?contexts=-",
 		"/api/io/map?limit=300&reads=1", "/api/io/hot", "/api/io/hot?limit=5&sort=max", "/api/io/hot?sort=us&contexts=0", fmt.Sprintf("/api/io/hot?from=%d", mid), "/api/io/hot?contexts=-",
+		"/api/experiences", "/api/experiences?think=1000", "/api/experiences?think=100&sort=response&limit=5", "/api/experiences?contexts=0&think=1000",
+		"/api/experiences?contexts=-", fmt.Sprintf("/api/experiences?think=20000&contexts=%d", len(m.Contexts)-1),
 		"/api/io/density", "/api/io/density?x=time&xbins=40&ybins=16", fmt.Sprintf("/api/io/density?x=time&from=%d&contexts=0", mid), "/api/io/density?contexts=-")
 	for e := range m.Events {
 		q = append(q, fmt.Sprintf("/api/waits?event=%d", e), fmt.Sprintf("/api/waits/hist?event=%d", e),

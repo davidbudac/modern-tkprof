@@ -29,6 +29,7 @@ import { ioMapOf, normalizeIOMap, type IOMap, type IOMapOpts } from './iomap'
 import { ioHotOf, type IOHot, type IOHotOpts } from './iohot'
 import { densityParams, ioDensityOf, type DensityReq, type IODensity } from './iodensity'
 import { engineRefImporter, type RefImporter } from './refimport'
+import { experiencesOf, longestExperiences, type Experiences } from './experiences'
 
 export type Maybe<T> = T | Promise<T>
 
@@ -188,6 +189,12 @@ export interface DataSource {
   ioHot(scope: Scope, opts: Pick<IOHotOpts, 'limit' | 'sort'>, stmt?: ID, event?: ID, signal?: AbortSignal): Maybe<IOHot | null>
   /** Every block I/O wait in scope counted into the cells of the I/O map's panels (the density layer). null = not available. */
   ioDensity(scope: Scope, req: DensityReq, stmt?: ID, event?: ID, signal?: AbortSignal): Maybe<IODensity | null>
+  /**
+   * The user experiences of the sessions of `contexts` (null = all) cut at `thinkUs` of think time, the longest
+   * `EXP_LIMIT` in `list` (count, responseUs and sessions are those of all; the window does not apply). null = not
+   * available (no facts, or an engine without `api/experiences`).
+   */
+  experiences(thinkUs: number, contexts: ReadonlySet<ID> | null, signal?: AbortSignal): Maybe<Experiences | null>
   /**
    * Where names from the names script go (data/refimport.ts): the server behind the document; null = none (a document
    * on its own). A server without the routes (`mtkprof serve`, an older engine) answers its calls with a 404.
@@ -475,7 +482,18 @@ export class LocalSource implements DataSource {
   ioDensity(scope: Scope, req: DensityReq, stmt?: ID, event?: ID): IODensity | null {
     return this.doc.hasFacts ? ioDensityOf(this.doc, scope, req, stmt, event) : null
   }
+
+  private lastExp: { key: string; out: Experiences } | null = null
+  experiences(thinkUs: number, contexts: ReadonlySet<ID> | null): Experiences | null {
+    if (!this.doc.hasFacts) return null
+    const key = `${thinkUs}|${contexts ? [...contexts].sort((a, b) => a - b).join(',') : '*'}`
+    if (this.lastExp?.key !== key) this.lastExp = { key, out: longestExperiences(experiencesOf(this.doc, thinkUs, contexts), EXP_LIMIT) }
+    return this.lastExp.out
+  }
 }
+
+/** the experiences a source lists at most (the longest): a strip draws no more, a list shows fewer */
+export const EXP_LIMIT = 5000
 
 // ---- RemoteSource --------------------------------------------------------------
 
@@ -516,6 +534,7 @@ export class RemoteSource implements DataSource {
   private noIOMap = false
   private noIOHot = false
   private noIODensity = false
+  private noExperiences = false
 
   readonly refs: RefImporter
 
@@ -786,6 +805,20 @@ export class RemoteSource implements DataSource {
       throw err
     }
   }
+
+  async experiences(thinkUs: number, contexts: ReadonlySet<ID> | null, signal?: AbortSignal): Promise<Experiences | null> {
+    if (this.noExperiences) return null
+    try {
+      const p: Params = { think: Math.max(1, Math.floor(thinkUs)), sort: 'response', limit: EXP_LIMIT }
+      if (contexts && contexts.size === 0) p.contexts = '-'
+      else if (contexts) p.contexts = [...contexts].sort((a, b) => a - b).join(',')
+      return await this.get<Experiences>('experiences', p, signal)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) { this.noExperiences = true; return null }
+      throw err
+    }
+  }
+
 }
 
 // ---- hook ----------------------------------------------------------------------

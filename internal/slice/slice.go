@@ -217,6 +217,7 @@ func (s *Server) routes() map[string]func(context.Context, url.Values) (any, err
 		"/api/io/density":        s.ioDensity,
 		"/api/io/hot":            s.ioHot,
 		"/api/plan":              s.plan,
+		"/api/experiences":       s.experiences,
 	}
 	if s.lis != nil {
 		routes["/api/lines/at"] = s.linesAt
@@ -1004,6 +1005,57 @@ func (s *Server) profile(ctx context.Context, q url.Values) (any, error) {
 		p.Events = []analyze.EventAgg{}
 	}
 	return p, nil
+}
+
+// ---- /api/experiences ----------------------------------------------------------
+
+// experiences is analyze.ExperiencesOn: the user experiences of the sessions
+// of the scope's contexts, cut at think time of at least think µs (default
+// 1 s). An experience is a session's, whole: the window (from, to) and idle
+// are not read. sort=response lists the longest first; limit keeps the first
+// limit of the list (count, responseUs and sessions are those of all).
+func (s *Server) experiences(ctx context.Context, q url.Values) (any, error) {
+	f, err := s.scope(q)
+	if err != nil {
+		return nil, err
+	}
+	think, err := intParam(q, "think", analyze.DefaultThinkUs, 1, 1<<40)
+	if err != nil {
+		return nil, err
+	}
+	limit, err := intParam(q, "limit", 0, 0, 1<<31)
+	if err != nil {
+		return nil, err
+	}
+	sortBy := q.Get("sort")
+	if sortBy != "" && sortBy != "id" && sortBy != "response" {
+		return nil, bad("sort: %q (want id or response)", sortBy)
+	}
+	x, err := analyze.ExperiencesOn(ctx, s.m, s.src, f, think)
+	if err != nil {
+		return nil, err
+	}
+	if sortBy == "response" || limit > 0 {
+		n := int(limit)
+		var idx []int
+		if sortBy == "response" {
+			idx = x.Longest(n)
+		} else {
+			idx = x.Longest(0)[:0]
+			for i := range x.List {
+				if n > 0 && i == n {
+					break
+				}
+				idx = append(idx, i)
+			}
+		}
+		list := make([]analyze.Experience, len(idx))
+		for i, k := range idx {
+			list[i] = x.List[k]
+		}
+		x.List = list
+	}
+	return x, nil
 }
 
 // ---- /api/statements -----------------------------------------------------------

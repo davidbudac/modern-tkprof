@@ -38,7 +38,7 @@ OUT=${OUT:-$PWD/out}
 CONN="mtk/${MTK_PASSWORD}@${MTK_SERVICE}"
 mkdir -p "$OUT/log" "$OUT/ref"
 
-ALL_SCENARIOS="basic_binds plsql_recursive errors io_waits lobs plan_stat_all level_4 level_8 level_1 truncated cursor_cache nasty_sql multisession parallel midtrace_start plan_change exec_loom stats_basic px_io opt"
+ALL_SCENARIOS="basic_binds plsql_recursive errors io_waits lobs plan_stat_all level_4 level_8 level_1 truncated cursor_cache nasty_sql multisession parallel midtrace_start plan_change exec_loom stats_basic px_io think_time opt"
 # 10053-only scenarios: the file is an optimizer trace without 10046 records, so tkprof is not run on it
 OPT_SCENARIOS="opt_subq_binds opt_two opt_join8 opt_nostats_ds opt_part opt_parallel opt_dml opt_setop opt_altered opt_unified"
 # diagnostic dumps (see the header); heap_large, hang, sysstate and ora4030 have special handling below

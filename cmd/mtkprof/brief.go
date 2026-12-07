@@ -34,6 +34,7 @@ func cmdBrief(args []string) error {
 	fs.Int64Var(&f.StartTim, "from", 0, "window start, tim in µs (0 = from the start)")
 	fs.Int64Var(&f.EndTim, "to", 0, "window end, tim in µs (0 = to the end)")
 	ctxs := fs.String("contexts", "", "session context ids, comma separated (default all)")
+	ef := addExperienceFlags(fs)
 	nf := addFollowFlag(fs)
 	files := parseArgs(fs, args)
 	var err error
@@ -69,6 +70,9 @@ func cmdBrief(args []string) error {
 	}
 	if f.EndTim != 0 && f.EndTim < f.StartTim {
 		return fmt.Errorf("-to %d is before -from %d", f.EndTim, f.StartTim)
+	}
+	if _, err := ef.scope(m, &f, f.StartTim != 0 || f.EndTim != 0 || f.Contexts != nil); err != nil {
+		return err
 	}
 	res, err := report.Brief(context.Background(), m, slicepkg.MemSource(m), f, o)
 	if err != nil {
