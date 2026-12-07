@@ -11,7 +11,8 @@ import { sourceOf, useSourceQuery } from '../data/source'
 import { StmtLink } from '../components/StmtLink'
 import { dominantRole, foldTimeline, type PhaseSpan2, type Span2, type TimelineSeries, type WaitSpan2 } from '../data/derive'
 import { kindGroups, groupIndex, phaseBackground } from '../data/callkinds'
-import { ticks, zoomedAxis } from '../data/scale'
+import { fitTicks, ticks, zoomedAxis } from '../data/scale'
+import { useAxisFit } from '../components/useAxisFit'
 import { roleLabel, roleOfClass, roleOrder, type Role } from '../components/colors'
 import { Shimmer, useReveal } from '../components/motion'
 import { shadeCss } from '../data/eventshades'
@@ -180,6 +181,7 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades }: { d
   }, [doc, stripsQ.data, bucketUs, prof, base, span, shades])
 
   const tk = useMemo(() => ticks(span, 8), [span])
+  const axisFit = useAxisFit<HTMLDivElement>() // the tick labels that fit beside the end label
   const x = (tim: number) => `${(100 * (tim - base)) / span}%`
   // a bar cut to the axis (a call that straddles its edge comes back whole); `data-start` / `data-end` keep the real interval
   const inAxis = (s: Span2) => s.end >= base && s.start <= base + span
@@ -251,6 +253,8 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades }: { d
     return { left: l, width: w }
   })() : null
   const sel = state.selection.stmt
+  const endLabel = wall(base + span)
+  const tickLabels = fitTicks(tk.at.map((t, i) => ({ at: t / span, text: tickText(t, i), t })), endLabel, axisFit.width, axisFit.measure)
   const height = AXIS_H + lanes.length * laneH + (strips ? SEP_H + 2 * STRIP_H : 0)
 
   return (
@@ -286,9 +290,9 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades }: { d
         </>}
       </div>
       <div className={'lanes-plot' + (spansQ.loading ? ' stale' : '')} ref={ref} style={{ height }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)} onDoubleClick={onDouble}>
-        <div className="lanes-axis" style={{ height: AXIS_H }}>
-          {tk.at.filter((t) => t < span * 0.93).map((t, i) => <span key={t} style={{ left: x(base + t) }} className={i === 0 ? 'first' : undefined}>{tickText(t, i)}</span>)}
-          <span className="last">{wall(base + span)}</span>
+        <div className="lanes-axis" ref={axisFit.ref} style={{ height: AXIS_H }}>
+          {tickLabels.map((l) => <span key={l.t} style={{ left: x(base + l.t) }} className={l.t === 0 ? 'first' : undefined}>{l.text}</span>)}
+          <span className="last">{endLabel}</span>
         </div>
         <div className="lanes-grid" style={{ backgroundSize: `${(100 * tk.step) / span}% 100%` }} />
         {lanes.map((l) => (

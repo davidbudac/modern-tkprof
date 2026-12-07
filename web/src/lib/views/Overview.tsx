@@ -8,8 +8,10 @@ import { scopeOf, type Scope } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile, type StmtWait } from '../data/derive'
-import { ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
-import { lightFill } from '../components/colors'
+import { fitTicks, ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
+import { useAxisFit } from '../components/useAxisFit'
+import { labelInk } from '../components/colors'
+import { useThemeTick } from '../components/useThemeTick'
 import { Findings, findingText } from './Findings'
 import { Lanes, LABEL_W, type LaneColor } from './Lanes'
 import { Minimap } from '../components/Minimap'
@@ -20,7 +22,7 @@ import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
 import { selectedCount, fileCount } from '../data/fileset'
-import { concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
+import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
 import { ledgerOrder, shadeCss, shadeRanks } from '../data/eventshades'
@@ -189,11 +191,14 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
 
 function Axis({ totalUs }: { totalUs: number }) {
   const tk = ticks(totalUs)
+  const fit = useAxisFit<HTMLDivElement>()
+  const end = fmtDur(totalUs)
+  // a tick label that would run into the total, or into the label before it, is left out (as the lanes' axis)
+  const labels = fitTicks(tk.at.map((t, i) => ({ at: t / totalUs, text: i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step), t })), end, fit.width, fit.measure)
   return (
-    <div className="axis">
-      {/* a tick too close to the end would run into the total (as the lanes' axis) */}
-      {tk.at.filter((t, i) => i === 0 || t < totalUs * 0.93).map((t, i) => <i key={t} style={{ left: `${(100 * t) / totalUs}%` }}>{i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step)}</i>)}
-      <i className="last">{fmtDur(totalUs)}</i>
+    <div className="axis" ref={fit.ref}>
+      {labels.map((l) => <i key={l.t} className={l.t === 0 ? 'first' : undefined} style={{ left: `${(100 * l.t) / totalUs}%` }}>{l.text}</i>)}
+      <i className="last">{end}</i>
     </div>
   )
 }
@@ -222,6 +227,7 @@ const rowColor = (r: ComponentRow, shades: Map<number, number>) => (r.kind === '
 function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
   const actions = useActions()
   const [ref, width] = useWidth<HTMLDivElement>()
+  useThemeTick() // the labels' ink is read from the fills as the theme draws them
   const shown = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
   const big = shown.filter((r) => r.us / totalUs >= MIN_SEG)
   const rest = shown.filter((r) => r.us / totalUs < MIN_SEG).reduce((a, r) => a + r.us, 0)
@@ -231,10 +237,10 @@ function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: numbe
       {big.map((r) => {
         const px = (width * r.us) / scale
         const fits = px >= r.label.length * 6.6 + 14
-        // a lighter shade (a second event of its class) is mixed toward the surface: ink reads on it in both themes
-        const shaded = r.kind === 'wait' && (shades.get(r.event) ?? 0) > 0
+        // white or dark, whichever reads better on the fill as drawn (a role's colour or a lighter shade of it, either theme)
+        const fill = rowColor(r, shades)
         return (
-          <div key={r.label} className={'seg' + (shaded ? ' shaded' : lightFill(r.role) ? ' on-light' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: rowColor(r, shades), cursor: r.event !== NONE ? 'pointer' : undefined }}
+          <div key={r.label} className={'seg' + (fits && labelInk(fill) === 'dark' ? ' ink-dark' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: fill, cursor: r.event !== NONE ? 'pointer' : undefined }}
             title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}`}
             onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
             {fits ? r.label : ''}
@@ -293,7 +299,7 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
       {top.map((st) => {
         const s = doc.statements[st.id]
         const resp = responseUs(st)
-        const segs = quickSegments(doc, st, roles).filter((x) => x.us > 0)
+        const bar = barParts(quickSegments(doc, st, roles).filter((x) => x.us > 0), totalUs, resp)
         const own = findings.filter((f) => f.statement === st.id)
         return (
           <div key={st.id} className="srow row-click" onClick={() => actions.selectStmt(st.id)}>
@@ -303,7 +309,10 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
               <span className="t">{fmtDur(resp)}</span>
               <span className="p" title={shareNote(responseShare(st, totalUs))}>{fmtPct(resp, totalUs)}</span>
             </div>
-            <div className="bar">{segs.map((x) => <i key={x.role} style={{ width: `${(100 * x.us) / totalUs}%`, background: `var(--c-${x.role})` }} title={`${x.label} ${fmtDur(x.us)}`} />)}</div>
+            {/* over 100 % (a window) the bar is cut at the column's end, its parts in proportion, with a break before the end */}
+            <div className={'bar' + (bar.over ? ' over' : '')} title={bar.over ? `${fmtPct(resp, totalUs)} of the response time: the bar is cut at the end of the axis` : undefined}>
+              {bar.parts.map((x) => <i key={x.role} style={{ width: `${x.pct}%`, background: `var(--c-${x.role})` }} title={`${x.label} ${fmtDur(x.us)}`} />)}
+            </div>
             <div className="note">
               <Note doc={doc} st={st} waits={waits?.get(st.id)} />
               {own.map((f, i) => <span key={i} className="fnote"><span className={`badge ${f.severity}`}>{f.severity}</span><b>{f.title}</b> <LinkText doc={doc} text={findingText(doc, f)} /></span>)}

@@ -24,6 +24,7 @@ import { useActions, useStore } from '../state/session'
 import { usePersisted } from '../state/persist'
 import type { IOZoom } from '../state/store'
 import { resolveVar, tokenShade } from '../components/colors'
+import { useThemeTick } from '../components/useThemeTick'
 import { LineRef } from '../components/LineRef'
 import { StmtLink } from '../components/StmtLink'
 import { usePopover } from '../components/usePopover'
@@ -97,21 +98,6 @@ const HOT_SORT_LABELS: Record<HotSort, string> = { rereads: 'most re-reads', max
 const colorLabel = (by: ColorBy) => COLOR_GROUPS.flatMap((g) => g.modes).find((m) => m.by === by)?.label ?? by
 
 const toneColor = (t: Tone) => (t.shade === 0 ? resolveVar(t.token) : tokenShade(t.token, t.shade))
-
-/** Redraw on a theme change: the store's toggle (standalone), `data-theme` (the desktop's setting) or the system scheme. */
-function useThemeTick(): string {
-  const theme = useStore((s) => s.theme)
-  const [tick, setTick] = useState(0)
-  useEffect(() => {
-    const bump = () => setTick((n) => n + 1)
-    const mq = matchMedia('(prefers-color-scheme: dark)')
-    mq.addEventListener('change', bump)
-    const mo = new MutationObserver(bump)
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => { mq.removeEventListener('change', bump); mo.disconnect() }
-  }, [])
-  return `${theme}:${tick}`
-}
 
 /** The width of an element, followed. */
 function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {

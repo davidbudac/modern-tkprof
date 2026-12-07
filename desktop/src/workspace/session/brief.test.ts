@@ -3,7 +3,7 @@ import { makeAnnotation, type Annotation } from '@lib/data/annotations'
 import type { ApiClient } from '@lib/data/client'
 import { makeDoc } from '@lib/data/testdoc'
 import { createStore, type Store } from '@lib/state/store'
-import { briefRequest, fetchBrief, fmtTokens, type BriefChoices } from './brief'
+import { briefRequest, fetchBrief, fmtTokens, markOf, type BriefChoices } from './brief'
 
 const choices: BriefChoices = { caseText: '', notes: true, plans: true, binds: 'mask', salt: 'abc' }
 const calls = [{ ctx: 0, stmt: 0, kind: 2, e: 1 }, { ctx: 2, stmt: 1, kind: 2, e: 1 }]
@@ -98,5 +98,13 @@ describe('fetchBrief', () => {
 describe('fmtTokens', () => {
   it('keeps it short', () => {
     expect([812, 7432, 99_960, 120_400].map(fmtTokens)).toEqual(['812', '7.4k', '100k', '120k'])
+  })
+})
+
+describe('markOf', () => {
+  it('sends exactly the fields of the engine\'s Mark, none for an absent colour or pin', () => {
+    const extra = { stmt: { sqlId: 'abc', hash: '0000beef', kind: 3 }, color: 'navy' as const, pinned: true, updated: 5, other: 1 }
+    expect(markOf(extra)).toEqual({ stmt: { sqlId: 'abc', hash: '0000beef' }, color: 'navy', pinned: true, updated: 5 })
+    expect(markOf({ stmt: { sqlId: 'abc', hash: '0000beef' }, pinned: true, updated: 6 })).toEqual({ stmt: { sqlId: 'abc', hash: '0000beef' }, color: '', pinned: true, updated: 6 })
   })
 })

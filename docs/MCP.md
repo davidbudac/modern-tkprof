@@ -139,7 +139,7 @@ or STAT plan lines cannot be reconstructed from the trace.
 | Selected by | `MTKPROF_ENGINE` is unset. | `MTKPROF_ENGINE` names a running engine. |
 | Trace | Opened locally by `open_trace` or supplied on the command line. | An existing engine session, selected by `MTKPROF_SESSION`. |
 | Execution | Tools run inside the MCP process. | MCP forwards calls to the engine over authenticated HTTP. |
-| Additional tools | `open_trace`. | `notes`, `current_view`, `show` for desktop context and navigation. |
+| Additional tools | `open_trace`. | `notes` (with the statements the DBA pinned or coloured), `current_view`, `show` for desktop context and navigation. |
 | Bind policy | `-binds mask` (default) or `-binds keep`. | Controlled by the engine and conversation; the CLI flag does not override it. |
 
 The desktop app configures the bridge when it starts a CLI assistant. You
@@ -190,7 +190,7 @@ which model receives results.
 | File does not exist or cannot be read | Check the path and permissions on the server's machine. A path on your laptop is not automatically available to a client running in a container or on a remote host. |
 | Unexpected engine/token errors | Check for an inherited `MTKPROF_ENGINE`. Remove the `MTKPROF_*` bridge variables from the standalone server's environment and restart it. |
 | Engine connection refused, unauthorized, or session gone | In bridge mode, check that the engine is running and its address, token, session and optional conversation are still valid. |
-| Missing `notes`, `current_view` or `show` | Those tools require desktop bridge mode. Standalone clients use trace evidence and `file:line` citations. |
+| Missing `notes`, `current_view` or `show` | Those tools require desktop bridge mode. Standalone clients use trace evidence and `file:line` citations. The desktop's notes and marked (pinned, coloured) statements live in the app's data folder, the CLI page's in the browser: a standalone server reads neither. |
 | Results are truncated | Narrow the time window, statement or session context, or request another page. |
 
 For diagnostics, inspect the client's MCP server logs (stderr). Keep stdout

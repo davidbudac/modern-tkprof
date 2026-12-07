@@ -216,6 +216,8 @@ export interface SendContext {
   view: Schemas['View']
   scope: Schemas['BriefScope']
   notes: Schemas['Note'][]
+  /** the statements the DBA pinned or coloured (the notes tool lists them too) */
+  marks: Schemas['Mark'][]
   /** the provider refused its key (`auth`): forget it, or the shell answers the next prompt with it again */
   onAuthError?: (p: AssistProvider) => void
   /** the app's answer to an intent as it arrives (moves the views, or waits for a click); none when the tab is not the chat's any more */
@@ -420,7 +422,7 @@ export class ChatSession {
       const fresh = !this.conv || this.conv.session !== ctx.session || this.conv.fingerprint !== fingerprint(ctx)
       if (fresh) this.conv = await this.create(ctx, signal)
       const conv = this.conv!
-      const body: Schemas['MessageRequest'] = { text: fresh && history.length ? withHistory(history, text) : text, view: ctx.view, notes: ctx.notes }
+      const body: Schemas['MessageRequest'] = { text: fresh && history.length ? withHistory(history, text) : text, view: ctx.view, notes: ctx.notes, marks: ctx.marks }
       const r = await ctx.client.fetch(`/engine/assist/conversations/${encodeURIComponent(conv.id)}/messages`, {
         method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal,
       })
@@ -442,7 +444,7 @@ export class ChatSession {
 
   private async create(ctx: SendContext, signal: AbortSignal): Promise<EngineConv> {
     const req: Schemas['ConversationRequest'] = {
-      session: ctx.session, provider: toEngineProvider(ctx.provider), consent: true, binds: ctx.binds, view: ctx.view, scope: ctx.scope, notes: ctx.notes,
+      session: ctx.session, provider: toEngineProvider(ctx.provider), consent: true, binds: ctx.binds, view: ctx.view, scope: ctx.scope, notes: ctx.notes, marks: ctx.marks,
     }
     const r = await ctx.client.fetch('/engine/assist/conversations', { method: 'POST', body: JSON.stringify(req), headers: { 'content-type': 'application/json' }, signal })
     if (!r.ok) throw await httpError(r, 'start the conversation')

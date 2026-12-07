@@ -69,11 +69,12 @@ type Env struct {
 	Scope Scope
 	// Redact masks bind values; nil leaves them as traced.
 	Redact *Redactor
-	// Notes are the DBA's annotations of the trace and View is what the app
-	// shows, both passed in by the caller that creates a conversation (the
-	// desktop owns them). nil: not supplied, and the notes and current_view
-	// tools say so.
+	// Notes are the DBA's annotations of the trace, Marks the statements the
+	// DBA pinned or coloured and View is what the app shows, all passed in by
+	// the caller that creates a conversation (the desktop owns them). nil: not
+	// supplied, and the notes and current_view tools say so.
 	Notes []report.Note
+	Marks []report.Mark
 	View  *View
 	// Conversation is the id the call came in with (ConversationHeader); "" for
 	// a call outside any conversation.

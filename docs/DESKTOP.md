@@ -751,7 +751,8 @@ In **Statements**, a statement can be pinned to the top of the list and given a 
 
 Pins and colours are kept with the trace's notes (same identity, across restarts and other
 paths), listed on the **Notes** page and exported with them. `mtkprof serve` keeps them in the
-browser, per trace path.
+browser, per trace path. The assistant gets them with the notes, so "look at my pinned
+statements" works.
 
 ## Notes and bookmarks
 

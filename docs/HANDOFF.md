@@ -24,12 +24,17 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
     share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
     whole-trace strip moved into the Timeline (it is a clock, the bar is not). A trace without a file header no longer
-    crashes the masthead. Open: last axis labels overlap, idle segment labels hard to read in dark, a >100 % statement
-    bar (window set) overflows.
+    crashes the masthead. Fixed after the round (branch of the fix round, DESIGN § Overview): axis tick labels that ran
+    into the end label are left out at every width (`fitTicks`), segment labels take white or dark ink by the fill's
+    contrast in both themes (`labelInk`, `data/ink.ts`), a share over 100 % (window) draws a bar cut at the column's end
+    with an axis break.
   - *Statement marks* (DESIGN § Statement marks): pin and colour statements; pinned first in Statements and the picker,
     coloured lines in the Trace view (highlight set, line map, `m`/`M`); kept with the notes (desktop, export v1 +
-    optional `marks`) or in localStorage (CLI page). Open: Esc in the colour menu from the popover closes both; the
-    assistant and MCP do not see marks; a second tab on the same trace does not update live.
+    optional `marks`) or in localStorage (CLI page). Fixed after the round: Esc in the colour menu from the popover
+    closes only the menu (popups stack, `popoverStack.ts`); the assistant gets the marks with the notes (`marks` on the
+    conversation and message requests, listed by the `notes` tool), and so does `mtkprof mcp` in desktop bridge mode;
+    the standalone MCP server has neither notes nor marks (MCP.md). Open: a second tab on the same trace does not update
+    live; the brief (*Copy brief*) does not list marks.
   - *Built-in plan visualizer* (DESIGN § Plans, ARCHITECTURE): the viz's single-file build ships gzipped in
     `internal/planviz` (+684 KB), served at `/planviz/` by serve and the engine; desktop Settings → Plan visualizer
     (Built-in in an app window at `mtkprof://planviz` / Hosted / Custom), applied at once; Copy link; per-target link

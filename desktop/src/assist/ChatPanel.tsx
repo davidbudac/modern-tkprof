@@ -5,7 +5,7 @@ import { assistKeyForget, getJSON, send, useEngine, type Schemas } from '../engi
 import { inApp } from '../platform'
 import { useSettings } from '../settings/settings'
 import { DeskMenu } from '../ui/DeskMenu'
-import { briefNotes, briefScope, fmtTokens, noteOf } from '../workspace/session/brief'
+import { briefNotes, briefScope, fmtTokens, markOf, noteOf } from '../workspace/session/brief'
 import { navHistoryOf } from '../workspace/session/navHistory'
 import { useWorkspace } from '../workspace/WorkspaceProvider'
 import type { Tab } from '../workspace/workspace'
@@ -270,7 +270,7 @@ function Consent({ provider, title, binds, onAccept, onCancel }: { provider: Ass
       <h3 id="chat-consent-h">Send {title} to {provider.name}?</h3>
       <p>This goes to {destination(provider)}:</p>
       <ul id="chat-consent-what">
-        <li>your messages, the notes on this trace and what the views show;</li>
+        <li>your messages, the notes on this trace, the statements you pinned or coloured and what the views show;</li>
         <li>what the assistant reads through mtkprof's analysis tools: file names, statements with their SQL text, plans, timings, waits, sessions and trace lines;</li>
         <li>bind values {binds === 'mask' ? 'masked: each one as its type, length and a hash' : 'as traced (Settings → Assistant: keep)'}.</li>
       </ul>
@@ -325,7 +325,7 @@ export function ChatPanel({ tab, focus, onClose }: { tab: Tab; focus: boolean; o
     const s = store.getState()
     const ctx: SendContext = {
       client, session: tab.sessionId, provider, binds: settings.assistBinds,
-      view: viewOf(s), scope: briefScope(s), notes: briefNotes(s).map(noteOf), onAuthError: forgetKey,
+      view: viewOf(s), scope: briefScope(s), notes: briefNotes(s).map(noteOf), marks: s.marks.map(markOf), onAuthError: forgetKey,
       // an intent moves the views of the tab the question was asked in, while that tab still shows the trace the chat is about
       onIntent: (part) => {
         const t = ws.tab(tab.key)

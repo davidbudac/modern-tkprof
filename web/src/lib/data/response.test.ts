@@ -9,7 +9,7 @@ import { makeDoc, type CallSpec } from './testdoc'
 import { scopedStatements } from './stmtstats'
 import { effectiveContexts } from './fileset'
 import { localFileShares, shareTotals } from './fileshares'
-import { concentrationLede, responseBaseUs, responseOf, responseShare, responseUs, scopeResponse, sessionsLabel, sessionsOf, shareNote, wallSpanUs } from './response'
+import { barParts, concentrationLede, responseBaseUs, responseOf, responseShare, responseUs, scopeResponse, sessionsLabel, sessionsOf, shareNote, wallSpanUs } from './response'
 import { LocalSource } from './source'
 import type { Scope } from '../state/store'
 import type { FileEntry, RawDocument } from './types'
@@ -225,5 +225,38 @@ describe('Overview concentration with overlapping call totals', () => {
     expect(concentrationLede(base, rows)).toBe('top 2 statements: 126% of response time (recursive call totals can overlap)')
     // Neither individual statement exceeds the session span; adding its child counts part of the parent's time twice.
     expect(rows.every((s) => responseShare(s, base) <= 1)).toBe(true)
+  })
+})
+
+describe('barParts', () => {
+  it('draws the parts on the axis while they fit in it', () => {
+    const b = barParts([{ role: 'cpu', us: 200 }, { role: 'userio', us: 300 }], 1000)
+    expect(b.over).toBe(false)
+    expect(b.parts.map((p) => p.pct)).toEqual([20, 30])
+    expect(barParts([{ us: 1000 }], 1000)).toEqual({ parts: [{ us: 1000, pct: 100 }], over: false }) // exactly the axis: not cut
+  })
+
+  it('clamps a bar over 100 % (a window: calls reaching outside it count whole) to the column, parts in proportion', () => {
+    // 7.586× the window, as the io_waits statement of 758.6 %
+    const b = barParts([{ role: 'cpu', us: 3_000 }, { role: 'userio', us: 4_586 }], 1_000)
+    expect(b.over).toBe(true)
+    expect(b.parts.reduce((a, p) => a + p.pct, 0)).toBeCloseTo(100, 9)
+    expect(b.parts[0].pct).toBeCloseTo((100 * 3000) / 7586, 9)
+    expect(b.parts[0].role).toBe('cpu') // the parts keep their fields
+  })
+
+  it('cuts the bar when the share is over 100 % although its parts add up to less (window: CPU of whole calls, waits inside it)', () => {
+    // the io_waits statement at 758.6 % of a 323 ms window whose parts came to 86 % of it
+    const b = barParts([{ role: 'cpu', us: 116_000 }, { role: 'userio', us: 162_000 }], 323_000, 2_450_000)
+    expect(b.over).toBe(true)
+    expect(b.parts.reduce((a, p) => a + p.pct, 0)).toBeCloseTo(100, 9)
+    // a share within the axis keeps the parts on it
+    expect(barParts([{ us: 100 }, { us: 200 }], 1000, 900)).toEqual({ parts: [{ us: 100, pct: 10 }, { us: 200, pct: 20 }], over: false })
+  })
+
+  it('draws nothing for negative parts and survives an empty axis', () => {
+    expect(barParts([{ us: -5 }, { us: 50 }], 100).parts.map((p) => p.pct)).toEqual([0, 50])
+    expect(barParts([{ us: 10 }], 0)).toEqual({ parts: [{ us: 10, pct: 100 }], over: true })
+    expect(barParts([], 0)).toEqual({ parts: [], over: false })
   })
 })

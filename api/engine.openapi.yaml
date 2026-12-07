@@ -298,7 +298,7 @@ paths:
         A conversation is one chat with one provider about one ready
         session's trace. It holds the provider definition (never a secret),
         the scope, the masking of bind values, the case text, the notes, the
-        current view and the history. It lives until `DELETE` or until its
+        marked statements, the current view and the history. It lives until `DELETE` or until its
         session closes (or the engine stops).
 
         `consent` must be true: the DBA agreed to send what this trace shows
@@ -335,8 +335,10 @@ paths:
         text is never masked. `scope` is where the tools look by default (a
         window in tim µs and session contexts, as the slice endpoints take
         them). `notes` absent means none were supplied (the notes tool says
-        so); `[]` means the DBA has none. `view` is what the app shows (the
-        current_view tool).
+        so); `[]` means the DBA has none. `marks` are the statements the DBA
+        pinned or coloured (the notes tool lists them, kind `mark`), absent
+        and `[]` as `notes`. `view` is what the app shows (the current_view
+        tool).
       requestBody:
         required: true
         content:
@@ -8986,6 +8988,26 @@ components:
         hash:
           type: string
           description: FNV-1a 32 of "<statement kind>\n<text>" over UTF-16 code units, 8 hex digits
+    Mark:
+      type: object
+      additionalProperties: false
+      description: |
+        A statement the DBA pinned (kept at the top of the statement list) or
+        coloured (its lines tinted in the Trace view), in the shape of the
+        desktop's StmtMark. `updated` is accepted and not used.
+      required: [stmt]
+      properties:
+        stmt:
+          $ref: "#/components/schemas/NoteStmt"
+        color:
+          type: string
+          enum: ["", cyan, magenta, lime, brown, navy, maroon]
+          description: the mark colour; "" or absent = none
+        pinned:
+          type: boolean
+        updated:
+          type: integer
+          description: ms since the epoch
     Provider:
       type: object
       additionalProperties: false
@@ -9043,6 +9065,12 @@ components:
           description: the desktop's annotations of the trace; absent = not supplied
           items:
             $ref: "#/components/schemas/Note"
+        marks:
+          type: array
+          maxItems: 2000
+          description: the statements the DBA pinned or coloured; absent = not supplied
+          items:
+            $ref: "#/components/schemas/Mark"
         view:
           $ref: "#/components/schemas/View"
         scope:
@@ -9068,6 +9096,12 @@ components:
           description: the notes now; absent = unchanged
           items:
             $ref: "#/components/schemas/Note"
+        marks:
+          type: array
+          maxItems: 2000
+          description: the marked statements now; absent = unchanged
+          items:
+            $ref: "#/components/schemas/Mark"
     View:
       type: object
       additionalProperties: false

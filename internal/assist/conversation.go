@@ -142,6 +142,7 @@ type Config struct {
 	Provider Provider
 	Case     string        // the DBA's description of the problem
 	Notes    []report.Note // nil: not supplied
+	Marks    []report.Mark // the pinned and coloured statements; nil: not supplied
 	View     *View         // nil: not supplied
 	Scope    Scope
 	Redact   *Redactor // nil: bind values as traced
@@ -162,6 +163,7 @@ type Conversation struct {
 	state    State
 	scope    Scope
 	notes    []report.Note
+	marks    []report.Mark
 	view     *View
 	messages []Message
 	usage    Usage
@@ -185,8 +187,21 @@ func NewConversation(cfg Config, h Host) (*Conversation, error) {
 	}
 	c := &Conversation{id: cfg.ID, session: cfg.Session, provider: cfg.Provider, created: time.Now(), host: h,
 		backend: b, redact: cfg.Redact, system: systemMessage(cfg),
-		state: StateIdle, scope: cfg.Scope, notes: cfg.Notes, view: cfg.View}
+		state: StateIdle, scope: cfg.Scope, notes: cfg.Notes, marks: cfg.Marks, view: cfg.View}
 	return c, nil
+}
+
+// markCounts counts the pinned and the coloured statements of marks.
+func markCounts(ms []report.Mark) (pinned, colored int) {
+	for _, m := range ms {
+		if m.Pinned {
+			pinned++
+		}
+		if m.Color != "" {
+			colored++
+		}
+	}
+	return pinned, colored
 }
 
 // systemMessage is the system prompt and what this conversation is about.
@@ -219,6 +234,9 @@ func systemMessage(cfg Config) string {
 		b.WriteString("- No notes were supplied.\n")
 	} else {
 		fmt.Fprintf(&b, "- The DBA has %d notes on this trace (the notes tool).\n", len(cfg.Notes))
+	}
+	if pinned, colored := markCounts(cfg.Marks); pinned+colored > 0 {
+		fmt.Fprintf(&b, "- The DBA pinned %d and coloured %d statements (the notes tool, kind mark).\n", pinned, colored)
 	}
 	if t := strings.TrimSpace(cfg.Case); t != "" {
 		b.WriteString("\nThe DBA describes the case:\n\n")
@@ -284,6 +302,7 @@ type UserMessage struct {
 	Text  string
 	View  *View
 	Notes []report.Note
+	Marks []report.Mark
 }
 
 // Begin opens a turn for m: ErrBusy while one is open, the reason once the
@@ -303,6 +322,9 @@ func (c *Conversation) Begin(ctx context.Context, m UserMessage) (*Turn, error) 
 	}
 	if m.Notes != nil {
 		c.notes = m.Notes
+	}
+	if m.Marks != nil {
+		c.marks = m.Marks
 	}
 	c.moveLocked(StateRunning)
 	t := &Turn{c: c, message: m.Text, out: newStream(), done: make(chan struct{})}
@@ -348,12 +370,12 @@ func (c *Conversation) CallTool(ctx context.Context, base Env, name string, args
 	return c.call(ctx, t, &base, id, name, args)
 }
 
-// env is base with the conversation's part: scope, masking, notes, view, and
+// env is base with the conversation's part: scope, masking, notes, marks, view, and
 // the show hook of turn t (nil: no turn is open).
 func (c *Conversation) env(base Env, t *Turn, id string) Env {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	base.Scope, base.Redact, base.Notes, base.View, base.Conversation = c.scope, c.redact, c.notes, c.view, c.id
+	base.Scope, base.Redact, base.Notes, base.Marks, base.View, base.Conversation = c.scope, c.redact, c.notes, c.marks, c.view, c.id
 	base.Show = nil
 	if t != nil {
 		base.Show = func(target Intent, href string) error { return t.intent(id, target, href) }

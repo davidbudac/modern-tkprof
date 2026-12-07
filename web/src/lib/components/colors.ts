@@ -1,4 +1,5 @@
 import type { LineKind } from '../data/lines'
+import { inkOn, parseColor } from '../data/ink'
 
 /** Data colors by role. Charts read them from the CSS tokens so light/dark stay in sync. */
 export type Role = 'cpu' | 'userio' | 'sysio' | 'commit' | 'concurrency' | 'network' | 'other' | 'idle' | 'unaccounted'
@@ -26,8 +27,8 @@ export function roleOfClass(cls: string, idle: boolean): Role {
 
 let probe: HTMLElement | null = null
 
-/** Resolves a CSS color token (which may be a light-dark() expression) to an rgb() string canvas can use. */
-export function resolveVar(name: string): string {
+/** Resolves a CSS colour (`var(--x)`, light-dark(), color-mix()) to the colour the browser computes for the theme in force. */
+export function resolveColor(css: string): string {
   if (!probe) {
     probe = document.createElement('span')
     probe.style.position = 'absolute'
@@ -35,9 +36,12 @@ export function resolveVar(name: string): string {
     probe.style.pointerEvents = 'none'
     document.body.appendChild(probe)
   }
-  probe.style.color = `var(${name})`
+  probe.style.color = css
   return getComputedStyle(probe).color
 }
+
+/** Resolves a CSS color token (which may be a light-dark() expression) to an rgb() string canvas can use. */
+export function resolveVar(name: string): string { return resolveColor(`var(${name})`) }
 
 export function cssColor(role: Role): string { return resolveVar(`--c-${role}`) }
 
@@ -45,9 +49,13 @@ export function chromeColors() {
   return { ink: resolveVar('--ink'), ink2: resolveVar('--ink-2'), ink3: resolveVar('--ink-3'), grid: resolveVar('--c-grid'), axis: resolveVar('--c-axis'), surface: resolveVar('--surface-raised'), hairline: resolveVar('--hairline') }
 }
 
-/** Whether a role's fill is light enough to need dark text on it. */
-export function lightFill(role: Role): boolean {
-  return role === 'commit' || role === 'idle' || role === 'unaccounted' || role === 'concurrency' || role === 'sysio'
+/**
+ * The ink of a label on a fill given as CSS (`var(--c-idle)`, a shade's color-mix()): `dark` or `light`, whichever contrasts more
+ * with the fill as the theme in force draws it (ink.ts). A component that calls it re-renders on a theme change (`useThemeTick`).
+ */
+export function labelInk(fill: string): 'light' | 'dark' {
+  const c = resolveColor(fill)
+  return inkOn(parseColor(c) ?? rgbOf(c))
 }
 
 let pixel: CanvasRenderingContext2D | null = null

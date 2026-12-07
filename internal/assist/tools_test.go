@@ -427,6 +427,42 @@ func TestNotesAndViewSupplied(t *testing.T) {
 		t.Errorf("an empty list of notes: %v", v)
 	}
 
+	// the marks: listed before the notes, by statement; a mark of another trace says so, one with neither part is not one
+	env.Notes = nil
+	env.Marks = []report.Mark{
+		{Stmt: &report.NoteStmt{SQLID: sqlID, Hash: report.NoteHash(st.Kind, st.Text)}, Pinned: true, Color: "cyan"},
+		{Stmt: &report.NoteStmt{SQLID: "0000000000000", Hash: "deadbeef"}, Color: "lime"},
+		{Stmt: &report.NoteStmt{SQLID: sqlID, Hash: "00000000"}},
+	}
+	_, v = call(t, env, "notes", `{}`)
+	marks := list(v["marks"])
+	if v["supplied"] != true || len(marks) != 2 || len(list(v["notes"])) != 0 || v["message"] != nil {
+		t.Fatalf("marks without notes: %v", v)
+	}
+	if m := obj(marks[0]); m["statement"] != sqlID || m["pinned"] != true || m["color"] != "cyan" || m["statementNotInTrace"] != nil {
+		t.Errorf("the pinned statement: %v", m)
+	}
+	if m := obj(marks[1]); m["statementNotInTrace"] != true || m["color"] != "lime" || m["pinned"] != nil {
+		t.Errorf("a mark of another trace: %v", m)
+	}
+	if _, v = call(t, env, "notes", `{"sql_id":"`+sqlID+`"}`); len(list(v["marks"])) != 1 {
+		t.Errorf("marks of the statement: %v", v)
+	}
+	env.Notes = []report.Note{{ID: "d", Kind: report.NoteWindow, Note: "the batch", From: 1, To: 2}}
+	if _, v = call(t, env, "notes", `{"kind":"mark"}`); len(list(v["marks"])) != 2 || len(list(v["notes"])) != 0 {
+		t.Errorf("kind mark: %v", v)
+	}
+	if _, v = call(t, env, "notes", `{"kind":"window"}`); v["marks"] != nil || len(list(v["notes"])) != 1 {
+		t.Errorf("kind window lists no marks: %v", v)
+	}
+	if _, err := Call(context.Background(), env, "notes", json.RawMessage(`{"kind":"bogus"}`)); err == nil || !strings.Contains(err.Error(), "mark") {
+		t.Errorf("bad kind: %v", err)
+	}
+	env.Notes, env.Marks = []report.Note{}, []report.Mark{}
+	if _, v = call(t, env, "notes", `{}`); v["supplied"] != true || v["marks"] != nil || v["message"] == nil {
+		t.Errorf("no marks, no notes of this kind: %v", v)
+	}
+
 	env.View = &View{View: "statements", SQLID: sqlID, From: 1, To: 2}
 	_, v = call(t, env, "current_view", `{}`)
 	if o := obj(v["view"]); v["supplied"] != true || o["view"] != "statements" || o["sql_id"] != sqlID {

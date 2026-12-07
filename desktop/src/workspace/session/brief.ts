@@ -1,5 +1,6 @@
 // The trace brief (POST /s/{id}/api/brief): the request the Copy brief dialog builds from a tab's store, and the call.
 import { bookmarkToAnnotation, type Annotation } from '@lib/data/annotations'
+import type { StmtMark } from '@lib/data/marks'
 import type { ApiClient } from '@lib/data/client'
 import { scopeOf, type State } from '@lib/state/store'
 import { responseError } from '../../engine/client'
@@ -26,6 +27,11 @@ export const noteOf = (a: Annotation): Schemas['Note'] => ({
   id: a.id, kind: a.kind, note: a.note, created: a.created, updated: a.updated,
   stmt: a.stmt && { sqlId: a.stmt.sqlId, hash: a.stmt.hash },
   execNo: a.execNo, cursorLine: a.cursorLine, from: a.from, to: a.to, label: a.label, file: a.file, line: a.line,
+})
+
+/** A statement mark as the engine takes it (`Mark`): exactly the schema's fields, as `noteOf`. */
+export const markOf = (m: StmtMark): Schemas['Mark'] => ({
+  stmt: { sqlId: m.stmt.sqlId, hash: m.stmt.hash }, color: m.color ?? '', pinned: !!m.pinned, updated: m.updated,
 })
 
 /** The notes a brief carries: the annotations, and the bookmarks that have a note, as line notes (the way the Notes export writes them). */

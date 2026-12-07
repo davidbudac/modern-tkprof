@@ -209,13 +209,12 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .mh-warn { color: var(--s-critical); font-weight: 500; }
 .axis { position: relative; block-size: 1.1rem; font-size: var(--text-xs); color: var(--ink-3); }
 .axis i { position: absolute; inset-block-start: 0; transform: translateX(-50%); font-style: normal; font-variant-numeric: tabular-nums; }
-.axis i:first-child { transform: none; }
+.axis i.first { transform: none; }
 .axis i.last { inset-inline-end: 0; transform: none; color: var(--ink); }
 .track { display: flex; block-size: 2.5rem; border-radius: var(--radius); overflow: clip; background: var(--surface-sunken); }
 .track .seg { display: flex; align-items: center; padding-inline: 0.5rem; color: #fff; font-size: var(--text-sm); font-weight: 500; white-space: nowrap; overflow: clip; border-inline-end: 1px solid var(--surface); min-inline-size: 0; }
-.track .seg.on-light { color: oklch(20% 0.02 240); }
+.track .seg.ink-dark { color: oklch(20% 0.02 240); } /* the fill as drawn reads better with dark ink than white (labelInk, ink.ts) */
 .track .seg.rest { background: var(--c-unaccounted); }
-.track .seg.shaded { color: var(--ink); } /* a second, third ... event of its class, mixed toward the surface (eventshades.ts) */
 @media (prefers-reduced-motion: no-preference) {
   /* grows in once; after that (a new snapshot, another scope) each segment eases to its new width (motion.css) */
   .track .seg { animation: grow 500ms var(--ease-out) both; transform-origin: left center; transition: width var(--motion-resize) var(--motion-ease); }
@@ -242,8 +241,10 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .srow .txt { white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
 .srow .t { text-align: end; font-weight: 500; font-size: var(--text-md); }
 .srow .p { text-align: end; color: var(--ink-2); }
-.srow .bar { display: flex; block-size: 0.55rem; margin-block-start: 0.35rem; }
+.srow .bar { display: flex; block-size: 0.55rem; margin-block-start: 0.35rem; overflow: clip; }
 .srow .bar i { display: block; block-size: 100%; min-inline-size: 1px; }
+/* a share over 100 % (a window; barParts): the bar fills the column and breaks before its end, as an axis break */
+.srow .bar.over { mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent calc(100% - 1rem) calc(100% - 0.75rem), #000 calc(100% - 0.75rem) calc(100% - 0.6rem), transparent calc(100% - 0.6rem) calc(100% - 0.4rem), #000 calc(100% - 0.4rem)); }
 .srow .note { font-size: var(--text-sm); color: var(--ink-2); margin-block-start: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.2rem var(--sp-4); }
 .srow .note:empty { display: none; }
 .srow .fnote b { color: var(--ink); font-weight: 500; }
@@ -481,7 +482,7 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .pbar-track { display: flex; block-size: 1.6rem; gap: 1px; border-radius: var(--radius); overflow: clip; background: var(--surface-sunken); }
 .pbar.compact .pbar-track { block-size: 0.9rem; }
 .pbar-seg { position: relative; display: grid; align-items: center; padding-inline: 0.45rem; color: #fff; font-size: var(--text-xs); font-weight: 500; white-space: nowrap; overflow: clip; min-inline-size: 0; cursor: default; }
-.pbar-seg.on-light { color: oklch(20% 0.02 240); }
+.pbar-seg.ink-dark { color: oklch(20% 0.02 240); } /* labelInk, ink.ts */
 .pbar-seg.unaccounted { background-image: repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklch, var(--ink) 18%, transparent) 3px 4px); }
 .pbar-seg .lbl { opacity: 0; }
 .pbar-seg.fits .lbl { opacity: 1; }

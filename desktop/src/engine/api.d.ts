@@ -227,7 +227,7 @@ export interface paths {
          * @description A conversation is one chat with one provider about one ready
          *     session's trace. It holds the provider definition (never a secret),
          *     the scope, the masking of bind values, the case text, the notes, the
-         *     current view and the history. It lives until `DELETE` or until its
+         *     marked statements, the current view and the history. It lives until `DELETE` or until its
          *     session closes (or the engine stops).
          *
          *     `consent` must be true: the DBA agreed to send what this trace shows
@@ -264,8 +264,10 @@ export interface paths {
          *     text is never masked. `scope` is where the tools look by default (a
          *     window in tim µs and session contexts, as the slice endpoints take
          *     them). `notes` absent means none were supplied (the notes tool says
-         *     so); `[]` means the DBA has none. `view` is what the app shows (the
-         *     current_view tool).
+         *     so); `[]` means the DBA has none. `marks` are the statements the DBA
+         *     pinned or coloured (the notes tool lists them, kind `mark`), absent
+         *     and `[]` as `notes`. `view` is what the app shows (the current_view
+         *     tool).
          */
         post: operations["createConversation"];
         delete?: never;
@@ -4955,6 +4957,22 @@ export interface components {
             /** @description FNV-1a 32 of "<statement kind>\n<text>" over UTF-16 code units, 8 hex digits */
             hash?: string;
         };
+        /**
+         * @description A statement the DBA pinned (kept at the top of the statement list) or
+         *     coloured (its lines tinted in the Trace view), in the shape of the
+         *     desktop's StmtMark. `updated` is accepted and not used.
+         */
+        Mark: {
+            stmt: components["schemas"]["NoteStmt"];
+            /**
+             * @description the mark colour; "" or absent = none
+             * @enum {string}
+             */
+            color?: "" | "cyan" | "magenta" | "lime" | "brown" | "navy" | "maroon";
+            pinned?: boolean;
+            /** @description ms since the epoch */
+            updated?: number;
+        };
         /** @description Where a conversation's model runs. Never a secret; a key comes through a prompt of kind apikey. */
         Provider: {
             /** @description the desktop's provider id; the connection of its apikey prompt, the {id} of its key route */
@@ -4987,6 +5005,8 @@ export interface components {
             case?: string;
             /** @description the desktop's annotations of the trace; absent = not supplied */
             notes?: components["schemas"]["Note"][];
+            /** @description the statements the DBA pinned or coloured; absent = not supplied */
+            marks?: components["schemas"]["Mark"][];
             view?: components["schemas"]["View"];
             scope?: components["schemas"]["BriefScope"];
             /**
@@ -5000,6 +5020,8 @@ export interface components {
             view?: components["schemas"]["View"];
             /** @description the notes now; absent = unchanged */
             notes?: components["schemas"]["Note"][];
+            /** @description the marked statements now; absent = unchanged */
+            marks?: components["schemas"]["Mark"][];
         };
         /** @description What the app shows, in the terms of the UI's URL state (absolute tim for the window). */
         View: {
