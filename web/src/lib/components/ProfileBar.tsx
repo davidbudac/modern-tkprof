@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { fmtDur, fmtPct } from '../data/format'
-import { lightFill, type Role } from './colors'
+import { labelInk, type Role } from './colors'
+import { useThemeTick } from './useThemeTick'
 import { SoftText } from './motion'
 
 export interface Segment { role: Role; label: string; us: number; count?: number }
@@ -10,6 +11,7 @@ export function ProfileBar({ segments, totalUs, compact, onSelect }: { segments:
   const ref = useRef<HTMLDivElement>(null)
   const [fits, setFits] = useState<boolean[]>([])
   const segs = segments.filter((s) => s.us > 0)
+  useThemeTick() // the labels' ink is read from the fills as the theme draws them
   useLayoutEffect(() => {
     const el = ref.current
     if (!el) return
@@ -33,7 +35,7 @@ export function ProfileBar({ segments, totalUs, compact, onSelect }: { segments:
         {segs.map((s, i) => (
           <div
             key={s.label}
-            className={'pbar-seg' + (fits[i] ? ' fits' : '') + (lightFill(s.role) ? ' on-light' : '') + (s.role === 'unaccounted' ? ' unaccounted' : '')}
+            className={'pbar-seg' + (fits[i] ? ' fits' : '') + (!compact && labelInk(s.role === 'unaccounted' ? 'var(--surface-sunken)' : `var(--c-${s.role})`) === 'dark' ? ' ink-dark' : '') + (s.role === 'unaccounted' ? ' unaccounted' : '')}
             style={{ flex: `${s.us} 1 0`, background: s.role === 'unaccounted' ? undefined : `var(--c-${s.role})`, animationDelay: `${i * 40}ms`, cursor: onSelect ? 'pointer' : undefined }}
             title={`${s.label}: ${fmtDur(s.us)} (${fmtPct(s.us, total)})${s.count ? `, ${s.count.toLocaleString()} waits` : ''}`}
             onClick={onSelect ? () => onSelect(s) : undefined}

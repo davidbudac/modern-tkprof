@@ -10,7 +10,8 @@ import { sourceOf, useSourceQuery } from '../data/source'
 import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile, type StmtWait } from '../data/derive'
 import { fitTicks, ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
 import { useAxisFit } from '../components/useAxisFit'
-import { lightFill } from '../components/colors'
+import { labelInk } from '../components/colors'
+import { useThemeTick } from '../components/useThemeTick'
 import { Findings, findingText } from './Findings'
 import { Lanes, LABEL_W, type LaneColor } from './Lanes'
 import { Minimap } from '../components/Minimap'
@@ -226,6 +227,7 @@ const rowColor = (r: ComponentRow, shades: Map<number, number>) => (r.kind === '
 function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
   const actions = useActions()
   const [ref, width] = useWidth<HTMLDivElement>()
+  useThemeTick() // the labels' ink is read from the fills as the theme draws them
   const shown = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
   const big = shown.filter((r) => r.us / totalUs >= MIN_SEG)
   const rest = shown.filter((r) => r.us / totalUs < MIN_SEG).reduce((a, r) => a + r.us, 0)
@@ -235,10 +237,10 @@ function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: numbe
       {big.map((r) => {
         const px = (width * r.us) / scale
         const fits = px >= r.label.length * 6.6 + 14
-        // a lighter shade (a second event of its class) is mixed toward the surface: ink reads on it in both themes
-        const shaded = r.kind === 'wait' && (shades.get(r.event) ?? 0) > 0
+        // white or dark, whichever reads better on the fill as drawn (a role's colour or a lighter shade of it, either theme)
+        const fill = rowColor(r, shades)
         return (
-          <div key={r.label} className={'seg' + (shaded ? ' shaded' : lightFill(r.role) ? ' on-light' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: rowColor(r, shades), cursor: r.event !== NONE ? 'pointer' : undefined }}
+          <div key={r.label} className={'seg' + (fits && labelInk(fill) === 'dark' ? ' ink-dark' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: fill, cursor: r.event !== NONE ? 'pointer' : undefined }}
             title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}`}
             onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
             {fits ? r.label : ''}
