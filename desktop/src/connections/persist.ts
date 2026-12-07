@@ -66,7 +66,7 @@ const JSON_FILTER = [{ name: 'Connections', extensions: ['json'] }]
 /** Picks a JSON file (team file, import); null when the dialog was cancelled. */
 export async function pickJsonFile(title: string): Promise<string | null> {
   if (!inApp) return window.prompt(`${title} (path of a .json file under the project, dev mode)`)
-  return (await openDialog({ title, multiple: false, directory: false, filters: JSON_FILTER }))?.[0] ?? null
+  return (await openDialog({ title, multiple: false, directory: false, filters: JSON_FILTER, place: 'documents' }))?.[0] ?? null
 }
 
 /** Picks a directory (reference bundle); null when cancelled. */

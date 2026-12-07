@@ -282,7 +282,11 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   assistant replies), so the main process grants it least privilege (2026-11-09,
   after a review of the shell): it reads dialog picks and the team file (whose
   path the main process keeps); it writes save-dialog picks (once each) and the
-  cache folders `reports` and `cuts`, by file type; it opens with the system
+  cache folders `reports` and `cuts`, by file type; the dialogs start where the
+  last one of their kind ended (2026-12-07, `electron/dialogdirs.ts`): the main
+  process remembers its own picks, and the page names only the kind (`traces`,
+  `documents`) and, for a trace opened without a dialog, its path, used only
+  when it is an absolute path that exists and only as the next dialog's start; it opens with the system
   only reports this run wrote; stores are an exact list of names; engine
   options are checked, and the engine deletes only names it creates in its
   cache. Packaged builds set Electron's fuses (no run-as-node, `NODE_OPTIONS`

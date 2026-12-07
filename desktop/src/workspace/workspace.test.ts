@@ -3,11 +3,13 @@ import { createSession, type TraceDoc } from '@lib'
 import { chatOf } from '../assist/conversation'
 import { Workspace, canCompare, defaultOpenOptions, dropOptions, dropOverlayText, leaveRoute, openRequest, type OpenOptions, type Route, type Tab } from './workspace'
 import { OpenQueue } from './openQueue'
+import { noteOpened } from '../platform'
 
 const kv = vi.hoisted(() => new Map<string, unknown>())
 const annotationsKV = vi.hoisted(() => new Map<string, unknown>())
 vi.mock('../platform', () => ({
   logInfo: vi.fn(),
+  noteOpened: vi.fn(),
   openKV: async (name: string) => {
     const store = name === 'annotations.json' ? annotationsKV : kv
     return { get: async (k: string) => store.get(k), set: async (k: string, v: unknown) => { store.set(k, v) }, delete: async (k: string) => { store.delete(k) }, keys: async () => [...store.keys()] }
@@ -422,6 +424,8 @@ describe('opening a folder', () => {
     expect(fetch.mock.calls.at(-1)?.[0]).toBe('/engine/files')
     expect(JSON.parse(String(fetch.mock.calls.at(-1)?.[1]?.body))).toEqual({ paths: ['/t'] })
     expect(s.recent[0]).toMatchObject({ set: { paths: ['/t'] }, dirs: ['/t'], files: 1 })
+    // the shell's open dialog starts there next (a drop, the paths box, Recent and outside requests all come this way)
+    expect(noteOpened).toHaveBeenLastCalledWith(['/t'])
     ws.closePick()
     expect(ws.getSnapshot().pick).toBeNull()
   })

@@ -2,7 +2,7 @@ import { createSession, filesFolded, firstLineNaming, fromRaw, inShellFilesWrite
 import type { ApiClient } from '@lib/data/client'
 import { getJSON, responseError, send, sessionClient, type EngineEvents } from '../engine'
 import type { FileInfo, FileList, JobInfo, OpenSessionResponse, SessionEvent, SessionInfo, SessionOptions } from '../engine'
-import { logInfo, openKV } from '../platform'
+import { logInfo, noteOpened, openKV } from '../platform'
 import type { BindMode } from '../settings/settings'
 import { exportAnnotations, importAnnotations, loadBookmarks, loadNotes, saveBookmarks, saveNotes, type TraceAnnotations } from './annotations'
 import { closeChat } from '../assist/conversation'
@@ -639,6 +639,7 @@ export class Workspace {
    * that is gone), the set opens as before and its tab shows the error.
    */
   async openOrPick(set: TraceSet, show = false): Promise<void> {
+    noteOpened(set.paths)
     const e = this.engine
     let list: FileList | null = null
     if (e && !this.released) {

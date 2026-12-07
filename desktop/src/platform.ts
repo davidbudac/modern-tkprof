@@ -80,12 +80,23 @@ export interface DialogFilter {
   extensions: string[]
 }
 
+/**
+ * What a dialog is for: it starts where the last one for the same purpose ended (`electron/dialogdirs.ts`). `traces`: trace
+ * files or folders; `documents`: imports, and every save. Without one, the system picks the folder.
+ */
+export type DialogPlace = 'traces' | 'documents'
+
 /** The shell's open dialog: the picked paths, or null when cancelled. A picked file may be read for the rest of the run. */
-export function openDialog(o: { directory?: boolean; multiple?: boolean; title?: string; filters?: DialogFilter[] }): Promise<string[] | null> {
+export function openDialog(o: { directory?: boolean; multiple?: boolean; title?: string; filters?: DialogFilter[]; place?: DialogPlace }): Promise<string[] | null> {
   return invoke<string[] | null>('dialog_open', o)
 }
 
-/** The shell's save dialog (in the downloads folder): the path, which may then be written, or null when cancelled. */
+/** Tells the shell a trace set was opened without its dialog (a drop, the paths box, Recent, from outside): *Open files…* starts there next. */
+export function noteOpened(paths: string[]): void {
+  if (inApp && paths.length) invoke('dialog_note_opened', { paths }).catch(() => {})
+}
+
+/** The shell's save dialog (where the last save or import was, else the downloads folder): the path, which may then be written, or null when cancelled. */
 export function saveDialog(o: { defaultName?: string; title?: string; filters?: DialogFilter[] }): Promise<string | null> {
   return invoke<string | null>('dialog_save', o)
 }
@@ -98,10 +109,11 @@ export async function pickPaths(directory: boolean): Promise<string[] | null> {
   if (!inApp) return null
   return openDialog(
     directory
-      ? { directory: true, multiple: true, title: 'Open folders of trace files' }
+      ? { directory: true, multiple: true, title: 'Open folders of trace files', place: 'traces' }
       : {
           multiple: true,
           title: 'Open trace files',
+          place: 'traces',
           filters: [
             { name: 'Oracle trace files', extensions: ['trc'] },
             { name: 'All files', extensions: ['*'] },

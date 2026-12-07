@@ -227,7 +227,8 @@ carry over (`%APPDATA%\com.davidbudac.mtkprof`, `~/Library/Application Support/c
 `~/.local/share/com.davidbudac.mtkprof`; the cache is `%LOCALAPPDATA%`, `~/Library/Caches`,
 `~/.cache` under the same name, Chromium's own files in its `chromium/`). The page keeps a copy of
 each store and sends every change; a file is written 300 ms after its last change and on quit.
-`window-state.json` holds the window's bounds. The files:
+`window-state.json` holds the window's bounds, `dialog-dirs.json` the folders the open and save
+dialogs start in (`electron/dialogdirs.ts`; the main process's own files, not stores). The files:
 
 | file | keys |
 |---|---|

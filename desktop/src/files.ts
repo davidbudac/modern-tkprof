@@ -13,7 +13,7 @@ export interface FileFilter {
 
 export type FileData = string | Uint8Array | ReadableStream<Uint8Array>
 
-/** Asks where to save `name` (the downloads folder first) and writes `data` there, streamed; the path, or null when cancelled. */
+/** Asks where to save `name` (where the last save or import was, else the downloads folder) and writes `data` there, streamed; the path, or null when cancelled. */
 export async function saveAs(name: string, data: FileData | (() => Promise<FileData>), filters?: FileFilter[], title?: string): Promise<string | null> {
   if (!inApp) {
     download(name, typeof data === 'function' ? await data() : data)
@@ -87,7 +87,7 @@ export async function openCached(dir: string, name: string, data: FileData, type
 /** A text file the user picks (JSON imports); null when cancelled. */
 export async function pickTextFile(filters: FileFilter[], title?: string): Promise<{ name: string; text: string } | null> {
   if (inApp) {
-    const path = (await openDialog({ multiple: false, directory: false, filters, title }))?.[0]
+    const path = (await openDialog({ multiple: false, directory: false, filters, title, place: 'documents' }))?.[0]
     if (!path) return null
     return { name: path.split(/[\\/]/).pop() || path, text: await readTextFile(path) }
   }
