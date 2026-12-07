@@ -63,7 +63,11 @@ export function StmtMarkControls({ doc, id, keys, quiet, className }: { doc: Tra
         title={`${color ? `${markColorLabel[color]}: ` : ''}a colour for this statement: its lines are tinted in it in the Trace view${keys ? ' (c: the next colour)' : ''}`}
         style={color ? ({ '--mk': markCss(color) } as CSSProperties) : undefined}
         onPointerDown={stop /* the open menu's outside-press close would close it before this click reopens it: the click toggles */}
-        onClick={(e) => { if (menu) { setMenu(null); return } const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom, rect: r }) }}>
+        onClick={(e) => {
+          if (menu) { setMenu(null); return }
+          e.currentTarget.focus({ preventScroll: true }) // where the menu gives focus back (Safari does not focus a clicked button)
+          const r = e.currentTarget.getBoundingClientRect(); setMenu({ x: r.left, y: r.bottom, rect: r })
+        }}>
         <i className={'mk-sw' + (color ? '' : ' none')} aria-hidden="true" />
       </button>
       {menu && <ColorMenu anchor={menu} label={label} color={color} onPick={(c) => { actions.colorStmt(ref, c); setMenu(null) }} onClose={() => setMenu(null)} />}
@@ -71,7 +75,10 @@ export function StmtMarkControls({ doc, id, keys, quiet, className }: { doc: Tra
   )
 }
 
-/** The colour menu: a row of swatches and None, on `document.body` under the swatch button; ← → move, Enter or Space picks, Esc closes. */
+/**
+ * The colour menu: a row of swatches and None, on `document.body` under the swatch button; ← → move, Enter or Space picks, Esc closes
+ * the menu (only the menu when it was opened from the statement popover) and gives focus back to the swatch.
+ */
 function ColorMenu({ anchor, label, color, onPick, onClose }: { anchor: PopAnchor; label: string; color?: MarkColor; onPick(c: MarkColor | null): void; onClose(): void }) {
   const root = usePopover(anchor, onClose, [anchor])
   const first = color ? MARK_COLORS.indexOf(color) : MARK_COLORS.length
