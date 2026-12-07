@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  NoteEditor, annotationsFile, annotationsMarkdown, dumpOfLine, fmtDur, fmtInt, fmtWall, mergeAnnotations, mergeBookmarks, parseAnnotationsFile, preview,
+  NoteEditor, StmtMarkControls, annotationsFile, annotationsMarkdown, dumpOfLine, fmtDur, fmtInt, fmtWall, mergeAnnotations, mergeBookmarks, mergeMarks, parseAnnotationsFile, preview,
   resolveExec, resolveStmt, useActions, useStore, type Annotation, type Bookmark, type StmtRef, type TraceDoc,
 } from '@lib'
 import { pickTextFile, safeFileName, saveAs } from '../../files'
@@ -11,14 +11,15 @@ import { traceStem, useCurrentTab } from './useTab'
 type Editing = { id: string } | { line: Bookmark } | null
 
 /**
- * The notes of this trace (kept per content identity in `annotations.json`): statements,
- * executions, time windows and bookmarked lines, with jump links, inline edit and delete, and
- * an Export menu (Markdown, JSON) and JSON import.
+ * The notes of this trace (kept per content identity in `annotations.json`): the pinned and
+ * coloured statements, notes on statements, executions, time windows and bookmarked lines, with
+ * jump links, inline edit and delete, and an Export menu (Markdown, JSON) and JSON import.
  */
 export function AnnotationsView({ doc }: { doc: TraceDoc }) {
   const actions = useActions()
   const notes = useStore((s) => s.annotations)
   const bookmarks = useStore((s) => s.bookmarks)
+  const marks = useStore((s) => s.marks)
   const linesApi = useStore((s) => s.linesApi)
   const tab = useCurrentTab()
   const [editing, setEditing] = useState<Editing>(null)
@@ -37,14 +38,14 @@ export function AnnotationsView({ doc }: { doc: TraceDoc }) {
     const by = (k: Annotation['kind']) => notes.filter((a) => a.kind === k)
     return { statement: by('statement'), execution: by('execution'), window: by('window').sort((a, b) => (a.from ?? 0) - (b.from ?? 0)) }
   }, [notes])
-  const total = notes.length + bookmarks.length
+  const total = notes.length + bookmarks.length + marks.length
 
   const run = (f: () => Promise<string | null>) =>
     void f().then(
       (text) => text && setMsg({ ok: true, text }),
       (e: unknown) => setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }),
     )
-  const file = () => annotationsFile(identity, traceName, notes, bookmarks)
+  const file = () => annotationsFile(identity, traceName, notes, bookmarks, undefined, marks)
   const stem = safeFileName(`${traceStem(doc, tab)}-notes`)
   const exportMd = () =>
     run(async () => {
@@ -60,8 +61,9 @@ export function AnnotationsView({ doc }: { doc: TraceDoc }) {
       const r = parseAnnotationsFile(f.text)
       actions.setAnnotations(mergeAnnotations(notes, r.annotations))
       actions.setBookmarks(mergeBookmarks(bookmarks, r.bookmarks))
+      if (r.marks.length > 0) actions.setMarks(mergeMarks(marks, r.marks))
       const other = r.identity && identity && r.identity !== identity ? ` They were written on another trace (${r.trace || r.identity}); statements match by sql_id and text, lines and windows by number.` : ''
-      return `Imported ${r.annotations.length + r.bookmarks.length} from ${f.name} (same id: the newer one kept)${r.skipped ? `; ${r.skipped} entries not understood` : ''}.${other}`
+      return `Imported ${r.annotations.length + r.bookmarks.length + r.marks.length} from ${f.name} (same id: the newer one kept)${r.skipped ? `; ${r.skipped} entries not understood` : ''}.${other}`
     })
 
   const edit = (a: Annotation, title: string, extra?: ReactNode) =>
@@ -78,10 +80,10 @@ export function AnnotationsView({ doc }: { doc: TraceDoc }) {
       <header>
         <h2>Annotations</h2>
         <span className="hint">
-          {total ? `${total} note${total === 1 ? '' : 's'} and bookmarks` : 'no notes yet'} · kept with this trace's content{identity ? ` (${identity.slice(0, 12)}…)` : ''}
+          {total ? `${total} note${total === 1 ? '' : 's'}, bookmarks and marks` : 'no notes yet'} · kept with this trace's content{identity ? ` (${identity.slice(0, 12)}…)` : ''}
         </span>
         <span className="tools actions">
-          <DeskMenu label="Export" title={total === 0 ? 'Nothing to export yet' : 'Save the notes and bookmarks of this trace'} open={exportOpen} onOpenChange={setExportOpen}>
+          <DeskMenu label="Export" title={total === 0 ? 'Nothing to export yet' : 'Save the notes, bookmarks and statement marks of this trace'} open={exportOpen} onOpenChange={setExportOpen}>
             <button onClick={exportMd} disabled={total === 0}>Markdown…</button>
             <button onClick={exportJson} disabled={total === 0}>JSON…</button>
           </DeskMenu>
@@ -93,6 +95,31 @@ export function AnnotationsView({ doc }: { doc: TraceDoc }) {
         <p className="muted small">
           {doc.dump ? <>Bookmark a line of the dump reader with <b>b</b>, then type a note in the note field of its row in the Bookmarks tab.</> : doc.opt ? <>Bookmark a line of the 10053 view with <b>b</b>, then type a note in the note field of its row in the Bookmarks tab.</> : <>Add notes with <b>✎ Add note</b> in a statement, the ✎ column of its executions, <b>✎ Annotate window</b> in the Timeline once a time window is set, and <b>✎ Note</b> or a bookmark in the Trace view.</>}
         </p>
+      )}
+
+      {marks.length > 0 && (
+        <Group title="Pinned and coloured statements">
+          {marks.map((m) => {
+            const id = resolveStmt(doc, m.stmt)
+            return (
+              <li key={`${m.stmt.sqlId}:${m.stmt.hash}`}>
+                <span className="ann-head">
+                  {id === null ? (
+                    <>
+                      <span className="mono muted">{m.stmt.sqlId || m.stmt.hash} (not in this trace)</span>
+                      <button className="quiet icon-btn" onClick={() => actions.setMarks(marks.filter((x) => x !== m))} aria-label="Remove the mark" title="Remove the pin and colour"><TrashIcon /></button>
+                    </>
+                  ) : (
+                    <>
+                      <StmtMarkControls doc={doc} id={id} />
+                      <button className="link mono" onClick={() => actions.selectStmt(id)}>{doc.label(doc.statements[id])}</button><span className="muted small clip">{preview(doc.statements[id].text, 90)}</span>
+                    </>
+                  )}
+                </span>
+              </li>
+            )
+          })}
+        </Group>
       )}
 
       {groups.statement.length > 0 && (

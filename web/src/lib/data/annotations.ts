@@ -3,6 +3,7 @@
 // desktop app, per content identity) uses the file format and merge rules here.
 import type { ID, Statement } from './types'
 import type { Bookmark } from '../state/store'
+import { cleanMarks, markColorLabel, type StmtMark } from './marks'
 
 export type AnnotationKind = 'statement' | 'execution' | 'window' | 'line'
 
@@ -134,17 +135,23 @@ export function mergeBookmarks(cur: Bookmark[], incoming: Bookmark[]): Bookmark[
 
 // ---- file format --------------------------------------------------------------------------------
 
-/** `{version: 1, identity, trace, annotations}`: statement, execution and window notes and the bookmarks (kind `line`). */
+/**
+ * `{version: 1, identity, trace, annotations, marks?}`: statement, execution and window notes and the bookmarks (kind `line`); `marks`, the pinned and coloured
+ * statements, came later in the same version (a reader that does not know the field ignores it; a file without it has none).
+ */
 export interface AnnotationsFile {
   version: 1
   identity: string
   trace: string
   exported?: string
   annotations: Annotation[]
+  marks?: StmtMark[]
 }
 
-export function annotationsFile(identity: string, trace: string, annotations: Annotation[], bookmarks: Bookmark[], now = new Date()): AnnotationsFile {
-  return { version: 1, identity, trace, exported: now.toISOString(), annotations: [...annotations, ...bookmarks.map(bookmarkToAnnotation)] }
+export function annotationsFile(identity: string, trace: string, annotations: Annotation[], bookmarks: Bookmark[], now = new Date(), marks: readonly StmtMark[] = []): AnnotationsFile {
+  const f: AnnotationsFile = { version: 1, identity, trace, exported: now.toISOString(), annotations: [...annotations, ...bookmarks.map(bookmarkToAnnotation)] }
+  if (marks.length > 0) f.marks = [...marks]
+  return f
 }
 
 const KINDS: AnnotationKind[] = ['statement', 'execution', 'window', 'line']
@@ -162,8 +169,8 @@ function validAnnotation(x: unknown): x is Annotation {
   }
 }
 
-/** Reads an exported file: the notes and the bookmarks apart; entries that do not parse are counted in `skipped`. */
-export function parseAnnotationsFile(text: string): { identity: string; trace: string; annotations: Annotation[]; bookmarks: Bookmark[]; skipped: number } {
+/** Reads an exported file: the notes, the bookmarks and the statement marks apart; entries that do not parse are counted in `skipped`. */
+export function parseAnnotationsFile(text: string): { identity: string; trace: string; annotations: Annotation[]; bookmarks: Bookmark[]; marks: StmtMark[]; skipped: number } {
   let f: AnnotationsFile
   try { f = JSON.parse(text) as AnnotationsFile } catch (e) { throw new Error(`not JSON: ${e instanceof Error ? e.message : String(e)}`) }
   if (!f || typeof f !== 'object' || !Array.isArray(f.annotations)) throw new Error('not an annotations file (no "annotations" list)')
@@ -175,7 +182,8 @@ export function parseAnnotationsFile(text: string): { identity: string; trace: s
     if (a.kind === 'line') bookmarks.push(annotationToBookmark(a)!)
     else annotations.push(a)
   }
-  return { identity: typeof f.identity === 'string' ? f.identity : '', trace: typeof f.trace === 'string' ? f.trace : '', annotations, bookmarks, skipped }
+  const m = cleanMarks(f.marks)
+  return { identity: typeof f.identity === 'string' ? f.identity : '', trace: typeof f.trace === 'string' ? f.trace : '', annotations, bookmarks, marks: m.marks, skipped: skipped + m.skipped }
 }
 
 // ---- Markdown --------------------------------------------------------------------------------------
@@ -198,6 +206,11 @@ export function annotationsMarkdown(f: AnnotationsFile, o: MarkdownOptions = {})
   if (f.exported) out.push(`- exported: ${f.exported.replace(/\.\d+Z$/, 'Z')}`)
   const stmt = (r?: StmtRef) => (r ? (o.stmtLabel?.(r) ?? `\`${r.sqlId || r.hash}\``) : '?')
   const time = (t?: number) => (t === undefined ? '?' : o.time?.(t) ?? String(t))
+  const marks = f.marks ?? []
+  if (marks.length > 0) {
+    out.push('', '## Pinned and coloured statements', '')
+    for (const m of marks) out.push(`- ${stmt(m.stmt)}${m.pinned ? ' · pinned' : ''}${m.color ? ` · ${markColorLabel[m.color].toLowerCase()}` : ''}`)
+  }
   const groups: [AnnotationKind, string][] = [['statement', 'Statements'], ['execution', 'Executions'], ['window', 'Time windows'], ['line', 'Lines']]
   for (const [kind, title] of groups) {
     const list = f.annotations.filter((a) => a.kind === kind)

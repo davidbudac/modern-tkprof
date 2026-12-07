@@ -2,7 +2,8 @@ import type { TraceDoc } from '../data/doc'
 import type { CompareData } from '../data/load'
 import type { ID } from '../data/types'
 import type { Fact } from '../data/pivot'
-import type { Annotation } from '../data/annotations'
+import type { Annotation, StmtRef } from '../data/annotations'
+import { cycleColor, markOf, nextColor, patchMark, pinMark, type MarkColor, type StmtMark } from '../data/marks'
 import { pivotConfigOf, resolvePivotConfig, type PivotConfig } from '../data/pivotconfig'
 import { contextsWithin, effectiveContexts, fileCount, normalizeFiles } from '../data/fileset'
 import type { KindGroup } from '../data/callkinds'
@@ -150,6 +151,8 @@ export interface State {
   annotations: Annotation[]
   /** show the add-note affordances (the desktop shell persists the notes) */
   annotationsEnabled: boolean
+  /** the pinned and coloured statements (data/marks.ts), by statement ref; the desktop shell persists them with the notes, the CLI's page per trace path */
+  marks: StmtMark[]
   /** show the Pivot view's "Saved" menu (the desktop shell provides `Session.library`) */
   libraryEnabled: boolean
   pivot: PivotState
@@ -172,7 +175,7 @@ const initial: State = {
   statementCallTypes: null,
   linesAvailable: false, lineViewer: null,
   linesApi: false, lineRefTarget: 'drawer', linesView: { file: 0, line: 1, seq: 0 }, bookmarks: [], optGo: null, optDump: 0, dumpGo: null,
-  annotations: [], annotationsEnabled: false, libraryEnabled: false,
+  annotations: [], annotationsEnabled: false, marks: [], libraryEnabled: false,
   pivot: { fact: 'calls', by: ['stmt'], sort: { calls: 'e', waits: 'ela' }, limit: 1000, stmt: null, event: null, notice: null },
   blocks: { stmt: null, event: null },
   ioZoom: [],
@@ -217,7 +220,7 @@ export function createStore(): Store {
   }
   const subscribe: Store['subscribe'] = (l) => { listeners.add(l); return () => listeners.delete(l) }
   const setLoaded: Store['setLoaded'] = (l) => {
-    setState({ doc: l.doc, compare: l.compare, side: 'a', view: startView(l.doc), optGo: null, optDump: 0, dumpGo: null, files: null, block: null, lanesZoom: [], ioZoom: [], refImport: false, statementCallTypes: null, stmtList: initial.stmtList, noteDrafts: {}, loading: false, error: null, bookmarks: [], annotations: [], linesView: { file: 0, line: 1, seq: 0 }, rev: state.rev + 1 })
+    setState({ doc: l.doc, compare: l.compare, side: 'a', view: startView(l.doc), optGo: null, optDump: 0, dumpGo: null, files: null, block: null, lanesZoom: [], ioZoom: [], refImport: false, statementCallTypes: null, stmtList: initial.stmtList, noteDrafts: {}, loading: false, error: null, bookmarks: [], annotations: [], marks: [], linesView: { file: 0, line: 1, seq: 0 }, rev: state.rev + 1 })
   }
   const swapDoc: Store['swapDoc'] = (l) => {
     setState((s) => ({ ...carryOver(s, l.doc), compare: l.compare, rev: s.rev + 1, loading: false, error: null }))
@@ -412,6 +415,18 @@ function makeActions(setState: Store['setState']) {
       setState((s) => ({ annotations: s.annotations.map((a) => (a.id === id ? { ...a, ...patch, updated: Math.max(Date.now(), a.updated + 1) } : a)) }))
     },
     removeAnnotation(id: string) { setState((s) => ({ annotations: s.annotations.filter((a) => a.id !== id) })) },
+    setMarks(marks: StmtMark[]) { setState({ marks }) },
+    /** Pin a statement to the top of the Statements list (`on` omitted: toggle); pinned without a colour, it takes the next free one. */
+    pinStmt(ref: StmtRef, on?: boolean) { setState((s) => ({ marks: pinMark(s.marks, ref, on ?? !markOf(s.marks, ref)?.pinned) })) },
+    /** Give a statement a colour, or (null) take it away. */
+    colorStmt(ref: StmtRef, color: MarkColor | null) { setState((s) => (markOf(s.marks, ref)?.color === (color ?? undefined) ? {} : { marks: patchMark(s.marks, ref, { color: color ?? undefined }) })) },
+    /** The next (`dir` -1: previous) colour of the palette for a statement, through none; a statement without one takes the next free one first. */
+    cycleStmtColor(ref: StmtRef, dir: 1 | -1 = 1) {
+      setState((s) => {
+        const cur = markOf(s.marks, ref)?.color
+        return { marks: patchMark(s.marks, ref, { color: !cur && dir === 1 ? nextColor(s.marks) : cycleColor(cur, dir) }) }
+      })
+    },
     /** Pause or resume a live session's updates (`followLive` watches the flag). */
     setLivePaused(paused: boolean) { setState((s) => (s.live ? { live: { ...s.live, paused } } : {})) },
     /** Change the Pivot view's configuration (clears an applied configuration's notice). */

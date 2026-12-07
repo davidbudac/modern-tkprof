@@ -46,6 +46,14 @@
   --b-phase-close: repeating-linear-gradient(90deg, transparent 0 4.5px, var(--c-phase-close-ink) 4.5px 6px);
   --b-phase-other: repeating-linear-gradient(45deg, transparent 0 3px, var(--c-phase-other-ink) 3px 4.25px),
     repeating-linear-gradient(135deg, transparent 0 3px, var(--c-phase-other-ink) 3px 4.25px);
+  /* statement marks (data/marks.ts): six colours a user gives statements; apart from the role colours above (which the Trace view's own highlights
+     use) and from each other in both themes (OKLab distance 0.11 or more, docs/DESIGN.md § Statement marks); readable on both surfaces */
+  --mk-cyan: light-dark(oklch(66% 0.12 215), oklch(76% 0.12 210));
+  --mk-magenta: light-dark(oklch(55% 0.23 330), oklch(68% 0.22 325));
+  --mk-lime: light-dark(oklch(70% 0.18 125), oklch(82% 0.19 125));
+  --mk-brown: light-dark(oklch(48% 0.09 55), oklch(56% 0.07 50));
+  --mk-navy: light-dark(oklch(38% 0.12 265), oklch(82% 0.07 270));
+  --mk-maroon: light-dark(oklch(40% 0.12 15), oklch(72% 0.11 10));
   --c-grid: light-dark(#e1e0d9, #2c2c2a);
   --c-axis: light-dark(#c3c2b7, #383835);
 

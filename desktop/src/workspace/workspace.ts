@@ -1,10 +1,10 @@
-import { createSession, filesFolded, firstLineNaming, fromRaw, inShellFilesWrite, mergeAnnotations, mergeBookmarks, type Bookmark, type DiagLink, type NoteAction, type Opt10046Link, type Opt10053Link, type RawCompareDocument, type RawDocument, type Session, type TraceDoc } from '@lib'
+import { createSession, filesFolded, firstLineNaming, fromRaw, inShellFilesWrite, mergeAnnotations, mergeBookmarks, mergeMarks, type Bookmark, type DiagLink, type NoteAction, type Opt10046Link, type Opt10053Link, type RawCompareDocument, type RawDocument, type Session, type TraceDoc } from '@lib'
 import type { ApiClient } from '@lib/data/client'
 import { getJSON, responseError, send, sessionClient, type EngineEvents } from '../engine'
 import type { FileInfo, FileList, JobInfo, OpenSessionResponse, SessionEvent, SessionInfo, SessionOptions } from '../engine'
 import { logInfo, noteOpened, openKV } from '../platform'
 import type { BindMode } from '../settings/settings'
-import { exportAnnotations, importAnnotations, loadBookmarks, loadNotes, saveBookmarks, saveNotes, type TraceAnnotations } from './annotations'
+import { exportAnnotations, importAnnotations, loadBookmarks, loadMarks, loadNotes, saveBookmarks, saveMarks, saveNotes, type TraceAnnotations } from './annotations'
 import { closeChat } from '../assist/conversation'
 import { libraryFor } from '../library/library'
 import { mergePanes, parsePanes, type Panes, type PanesPatch } from './panes'
@@ -441,7 +441,7 @@ export class Workspace {
       session.store.setState({ annotationsEnabled: true, libraryEnabled: true })
       // the engine answers api/lines (the drawer) and the Lines view's endpoints; "show in trace" opens the Lines tab
       session.store.setState({ linesApi: true, linesAvailable: true, lineRefTarget: 'drawer' })
-      if (cur.identity) session.store.setState({ bookmarks: await loadBookmarks(cur.identity), annotations: await loadNotes(cur.identity) })
+      if (cur.identity) session.store.setState({ bookmarks: await loadBookmarks(cur.identity), annotations: await loadNotes(cur.identity), marks: await loadMarks(cur.identity) })
       this.watchSession(key, session)
       if (opt && cur.openDump) { // a jump from another tab that came before the document
         const i = dumpIndexOf(opt.file.dumps, cur.openDump)
@@ -471,28 +471,31 @@ export class Workspace {
     }
   }
 
-  /** Saves the tab's bookmarks and notes under its identity, and keeps its Files selection in the tab (and `workspace.json`), whenever they change. */
+  /** Saves the tab's bookmarks, notes and statement marks under its identity, and keeps its Files selection in the tab (and `workspace.json`), whenever they change. */
   private watchSession(key: string, session: Session) {
     this.unwatch.get(key)?.()
     let last: Bookmark[] = session.store.getState().bookmarks
     let lastNotes = session.store.getState().annotations
+    let lastMarks = session.store.getState().marks
     let lastFiles = session.store.getState().files
     let lastFilesOpen = session.store.getState().filesOpen
     let timer: ReturnType<typeof setTimeout> | undefined
     let timerNotes: ReturnType<typeof setTimeout> | undefined
-    this.cancelAnnotationTimers.set(key, () => { clearTimeout(timer); clearTimeout(timerNotes); timer = timerNotes = undefined })
+    let timerMarks: ReturnType<typeof setTimeout> | undefined
+    this.cancelAnnotationTimers.set(key, () => { clearTimeout(timer); clearTimeout(timerNotes); clearTimeout(timerMarks); timer = timerNotes = timerMarks = undefined })
     const flush = () => {
       const identity = this.tab(key)?.identity
       const writes: Promise<void>[] = []
       if (identity && timer !== undefined) writes.push(saveBookmarks(identity, last))
       if (identity && timerNotes !== undefined) writes.push(saveNotes(identity, lastNotes))
-      clearTimeout(timer); clearTimeout(timerNotes)
-      timer = timerNotes = undefined
+      if (identity && timerMarks !== undefined) writes.push(saveMarks(identity, lastMarks))
+      clearTimeout(timer); clearTimeout(timerNotes); clearTimeout(timerMarks)
+      timer = timerNotes = timerMarks = undefined
       return Promise.all(writes)
     }
     this.flushAnnotationTimers.set(key, flush)
     const off = session.store.subscribe(() => {
-      const { bookmarks: b, annotations: n, files, filesOpen } = session.store.getState()
+      const { bookmarks: b, annotations: n, marks: m, files, filesOpen } = session.store.getState()
       const identity = this.tab(key)?.identity
       if (b !== last) {
         last = b
@@ -517,6 +520,13 @@ export class Workspace {
         if (identity && !this.annotationPauses.has(identity)) {
           clearTimeout(timerNotes)
           timerNotes = setTimeout(() => { timerNotes = undefined; void saveNotes(identity, n).catch((e) => console.error('notes:', e)) }, 300)
+        }
+      }
+      if (m !== lastMarks) {
+        lastMarks = m
+        if (identity && !this.annotationPauses.has(identity)) {
+          clearTimeout(timerMarks)
+          timerMarks = setTimeout(() => { timerMarks = undefined; void saveMarks(identity, m).catch((e) => console.error('marks:', e)) }, 300)
         }
       }
     })
@@ -547,12 +557,13 @@ export class Workspace {
         this.cancelAnnotationTimers.get(t.key)?.()
         const state = t.session!.store.getState()
         const prior = combined[t.identity]
-        combined[t.identity] = { notes: mergeAnnotations(prior?.notes ?? [], state.annotations), bookmarks: mergeBookmarks(prior?.bookmarks ?? [], state.bookmarks) }
+        combined[t.identity] = { notes: mergeAnnotations(prior?.notes ?? [], state.annotations), bookmarks: mergeBookmarks(prior?.bookmarks ?? [], state.bookmarks), marks: mergeMarks(prior?.marks ?? [], state.marks) }
       }
       await importAnnotations(combined)
       for (const identity of identities) {
         let notes = await loadNotes(identity)
         let bookmarks = await loadBookmarks(identity)
+        let marks = await loadMarks(identity)
         // Include edits made while disk operations were pending; update all instances together.
         const matching = this.snap.tabs.filter((t) => t.identity === identity && t.session)
         const stores = new Set([...captured, ...matching].filter((t) => t.identity === identity).map((t) => t.session!))
@@ -560,13 +571,15 @@ export class Workspace {
           const state = session.store.getState()
           notes = mergeAnnotations(notes, state.annotations)
           bookmarks = mergeBookmarks(bookmarks, state.bookmarks)
+          marks = mergeMarks(marks, state.marks)
         }
-        for (const t of matching) t.session!.store.setState({ annotations: notes, bookmarks })
+        for (const t of matching) t.session!.store.setState({ annotations: notes, bookmarks, marks })
         // Enqueue immediately, before allowing the next edit to enqueue its save.
         const savedNotes = saveNotes(identity, notes)
         const savedBookmarks = saveBookmarks(identity, bookmarks)
+        const savedMarks = saveMarks(identity, marks)
         this.annotationPauses.delete(identity)
-        await Promise.all([savedNotes, savedBookmarks])
+        await Promise.all([savedNotes, savedBookmarks, savedMarks])
       }
     } finally {
       for (const identity of identities) this.annotationPauses.delete(identity)

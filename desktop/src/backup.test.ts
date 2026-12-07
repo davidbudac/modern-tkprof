@@ -108,7 +108,7 @@ describe('optional investigation backups', () => {
   it('preserves legacy exports and migrates version 2 without unsafe fields', () => {
     expect(JSON.parse(serializeBackup([], []))['mtkprof-desktop']).toBe(1)
     const b = parseBackup(serializeBackup([], [], {
-      annotations: { trace: { notes: [{ id: 'n', kind: 'window', note: 'review', created: 1, updated: 2, from: 1, to: 3, password: 'secret' }], bookmarks: [{ file: 0, line: 2, label: 'here' }] } },
+      annotations: { trace: { notes: [{ id: 'n', kind: 'window', note: 'review', created: 1, updated: 2, from: 1, to: 3, password: 'secret' }], bookmarks: [{ file: 0, line: 2, label: 'here' }], marks: [{ stmt: { sqlId: 'abc', hash: '01234567' }, color: 'lime', pinned: true, updated: 3, password: 'secret' }] } },
       settings: { theme: 'dark', salt: 'secret', planVizUrl: 'https://private' },
       workspace: [{ paths: ['/local/a.trc'], options: { follow: true, salt: 'secret' }, action: 'open' }],
     } as unknown as Parameters<typeof serializeBackup>[2]))
@@ -116,11 +116,14 @@ describe('optional investigation backups', () => {
     expect(b.investigation?.settings).toEqual({ theme: 'dark' })
     expect(b.investigation?.workspace).toEqual([{ paths: ['/local/a.trc'] }])
     expect(b.investigation?.annotations?.trace.bookmarks).toEqual([{ file: 0, line: 2, label: 'here' }])
+    expect(b.investigation?.annotations?.trace.marks).toEqual([{ stmt: { sqlId: 'abc', hash: '01234567' }, color: 'lime', pinned: true, updated: 3 }])
     expect(JSON.stringify(b)).not.toMatch(/secret|password|follow|private/)
   })
   it.each([
     { annotations: { trace: { notes: [{}] } } },
     { annotations: { trace: { bookmarks: [{ file: -1, line: 2, label: 'x' }] } } },
+    { annotations: { trace: { marks: [{ stmt: { sqlId: 'x' }, pinned: true }] } } },
+    { annotations: { trace: { marks: 'pinned' } } },
     { settings: { theme: 'unknown' } },
     { workspace: [{ paths: [7] }] },
   ])('rejects invalid optional metadata before merging', (investigation) => {

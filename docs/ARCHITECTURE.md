@@ -684,6 +684,17 @@ The standalone app keeps notes for the page lifetime and hides every affordance.
   (`{version: 1, identity, trace, exported, annotations}`, bookmarks as kind `line`),
   `mergeAnnotations` / `mergeBookmarks` (by id or line, the newer `updated` wins),
   `annotationsMarkdown` (grouped by kind, labels and times from the caller).
+- Statement marks (DESIGN "Statement marks"): `State.marks: StmtMark[]` (`data/marks.ts`: `{stmt: StmtRef, color?,
+  pinned?, updated}`, a mark with neither part is dropped by `patchMark`), actions `setMarks`, `pinStmt`, `colorStmt`,
+  `cycleStmtColor`; `setLoaded` clears them. `docMarks(doc, marks)` resolves them to ids (`byId`, `pinned`, `colors`;
+  memoised per document and list, `useDocMarks`). `pinnedFirst` orders the Statements list and the Trace picker.
+  Controls: `components/StmtMark.tsx` (`StmtMarkControls`, the colour menu on the body, `MarkDot`, `PinIcon`), styles
+  `styles/marks.css`, colours `--mk-*` in tokens.css. The Trace view adds the coloured statements of the shown file to
+  `LinesUi.hl` with slot `MARKED` (`hlset.ts` `syncMarks`, against `LinesUi.marksSeen`) and passes their colours to
+  `hlTones`. File: `annotationsFile(..., marks)` writes an optional `marks`, `parseAnnotationsFile` returns them
+  (`cleanMarks`), `mergeMarks` (by statement, the newer `updated` wins). Persisted by the desktop shell with the notes
+  (`desktop/src/workspace/annotations.ts` `loadMarks` / `saveMarks`), by the CLI page in localStorage
+  (`state/marksPersist.ts` `persistMarksLocally`, key `marksKey(doc)`).
 - Pivot: the view's configuration moved from component state into
   `State.pivot: PivotState {fact, by, sort per fact, limit, stmt, event, notice}`
   (`actions.setPivot`), so a store can save and apply it. `Store.getPivotConfig()`

@@ -8,6 +8,8 @@ import { pickerKey, selectAllTo, triState, type PickAct, type PickMode, type Tri
 import { filterRows, flatten, pickRows, sqlCut, type FileStmtStats, type PickRow } from '../data/stmtpick'
 import { FunnelIcon } from '../components/icons'
 import { ToolbarMenu } from '../components/ToolbarMenu'
+import { PinIcon, useDocMarks } from '../components/StmtMark'
+import { pinnedFirst } from '../data/marks'
 
 /** What the highlighted statement has in this file: its calls and waits (the real counts), and what is said when the marks are bounded. */
 export interface StmtCounts { calls: number; waits: number; note?: string }
@@ -123,7 +125,9 @@ function PickerList({ doc, file, stats, span, hl, colors, filtered, onToggleHl, 
   const uid = useId()
   const input = useRef<HTMLInputElement>(null)
   const box = useRef<HTMLDivElement>(null)
-  const rows = useMemo(() => pickRows(doc, file, stats), [doc, file, stats])
+  // the pinned statements (Statements view) first, each group longest first
+  const pinned = useDocMarks(doc).pinned
+  const rows = useMemo(() => pinnedFirst(pickRows(doc, file, stats), (r) => pinned.has(r.id)), [doc, file, stats, pinned])
   const [q, setQ] = useState('')
   const shown = useMemo(() => filterRows(rows, q), [rows, q])
   const [mode, setMode] = useState<PickMode>('filter')
@@ -185,14 +189,14 @@ function PickerList({ doc, file, stats, span, hl, colors, filtered, onToggleHl, 
         <AllBox tri={fTri} label="Filter by all listed statements" title={fTri === 'all' ? 'stop filtering by the listed statements (Shift+a)' : 'show only the lines of the listed statements (Shift+a)'} onClick={allFilter}><FunnelIcon /></AllBox>
         <span>sql_id</span><span>time</span><span>share</span><span>execs</span><span>SQL</span>
       </div>
-      <div id={`${uid}-list`} className="sp-list" ref={box} role="listbox" aria-multiselectable="true" aria-label="Statements, longest first" onMouseDown={(e) => e.preventDefault()}>
+      <div id={`${uid}-list`} className="sp-list" ref={box} role="listbox" aria-multiselectable="true" aria-label={pinned.size > 0 ? 'Statements, pinned first, longest first' : 'Statements, longest first'} onMouseDown={(e) => e.preventDefault()}>
         <div style={{ blockSize: v.getTotalSize(), position: 'relative' }}>
           {v.getVirtualItems().map((it) => {
             const r: PickRow | undefined = shown[it.index]
             if (!r) return null
             const place = { position: 'absolute', insetBlockStart: 0, insetInline: 0, blockSize: ROW_H, transform: `translateY(${it.start}px)` } as const
             const on = it.index === active
-            const isHl = hl.slots.has(r.id), isF = filtered.has(r.id)
+            const isHl = hl.slots.has(r.id), isF = filtered.has(r.id), isPin = pinned.has(r.id)
             const cut = sqlCut(r, q, SQL_CHARS)
             const li = qFlat ? r.label.toLowerCase().indexOf(qFlat) : -1
             return (
@@ -203,7 +207,7 @@ function PickerList({ doc, file, stats, span, hl, colors, filtered, onToggleHl, 
                 <i className="sp-sw" aria-hidden="true" />
                 <button type="button" className="sp-fn" aria-pressed={isF} aria-label={`Filter by ${r.label}`} title={isF ? 'stop filtering by this statement (f)' : 'show only the lines of this statement (f)'} tabIndex={-1}
                   onClick={(e) => { e.stopPropagation(); setPos(it.index); onToggleFilter(r.id) }} onDoubleClick={(e) => e.stopPropagation()}><FunnelIcon /></button>
-                <span className="mono sp-label">{li >= 0 ? <>{r.label.slice(0, li)}<mark>{r.label.slice(li, li + qFlat.length)}</mark>{r.label.slice(li + qFlat.length)}</> : r.label}</span>
+                <span className="mono sp-label">{isPin && <span className="sp-pin" title="pinned in the Statements view"><PinIcon on /></span>}{li >= 0 ? <>{r.label.slice(0, li)}<mark>{r.label.slice(li, li + qFlat.length)}</mark>{r.label.slice(li + qFlat.length)}</> : r.label}</span>
                 <span className="sp-num">{fmtDur(r.e)}</span>
                 <span className="sp-num sp-share">{shareText(r.e, span)}</span>
                 <span className="sp-num sp-ex">{fmtInt(r.executions)}</span>

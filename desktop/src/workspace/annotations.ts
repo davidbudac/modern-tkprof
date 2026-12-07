@@ -1,15 +1,17 @@
-import { mergeAnnotations, mergeBookmarks, type Annotation, type Bookmark } from '@lib'
+import { cleanMarks, mergeAnnotations, mergeBookmarks, mergeMarks, type Annotation, type Bookmark, type StmtMark } from '@lib'
 import { openKV } from '../platform'
 
 /**
  * Notes on a trace, per content identity (`SessionInfo.identity`: the files without options, so
  * the same trace opened with other bind options shares them), in `annotations.json`:
- * `{"<identity>": {bookmarks: [...], notes: [...]}}`: the bookmarks (lines, with an optional note)
- * and the notes on statements, executions and time windows (`State.annotations` of the lib).
+ * `{"<identity>": {bookmarks: [...], notes: [...], marks: [...]}}`: the bookmarks (lines, with an optional note),
+ * the notes on statements, executions and time windows (`State.annotations` of the lib) and the pinned and
+ * coloured statements (`State.marks`).
  */
 export interface TraceAnnotations {
   bookmarks?: Bookmark[]
   notes?: Annotation[]
+  marks?: StmtMark[]
   [kind: string]: unknown
 }
 
@@ -53,6 +55,13 @@ export async function loadNotes(identity: string): Promise<Annotation[]> {
 
 export const saveNotes = (identity: string, notes: Annotation[]) => saveAnnotation(identity, 'notes', notes)
 
+/** The trace's statement marks (only valid ones: the file is the user's to edit). */
+export async function loadMarks(identity: string): Promise<StmtMark[]> {
+  return cleanMarks((await loadAnnotations(identity)).marks).marks
+}
+
+export const saveMarks = (identity: string, marks: StmtMark[]) => saveAnnotation(identity, 'marks', marks)
+
 /** Wait for outstanding edits before taking a consistent metadata snapshot. */
 export async function exportAnnotations(): Promise<Record<string, TraceAnnotations>> {
   await queue
@@ -68,7 +77,10 @@ export function importAnnotations(incoming: Record<string, TraceAnnotations>): P
     const kv = await openKV(FILE)
     for (const [identity, entry] of Object.entries(incoming)) {
       const cur = (await kv.get<TraceAnnotations>(identity)) ?? {}
-      await kv.set(identity, { ...cur, notes: mergeAnnotations(cur.notes ?? [], entry.notes ?? []), bookmarks: mergeBookmarks(cur.bookmarks ?? [], entry.bookmarks ?? []) })
+      const marks = mergeMarks(cleanMarks(cur.marks).marks, entry.marks ?? [])
+      const next: TraceAnnotations = { ...cur, notes: mergeAnnotations(cur.notes ?? [], entry.notes ?? []), bookmarks: mergeBookmarks(cur.bookmarks ?? [], entry.bookmarks ?? []), marks }
+      if (marks.length === 0) delete next.marks
+      await kv.set(identity, next)
     }
   })
   queue = p.catch(() => {})

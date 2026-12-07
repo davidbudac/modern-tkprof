@@ -1,4 +1,4 @@
-import { annotationsFile, parseAnnotationsFile, type Annotation } from '@lib'
+import { annotationsFile, cleanMarks, parseAnnotationsFile, type Annotation } from '@lib'
 import type { TraceAnnotations } from './workspace/annotations'
 import { mergeLibrary, parseLibraryFile, type SavedPivot } from '@lib/data/pivotconfig'
 import { type Connection, importInto, parseConnectionsFile, serializeConnections, validateConnection } from './connections/model'
@@ -119,7 +119,7 @@ export function validateInvestigation(value: unknown): InvestigationBackup {
     if (!record(value.annotations)) throw new Error('investigation annotations must be an object')
     out.annotations = Object.create(null) as Record<string, TraceAnnotations>
     for (const [identity, entry] of Object.entries(value.annotations)) {
-      if (!identity || !record(entry) || (entry.notes !== undefined && !Array.isArray(entry.notes)) || (entry.bookmarks !== undefined && !Array.isArray(entry.bookmarks))) throw new Error('invalid trace annotations')
+      if (!identity || !record(entry) || (entry.notes !== undefined && !Array.isArray(entry.notes)) || (entry.bookmarks !== undefined && !Array.isArray(entry.bookmarks)) || (entry.marks !== undefined && !Array.isArray(entry.marks))) throw new Error('invalid trace annotations')
       const parsed = parseAnnotationsFile(JSON.stringify(annotationsFile(identity, '', (entry.notes ?? []) as Annotation[], (entry.bookmarks ?? []) as NonNullable<TraceAnnotations['bookmarks']>)))
       if (parsed.skipped) throw new Error('invalid annotation entry')
       const clean = (a: Annotation): Annotation => {
@@ -138,7 +138,10 @@ export function validateInvestigation(value: unknown): InvestigationBackup {
       const safe = parsed.annotations.map(clean)
       // Re-parse cleaned line annotations to validate bookmark positions and remove unknown fields.
       const lines = parseAnnotationsFile(JSON.stringify(annotationsFile(identity, '', parsed.bookmarks.map((b) => clean({ id: `line:${b.file}:${b.line}`, kind: 'line', note: b.note ?? '', label: b.label, file: b.file, line: b.line, created: b.updated ?? 0, updated: b.updated ?? 0 })), [])))
-      out.annotations[identity] = { notes: safe, bookmarks: lines.bookmarks }
+      // statement marks: known fields only (cleanMarks rebuilds each one)
+      const marks = cleanMarks(entry.marks)
+      if (marks.skipped) throw new Error('invalid statement mark')
+      out.annotations[identity] = { notes: safe, bookmarks: lines.bookmarks, ...(marks.marks.length > 0 ? { marks: marks.marks } : null) }
     }
   }
   if (value.settings !== undefined) {

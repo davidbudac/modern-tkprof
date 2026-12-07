@@ -19,6 +19,9 @@ import type { CSSProperties } from 'react'
 import { enterFrom } from '../components/motion'
 import { filterStatements, rankStatements, stmtSorts } from '../data/stmtsearch'
 import type { StmtSortKey } from '../state/store'
+import { pinnedFirst, markCss } from '../data/marks'
+import { StmtMarkControls, useDocMarks, PinIcon } from '../components/StmtMark'
+import { stmtRef } from '../data/annotations'
 
 const ROW_H = 76
 
@@ -40,7 +43,12 @@ export function Statements({ doc }: { doc: TraceDoc }) {
   // the ranking depends on the sort and the mode only, the filter on the (deferred) text: a keystroke filters a ranked list and keeps typing responsive
   const ranked = useMemo(() => rankStatements(stats, sortKey, inclusive), [stats, sortKey, inclusive])
   const dq = useDeferredValue(q)
-  const rows = useMemo(() => filterStatements(doc, ranked, { narrowed, hideSys, q: dq }), [doc, ranked, narrowed, hideSys, dq])
+  // pinned statements first (each group in the ranking's order); a pin orders, it does not filter: the text, no SYS and the scope hide a pinned statement too
+  const marks = useDocMarks(doc)
+  const passed = useMemo(() => filterStatements(doc, ranked, { narrowed, hideSys, q: dq }), [doc, ranked, narrowed, hideSys, dq])
+  const rows = useMemo(() => pinnedFirst(passed, (r) => marks.pinned.has(r.id)), [passed, marks])
+  const nPinned = useMemo(() => rows.reduce((n, r) => n + (marks.pinned.has(r.id) ? 1 : 0), 0), [rows, marks])
+  const pinnedHidden = marks.pinned.size - nPinned
   const filtering = dq !== q // the text is ahead of the list
   const maxResp = rows.reduce((a, s) => Math.max(a, responseUs(s)), 0)
   const scopedFindings = useScopedFindings(doc).findings
@@ -69,9 +77,15 @@ export function Statements({ doc }: { doc: TraceDoc }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT') return
+      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) return
       if (e.key === 'j' || e.key === 'ArrowDown') { move(1); e.preventDefault() }
       if (e.key === 'k' || e.key === 'ArrowUp') { move(-1); e.preventDefault() }
+      // p pins (unpins) the selected statement, c gives it the next colour (Shift+C the previous; past the last: none)
+      if ((e.key === 'p' || e.key === 'c' || e.key === 'C') && !e.metaKey && !e.ctrlKey && !e.altKey && sel !== null && doc.statements[sel]) {
+        const ref = marks.byId.get(sel)?.stmt ?? stmtRef(doc.statements[sel])
+        if (e.key === 'p') actions.pinStmt(ref); else actions.cycleStmtColor(ref, e.key === 'C' ? -1 : 1)
+        e.preventDefault()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -83,6 +97,7 @@ export function Statements({ doc }: { doc: TraceDoc }) {
         <div className="wb-head">
           <div className="t"><h2>Statements</h2><span className="dim">{narrowed ? rows.length : rows.length === doc.statements.length ? rows.length : `${rows.length} of ${doc.statements.length}`}</span></div>
           {narrowed && <p className="xs dim" title="window, selected files and session contexts">{rows.length} of {ss.total} statements in scope{ss.loading ? ' …' : ''}</p>}
+          {pinnedHidden > 0 && <p className="xs dim mk-hidden" title="a pin keeps a statement at the top of the list; the filter text, no SYS and the scope (window, files, sessions) still hide it"><PinIcon /> {pinnedHidden} pinned {pinnedHidden === 1 ? 'statement is' : 'statements are'} not listed (filter or scope)</p>}
           {ss.notice && <p className="xs callout">{ss.notice}</p>}
           <input type="search" placeholder="filter by sql_id or text" aria-label="Filter statements" value={q} onChange={(e) => actions.setStmtList({ q: e.target.value })} />
           <div className="opts">
@@ -103,10 +118,14 @@ export function Statements({ doc }: { doc: TraceDoc }) {
               const segs = quickSegments(doc, st, roles).filter((x) => x.us > 0)
               const segTotal = Math.max(resp, segs.reduce((a, x) => a + x.us, 0))
               const nf = findingsOf.get(st.id) ?? 0
+              const mk = marks.byId.get(st.id)
+              const pin = !!mk?.pinned
               return (
-                <div key={st.id} className={'item' + (sel === st.id ? ' on' : '')} style={{ position: 'absolute', top: vi.start, height: ROW_H, left: 0, right: 0 }}
+                <div key={st.id} className={'item' + (sel === st.id ? ' on' : '') + (mk?.color ? ' marked' : '') + (pin ? ' pinned' : '') + (pin && vi.index === nPinned - 1 && nPinned < rows.length ? ' pin-last' : '')}
+                  style={{ position: 'absolute', top: vi.start, height: ROW_H, left: 0, right: 0, ...(mk?.color ? { '--mk': markCss(mk.color) } : null) } as CSSProperties}
                   onClick={() => actions.pickStmt(st.id)} role="button" tabIndex={-1}>
                   <div className="txt mono" title={preview(s.text, 300)}>{preview(s.text, 120)}</div>
+                  <StmtMarkControls doc={doc} id={st.id} keys quiet className="item-mk" />
                   <div className="bar" style={{ width: `${(100 * resp) / (maxResp || 1)}%` }}>{segs.map((x) => <i key={x.role} style={{ width: `${(100 * x.us) / segTotal}%`, background: `var(--c-${x.role})` }} />)}</div>
                   <div className="n">{sortKey === 'first' ? firstCall(doc, st) : sortKey === 'resp' || sortKey === 'self' || sortKey === 'cpu' || sortKey === 'waits' || sortKey === 'idle' ? fmtDur(sort.of(st, inclusive)) : fmtCompact(sort.of(st, inclusive))}<small title={sortKey === 'resp' ? shareNote(responseShare(st, totalUs)) : undefined}>{sortKey === 'resp' ? fmtPct(resp, totalUs, 0) : fmtDur(resp)}</small></div>
                   <div className="id">

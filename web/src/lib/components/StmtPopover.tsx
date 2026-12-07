@@ -6,6 +6,7 @@ import { fmtDur, fmtInt } from '../data/format'
 import { copyText } from '../data/clipboard'
 import { useActions, useStore } from '../state/session'
 import { usePopover } from './usePopover'
+import { StmtMarkControls } from './StmtMark'
 
 /** Where a popup opens: the click point and, when the reference is known, its box. */
 export interface PopupAnchor { x: number; y: number; rect?: DOMRect }
@@ -58,6 +59,7 @@ export function StmtPopover({ doc, file, popup, onClose, goTo }: { doc: TraceDoc
         <b className="mono">{label}</b>
         {cur && <span className="muted">cursor #{cur.number} · dep {cur.depth}</span>}
         {st.commandName && <span className="stmt-pop-cmd">{st.commandName}</span>}
+        <StmtMarkControls doc={doc} id={st.id} />
         <button type="button" className="quiet stmt-pop-x" onClick={onClose} aria-label="Close" title="close (Esc)">×</button>
       </div>
       {facts.length > 0 && (

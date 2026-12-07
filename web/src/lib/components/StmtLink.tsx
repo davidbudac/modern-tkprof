@@ -3,6 +3,8 @@ import type { TraceDoc } from '../data/doc'
 import type { ID } from '../data/types'
 import { useActions } from '../state/session'
 import { StmtPopover, type PopupAnchor } from './StmtPopover'
+import { MarkDot, useDocMarks } from './StmtMark'
+import { markColorLabel } from '../data/marks'
 
 /** The one open sql_id popover: opening another closes it (the links stop pointer events, so the popover's own outside-press close does not see them). */
 let closeOpen: (() => void) | null = null
@@ -16,6 +18,7 @@ export function StmtLink({ doc, id, className, direct }: { doc: TraceDoc; id: ID
   const [anchor, setAnchor] = useState<PopupAnchor | null>(null)
   const close = useRef(() => setAnchor(null))
   useEffect(() => { const c = close.current; return () => { if (closeOpen === c) closeOpen = null } }, [])
+  const color = useDocMarks(doc).colors.get(id) // a coloured statement's dot goes with its sql_id everywhere
   const st = doc.statements[id]
   if (!st) return null
   const open = (e: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
@@ -27,7 +30,7 @@ export function StmtLink({ doc, id, className, direct }: { doc: TraceDoc; id: ID
   return (
     <>
       <button className={'link mono sqlid' + (className ? ' ' + className : '')} aria-haspopup={direct ? undefined : 'dialog'} aria-expanded={direct ? undefined : anchor !== null}
-        title={direct ? 'open this statement' : 'peek at this statement (Ctrl/⌘-click: open it in Statements)'}
+        title={(direct ? 'open this statement' : 'peek at this statement (Ctrl/⌘-click: open it in Statements)') + (color ? ` · coloured ${markColorLabel[color].toLowerCase()}` : '')}
         onPointerDown={(e) => e.stopPropagation()}
         onAuxClick={(e) => { if (e.button === 1) { e.preventDefault(); e.stopPropagation(); actions.selectStmt(id) } }}
         onClick={(e) => {
@@ -35,7 +38,7 @@ export function StmtLink({ doc, id, className, direct }: { doc: TraceDoc; id: ID
           if (direct || e.metaKey || e.ctrlKey) actions.selectStmt(id)
           else open(e)
         }}>
-        {doc.label(st)}
+        {color && <MarkDot color={color} />}{doc.label(st)}
       </button>
       {anchor && (
         // the popover is a portal, but React events still bubble through the tree: keep its clicks from reaching the row that holds the link
