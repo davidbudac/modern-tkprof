@@ -139,3 +139,32 @@ func (q *childQueue) reset() {
 	q.n = 0
 	q.id, q.cursor, q.context, q.tim = 0, 0, 0, 0
 }
+
+// idQueue is childQueue for a build that keeps its calls (Builder.pendingDepth):
+// the ids of the calls of one depth waiting for their parent, in chunks that
+// are never copied (a growing slice of 15 million ids allocated 0.3 GB on the
+// way to its 62 MB).
+type idQueue struct {
+	chunks [][]ID
+	n      int
+}
+
+const idChunk = 16 << 10
+
+func (q *idQueue) push(id ID) {
+	if len(q.chunks) == 0 || len(q.chunks[len(q.chunks)-1]) == cap(q.chunks[len(q.chunks)-1]) {
+		q.chunks = append(q.chunks, make([]ID, 0, idChunk))
+	}
+	q.chunks[len(q.chunks)-1] = append(q.chunks[len(q.chunks)-1], id)
+	q.n++
+}
+
+// reset empties the queue, keeping the first chunk (see childQueue.reset).
+func (q *idQueue) reset() {
+	if len(q.chunks) > 0 {
+		q.chunks[0] = q.chunks[0][:0]
+		clear(q.chunks[1:])
+		q.chunks = q.chunks[:1]
+	}
+	q.n = 0
+}
