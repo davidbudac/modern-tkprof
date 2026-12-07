@@ -97,6 +97,20 @@ in the UI is reachable from the CLI.
   event alike: its class's colour, the second, third ... event of a class a lighter shade (`data/eventshades.ts`),
   ranked over the scope without the window, so a window or a zoom never recolours an event. The chart's legend
   (a click hides or shows a series) lists the series in the ledger's order; its slider follows the time window.
+  **Labels on fills (decided 2026-12-07).** A label on a segment (the response-time bar, a statement's profile bar) is
+  white or dark (oklch 20%), whichever has the higher WCAG 2 contrast with the fill as the theme draws it: the role's
+  colour or its lighter shade, resolved in the browser (`labelInk`, `data/ink.ts`); a theme change re-renders. It
+  replaced a per-role list (dark ink on commit, idle, concurrency, System I/O) and ink on the shades, which put dark
+  ink on the dark theme's idle grey (2.1:1). Every role and shade gets at least 4.3:1 in both themes (`ink.test.ts`
+  reads `tokens.css`); dark ink now sits on the orange of User I/O and on most fills of the dark theme.
+  **Axis labels.** The end label (the total, the axis's last instant) always shows; a tick label that would come within
+  8 px of it, or of the label kept before it, is left out (`fitTicks`, the axis width and the labels measured in their
+  font), at every width. The by-event chart's axis is ECharts' own (`hideOverlap`).
+  **Shares over 100 %.** With a time window, calls reaching outside it count whole, so a statement can take more than
+  the window's response time. Its bar then fills the plot column, its parts in proportion to each other, with an axis
+  break (two gaps) before its end; the percentage beside it stays the real one (`barParts`). The bar is cut whenever the
+  share is over 100 %, also when its parts add up to less (a statement's CPU counts its calls whole, its waits only
+  inside the window).
   Statements is a workbench: ranked list, the
   statement's tkprof table/plan/executions in the centre, context on the
   right. Chrome is neutral (IBM Plex); hue is reserved for wait classes
@@ -1959,7 +1973,9 @@ The owner asked: "in statements section — allow the user to pin individual sta
 - **Where the controls are**: a pin and a swatch at the end of each Statements row (shown on hover, focus and the
   selected row; always when on), in the statement detail's title row (the header only), and in the statement popover.
   Keys in the Statements list: `p` pins or unpins the selected statement, `c` / `C` cycle its colour forwards and
-  backwards (through *no colour*). The colour menu is a radio group (← → Home End, Enter, Esc). The Trace view's command
+  backwards (through *no colour*). The colour menu is a radio group (← → Home End, Enter, Esc); Esc closes only the menu
+  and gives focus back to the swatch, also in the statement popover (the popups of `usePopover` are a stack: Esc goes to
+  the one opened last, `popoverStack.ts`). The Trace view's command
   palette has *Pin the line's statement*, a *Colour the line's statement …* per colour, *Take the line's statement's colour away*, and
   *Go to pinned …* per pinned statement with lines in the file; its statement picker lists pinned statements first.
 - **The Trace view: coloured statements join the highlight set, in their colour.** A coloured statement that has lines
