@@ -1,4 +1,4 @@
-# Handoff — state of mtkprof on 2026-11-26
+# Handoff — state of mtkprof on 2026-12-07
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
@@ -20,6 +20,26 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
+- **2026-12-07 round** (not released; owner's notes, five parallel worktrees merged to `main`):
+  - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
+    share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
+    whole-trace strip moved into the Timeline (it is a clock, the bar is not). A trace without a file header no longer
+    crashes the masthead. Open: last axis labels overlap, idle segment labels hard to read in dark, a >100 % statement
+    bar (window set) overflows.
+  - *Statement marks* (DESIGN § Statement marks): pin and colour statements; pinned first in Statements and the picker,
+    coloured lines in the Trace view (highlight set, line map, `m`/`M`); kept with the notes (desktop, export v1 +
+    optional `marks`) or in localStorage (CLI page). Open: Esc in the colour menu from the popover closes both; the
+    assistant and MCP do not see marks; a second tab on the same trace does not update live.
+  - *Built-in plan visualizer* (DESIGN § Plans, ARCHITECTURE): the viz's single-file build ships gzipped in
+    `internal/planviz` (+684 KB), served at `/planviz/` by serve and the engine; desktop Settings → Plan visualizer
+    (Built-in in an app window at `mtkprof://planviz` / Hosted / Custom), applied at once; Copy link; per-target link
+    limits, every failure said with Copy JSON. Open items under § Smaller gaps.
+  - *Desktop*: dialogs remember their folder (`electron/dialogdirs.ts`, `dialog-dirs.json`); the *Make a 10046 trace*
+    page reviewed (one Copy per step, new cards, lab-checked on 19.27; RAC and JDBC notes from the documentation).
+  - *Demo* (`docs/DEMO.md`): `run_gen.sh demo_pool` (300 small files) and `demo_batch` (one 2.35 GB trace), measured.
+    Open: the fresh open of the 2.35 GB file peaks at 2.8 GB RSS (the 2 GB file measured before: 146 MB); not analysed.
+  - *Method R comparison* (`docs/COMPARE-METHOD-R.md`): the gaps worth closing, first the user-experience
+    segmentation (islands) and an mrskew-like `where` over the pivot.
 - **In-place updates** (2026-11-26, not released; DESIGN § Desktop app, desktop/README.md § Updates): the
   Electron app installs updates itself from the release's signed `latest.json` (the Tauri feed and key,
   `desktop/scripts/update-feed.mjs`, was `tauri-bridge.mjs`), verified in the main process
