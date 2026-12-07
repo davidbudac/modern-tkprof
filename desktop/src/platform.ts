@@ -251,6 +251,24 @@ export function routeExternalLinks(): void {
   )
 }
 
+/** An http(s) link in the system browser; rejects with the shell's reason when it cannot. Dev browser mode: a new tab. */
+export async function openExternalUrl(url: string): Promise<void> {
+  if (!inApp) {
+    window.open(url, '_blank', 'noopener')
+    return
+  }
+  await invoke<void>('open_external_url', { url })
+}
+
+/** The plan visualizer built into mtkprof, in an app window of its own (`open_plan_viz`, electron/main.ts); `fragment` is the plan's `#gz=…`. */
+export function openPlanVizWindow(fragment: string): Promise<void> {
+  return invoke<void>('open_plan_viz', { fragment })
+}
+
+/** Windows: links handed to the system browser go through ShellExecute (see LINK_LIMITS in the lib). */
+export const isWindows: boolean =
+  typeof navigator !== 'undefined' && /^win/i.test((navigator as { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform || '')
+
 export function openReleasesPage(): Promise<void> {
   if (inApp) return invoke<void>('open_releases_page')
   window.open('https://github.com/davidbudac/modern-tkprof/releases', '_blank', 'noopener')

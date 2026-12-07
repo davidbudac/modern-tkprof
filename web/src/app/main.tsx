@@ -5,7 +5,7 @@ import '@lib/styles/tokens.css'
 import '@lib/styles/base.css'
 import '@lib/styles/app.css'
 import '@lib/styles/motion.css'
-import { SessionProvider, createClient, createSession, followLive, loadInitial, probeLines, probeLinesApi, startUrlSync } from '@lib'
+import { BUILTIN_PLAN_VIZ_PATH, PlanVizContext, SessionProvider, createClient, createSession, followLive, loadInitial, probeLines, probeLinesApi, startUrlSync } from '@lib'
 import { installSlidingPills } from '@lib/components/motion'
 import { App } from './App'
 
@@ -13,8 +13,21 @@ const client = createClient('')
 const session = createSession(client)
 const { store } = session
 
+// served by mtkprof (serve, follow -serve; or `pnpm dev` with ?doc= pointing at one): it serves the built-in plan visualizer too.
+// A standalone HTML report carries its document inline and has no server.
+const planViz = { builtin: builtinPlanViz() }
+function builtinPlanViz(): string | undefined {
+  if (document.getElementById('mtkprof-data')?.textContent || !/^https?:$/.test(location.protocol)) return undefined
+  try {
+    const doc = new URLSearchParams(location.search).get('doc')
+    return new URL(BUILTIN_PLAN_VIZ_PATH, doc ? new URL(doc, location.href) : location.href).href
+  } catch { return undefined }
+}
+
 installSlidingPills()
-createRoot(document.getElementById('root')!).render(<StrictMode><SessionProvider session={session}><App /></SessionProvider></StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode><SessionProvider session={session}><PlanVizContext.Provider value={planViz}><App /></PlanVizContext.Provider></SessionProvider></StrictMode>,
+)
 
 startUrlSync(store)
 void probeLines(client).then((linesAvailable) => store.setState({ linesAvailable }))

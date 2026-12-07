@@ -57,5 +57,4 @@ export interface EngineStatus {
 export interface EngineOptions {
   cacheDir?: string
   cacheCap?: string
-  planVizUrl?: string
 }

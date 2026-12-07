@@ -115,7 +115,7 @@ func TestReportEndpoint(t *testing.T) {
 
 			// json: `mtkprof json -aggregate`
 			var doc bytes.Buffer
-			if err := report.JSON(&doc, agg, report.DocOptions{PlanVizURL: report.DefaultPlanVizURL}); err != nil {
+			if err := report.JSON(&doc, agg, report.DocOptions{}); err != nil {
 				t.Fatal(err)
 			}
 			r := rq("?format=json")
@@ -165,7 +165,7 @@ func TestReportEndpoint(t *testing.T) {
 			if ui.Built() {
 				var page bytes.Buffer
 				err := ui.WriteStandalone(&page, func(w io.Writer) error {
-					return report.WriteDocument(w, agg, report.DocOptions{Packed: true, PlanVizURL: report.DefaultPlanVizURL})
+					return report.WriteDocument(w, agg, report.DocOptions{Packed: true})
 				})
 				if err != nil {
 					t.Fatal(err)

@@ -1123,6 +1123,32 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/Remote"
+  /planviz/:
+    get:
+      operationId: planViz
+      summary: The plan visualizer built into mtkprof (static page)
+      description: |
+        The single-file build of davidbudac/ora-explain-plan-viz that ships in
+        the binary (`internal/planviz`, `SOURCE` names its commit), as
+        `mtkprof serve` serves it without a token. It holds no trace data: a plan
+        travels in the URL fragment (`#gz=` + base64url of gzip of
+        `{"plans":[{"rawInput":rows}],"viewMode":"hierarchical"}`), which never
+        reaches the server. Gzip-encoded when the client accepts it; `ETag`,
+        `If-None-Match` (304). Its `Content-Security-Policy` runs the page's own
+        inline scripts only (by hash) and loads nothing from the network. The
+        desktop's main process fetches it with the token and shows it in an app
+        window of its own origin (`mtkprof://planviz/`).
+      responses:
+        "200":
+          description: the page
+          content:
+            text/html:
+              schema:
+                type: string
+        "304":
+          description: not modified (If-None-Match)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /s/{id}/api/doc:
     get:
       operationId: sessionDoc

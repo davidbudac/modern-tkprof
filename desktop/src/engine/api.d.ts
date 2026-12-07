@@ -787,6 +787,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/planviz/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The plan visualizer built into mtkprof (static page)
+         * @description The single-file build of davidbudac/ora-explain-plan-viz that ships in
+         *     the binary (`internal/planviz`, `SOURCE` names its commit), as
+         *     `mtkprof serve` serves it without a token. It holds no trace data: a plan
+         *     travels in the URL fragment (`#gz=` + base64url of gzip of
+         *     `{"plans":[{"rawInput":rows}],"viewMode":"hierarchical"}`), which never
+         *     reaches the server. Gzip-encoded when the client accepts it; `ETag`,
+         *     `If-None-Match` (304). Its `Content-Security-Policy` runs the page's own
+         *     inline scripts only (by hash) and loads nothing from the network. The
+         *     desktop's main process fetches it with the token and shows it in an app
+         *     window of its own origin (`mtkprof://planviz/`).
+         */
+        get: operations["planViz"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{id}/api/doc": {
         parameters: {
             query?: never;
@@ -6439,6 +6468,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             502: components["responses"]["Remote"];
+        };
+    };
+    planViz: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description not modified (If-None-Match) */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     sessionDoc: {

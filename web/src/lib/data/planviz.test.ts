@@ -1,7 +1,7 @@
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TraceDoc } from './doc'
-import { MAX_LINK_CHARS, planRows, planVizUrl, type PlanRow } from './planviz'
+import { DEFAULT_PLAN_VIZ, LINK_LIMITS, MAX_LINK_CHARS, planRows, planVizKindOf, planVizUrl, planVizUrlProblem, resolvePlanViz, type PlanRow } from './planviz'
 import type { RawDocument } from './types'
 
 const pl = (id: number, parentId: number, depth: number, op: string, extra = {}) =>
@@ -64,5 +64,47 @@ describe('planVizUrl', () => {
     const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff).toString(36)
     const big: PlanRow[] = Array.from({ length: 4000 }, (_, i) => ({ id: i, depth: 1, operation: rnd() + rnd() + rnd() + rnd() + rnd() + rnd() }))
     expect((await planVizUrl('https://viz.example/', big)).length).toBeGreaterThan(MAX_LINK_CHARS)
+  })
+})
+
+describe('resolvePlanViz', () => {
+  const builtin = 'http://127.0.0.1:8046/planviz/'
+  it('defaults to the built-in visualizer where mtkprof served the page, else the hosted one', () => {
+    expect(resolvePlanViz({}, { builtin })).toMatchObject({ kind: 'builtin', base: builtin, from: 'default', maxLink: LINK_LIMITS.browser })
+    expect(resolvePlanViz({})).toMatchObject({ kind: 'hosted', base: DEFAULT_PLAN_VIZ, from: 'default' })
+  })
+  it('takes the document\'s -plan-viz-url over the default, and this browser\'s choice over both', () => {
+    const doc = { planViz: 'http://localhost:5173/' }
+    expect(resolvePlanViz(doc, { builtin })).toMatchObject({ kind: 'custom', base: 'http://localhost:5173/', from: '-plan-viz-url' })
+    expect(resolvePlanViz(doc, { builtin, choice: 'builtin' })).toMatchObject({ kind: 'builtin', base: builtin, from: 'this browser' })
+    expect(resolvePlanViz(doc, { builtin, choice: 'hosted' })).toMatchObject({ kind: 'hosted', base: DEFAULT_PLAN_VIZ, from: 'this browser' })
+    expect(resolvePlanViz(doc, { builtin, choice: 'https://viz.example/x/' })).toMatchObject({ kind: 'custom', base: 'https://viz.example/x/', from: 'this browser' })
+    // an older choice that is the hosted URL itself
+    expect(resolvePlanViz({}, { choice: DEFAULT_PLAN_VIZ })).toMatchObject({ kind: 'hosted', from: 'this browser' })
+  })
+  it('ignores a choice it cannot follow: built-in where nothing serves it, a non-web URL', () => {
+    expect(resolvePlanViz({}, { choice: 'builtin' })).toMatchObject({ kind: 'hosted', from: 'default' })
+    expect(resolvePlanViz({}, { builtin, choice: 'javascript:alert(1)' })).toMatchObject({ kind: 'builtin', from: 'default' })
+    expect(resolvePlanViz({ planViz: 'file:///tmp/x.html' }, {})).toMatchObject({ kind: 'hosted', from: 'default' })
+  })
+  it('names the kind of a URL', () => {
+    expect(planVizKindOf('https://davidbudac.github.io/ora-explain-plan-viz')).toBe('hosted')
+    expect(planVizKindOf('http://127.0.0.1:8046/planviz/#x', builtin)).toBe('builtin')
+    expect(planVizKindOf('http://localhost:5173/', builtin)).toBe('custom')
+  })
+})
+
+describe('planVizUrlProblem', () => {
+  it('accepts http and https URLs with a host', () => {
+    expect(planVizUrlProblem('http://localhost:5173/')).toBeNull()
+    expect(planVizUrlProblem(' https://viz.example/app/ ')).toBeNull()
+  })
+  it('says what is wrong otherwise', () => {
+    expect(planVizUrlProblem('')).toMatch(/address/)
+    expect(planVizUrlProblem('localhost:5173')).toBe('It needs http:// or https:// in front, e.g. http://localhost:5173')
+    expect(planVizUrlProblem('viz.lan:8080/app/')).toMatch(/e\.g\. http:\/\/viz\.lan:8080\/app\/$/)
+    expect(planVizUrlProblem('file:///tmp/viz.html')).toMatch(/Only http and https.*file/)
+    expect(planVizUrlProblem('javascript:alert(1)')).toMatch(/Only http and https/)
+    expect(planVizUrlProblem('not a url')).toMatch(/Not a URL/)
   })
 })

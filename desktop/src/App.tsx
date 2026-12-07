@@ -7,6 +7,7 @@ import { EXIT_MS, useExit } from '@lib/components/motion'
 import { onDrop } from './platform'
 import { PromptHost } from './prompts/PromptHost'
 import { SettingsProvider, engineOptionsOf, useSettings } from './settings/settings'
+import { PlanVizProvider } from './settings/planviz'
 import { OpenScreen } from './workspace/OpenScreen'
 import { useTabShortcuts } from './workspace/shortcuts'
 import { useKeyHints } from './workspace/keyHints'
@@ -31,6 +32,7 @@ function EngineWithSettings() {
     <EngineProvider options={engineOptionsOf(settings)}>
       <WorkspaceProvider>
         <WithConnections>
+          <PlanVizProvider>
           <div className="frame">
             <TabStrip />
             <main className="frame-main">
@@ -45,6 +47,7 @@ function EngineWithSettings() {
             <PromptHost />
             <FailedPanel />
           </div>
+          </PlanVizProvider>
         </WithConnections>
       </WorkspaceProvider>
     </EngineProvider>

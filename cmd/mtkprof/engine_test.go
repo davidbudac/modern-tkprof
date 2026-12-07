@@ -140,6 +140,25 @@ func TestEngineProcess(t *testing.T) {
 			t.Errorf("%s: serve %d %d bytes, engine %d %d bytes", q, r.StatusCode, len(want), code, len(got))
 		}
 	}
+	// the built-in plan visualizer: the same page on both, without a token on serve; the document names no
+	// visualizer by default (the client picks: built-in where served)
+	if r, err := http.Get("http://" + serveAddr + "/planviz/"); err != nil {
+		t.Fatal(err)
+	} else {
+		want, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		code, got := call("GET", "/planviz/", "")
+		if r.StatusCode != 200 || code != 200 || !bytes.Equal(got, want) || !bytes.Contains(want, []byte("<html")) {
+			t.Errorf("/planviz/: serve %d %d bytes, engine %d %d bytes", r.StatusCode, len(want), code, len(got))
+		}
+	}
+	if r, err := http.Get("http://" + serveAddr + "/api/doc"); err == nil {
+		b, _ := io.ReadAll(r.Body)
+		r.Body.Close()
+		if bytes.Contains(b, []byte(`"planViz"`)) {
+			t.Error("serve's document names a plan visualizer without -plan-viz-url")
+		}
+	}
 
 	index := filepath.Join(cache, "index")
 	if ents, _ := os.ReadDir(index); len(ents) != 1 {

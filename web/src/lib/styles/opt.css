@@ -165,6 +165,11 @@
 .opt-planhead .lv-tx { display: flex; align-items: center; overflow: visible; }
 .opt-planhead .lv-tx small { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* the note gives way to the Plan | Text switch and the link */
 .opt-planhead .lv-tx > .opt-seg, .opt-planhead .lv-tx > .opt-act { flex: none; }
+/* what happened to the link (copied, too long, did not open): the band's note gives way before it; a long one is cut, its title has the whole text */
+.opt-act-note { flex: none; max-inline-size: 18em; margin-inline-start: var(--sp-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui); font-size: var(--text-xs); color: var(--ink-2); }
+.opt-act-note.tone-warn { color: color-mix(in oklch, var(--s-warning) 70%, var(--ink)); }
+.opt-act-note.tone-bad { color: var(--s-critical); }
+.opt-act-note .opt-act { margin-inline-start: var(--sp-2); }
 .opt-planhead .opt-seg, .opt-h1 .opt-seg { margin-inline-start: var(--sp-3); }
 .opt-h1 .opt-seg button { line-height: 15px; }
 

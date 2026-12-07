@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/assist"
+	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 )
 
@@ -36,7 +37,7 @@ type Options struct {
 	CacheCap int64
 	Version  string // engine version, reported by health
 	// PlanVizURL is the plan visualizer base URL of the JSON and HTML
-	// reports ("" = report.DefaultPlanVizURL, the CLI's default).
+	// reports ("" = none: the client's default, see Document.PlanViz).
 	PlanVizURL string
 	// Logf receives the engine's log lines (also sent as log events); nil = discarded.
 	Logf func(format string, a ...any)
@@ -149,6 +150,8 @@ var routes = []struct {
 	{"GET /engine/cache", (*Server).listCache},
 	{"DELETE /engine/cache", (*Server).wipeCache},
 	{"DELETE /engine/cache/{identity}", (*Server).deleteCacheEntry},
+	// the built-in plan visualizer (static, no trace data; behind the token like the rest: the desktop's main process fetches it)
+	{"GET /planviz/", func(_ *Server, w http.ResponseWriter, r *http.Request) { planviz.ServeHTTP(w, r) }},
 }
 
 // sessionPrefix is where a session's routes (sessionRoutes) are mounted.
