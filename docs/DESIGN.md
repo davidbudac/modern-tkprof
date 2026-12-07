@@ -49,6 +49,13 @@ Comparison of two traces or two executions is v2.
   tables and statistics; the Go server answers the Pivot, timeline, executions
   and event queries from the fact columns; see ARCHITECTURE § Server-side
   slicing).
+- Memory of the engine and `-aggregate` (decided 2026-12-07, after the 2.35 GB demo batch of `docs/DEMO.md` peaked at
+  2.8 GB): an aggregate build keeps nothing per call except, while a PL/SQL block runs, its pending recursive calls,
+  encoded at about 7 bytes each (0.2 GB for that file; ARCHITECTURE § Aggregation-only mode). No default memory limit
+  (`GOMEMLIMIT`, e.g. from physical RAM) in the engine or the CLI: measured, it does not lower a peak that is live
+  data, and with the queue compact there is no garbage worth limiting; the GC targets stay (`GOGC` 20 % for
+  aggregate builds and the engine, 40 % otherwise). A 10 GB trace of the demo's shape, all of it inside one block,
+  would need under 1 GB to open (extrapolated: ~7 bytes per pending call, 8 per execution) plus the disk of its cache.
 
 ## Outputs
 

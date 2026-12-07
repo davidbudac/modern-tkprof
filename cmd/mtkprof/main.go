@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"runtime/pprof"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -205,7 +207,11 @@ func tuneGC() {
 // startProfiles is a hidden developer hook: MTKPROF_CPUPROFILE / MTKPROF_MEMPROFILE
 // name files for `go tool pprof`. The heap profile is taken at exit with
 // alloc_space available (inuse_space is the heap at the end of the command).
+// MTKPROF_HEAPAT=6,11.5 with MTKPROF_HEAPAT_DIR=dir writes dir/heap-6.pb.gz
+// and dir/heap-11.5.pb.gz that many seconds after the start: the heap in use
+// during a build, where the peak is (any command, the engine too).
 func startProfiles() (stop func()) {
+	heapAt(os.Getenv("MTKPROF_HEAPAT"), os.Getenv("MTKPROF_HEAPAT_DIR"))
 	var cpu *os.File
 	if p := os.Getenv("MTKPROF_CPUPROFILE"); p != "" {
 		if f, err := os.Create(p); err == nil {
@@ -225,6 +231,24 @@ func startProfiles() (stop func()) {
 				f.Close()
 			}
 		}
+	}
+}
+
+func heapAt(at, dir string) {
+	if at == "" || dir == "" {
+		return
+	}
+	for _, s := range strings.Split(at, ",") {
+		sec, err := strconv.ParseFloat(strings.TrimSpace(s), 64)
+		if err != nil {
+			continue
+		}
+		time.AfterFunc(time.Duration(sec*float64(time.Second)), func() {
+			if f, err := os.Create(filepath.Join(dir, fmt.Sprintf("heap-%g.pb.gz", sec))); err == nil {
+				pprof.WriteHeapProfile(f)
+				f.Close()
+			}
+		})
 	}
 }
 

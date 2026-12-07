@@ -37,7 +37,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   - *Desktop*: dialogs remember their folder (`electron/dialogdirs.ts`, `dialog-dirs.json`); the *Make a 10046 trace*
     page reviewed (one Copy per step, new cards, lab-checked on 19.27; RAC and JDBC notes from the documentation).
   - *Demo* (`docs/DEMO.md`): `run_gen.sh demo_pool` (300 small files) and `demo_batch` (one 2.35 GB trace), measured.
-    Open: the fresh open of the 2.35 GB file peaks at 2.8 GB RSS (the 2 GB file measured before: 146 MB); not analysed.
+    The fresh open of the 2.35 GB file peaked at 2.8 GB RSS (the 2 GB file measured before: 146 MB): the builder's
+    queue of recursive calls waiting for their parent, 56 bytes a call in a growing slice, and the batch's one PL/SQL
+    block holds all 15.4M calls until it ends (the 2 GB file was big_loop ×17: 17 blocks of 0.6M). Now varint-encoded,
+    ~7 bytes a call (`model.childQueue`, ARCHITECTURE § Aggregation-only mode): engine fresh open 0.22 GB,
+    `-aggregate` 0.20 GB, outputs and cache files byte-identical; no default memory limit (measured, DESIGN § Inputs).
   - *Method R comparison* (`docs/COMPARE-METHOD-R.md`): the gaps worth closing, first the user-experience
     segmentation (islands) and an mrskew-like `where` over the pivot.
 - **In-place updates** (2026-11-26, not released; DESIGN § Desktop app, desktop/README.md § Updates): the
@@ -304,6 +308,10 @@ per snapshot, `api/doc?rev=` long poll (ARCHITECTURE § Engine mode).
 | dump reader: readings | | heap of 357,000 lines 43 ms, chunk lines of a 26,000-chunk comment 33 ms; call stack of 115,000 lines 13 ms; process state of 7,000 lines 1 ms; system state level 266 (83,000 lines) 16 ms, 40,000 synthetic processes (360,000 lines) 46 ms |
 | dump reader: fresh open of a 1 GB system state | < 5 s | **not measured** (the largest system state is 83,000 lines, 4.9 MB) |
 | 10046 parse of a trace without sections | within 2 % | 668-671 MB/s before and after the section tracker (`BenchmarkParseFile`, 1.2 GB) |
+| engine fresh open of a call-dense trace (desktop: 8-16 GB laptops) | peak RSS independent of the call count | demo batch (DEMO.md: 2.35 GB, 15.4M calls under one PL/SQL block), this Linux box 2026-12-07: **2.84 GB → 0.22 GB** peak (`VmHWM`), 18-25 s → 15-20 s (busy shared machine), 80 → 71 MB after; `big_loop.trc` 165 → 63 MB; a wait-heavy file (`io_waits.trc` ×200, 318 MB, 1.9M waits) 61 MB before and after. What is left grows ~7 bytes per pending recursive call and 8 per execution (`els`) |
+| `report -aggregate` | memory ~ statement count | demo batch **2.8 GB / 10.4 s → 0.20 GB / 8.5 s**; `big_loop.trc` 138 → 29 MB, 0.49 → 0.41 s; wait-heavy ×200 26 MB both |
+| `report` (everything in memory) | ~2 GB per GB for this shape | demo batch 4.6-5.2 → 4.4-5.0 GB (varies with GC timing), 16 → 13.4 s; the rest is data: 15.4M calls × 168 B = 2.6 GB, 5.2M executions × 200 B = 1.0 GB (`AllExecutions`); `big_loop.trc` 224 → 206 MB |
+| model build throughput (`BenchmarkBuildFile`, `MTK_BENCH_FILE`) | no regression | `big_loop.trc`: aggregate 256-264 → 300-309 MB/s (244 → 48 MB allocated per build), full 311-325 → 333-338 MB/s; parser alone (`BenchmarkParseFile`) 465-473 MB/s on big_loop and the demo batch, code unchanged |
 
 CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1 GB → HTML 7.3 s / 2.1 GB
 (1.6 GB `-lowmem`); 10 GB → text report with `-aggregate` 32 s / 454 MB.
@@ -584,6 +592,12 @@ Open:
   join would take that cursor's statement.
 
 ### Smaller gaps
+
+- Memory of call-dense traces (2026-12-07, above): the full `report`/`html` still materialise every execution of every
+  statement (`analyze.AllExecutions`, 200 B each, 1.0 GB of the demo batch's 4.4-5.0 GB) for executions tables that
+  print 20 per statement and for the finding rules; a lean per-execution record (ids, elapsed, rows, disk, fetch
+  count, fetch rows and time) would save ~2/3 of it without changing an output. `execAgg.els` (8 B per execution,
+  persisted in `agg.bin`) could be varint-encoded too (cache format bump); 42 MB of the demo's 71 MB idle RSS.
 
 - Execution Loom is not available in reports without facts (`-aggregate`, the desktop's HTML export); a
   follow-up could embed the traces of a bounded set of executions. No fixture has one statement run several
