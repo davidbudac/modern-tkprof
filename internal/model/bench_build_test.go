@@ -38,4 +38,3 @@ func BenchmarkBuildFile(b *testing.B) {
 		})
 	}
 }
-
