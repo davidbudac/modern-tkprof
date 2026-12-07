@@ -14,6 +14,7 @@ import { kindGroups, groupIndex, phaseBackground } from '../data/callkinds'
 import { ticks, zoomedAxis } from '../data/scale'
 import { roleLabel, roleOfClass, roleOrder, type Role } from '../components/colors'
 import { Shimmer, useReveal } from '../components/motion'
+import { shadeCss } from '../data/eventshades'
 import '../styles/timeline.css'
 
 const MAX_LANES = 12
@@ -23,7 +24,8 @@ const STRIP_H = 30
 const SEP_H = 32 // the gap between the statement lanes and the session's strips
 const STRIP_EVENTS = 8 // wait events with their own colour in the strip; the rest fold into "other"
 const AXIS_H = 20
-const LABEL_W = 230
+/** The label column: the Overview's gutter (`--ov-gutter`), so the plot starts where the response-time bar and the statements' bars do. */
+export const LABEL_W = 230
 const BUCKETS = 240
 const MAX_BUCKETS = 20000 // the engine refuses a timeline of more than 100000 buckets
 
@@ -60,7 +62,7 @@ function phaseBreakdown(p: PhaseSpan2): string {
  * window and select its statement, double-click to open the statement (the window stays). With a zoom (`State.lanesZoom`) the axis
  * is the zoomed range and the rows and bars are queried over it.
  */
-export function Lanes({ doc, colorBy = 'phase', showWaits = false }: { doc: TraceDoc; colorBy?: LaneColor; showWaits?: boolean }) {
+export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades }: { doc: TraceDoc; colorBy?: LaneColor; showWaits?: boolean; shades?: Map<number, number> }) {
   const actions = useActions()
   const store = useStoreApi()
   const state = useStore((s) => s)
@@ -158,9 +160,10 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false }: { doc: Trac
     const series = folded.series.map((s) => {
       const k = nth.get(s.role) ?? 0
       nth.set(s.role, k + 1)
-      // shades of the role's colour for its second, third ... event (as the by-event chart), following the theme
-      const color = k === 0 ? `var(--c-${s.role})` : `color-mix(in oklch, var(--c-${s.role}) ${100 - Math.min(60, 20 * k)}%, var(--surface-raised))`
-      return { ...s, color }
+      // shades of the role's colour for its second, third ... event, following the theme: the Overview's ranks (the bar's
+      // colours, kept through a zoom), else the order here
+      const ev = s.key.startsWith('ev') ? Number(s.key.slice(2)) : -1
+      return { ...s, color: shadeCss(s.role, ev >= 0 ? shades?.get(ev) ?? k : 0) }
     })
     const waitUs = totals.reduce((a, v) => a + v, 0)
     const shown = new Set(series.map((s) => s.key))
@@ -174,7 +177,7 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false }: { doc: Trac
       return { key: s.key, event: e, label: s.label, color: s.color, us: totals[e], count: c?.count ?? null, max: c?.max ?? null }
     }).sort((a, b) => (a.event === null ? 1 : 0) - (b.event === null ? 1 : 0) || b.us - a.us)
     return { bucketUs, starts: folded.starts, series, stats, waitUs }
-  }, [doc, stripsQ.data, bucketUs, prof, base, span])
+  }, [doc, stripsQ.data, bucketUs, prof, base, span, shades])
 
   const tk = useMemo(() => ticks(span, 8), [span])
   const x = (tim: number) => `${(100 * (tim - base)) / span}%`

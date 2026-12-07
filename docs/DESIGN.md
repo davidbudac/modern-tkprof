@@ -82,7 +82,22 @@ in the UI is reachable from the CLI.
   then the session on wall-clock lanes (drag = time window; click a block = its interval as the window and its
   statement selected, double-click = open the statement; the window bar leads to the window's lines). A bucket chart
   (CPU plus waits per event, top 10, the rest folded; or per class) is the
-  alternative time view. Statements is a workbench: ranked list, the
+  alternative time view.
+  **One grid (decided 2026-12-07).** The Overview is laid out on two columns: a label gutter as wide as the lanes'
+  label column (`LABEL_W`, set as `--ov-gutter`) and the plot column. Every bar and lane starts and ends on the plot
+  column: the masthead's facts (four equal columns opened by a hairline, two from 72rem down; Time in trace sits in
+  the gutter; a missing fact leaves its column empty), the response-time bar with its axis and ledger (labelled
+  "Response time · by event, largest first" in the gutter, since it is not in time order), the whole-trace strip, the
+  lanes or the bucket chart (its y axis in the gutter, its legend over the plot), the wait-event table and the
+  statements' bars (their sql_id in the gutter). The whole-trace strip (minimap) moved from the hero to the top of the
+  Timeline: its wall-clock range is the lanes' (it frames the lanes' zoom, or the selected files' range), while the
+  axis of the response-time bar counts response time (the sum of the session spans), which is not the wall clock of a
+  set.
+  **One colour per event.** The bar, its ledger, the lanes' wait strip and its table and the by-event chart draw a wait
+  event alike: its class's colour, the second, third ... event of a class a lighter shade (`data/eventshades.ts`),
+  ranked over the scope without the window, so a window or a zoom never recolours an event. The chart's legend
+  (a click hides or shows a series) lists the series in the ledger's order; its slider follows the time window.
+  Statements is a workbench: ranked list, the
   statement's tkprof table/plan/executions in the centre, context on the
   right. Chrome is neutral (IBM Plex); hue is reserved for wait classes
   (and CPU). Call phases (PARSE / EXEC / FETCH / CLOSE / other) are shades
