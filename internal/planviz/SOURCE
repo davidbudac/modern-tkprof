@@ -1,7 +1,7 @@
 repository: https://github.com/davidbudac/ora-explain-plan-viz
-commit: 317b914401078f5b7bfdaa059e2b416629bff0ea
-committed: 2026-11-28T10:20:17+01:00
+commit: 854c79288c71a087b34c4afd672fad6737863939
+committed: 2026-12-07T13:50:38+01:00
 version: 1.5.0
-build: npm run build:single (dist-single/index.html), Google Fonts links dropped by scripts/sync-planviz.mjs
-html: 2479506 bytes, sha256 0f87a8fb68efd5d5586715c0990948d3533cb7e8606cdc5241db53650cd0ef0f
-gzip: 660838 bytes
+build: npm run build:single (dist-single/index.html)
+html: 2479529 bytes, sha256 f62d8f17a210912eacaa8cf05e7f2b5b72aa8dc69f02d3c2e708bb492a441c2e
+gzip: 660851 bytes

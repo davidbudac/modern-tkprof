@@ -605,8 +605,8 @@ Open:
 - Plan viz (2026-12-07): the too-long and no-CompressionStream messages were checked in a browser with a stubbed
   CompressionStream (screenshots; no real trace has a plan over 100,000 characters). Untested: the desktop on Windows (the
   2,000-character ShellExecute limit for Hosted/Custom), `open_external_url` failures in a real shell. The vendored
-  visualizer is 317b914 (GitHub Pages); branch `feat/single-file-offline` of the visualizer (not pushed) drops Google
-  Fonts from its single-file build and makes share links from `mtkprof://planviz` point at the hosted app: merge it,
-  then `node scripts/sync-planviz.mjs` and commit `internal/planviz/`.
+  visualizer is 854c792 (its `main`, GitHub Pages): the single-file build loads no Google Fonts and share links made in
+  the `mtkprof://planviz` window point at the hosted app. Resync after a visualizer change: `node scripts/sync-planviz.mjs`,
+  commit `internal/planviz/`.
 - Desktop top row: at 1,280 px with one tab, Pivot is under More (trade-off of the tab overflow).
 - `commandName` is empty for synthetic statements (commit, LOB, unknown) by design; the UI shows the kind.
