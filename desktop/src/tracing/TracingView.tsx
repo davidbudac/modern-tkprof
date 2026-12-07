@@ -1,6 +1,6 @@
 import { Fragment, useState } from 'react'
 import { copyText } from '@lib/data/clipboard'
-import { after, groups, levels, type Recipe, type RecipeGroup } from './recipes'
+import { after, codeParts, groups, levels, plainCode, type Recipe, type RecipeGroup, type Step } from './recipes'
 import './tracing.css'
 
 /** The 10046 cheatsheet: the ways to switch SQL trace on, common first, then getting the file and switching it all off. */
@@ -9,10 +9,16 @@ export function TracingView() {
   return (
     <div className="page tracing">
       <h1>Make a 10046 trace</h1>
-      <p className="muted">
-        SQL trace (event 10046) writes every parse, execute and fetch of a session, with its waits and bind values, to a trace file on the
-        database server. Pick the way by whose work you want. Switch it off when you are done: a trace left on fills the disk.
-      </p>
+      <div className="tr-intro">
+        <p className="muted">
+          SQL trace (event 10046) writes every parse, execute and fetch of a session, with its waits and bind values, to a trace file on the
+          database server. Pick the way by whose work you want. Switch it off when you are done: a trace left on fills the disk.
+        </p>
+        <p className="muted small">
+          Each step has its own <i>Copy</i>, so a paste never switches trace on and off at once. <var className="tr-ph">Marked</var> values are examples:
+          change them before you run the code.
+        </p>
+      </div>
       <nav className="tr-toc" aria-label="On this page">
         {all.map((g) => (
           <div key={g.id} className="tr-toc-group">
@@ -32,8 +38,8 @@ export function TracingView() {
       ))}
       <Group group={after} />
       <p className="muted small">
-        Checked on Oracle 19.27 (a CDB, sessions in a PDB): each command was run and its trace file read back. Notes on other releases come from
-        Oracle's documentation and published tests. Version marks name the release a feature needs.
+        Checked on Oracle 19.27 (a CDB, sessions in a PDB): each command was run and its trace file read back. Notes on other releases, RAC and
+        JDBC come from Oracle's documentation and published tests. Version marks name the release a feature needs.
       </p>
     </div>
   )
@@ -64,7 +70,9 @@ function RecipeCard({ recipe: r }: { recipe: Recipe }) {
         {r.since && <span className="tr-since" title={`Needs Oracle ${r.since} or later`}>{r.since}+</span>}
       </h3>
       <p className="muted small">{r.when}</p>
-      <Snippet code={r.code} label={r.title} />
+      <div className="tr-steps">
+        {r.steps.map((s, i) => <Snippet key={i} step={s} recipe={r.title} />)}
+      </div>
       {r.notes.length > 0 && (
         <ul className="tr-notes small">
           {r.notes.map((n, i) => <li key={i}>{n}</li>)}
@@ -74,21 +82,26 @@ function RecipeCard({ recipe: r }: { recipe: Recipe }) {
   )
 }
 
-function Snippet({ code, label }: { code: string; label: string }) {
+/** One step's code with its own Copy; the values to change (`«…»`) are marked and copied without the marks. */
+function Snippet({ step, recipe }: { step: Step; recipe: string }) {
   const [msg, setMsg] = useState<string | null>(null)
   const copy = () =>
-    void copyText(code).then((ok) => {
+    void copyText(plainCode(step.code)).then((ok) => {
       setMsg(ok ? 'Copied' : 'Could not copy')
       setTimeout(() => setMsg(null), 1600)
     })
+  const label = step.label ? `${recipe}: ${step.label}` : recipe
   return (
-    <div className="tr-code">
-      <pre className="mono"><code>{code}</code></pre>
-      <span className="tr-copy">
-        {msg && <small className="muted" role="status">{msg}</small>}
-        <button onClick={copy} aria-label={`Copy: ${label}`}>Copy</button>
-      </span>
-    </div>
+    <figure className="tr-step">
+      {step.label && <figcaption>{step.label}</figcaption>}
+      <div className="tr-code">
+        <pre className="mono"><code>{codeParts(step.code).map((part, i) => (i % 2 ? <var key={i} className="tr-ph">{part}</var> : part))}</code></pre>
+        <span className="tr-copy">
+          {msg && <small className="muted" role="status">{msg}</small>}
+          <button onClick={copy} aria-label={`Copy: ${label}`}>Copy</button>
+        </span>
+      </div>
+    </figure>
   )
 }
 
@@ -122,7 +135,8 @@ function Levels() {
       <p className="muted small">
         Without <code className="mono">plan_stat</code>, STAT lines (the plan with rows and times) come after the first execution of each cursor
         only. Use all_executions when the plan or its row counts change between executions. On 19c, adaptive is event syntax only: the
-        packages reject it (ORA-30449).
+        packages reject it (ORA-30449). The packages default to waits without binds and STAT after the first execution: name the options you
+        want, as the recipes here do.
       </p>
     </section>
   )

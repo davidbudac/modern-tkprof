@@ -147,20 +147,30 @@ opened before comes from the index cache at once.
 ## Making a trace
 
 *Make a 10046 trace* (the book icon, top right; also *How to make a trace* under the open screen's
-title) is a cheatsheet of the ways to switch SQL trace on, each with a *Copy* button for its SQL:
+title) is a cheatsheet of the ways to switch SQL trace on. Each recipe is split into steps (switch
+on, switch off, find), each with its own *Copy*, so a paste never switches trace on and off at once;
+the example values to change (a SID, a user, a SQL_ID, a path) are marked, and copied without the
+marks.
 
-- **Common**: your own session (event 10046, `sql_trace`, `DBMS_SESSION`), another session by
-  SID and serial# (`DBMS_MONITOR`), and a table of the levels and their named options.
+- **Common**: your own session (event 10046, `sql_trace`, `DBMS_SESSION`), running the statement
+  yourself (binds as the application has them, every row fetched, `exit` so every cursor writes its
+  STAT lines; SQL Developer's partial fetch), another session by SID and serial# (`DBMS_MONITOR`),
+  an application on a connection pool (what its sessions are tagged with, JDBC's `OCSID.*` client
+  info), and a table of the levels and their named options.
 - **Less common**: one SQL_ID in whichever session runs it (`alter system set events 'sql_trace
-  [sql: …]'`), by client identifier, by service/module/action, a logon trigger for one user,
-  oradebug on an OS process, and every session.
-- **Afterwards**: finding the file, reading it over SQL (`V$DIAG_TRACE_FILE_CONTENTS`) without
-  access to the server, merging with `trcsess`, and checking that no trace is left on.
+  [sql: …]'`; its file has no PARSE calls and no time between statements), by client identifier,
+  by service/module/action, a logon trigger for one user (and stopping the sessions it traced),
+  oradebug on an OS process, and every session; with what each does on RAC.
+- **Afterwards**: finding the file, copying it off the server (`scp`, the ssh connection's
+  *Fetch*), reading it over SQL (`V$DIAG_TRACE_FILE_CONTENTS`) without access to the server,
+  merging with `trcsess`, and checking that no trace is left on (`DBA_ENABLED_TRACES`, sessions,
+  trace files written in the last minutes, events) and stopping one session's trace however it
+  was switched on.
 
 Every command was run on Oracle 19.27 (sessions in a PDB) and its trace read back; the notes
 record what that showed (privileges needed, what `V$SESSION.SQL_TRACE` shows, whether connected
-sessions are picked up, what outlives a restart). The content is
-`desktop/src/tracing/recipes.tsx`.
+sessions are picked up, what outlives a restart, when STAT lines are written). Notes on RAC and
+JDBC come from Oracle's documentation. The content is `desktop/src/tracing/recipes.tsx`.
 
 ## Tabs
 
