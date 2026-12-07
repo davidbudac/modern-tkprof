@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MIN_ZOOM_US, zoomedAxis } from './scale'
+import { MIN_ZOOM_US, fitTicks, zoomedAxis } from './scale'
 
 const full = { base: 1_000_000, span: 10_000_000 }
 const win = (startTim: number, endTim: number) => ({ startTim, endTim })
@@ -40,5 +40,43 @@ describe('zoomedAxis', () => {
     const edge = zoomedAxis(full, win(1_000_000, 1_000_010))!
     expect(edge.base).toBe(1_000_000)
     expect(edge.span).toBeGreaterThan(0)
+  })
+})
+
+describe('fitTicks', () => {
+  const mono = (s: string) => 7 * s.length // 7 px a character
+  const at = (...xs: [number, string][]) => xs.map(([a, text]) => ({ at: a, text }))
+
+  it('drops the tick label that runs into the end label (the lanes at 1,400 px: "11:35:35" beside "11:35:35.650")', () => {
+    // 1,091 px plot: the last tick at 91.7 % is centred at 1,000 px, 28 px wide: it ends at 1,028; the end label (12 × 7 = 84 px) starts at 1,007
+    const labels = at([0, '11:35:29.191'], [0.155, '11:35:30'], [0.31, '11:35:31'], [0.917, '11:35:35'])
+    expect(fitTicks(labels, '11:35:35.650', 1091, mono).map((l) => l.text)).toEqual(['11:35:29.191', '11:35:30', '11:35:31'])
+  })
+
+  it('keeps a tick label that clears the end label by the gap', () => {
+    // the end label (84 px) starts at 916 px; centred at 900 px a 56 px label ends at 928: dropped; centred at 850 it ends at 878, 38 px clear
+    expect(fitTicks(at([0, '0'], [0.9, '11:35:35']), '11:35:35.650', 1000, mono).map((l) => l.text)).toEqual(['0'])
+    expect(fitTicks(at([0, '0'], [0.85, '11:35:35']), '11:35:35.650', 1000, mono).map((l) => l.text)).toEqual(['0', '11:35:35'])
+  })
+
+  it('drops a label that runs into the one kept before it, at any width', () => {
+    const labels = at([0, '11:35:29.191'], [0.05, '11:35:30'], [0.5, '11:35:31'])
+    expect(fitTicks(labels, 'end', 400, mono).map((l) => l.text)).toEqual(['11:35:29.191', '11:35:31'])
+    // wide: every label fits
+    expect(fitTicks(labels, 'end', 4000, mono).map((l) => l.text)).toEqual(['11:35:29.191', '11:35:30', '11:35:31'])
+  })
+
+  it('starts the first label at its tick, centres the others on theirs', () => {
+    // the first label (70 px) starts at 0 and ends at 70; a label centred at 80 (40 px) starts at 60: too close; centred at 100 it starts at 80
+    expect(fitTicks(at([0, '0123456789'], [0.08, 'abcdef']), 'e', 1000, (s) => (s.length === 6 ? 40 : 7 * s.length)).length).toBe(1)
+    expect(fitTicks(at([0, '0123456789'], [0.1, 'abcdef']), 'e', 1000, (s) => (s.length === 6 ? 40 : 7 * s.length)).length).toBe(2)
+  })
+
+  it('shows only the end label on an axis too narrow for any other', () => {
+    expect(fitTicks(at([0, '11:35:29.191'], [0.5, '11:35:32']), '11:35:35.650', 120, mono)).toEqual([])
+  })
+
+  it('without a width falls back to dropping the ticks in the last 7 %', () => {
+    expect(fitTicks(at([0, 'a'], [0.5, 'b'], [0.95, 'c']), 'end', 0, mono).map((l) => l.text)).toEqual(['a', 'b'])
   })
 })

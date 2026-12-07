@@ -8,7 +8,8 @@ import { scopeOf, type Scope } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile, type StmtWait } from '../data/derive'
-import { ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
+import { fitTicks, ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
+import { useAxisFit } from '../components/useAxisFit'
 import { lightFill } from '../components/colors'
 import { Findings, findingText } from './Findings'
 import { Lanes, LABEL_W, type LaneColor } from './Lanes'
@@ -189,11 +190,14 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
 
 function Axis({ totalUs }: { totalUs: number }) {
   const tk = ticks(totalUs)
+  const fit = useAxisFit<HTMLDivElement>()
+  const end = fmtDur(totalUs)
+  // a tick label that would run into the total, or into the label before it, is left out (as the lanes' axis)
+  const labels = fitTicks(tk.at.map((t, i) => ({ at: t / totalUs, text: i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step), t })), end, fit.width, fit.measure)
   return (
-    <div className="axis">
-      {/* a tick too close to the end would run into the total (as the lanes' axis) */}
-      {tk.at.filter((t, i) => i === 0 || t < totalUs * 0.93).map((t, i) => <i key={t} style={{ left: `${(100 * t) / totalUs}%` }}>{i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step)}</i>)}
-      <i className="last">{fmtDur(totalUs)}</i>
+    <div className="axis" ref={fit.ref}>
+      {labels.map((l) => <i key={l.t} className={l.t === 0 ? 'first' : undefined} style={{ left: `${(100 * l.t) / totalUs}%` }}>{l.text}</i>)}
+      <i className="last">{end}</i>
     </div>
   )
 }

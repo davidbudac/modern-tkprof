@@ -36,6 +36,33 @@ export function ticks(spanUs: number, target = 7): { step: number; at: number[] 
   return { step, at }
 }
 
+/** A tick label on an axis: `at` is its place, 0 (start) to 1 (end). */
+export interface AxisLabel { at: number; text: string }
+
+/** Space kept between two labels of an axis, px. */
+export const LABEL_GAP = 8
+
+/**
+ * The tick labels that fit beside the end label of an axis `width` px wide: the first label starts at its tick, the others are
+ * centred on theirs, the end label ends at the axis end. A label that would come within `gap` px of the end label or of the label
+ * kept before it is dropped. `measure` gives a label's width in px. Without a width (not measured yet) the ticks in the last 7 %
+ * are dropped, as before.
+ */
+export function fitTicks<T extends AxisLabel>(labels: readonly T[], end: string, width: number, measure: (text: string) => number, gap = LABEL_GAP): T[] {
+  if (!(width > 0)) return labels.filter((l, i) => i === 0 || l.at < 0.93)
+  const endLeft = width - measure(end)
+  const out: T[] = []
+  let right = -Infinity
+  labels.forEach((l, i) => {
+    const w = measure(l.text)
+    const left = i === 0 ? l.at * width : l.at * width - w / 2
+    if (left < right + gap || left + w > endLeft - gap) return
+    out.push(l)
+    right = left + w
+  })
+  return out
+}
+
 /** The shortest stretch the zoomed lanes show, µs. */
 export const MIN_ZOOM_US = 50
 
