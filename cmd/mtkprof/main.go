@@ -36,8 +36,9 @@ func usage() {
 Usage:
   mtkprof <trace...> [report and html flags]   writes <trace>.txt (text report) and <trace>.html next to the trace
   mtkprof report <trace...> [-o out.txt] [-sort elapsed|cpu|execs|disk] [-top N] [-binds N|none] [-execs N] [-sys] [-aggregate]
-  mtkprof brief  <trace...> [-case file] [-notes file] [-binds mask|keep|none] [-from tim -to tim] [-contexts ids] [-max-statements N] [-max-sql N] [-max-plan-lines N] [-ref dir] [-o out.md]   Markdown brief for an LLM agent
-  mtkprof pivot  <trace...> [-fact calls|waits] [-by dim[,dim]] [-measure m] [-window a,b] [-csv]   (-by '?' lists dims)
+                 [-think 1s] [-experiences N] [-experience ID]   (user experiences: sessions cut at think time; ID: the report of one)
+  mtkprof brief  <trace...> [-case file] [-notes file] [-binds mask|keep|none] [-from tim -to tim] [-contexts ids] [-experience ID [-think 1s]] [-max-statements N] [-max-sql N] [-max-plan-lines N] [-ref dir] [-o out.md]   Markdown brief for an LLM agent
+  mtkprof pivot  <trace...> [-fact calls|waits] [-by dim[,dim]] [-measure m] [-window a,b] [-experience ID [-think 1s]] [-csv]   (-by '?' lists dims)
   mtkprof html   <trace...> [-o out.html] [-plan-viz-url URL] [-aggregate]   self-contained HTML report
   mtkprof serve  <trace...> [-addr 127.0.0.1:8046] [-plan-viz-url URL] [-aggregate] [-spill[=DIR]]   browser UI
   mtkprof open   <trace...> [-app PATH]               open the traces in the desktop app (one tab; starts the app if needed)
@@ -375,6 +376,8 @@ func cmdReport(args []string) error {
 	bf := addReportBindFlags(fs, &opts.Binds)
 	fs.BoolVar(&opts.Sys, "sys", true, "include recursive SYS statements")
 	fs.IntVar(&opts.Width, "width", 120, "report width")
+	fs.IntVar(&opts.ExpList, "experiences", 10, "user experiences to list, the longest first (0 = none, -1 = all)")
+	ef := addExperienceFlags(fs)
 	nf := addFollowFlag(fs)
 	addAggregateFlag(fs)
 	addViewFlag(fs)
@@ -385,6 +388,7 @@ func cmdReport(args []string) error {
 		return err
 	}
 	useThresholds(opts.Thresholds)
+	expThink = int64(ef.think)
 	m, err := buildModel(files, *nf)
 	if err != nil {
 		return err
@@ -408,6 +412,13 @@ func cmdReport(args []string) error {
 		return report.OptText(w, v.opt)
 	case v.diag != nil: // a diag file: its digest
 		return report.DiagText(w, v.diag)
+	}
+	opts.Experiences = analyze.ExperiencesOf(m, int64(ef.think))
+	if ef.id > 0 {
+		if opts.Experiences == nil {
+			return fmt.Errorf("-experience needs the trace's calls and waits (not -aggregate)")
+		}
+		opts.Experience = ef.id
 	}
 	return report.Text(w, m, opts)
 }
@@ -749,7 +760,14 @@ func buildModel(files []string, noFollow bool) (*model.Model, error) {
 	if aggMode {
 		th := aggTh
 		opts.Aggregate = true
-		opts.NewSink = func(m *model.Model) model.Sink { return analyze.NewAccumulator(m, th) }
+		think := expThink
+		opts.NewSink = func(m *model.Model) model.Sink {
+			a := analyze.NewAccumulator(m, th)
+			if think > 0 {
+				a.WithExperiences(think)
+			}
+			return a
+		}
 	}
 	if spillCfg.on {
 		var err error

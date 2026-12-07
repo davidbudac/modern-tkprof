@@ -179,8 +179,8 @@ func TestContractRoutes(t *testing.T) {
 			t.Errorf("%s documents %s, which the engine does not serve", contractFile, r)
 		}
 	}
-	if n := len(slices.DeleteFunc(slices.Clone(have), func(r string) bool { return !strings.Contains(r, sessionPrefix+"/api/") })); n != 50 {
-		t.Errorf("%d session routes, want doc, report, the 21 slice endpoints, the 11 line endpoints, the 3 cut endpoints, ref (status, apply, script, paste), brief, the assist tools, the 2 opt routes and the 5 diag routes", n)
+	if n := len(slices.DeleteFunc(slices.Clone(have), func(r string) bool { return !strings.Contains(r, sessionPrefix+"/api/") })); n != 51 {
+		t.Errorf("%d session routes, want doc, report, the 22 slice endpoints, the 11 line endpoints, the 3 cut endpoints, ref (status, apply, script, paste), brief, the assist tools, the 2 opt routes and the 5 diag routes", n)
 	}
 }
 
@@ -253,7 +253,9 @@ func TestContractSchemas(t *testing.T) {
 		"ConversationInfo": assist.ConversationInfo{}, "Usage": assist.Usage{}, "Intent": assist.Intent{}, "PivotIntent": assist.PivotIntent{},
 		"TextEvent": assist.TextEvent{}, "ToolCallEvent": assist.ToolCallEvent{}, "ToolResultEvent": assist.ToolResultEvent{}, "IntentEvent": assist.IntentEvent{},
 		"UsageEvent": assist.UsageEvent{}, "StateEvent": assist.StateEvent{}, "DoneEvent": assist.DoneEvent{}, "ErrorEvent": assist.ErrorEvent{},
-		"StmtStats": analyze.StmtStats{}, "ScopeProfile": analyze.ScopeProfile{}, "CallStats": analyze.CallStats{}, "Link": analyze.Link{},
+		"StmtStats": analyze.StmtStats{}, "ScopeProfile": analyze.ScopeProfile{},
+		"Experiences": analyze.Experiences{}, "ExpSession": analyze.ExpSession{}, "Experience": analyze.Experience{}, "ExpStmt": analyze.ExpStmt{},
+		"ExpEvent": analyze.ExpEvent{}, "ExpComponent": analyze.ExpComponent{}, "CallStats": analyze.CallStats{}, "Link": analyze.Link{},
 		"IOMap": analyze.IOMap{}, "IOMapFile": analyze.IOMapFile{}, "IOHot": analyze.IOHot{}, "IOHotRun": analyze.IOHotRun{},
 		"IOObjStat": analyze.IOObjStat{}, "IOStmtStat": analyze.IOStmtStat{}, "IODensity": analyze.IODensity{}, "IODensityPanel": analyze.IODensityPanel{},
 		"RefCounts": report.RefCounts{}, "RefStatus": RefStatus{}, "RefScript": RefScript{}, "RefPasteRequest": RefPasteRequest{}, "RefPasted": RefPasted{},

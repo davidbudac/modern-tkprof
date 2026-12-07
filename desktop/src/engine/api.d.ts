@@ -1850,6 +1850,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/experiences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The user experiences of the scope's sessions, cut at think time
+         * @description `analyze.ExperiencesOn` (docs/DESIGN.md § User experiences): every
+         *     session of the scope's contexts (a process of a file chain; PX slaves
+         *     attached to a coordinator are part of its experiences) cut where it
+         *     runs no call and waits for nothing but the client for at least
+         *     `think` µs. An experience is a session's, whole: the window (`from`,
+         *     `to`) and `idle` are not read. Its scope (window [startTim, endTim]
+         *     + its session's `contexts`) has its numbers: `api/profile` of that
+         *     scope returns its response time, CPU and waits. `sort=response`
+         *     lists the longest first; `limit` keeps the first `limit` of the list
+         *     (`count`, `responseUs` and `sessions` are those of all).
+         */
+        get: operations["sliceExperiences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{id}/api/statements": {
         parameters: {
             query?: never;
@@ -4306,6 +4335,90 @@ export interface components {
             wallUs?: number;
             /** @description sessions with time in scope */
             sessions?: number;
+        };
+        /** @description analyze.Experiences, the answer of api/experiences */
+        Experiences: {
+            /** @description the threshold, µs */
+            thinkUs: number;
+            /** @description experiences */
+            count: number;
+            /** @description Σ their response times, µs */
+            responseUs: number;
+            /** @description the sessions with experiences, by session index */
+            sessions: components["schemas"]["ExpSession"][];
+            /** @description the experiences (by id, or as sort and limit ask) */
+            list: components["schemas"]["Experience"][];
+        };
+        /** @description analyze.ExpSession, a session of the experiences */
+        ExpSession: {
+            /** @description session index (analyze.SessionsOf) */
+            session: number;
+            /** @description its contexts (with the PX slaves attached to them), the contexts of an experience's scope */
+            contexts: number[];
+            count: number;
+            responseUs: number;
+        };
+        /** @description analyze.Experience, one user experience of a session */
+        Experience: {
+            /** @description 1.., in session then start order */
+            id: number;
+            session: number;
+            /** @description the context of its first line */
+            context: number;
+            /** @description input file of its first line */
+            file: number;
+            firstLine: number;
+            /** @description input file of its last line (a chain continues in another file) */
+            lastFile: number;
+            lastLine: number;
+            /** @description start of its first activity (clipped to the file's first tim), tim µs */
+            startTim: number;
+            /** @description end of its last activity, tim µs */
+            endTim: number;
+            /** @description wall clock of startTim, µs since the epoch (0 without an anchor) */
+            startWallUs: number;
+            /** @description endTim - startTim */
+            responseUs: number;
+            /** @description the think time before it since the session's previous experience (0 for the first) */
+            gapUs: number;
+            /** @description every call, recursive ones included */
+            calls: number;
+            /** @description top-level calls */
+            topCalls: number;
+            /** @description Σ c of the top-level calls */
+            cpuUs: number;
+            /** @description waits inside calls (and non-idle waits between calls) */
+            waitUs: number;
+            /** @description idle waits between calls (the short think time) */
+            idleUs: number;
+            /** @description responseUs - cpuUs - waitUs - idleUs */
+            unaccountedUs: number;
+            entry: components["schemas"]["ExpStmt"];
+            /** @description the statements with the most self time (at most 3) */
+            stmts: components["schemas"]["ExpStmt"][];
+            /** @description the wait events with the most time (at most 3) */
+            events: components["schemas"]["ExpEvent"][];
+            component: components["schemas"]["ExpComponent"];
+        };
+        /** @description analyze.ExpStmt, a statement and its time in an experience (entry - the top-level statement with the most elapsed time; stmt -1 = none) */
+        ExpStmt: {
+            stmt: number;
+            us: number;
+        };
+        /** @description analyze.ExpEvent, a wait event and its time in an experience */
+        ExpEvent: {
+            event: number;
+            us: number;
+            count: number;
+        };
+        /** @description analyze.ExpComponent, the largest row of an experience's profile */
+        ExpComponent: {
+            name: string;
+            /** @enum {string} */
+            kind: "cpu" | "wait" | "idle" | "unaccounted";
+            /** @description the event of a wait (-1 otherwise) */
+            event: number;
+            us: number;
         };
         /** @description analyze.StmtStats, one entry of doc.stats.statements */
         StmtStats: {
@@ -7958,6 +8071,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScopeProfile"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
+        };
+    };
+    sliceExperiences: {
+        parameters: {
+            query?: {
+                /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
+                contexts?: components["parameters"]["Contexts"];
+                /** @description the shortest think time that cuts, µs (an ocean; a gap of exactly think cuts) */
+                think?: number;
+                /** @description id (session, then start) or response (longest first) */
+                sort?: "id" | "response";
+                /** @description at most this many experiences in list (0 = all) */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the experiences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Experiences"];
                 };
             };
             400: components["responses"]["SliceBadRequest"];

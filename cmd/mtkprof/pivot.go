@@ -16,7 +16,8 @@ import (
 )
 
 const pivotHelp = `Usage: mtkprof pivot <trace.trc> [-fact calls|waits] [-by dim[,dim]] [-measure m[,m]]
-                     [-sort m] [-top N] [-window start,end] [-context id,...] [-idle=false] [-csv] [-o file]
+                     [-sort m] [-top N] [-window start,end] [-context id,...] [-experience ID [-think 1s]]
+                     [-idle=false] [-csv] [-o file]
 
 Groups call or wait facts by dimensions (UI Pivot view).
   -by '?'          list dimensions and measures (quote ? for the shell)
@@ -25,6 +26,8 @@ Groups call or wait facts by dimensions (UI Pivot view).
                    seconds from trace start (12.5); either side may be empty
                    (-window 10:15:00, -window ,30)
   -context ids     session context ids (# column of the report's SESSIONS)
+  -experience ID   user experience ID (# column of the report's USER EXPERIENCES at the
+                   same -think): its window and its session's contexts
 Times: text in s (sums) / ms (avg/min/max); CSV in us (*_us columns).
 
 Flags:
@@ -47,6 +50,7 @@ func cmdPivot(args []string) error {
 	idle := fs.Bool("idle", true, "waits: include events of the Idle wait class")
 	asCSV := fs.Bool("csv", false, "write CSV instead of a text table")
 	out := fs.String("o", "", "output file (default stdout)")
+	ef := addExperienceFlags(fs)
 	if wantsDimList(args) {
 		f, _ := analyze.ParseFact(flagValue(args, "fact"))
 		printDims(os.Stdout, f, flagValue(args, "fact") == "")
@@ -94,6 +98,9 @@ func cmdPivot(args []string) error {
 			return fmt.Errorf("bad context id %q (the trace has contexts 0..%d)", s, len(m.Contexts)-1)
 		}
 		f.Contexts = append(f.Contexts, model.ID(id))
+	}
+	if _, err := ef.scope(m, &f, *window != "" || *ctxS != ""); err != nil {
+		return err
 	}
 	r, err := analyze.Pivot(m, fact, by, f)
 	if err != nil {

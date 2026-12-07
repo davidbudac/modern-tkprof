@@ -110,7 +110,16 @@ func (sr *sessionReport) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		ctype, ext = "text/plain; charset=utf-8", ".txt"
-		write = func(w io.Writer) error { return report.Text(w, sr.m, o) }
+		write = func(w io.Writer) error {
+			if sr.src != nil { // the user experiences, from the facts on disk (the build keeps none)
+				x, err := analyze.ExperiencesOn(r.Context(), sr.m, sr.src, analyze.Filter{}, analyze.DefaultThinkUs)
+				if err != nil {
+					return err
+				}
+				o.Experiences, o.ExpList = x, 10
+			}
+			return report.Text(w, sr.m, o)
+		}
 		if sr.opt != nil { // a 10053 file: its digest
 			write = func(w io.Writer) error {
 				in, done, err := sr.optInput()

@@ -58,6 +58,8 @@ type Accumulator struct {
 	// of this build keeps no waits); sets while building, sorted by Finish
 	objSet, fileSet   map[int64]struct{}
 	refObjs, refFiles []int64
+
+	exp *expSink // WithExperiences: the user experiences at one threshold (not persisted)
 }
 
 // NewAccumulator returns the sink for model.Options.NewSink. th are the
@@ -461,6 +463,9 @@ func (a *Accumulator) Call(c *model.Call) {
 	if c.Dep == 0 {
 		a.topLevel(f, s, c.Context, c.Tim, c.E, c.C, c.R, c.Kind)
 	}
+	if a.exp != nil {
+		a.exp.call(c, c.Dep == 0)
+	}
 }
 
 func span(s *ContextStats, from, to int64) {
@@ -500,6 +505,9 @@ func (a *Accumulator) Child(ch *model.ChildRec, parent *model.Call) {
 	s := f.acc(cs)
 	if parent == nil {
 		a.topLevel(f, s, ch.Context, ch.Tim, ch.E, ch.C, ch.R, ch.Kind)
+		if a.exp != nil {
+			a.exp.orphan(ch)
+		}
 		return
 	}
 	if a.m.Cursors[parent.Cursor].Statement == a.m.Cursors[ch.Cursor].Statement {
@@ -517,6 +525,9 @@ func (a *Accumulator) Wait(w *model.Wait, call *model.Call) {
 	f := a.factsFor(w.Context)
 	f.any = true
 	idle := w.Between // think time; an idle-class wait inside a call is a wait of the call
+	if a.exp != nil {
+		a.exp.wait(w)
+	}
 	a.mm.wait(a.m, w.Context, w.Tim, w.Event, w.Ela)
 	evAt(&a.events, w.Event).add(w.Ela)
 	if w.ObjID > 0 {

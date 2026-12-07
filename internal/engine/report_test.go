@@ -81,6 +81,8 @@ func TestReportEndpoint(t *testing.T) {
 				{"?format=text&sort=cpu&top=3&execs=-1&binds=0&sys=0&width=100", report.TextOptions{Sort: "cpu", Top: 3, Execs: -1, Binds: 0, Sys: false, Width: 100}},
 				{"?format=text&sort=line&execs=0&width=160", report.TextOptions{Sort: "line", Execs: 0, Binds: 5, Sys: true, Width: 160}},
 			} {
+				// the user experiences at the default threshold, the 10 longest (from the facts in the spill)
+				tc.o.Experiences, tc.o.ExpList = analyze.ExperiencesOf(full, analyze.DefaultThinkUs), 10
 				var want bytes.Buffer
 				if err := report.Text(&want, agg, tc.o); err != nil {
 					t.Fatal(err)
@@ -96,7 +98,7 @@ func TestReportEndpoint(t *testing.T) {
 			}
 			// against the CLI's own full report: the same but for the executions
 			// tables and the bind set count of the Volume line (the sets are in the spill)
-			o := report.TextOptions{Sort: "elapsed", Execs: 0, Binds: 0, Sys: true, Width: 120}
+			o := report.TextOptions{Sort: "elapsed", Execs: 0, Binds: 0, Sys: true, Width: 120, Experiences: analyze.ExperiencesOf(full, analyze.DefaultThinkUs), ExpList: 10}
 			var cli bytes.Buffer
 			if err := report.Text(&cli, full, o); err != nil {
 				t.Fatal(err)
