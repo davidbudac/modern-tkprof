@@ -81,7 +81,9 @@ function containers(markers: readonly Marker[]): Map<string, string> {
 }
 
 export function traceInfo(doc: InfoDoc, scope: InfoScope): TraceInfo {
-  const head = (key: string) => doc.file.headers.find((h) => h.key === key)?.value.trim() ?? ''
+  // a trace that starts without the file header (multisession.trc: the tracing was switched on in a running session) has none: null in the JSON
+  const headers = doc.file.headers ?? []
+  const head = (key: string) => headers.find((h) => h.key === key)?.value.trim() ?? ''
   const inScope = (c: Context) => !scope.contexts || scope.contexts.has(c.id)
   const ctxs = doc.contexts.filter(inScope)
   // a PX slave whose coordinator is in scope is that coordinator's work (response.ts pxOut), not a session of its own
@@ -112,7 +114,7 @@ export function traceInfo(doc: InfoDoc, scope: InfoScope): TraceInfo {
     firstWallUs, lastWallUs, tzOffsetMin: doc.tzOffsetMin,
     db: head('Database name') || doc.file.instance,
     pdbs: pdbs.length ? pdbs : distinct(names.values()),
-    product: productOf(doc.file.headers.find((h) => /^Oracle(?: AI)? Database\b/.test(h.value))?.value ?? ''),
+    product: productOf(headers.find((h) => /^Oracle(?: AI)? Database\b/.test(h.value))?.value ?? ''),
     version: doc.file.version ? shortVersion(doc.file.version) : '',
     role: role && role !== 'PRIMARY' ? role : '',
     instances: distinct(selFiles.length ? selFiles.map((f) => f.instance) : [doc.file.instance]),

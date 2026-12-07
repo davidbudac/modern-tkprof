@@ -48,6 +48,11 @@ describe('the trace info of the Overview masthead', () => {
     expect(i.product).toBe('')
   })
 
+  it('reads a trace without the file header (null in the JSON) as one with no database facts', () => {
+    const i = traceInfo(doc({ file: { ...doc().file, headers: null as unknown as KV[], version: '' } }), all)
+    expect(i).toMatchObject({ db: 'cdb1', product: '', version: '', role: '', sessions: ['51.14688'] })
+  })
+
   it('counts PX slaves attached to a coordinator in scope apart from the sessions', () => {
     const d = doc({
       contexts: [
