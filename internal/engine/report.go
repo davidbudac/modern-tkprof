@@ -46,9 +46,6 @@ func newSessionReport(ss *Session, co *CacheOpened, planViz string, ot *slice.Op
 	if len(ss.paths) > 0 {
 		base = filepath.Base(strings.TrimSuffix(strings.TrimRight(ss.paths[0], "/\\"), ".trc"))
 	}
-	if planViz == "" {
-		planViz = report.DefaultPlanVizURL
-	}
 	docM := co.Model
 	if ot != nil || dg != nil {
 		docM = co.Model.ViewModel()

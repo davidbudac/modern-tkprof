@@ -35,7 +35,19 @@ export interface OptViewerApi {
   visible(line: number): boolean
 }
 
-export interface PlanLink { href?: string; busy?: boolean; note?: string; onOpen?(): void }
+/**
+ * "Open in plan viz" and "Copy link" of the plan band: `href` when the link opens (a plain link, unless the shell opens it: `onOpen`),
+ * why not (`openOff`, `copyOff`), and the message to show beside them (`message.short`, the whole text as its title).
+ */
+export interface PlanLink {
+  href?: string
+  onOpen?(): void
+  openOff?: string
+  onCopy?(): void
+  copyOff?: string
+  onJson?(): void
+  message?: { tone: 'ok' | 'warn' | 'bad'; text: string; short: string; json?: boolean } | null
+}
 
 interface Props {
   ix: DumpIndex
@@ -270,9 +282,18 @@ export const OptViewer = memo(forwardRef<OptViewerApi, Props>(function OptViewer
         <button type="button" data-plan="plan" aria-pressed={view === 'plan'} title="The plan table as a plan">Plan</button>
         <button type="button" data-plan="text" aria-pressed={view === 'text'} title="The trace's own text">Text</button>
       </span>
-      {planLink.href
-        ? <a className="opt-act opt-act-link" href={planLink.href} target="_blank" rel="noopener" title="Open the plan, estimates only, in the plan visualizer (the plan travels in the link's fragment)" onClick={planLink.onOpen ? (e) => { e.preventDefault(); planLink.onOpen?.() } : undefined}>Open in plan viz ↗</a>
-        : <span className="opt-act opt-act-off" title={planLink.note ?? 'preparing the link'}>{planLink.note ?? 'Open in plan viz ↗'}</span>}
+      {planLink.href && !planLink.onOpen
+        ? <a className="opt-act opt-act-link" href={planLink.href} target="_blank" rel="noopener" title="Open the plan, estimates only, in the plan visualizer (the plan travels in the link's fragment)" onClick={(e) => e.stopPropagation()}>Open in plan viz ↗</a>
+        : <button type="button" className={'opt-act' + (planLink.openOff ? ' opt-act-off' : ' opt-act-link')} disabled={!!planLink.openOff}
+            title={planLink.openOff ? `Cannot open: ${planLink.openOff}` : 'Open the plan, estimates only, in the plan visualizer'} onClick={(e) => { e.stopPropagation(); planLink.onOpen?.() }}>Open in plan viz ↗</button>}
+      <button type="button" className={'opt-act' + (planLink.copyOff ? ' opt-act-off' : '')} disabled={!!planLink.copyOff}
+        title={planLink.copyOff ? `Cannot copy the link: ${planLink.copyOff}` : 'Copy the link (to open it elsewhere or share it)'} onClick={(e) => { e.stopPropagation(); planLink.onCopy?.() }}>Copy link</button>
+      {planLink.message && (
+        <span className={`opt-act-note tone-${planLink.message.tone}`} role={planLink.message.tone === 'bad' ? 'alert' : 'status'} title={planLink.message.text}>
+          {planLink.message.short}
+          {planLink.message.json && <button type="button" className="opt-act" onClick={(e) => { e.stopPropagation(); planLink.onJson?.() }}>Copy JSON</button>}
+        </span>
+      )}
     </>
   )
 

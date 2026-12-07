@@ -15,6 +15,8 @@ import { AssistantSection } from './AssistantSection'
 import { BindSeg } from './BindSeg'
 import { BindPreview, Card, Row, Switch, ThemeTiles } from './parts'
 import { engineOptionsOf, sameEngineOptions, useSettings } from './settings'
+import { DEFAULT_PLAN_VIZ, LINK_LIMITS, planVizUrlProblem, type PlanVizKind } from '@lib'
+import { isWindows } from '../platform'
 import { TrashIcon } from '../ui/icons'
 import { checkForUpdate, installUpdate, updatesAvailable, useUpdateState, type UpdateState } from '../updates/updates'
 import './settings.css'
@@ -80,6 +82,11 @@ export function SettingsView() {
           </Card>
         </section>
 
+        <section id="settings-planviz" aria-labelledby="settings-planviz-h">
+          <h2 id="settings-planviz-h">Plan visualizer</h2>
+          <PlanVizSection />
+        </section>
+
         <section id="settings-assistant" aria-labelledby="settings-assistant-h">
           <h2 id="settings-assistant-h">Assistant</h2>
           <AssistantSection />
@@ -140,17 +147,6 @@ export function SettingsView() {
                 />
                 <span aria-hidden>GiB</span>
               </span>
-            </Row>
-            <Row label="Plan visualizer URL" htmlFor="planviz" desc="Where the engine's plan links point. Applies on restart" stack>
-              <input
-                id="planviz"
-                type="url"
-                className="mono grow"
-                value={settings.planVizUrl}
-                placeholder="the engine's default"
-                onChange={(e) => update({ planVizUrl: e.target.value })}
-                spellCheck={false}
-              />
             </Row>
             <dl className="kv set-foot">
               <dt>Binary</dt>
@@ -247,6 +243,7 @@ function updateText(s: UpdateState, app: string, skipped: string): string {
 const SECTIONS = [
   { id: 'settings-opening', label: 'Opening traces' },
   { id: 'settings-appearance', label: 'Appearance' },
+  { id: 'settings-planviz', label: 'Plan visualizer' },
   { id: 'settings-assistant', label: 'Assistant' },
   { id: 'settings-engine', label: 'Engine' },
   { id: 'settings-cache', label: 'Index cache' },
@@ -523,3 +520,55 @@ function CacheEntries() {
     </Card>
   )
 }
+
+const PLAN_VIZ_KINDS: { id: PlanVizKind; label: string; title: string }[] = [
+  { id: 'builtin', label: 'Built-in', title: 'The visualizer that ships with this mtkprof, in a window of the app' },
+  { id: 'hosted', label: 'Hosted', title: DEFAULT_PLAN_VIZ },
+  { id: 'custom', label: 'Custom URL', title: 'A copy you run yourself, e.g. npm run dev of ora-explain-plan-viz' },
+]
+
+/** Where "Open in plan viz" sends a plan: applied at once to every plan of every tab (no engine restart). */
+function PlanVizSection() {
+  const { settings, update } = useSettings()
+  const [draft, setDraft] = useState(settings.planVizUrl)
+  const problem = planVizUrlProblem(draft)
+  const what: Record<PlanVizKind, string> = {
+    builtin: 'Plans open in a window of the app with the visualizer that ships with this version of mtkprof: offline, no length limit. Copy link copies a link to the hosted visualizer.',
+    hosted: `Plans open in your browser at ${DEFAULT_PLAN_VIZ} (online; the site counts page views, never plans).${isWindows ? ` Windows hands at most about ${LINK_LIMITS.windowsShell.toLocaleString('en-US')} characters to the browser: a longer link says so and offers Copy link and Copy JSON.` : ''}`,
+    custom: `Plans open in your browser at this URL, e.g. a local copy of ora-explain-plan-viz (npm run dev).${settings.planVizUrl ? '' : ' Until it is set, plans open in the built-in visualizer.'}`,
+  }
+  return (
+    <Card>
+      <Row label="Open plans in" desc="Every Open in plan viz and Copy link uses it, in every tab. Applies at once">
+        <span className="seg" role="group" aria-label="Plan visualizer">
+          {PLAN_VIZ_KINDS.map((k) => (
+            <button key={k.id} aria-pressed={settings.planViz === k.id} title={k.title} onClick={() => update({ planViz: k.id })}>
+              {k.label}
+            </button>
+          ))}
+        </span>
+      </Row>
+      {settings.planViz === 'custom' && (
+        <Row label="URL" htmlFor="planviz-url" desc="http or https; the plan travels in the link's fragment only" stack>
+          <input
+            id="planviz-url"
+            type="url"
+            className="mono grow"
+            value={draft}
+            placeholder="http://localhost:5173/"
+            aria-invalid={draft !== '' && !!problem}
+            onChange={(e) => {
+              setDraft(e.target.value)
+              if (!planVizUrlProblem(e.target.value)) update({ planVizUrl: e.target.value.trim() })
+              else if (e.target.value.trim() === '') update({ planVizUrl: '' })
+            }}
+            spellCheck={false}
+          />
+          {draft !== '' && problem && <small className="in-use warn-text" role="alert">{problem}; plans keep using {settings.planVizUrl || 'the built-in visualizer'}</small>}
+        </Row>
+      )}
+      <div className="set-note">{what[settings.planViz]}</div>
+    </Card>
+  )
+}
+

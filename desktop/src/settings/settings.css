@@ -44,6 +44,7 @@ label.set-label { cursor: pointer; }
 .set-control input.grow { flex: 1 1 14rem; min-inline-size: 0; }
 .set-control input[type="text"]:not(.grow) { inline-size: 16rem; }
 .set-control .in-use { flex-basis: 100%; color: var(--ink-3); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.set-control .in-use.warn-text { color: light-dark(#8a5a00, #f0c35a); }
 .unit-input { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--ink-2); font-size: var(--text-sm); }
 .unit-input input.num { inline-size: 5rem; text-align: end; font-variant-numeric: tabular-nums; }
 

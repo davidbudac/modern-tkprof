@@ -523,7 +523,10 @@ a.btn:active { background: var(--wash-strong); }
 a.btn:focus-visible, .plan-acts select:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 button:disabled { opacity: 0.5; cursor: default; }
 .plan-acts select { font: inherit; font-size: var(--text-xs); color: var(--ink); background: var(--surface-raised); border: 1px solid var(--hairline-strong); border-radius: var(--radius); padding: 0.1rem 0.3rem; }
-.plan-note { color: var(--s-critical); }
+.plan-note { color: var(--ink-2); }
+.plan-note.tone-warn { color: color-mix(in oklch, var(--s-warning) 70%, var(--ink)); }
+.plan-note.tone-bad { color: var(--s-critical); }
+.plan-note button.link { font-size: inherit; }
 .plan-cfg { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .plan-cfg input { flex: 1 1 20rem; min-inline-size: 0; font-family: var(--font-mono); }
 

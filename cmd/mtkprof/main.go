@@ -21,6 +21,7 @@ import (
 
 	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"github.com/davidbudac/modern-tkprof/internal/model"
+	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	slicepkg "github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
@@ -676,6 +677,7 @@ func cmdServe(args []string) error {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write(doc)
 	})
+	mux.Handle(planviz.Path, planviz.Handler()) // the built-in plan visualizer: static, no trace data
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)

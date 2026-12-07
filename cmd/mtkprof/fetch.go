@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/engine"
+	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshconn"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
@@ -268,6 +269,7 @@ func followServe(ctx context.Context, s remote.SSH, p, out, addr string, o engin
 		}
 		api.ServeHTTP(w, r)
 	})
+	mux.Handle(planviz.Path, planviz.Handler()) // the built-in plan visualizer
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/" {
 			http.NotFound(w, r)

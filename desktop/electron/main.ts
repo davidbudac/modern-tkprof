@@ -164,6 +164,7 @@ const CSP = [
 function serveUI() {
   protocol.handle(SCHEME, async (req) => {
     const url = new URL(req.url)
+    if (url.host === VIZ_HOST) return servePlanViz(url)
     if (url.host !== 'app') return new Response('not found', { status: 404 })
     const root = dist()
     let rel: string
@@ -180,6 +181,83 @@ function serveUI() {
     headers.set('Content-Security-Policy', CSP)
     return new Response(r.body, { status: r.status, headers })
   })
+}
+
+// ---- the built-in plan visualizer (docs/DESIGN.md § Plans) ----
+
+/**
+ * `mtkprof://planviz/`: the visualizer that ships in the engine binary (`GET /planviz/`, behind the token), shown in app windows of
+ * its own origin: not the app's (no bridge, no shared storage), and the same on every launch (the engine's port changes, so the
+ * visualizer's saved sessions and settings would not survive at http://127.0.0.1:<port>). The engine's CSP comes along.
+ */
+const VIZ_HOST = 'planviz'
+const VIZ_ORIGIN = `${SCHEME}://${VIZ_HOST}`
+const vizWindows = new Set<BrowserWindow>()
+
+function vizOwn(u: string): boolean {
+  try {
+    const url = new URL(u)
+    return url.protocol === `${SCHEME}:` && url.host === VIZ_HOST
+  } catch {
+    return false
+  }
+}
+
+async function servePlanViz(url: URL): Promise<Response> {
+  if (url.pathname !== '/' && url.pathname !== '') return new Response('not found', { status: 404 })
+  const ep = engine.endpoint()
+  const page = (status: number, text: string) =>
+    new Response(`<!doctype html><meta charset="utf-8"><title>Plan visualizer</title><body style="font:14px system-ui;padding:2rem">${text}</body>`, {
+      status,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" },
+    })
+  if (!ep) return page(503, 'The engine is not running, so the built-in plan visualizer is not available. Reopen the plan once the engine is up.')
+  try {
+    const r = await net.fetch(`http://${ep.addr}/planviz/`, { headers: { Authorization: `Bearer ${ep.token}` }, cache: 'no-store' })
+    if (!r.ok) return page(502, `The engine answered ${r.status} for the plan visualizer.`)
+    const headers = new Headers()
+    for (const h of ['Content-Type', 'Content-Security-Policy', 'X-Content-Type-Options', 'Referrer-Policy', 'Cross-Origin-Opener-Policy']) {
+      const v = r.headers.get(h)
+      if (v) headers.set(h, v)
+    }
+    return new Response(r.body, { status: 200, headers })
+  } catch (e) {
+    return page(502, `The plan visualizer could not be loaded from the engine: ${String(e)}`)
+  }
+}
+
+/** A new window of the built-in visualizer with one plan (`#gz=…`); it closes with the app window. */
+async function openPlanViz(fragment: unknown): Promise<void> {
+  if (typeof fragment !== 'string' || !/^#gz=[A-Za-z0-9_-]+$/.test(fragment) || fragment.length > 2_000_000) throw new Error('not a plan link')
+  const parent = win
+  const w = new BrowserWindow({
+    title: 'Plan visualizer',
+    width: 1400,
+    height: 900,
+    minWidth: 700,
+    minHeight: 500,
+    show: false,
+    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false, devTools: !app.isPackaged },
+  })
+  vizWindows.add(w)
+  const closeWithApp = () => {
+    if (!w.isDestroyed()) w.close()
+  }
+  parent?.once('closed', closeWithApp)
+  w.once('closed', () => {
+    vizWindows.delete(w)
+    if (parent && !parent.isDestroyed()) parent.off('closed', closeWithApp)
+  })
+  w.once('ready-to-show', () => w.show())
+  // the visualizer stays on its page: its links go to the system browser
+  w.webContents.on('will-navigate', (e, u) => {
+    if (vizOwn(u)) return
+    e.preventDefault()
+    const link = webLink(u)
+    if (link) void shell.openExternal(link)
+  })
+  await w.loadURL(`${VIZ_ORIGIN}/${fragment}`)
+  log.info(`opened the plan visualizer (${fragment.length} chars)`)
 }
 
 /** An http(s) link to hand to the system browser, re-serialized; null for anything else. */
@@ -252,7 +330,7 @@ type Args = Record<string, unknown>
 function engineOptions(o: unknown): EngineOptions | undefined {
   if (o === undefined || o === null) return undefined
   if (typeof o !== 'object') throw new Error('engine options: not an object')
-  const { cacheDir: dir, cacheCap: cap, planVizUrl: viz } = o as Record<string, unknown>
+  const { cacheDir: dir, cacheCap: cap } = o as Record<string, unknown>
   const out: EngineOptions = {}
   if (dir !== undefined && dir !== null) {
     if (typeof dir !== 'string' || !path.isAbsolute(dir) || dir.includes('\0') || dir.length > 1024) throw new Error(`engine options: cache dir must be an absolute path: ${dir}`)
@@ -261,10 +339,6 @@ function engineOptions(o: unknown): EngineOptions | undefined {
   if (cap !== undefined && cap !== null) {
     if (typeof cap !== 'string' || !/^\d{1,6}[KMGT]?$/.test(cap)) throw new Error(`engine options: cache cap like 20G: ${cap}`)
     out.cacheCap = cap
-  }
-  if (viz !== undefined && viz !== null) {
-    if (typeof viz !== 'string' || (viz !== '' && webLink(viz) === null)) throw new Error(`engine options: plan viz URL must be http(s): ${viz}`)
-    out.planVizUrl = viz
   }
   return out
 }
@@ -310,6 +384,8 @@ const commands: Record<string, Command> = {
     await shell.openExternal(url)
     log.info(`opened a web link (${url.length} chars)`)
   },
+  // the built-in plan visualizer in a window of its own; `fragment` is the plan's `#gz=…`
+  open_plan_viz: (a) => openPlanViz(a.fragment),
   take_open_requests: () => opens.take(),
   update_check: () => checkForUpdate(),
   // progress as `update-progress` events; the signature is verified before the command resolves
@@ -477,12 +553,12 @@ app.on('web-contents-created', (_e, c) => {
   })
 })
 
-/** The page may write to the clipboard (Copy buttons); every other permission (camera, location, notifications, …) is refused. */
+/** The page and the built-in plan visualizer may write to the clipboard (Copy buttons); every other permission (camera, location, notifications, …) is refused. */
 function permissions() {
   const allowed = new Set(['clipboard-sanitized-write'])
   const ses = session.defaultSession
-  ses.setPermissionRequestHandler((_wc, perm, cb, d) => cb(allowed.has(perm) && own(d.requestingUrl)))
-  ses.setPermissionCheckHandler((_wc, perm, origin) => allowed.has(perm) && own(origin))
+  ses.setPermissionRequestHandler((_wc, perm, cb, d) => cb(allowed.has(perm) && (own(d.requestingUrl) || vizOwn(d.requestingUrl))))
+  ses.setPermissionCheckHandler((_wc, perm, origin) => allowed.has(perm) && (own(origin) || vizOwn(origin)))
 }
 
 void app.whenReady().then(() => {

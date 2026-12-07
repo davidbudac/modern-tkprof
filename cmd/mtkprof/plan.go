@@ -13,9 +13,12 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/report"
 )
 
-// planVizFlag registers -plan-viz-url (html, serve, json).
+// planVizFlag registers -plan-viz-url (html, serve, json, compare, plan, engine).
+// Empty is the client's default: the visualizer built into mtkprof where a
+// server runs (serve, follow -serve, the desktop app; internal/planviz), the
+// hosted one in a file (html, json) and for plan -viz.
 func planVizFlag(fs *flag.FlagSet) *string {
-	return fs.String("plan-viz-url", report.DefaultPlanVizURL, "base URL of the plan visualizer for \"Open in plan viz\" links (empty = the UI's own default)")
+	return fs.String("plan-viz-url", "", "base URL of the plan visualizer for \"Open in plan viz\" links (default: the built-in one where served, else "+report.DefaultPlanVizURL+")")
 }
 
 func cmdPlan(args []string) error {

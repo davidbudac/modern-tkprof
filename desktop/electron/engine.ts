@@ -43,7 +43,6 @@ export interface EngineOptions {
   cacheDir?: string | null
   /** index cache cap, e.g. `20G` */
   cacheCap?: string | null
-  planVizUrl?: string | null
 }
 
 type State = 'stopped' | 'running' | 'crashed' | 'failed'
@@ -116,7 +115,6 @@ export class EngineManager {
     const token = newToken()
     const args = ['engine', '-allow-origin', this.host.allowOrigins, '-cache', this.cacheDir()]
     if (this.opts.cacheCap) args.push('-cache-cap', this.opts.cacheCap)
-    if (this.opts.planVizUrl) args.push('-plan-viz-url', this.opts.planVizUrl)
     const env: NodeJS.ProcessEnv = { ...process.env, MTKPROF_TOKEN: token }
     if (process.platform !== 'win32') env.PATH = await loginPath()
 

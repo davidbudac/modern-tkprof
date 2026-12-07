@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { openKV } from '../platform'
 import type { EngineOptions } from '../engine'
 import { parseProviders, type AssistProvider } from '../assist/providers'
+import { planVizKindOf, planVizUrlProblem, type PlanVizKind } from '@lib/data/planviz'
 
 export type BindMode = 'keep' | 'redact' | 'none'
 /** what the assistant's tools send of the bind values */
@@ -19,7 +20,9 @@ export interface Settings {
   salt: string
   /** do not re-open last run's traces on start */
   startEmpty: boolean
-  /** plan visualizer URL for the engine's plan links; '' = the engine's default */
+  /** where "Open in plan viz" sends a plan: the visualizer built into mtkprof (an app window), the hosted one, or `planVizUrl` */
+  planViz: PlanVizKind
+  /** the custom visualizer's URL (http or https; checked before it is stored); '' = none yet */
   planVizUrl: string
   theme: Theme
   /** the assistant's model providers (no keys: those are asked on use) */
@@ -39,6 +42,7 @@ export const defaults: Settings = {
   binds: 'keep',
   salt: '',
   startEmpty: false,
+  planViz: 'builtin',
   planVizUrl: '',
   theme: 'system',
   assistProviders: [],
@@ -53,14 +57,12 @@ export function engineOptionsOf(s: Settings): EngineOptions {
   const o: EngineOptions = {}
   if (s.cacheDir) o.cacheDir = s.cacheDir
   if (s.cacheCapGB && s.cacheCapGB > 0) o.cacheCap = `${s.cacheCapGB}G`
-  if (s.planVizUrl.trim()) o.planVizUrl = s.planVizUrl.trim()
   return o
 }
 
 export const sameEngineOptions = (a: EngineOptions | undefined, b: EngineOptions | undefined) =>
   (a?.cacheDir ?? '') === (b?.cacheDir ?? '') &&
-  (a?.cacheCap ?? '') === (b?.cacheCap ?? '') &&
-  (a?.planVizUrl ?? '') === (b?.planVizUrl ?? '')
+  (a?.cacheCap ?? '') === (b?.cacheCap ?? '')
 
 const FILE = 'settings.json'
 
@@ -76,7 +78,19 @@ async function loadSettings(): Promise<Settings> {
   if (p.problems.length) console.warn('settings: assistant providers:', p.problems.join('; '))
   s.assistProviders = p.providers
   if (s.assistBinds !== 'mask' && s.assistBinds !== 'keep') s.assistBinds = defaults.assistBinds
+  Object.assign(s, planVizSettings(await kv.get('planViz'), s.planVizUrl))
   return s
+}
+
+/**
+ * The visualizer settings from what is stored: a known kind, a custom URL only when it is a web URL. Before 0.10 there was only
+ * `planVizUrl`, the engine's `-plan-viz-url` ('' = the hosted one): a stored URL is kept as the custom one (the hosted URL as Hosted).
+ */
+export function planVizSettings(kind: unknown, url: string): Pick<Settings, 'planViz' | 'planVizUrl'> {
+  const u = planVizUrlProblem(url) === null ? url.trim() : ''
+  if (kind === 'builtin' || kind === 'hosted' || kind === 'custom') return { planViz: kind, planVizUrl: u }
+  if (u) return { planViz: planVizKindOf(u) === 'hosted' ? 'hosted' : 'custom', planVizUrl: u }
+  return { planViz: defaults.planViz, planVizUrl: '' }
 }
 
 /** Applies the theme to the document (the lib's tokens follow `data-theme`, or the system without it). */

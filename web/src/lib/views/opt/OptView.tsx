@@ -6,7 +6,8 @@ import { dumpCacheOf } from '../../data/optcache'
 import { buildRows, hiddenByFolds, type OptRow } from '../../data/optrows'
 import { NO_HITS, searchCount, searchNote, searchText, type SearchResult } from '../../data/optsearch'
 import { optPlanRows } from '../../data/optplan'
-import { DEFAULT_PLAN_VIZ, MAX_LINK_CHARS, canGzip, planVizOverride, planVizUrl, type PlanRow } from '../../data/planviz'
+import { resolvePlanViz, type PlanVizTarget } from '../../data/planviz'
+import { usePlanVizUi } from '../../shell/planviz'
 import { fmtInt } from '../../data/format'
 import { inTextField } from '../../shell/viewKeys'
 import { usePersisted } from '../../state/persist'
@@ -29,8 +30,8 @@ export interface OptViewProps {
   source: OptSource
   /** bookmarks and notes on lines; omitted, the view keeps its own in memory */
   annotations?: OptAnnotations
-  /** "Open in plan viz": the visualizer's base URL (the lib's default when omitted) and, when the shell opens links itself, the handler that gets the finished link and the rows */
-  planViz?: { base?: string; open?(url: string, rows: PlanRow[]): void }
+  /** "Open in plan viz": where it sends the plan (the shell's `usePlanVizTarget`; the hosted visualizer when omitted) */
+  planViz?: PlanVizTarget
   /** a link to a 10046 statement: the dump list shows a "10046" link on a dump whose sql_id is in another open tab */
   link10046?: Opt10046Link
   /**
@@ -285,26 +286,18 @@ export function OptView(props: OptViewProps) {
 
   // ---- the plan ----
   const plan = ix?.dump.plan ?? null
-  const [viz, setViz] = useState<{ state: 'none' | 'pending' | 'ok' | 'big' | 'nogzip'; url?: string; rows?: PlanRow[] }>({ state: 'none' })
-  const planViz = props.planViz
-  useEffect(() => {
-    if (!ix || !plan) { setViz({ state: 'none' }); return }
-    const rowsOut = optPlanRows(plan, { sqlId: ix.dump.sqlId, planHash: ix.dump.planHash, sql: ix.dump.stmtText })
-    if (!canGzip) { setViz({ state: 'nogzip' }); return }
-    let live = true
-    setViz({ state: 'pending' })
-    planVizUrl(planViz?.base || planVizOverride() || DEFAULT_PLAN_VIZ, rowsOut).then(
-      (url) => { if (live) setViz(url.length > MAX_LINK_CHARS ? { state: 'big' } : { state: 'ok', url, rows: rowsOut }) },
-      () => { if (live) setViz({ state: 'nogzip' }) },
-    )
-    return () => { live = false }
-  }, [ix, plan, planViz?.base])
-  const openViz = planViz?.open
+  const vizTarget = useMemo(() => props.planViz ?? resolvePlanViz({}), [props.planViz])
+  const vizRows = useMemo(() => (ix && plan ? optPlanRows(plan, { sqlId: ix.dump.sqlId, planHash: ix.dump.planHash, sql: ix.dump.stmtText }) : null), [ix, plan])
+  const vizUi = usePlanVizUi(vizTarget, vizRows)
   const planLink: PlanLink = useMemo(() => ({
-    href: viz.state === 'ok' ? viz.url : undefined,
-    note: viz.state === 'big' ? 'plan too large for a link' : viz.state === 'nogzip' ? 'no CompressionStream' : viz.state === 'pending' ? 'encoding…' : undefined,
-    onOpen: openViz && viz.url && viz.rows ? () => openViz(viz.url!, viz.rows!) : undefined,
-  }), [viz, openViz])
+    href: vizUi.link.state === 'ok' ? vizUi.link.url : undefined,
+    onOpen: vizTarget.open ? vizUi.open : undefined,
+    openOff: vizUi.openOff,
+    onCopy: vizUi.copyLink,
+    copyOff: vizUi.copyOff,
+    onJson: vizUi.copyJson,
+    message: vizUi.message,
+  }), [vizUi, vizTarget.open])
 
   // ---- stable handlers for the viewer ----
   const onRow = useCallback((_r: OptRow, line: number) => { set({ sel: line }); viewer.current?.focus() }, [])

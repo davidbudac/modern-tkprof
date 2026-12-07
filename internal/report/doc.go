@@ -46,8 +46,9 @@ type Document struct {
 
 	Stats Stats `json:"stats"`
 
-	// PlanViz is the base URL of the plan visualizer ("Open in plan viz");
-	// empty means the UI uses its own default.
+	// PlanViz is the base URL of the plan visualizer ("Open in plan viz"),
+	// `-plan-viz-url`; empty means the client's default: the built-in one
+	// (internal/planviz) where a server runs, else DefaultPlanVizURL.
 	PlanViz string `json:"planViz,omitempty"`
 
 	// Slice says that the server that sent this document answers the

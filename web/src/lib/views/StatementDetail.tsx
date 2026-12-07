@@ -22,7 +22,9 @@ import { planFindings, type Finding as PlanFinding } from '../data/advisor'
 import { NoteEditor, NoteBox } from '../components/Note'
 import { StmtMarkControls } from '../components/StmtMark'
 import { stmtRef, stmtNote, execNotes, execKey, makeAnnotation, type StmtRef } from '../data/annotations'
-import { planRows, planVizUrl, planVizOverride, setPlanVizOverride, canGzip, DEFAULT_PLAN_VIZ, MAX_LINK_CHARS } from '../data/planviz'
+import { planRows } from '../data/planviz'
+import { usePlanVizTarget, usePlanVizUi } from '../shell/planviz'
+import { PlanVizActions, PlanVizConfig, PlanVizNote } from './PlanVizActions'
 import { StatementContext, StatementFindings, StatementLinesMenu, StatementWaits } from './StatementContext'
 import { MenuItem, ToolbarMenu } from '../components/ToolbarMenu'
 import { kindGroups, type KindGroup } from '../data/callkinds'
@@ -401,8 +403,6 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
 type PlanView = 'table' | 'flow' | 'heat'
 const PLAN_VIEWS: readonly PlanView[] = ['table', 'flow', 'heat']
 
-type Link = { state: 'pending' } | { state: 'ok'; url: string } | { state: 'big' } | { state: 'nogzip' }
-
 function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, scrollSeq }: {
   doc: TraceDoc; hash: number; dumps: Plan[]; view: PlanView; onView(v: PlanView): void; flowScale: FlowScale; onFlowScale(s: FlowScale): void; scrollSeq: number
 }) {
@@ -412,32 +412,15 @@ function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, s
   const plan = dumps[Math.min(pick, dumps.length - 1)]
   const lines = useMemo(() => doc.planLines.slice(plan.first, plan.first + plan.n), [doc, plan])
   const hasStats = useMemo(() => lines.some((l) => l.hasStats), [lines])
-  const [override, setOverride] = useState(planVizOverride)
   const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState('')
-  const [copied, setCopied] = useState(false)
-  const base = override || doc.planViz || DEFAULT_PLAN_VIZ
   const rows = useMemo(() => planRows(doc, plan), [doc, plan])
+  const viz = usePlanVizTarget(doc)
+  const vizUi = usePlanVizUi(viz.target, rows)
   const findings = useMemo(() => planFindings(rows), [rows])
   const [focus, setFocus] = useState<{ id: number; seq: number } | null>(null)
   useEffect(() => setFocus(null), [plan])
   // the dump picked above against the execution it covers
   const heat = useSqlHeat(doc, plan, view === 'heat')
-  const [link, setLink] = useState<Link>({ state: 'pending' })
-  useEffect(() => {
-    let live = true
-    if (!canGzip) { setLink({ state: 'nogzip' }); return }
-    setLink({ state: 'pending' })
-    planVizUrl(base, rows).then(
-      (url) => { if (live) setLink(url.length > MAX_LINK_CHARS ? { state: 'big' } : { state: 'ok', url }) },
-      () => { if (live) setLink({ state: 'nogzip' }) },
-    )
-    return () => { live = false }
-  }, [base, rows])
-  const copyJson = async () => {
-    try { await navigator.clipboard.writeText(JSON.stringify(rows, null, 1)); setCopied(true); setTimeout(() => setCopied(false), 1200) } catch { /* clipboard unavailable */ }
-  }
-  const save = (v: string) => { setPlanVizOverride(v); setOverride(planVizOverride()); setEditing(false) }
   return (
     <section className="section" ref={secRef}>
       <header>
@@ -459,23 +442,12 @@ function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, s
               </select>
             </label>
           )}
-          {link.state === 'ok'
-            ? <a className="btn" href={link.url} target="_blank" rel="noopener" title={`${base} (plan in URL fragment)`}>Open in plan viz ↗</a>
-            : <button disabled title={link.state === 'big' ? 'plan too large for a link' : link.state === 'nogzip' ? 'no CompressionStream' : 'encoding…'}>Open in plan viz ↗</button>}
-          <button className="icon-btn" onClick={copyJson} aria-label={copied ? 'Copied' : 'Copy JSON'} title={copied ? 'Copied' : 'Copy JSON (the visualizer\'s rows)'}>{copied ? <CheckIcon /> : <CopyIcon />}</button>
-          <button className={`quiet${editing ? ' on' : ''}`} aria-label="Plan viz URL" title={`plan viz URL: ${base}`} aria-expanded={editing} onClick={() => { setDraft(override); setEditing(!editing) }}>⚙</button>
+          <PlanVizActions ui={vizUi} cfgOpen={editing} onCfg={() => setEditing(!editing)} />
         </span>
       </header>
-      {link.state === 'big' && <p className="small plan-note">plan too large for a link ({rows.length} rows); use Copy JSON (the copy icon).</p>}
-      {link.state === 'nogzip' && <p className="small plan-note">No CompressionStream; use Copy JSON (the copy icon).</p>}
-      {editing && (
-        <form className="plan-cfg" onSubmit={(e) => { e.preventDefault(); save(draft) }}>
-          <label className="small muted" htmlFor={`pv-${plan.id}`}>plan viz URL</label>
-          <input id={`pv-${plan.id}`} type="text" value={draft} placeholder={doc.planViz || DEFAULT_PLAN_VIZ} onChange={(e) => setDraft(e.target.value)} spellCheck={false} />
-          <button type="submit">Save</button>
-          <button type="button" onClick={() => { setDraft(''); save('') }}>reset to default</button>
-          <span className="small muted">localStorage; plan sent in URL fragment only</span>
-        </form>
+      <PlanVizNote ui={vizUi} />
+      {editing && viz.choice !== undefined && (
+        <PlanVizConfig id={`pv-${plan.id}`} target={viz.target} builtin={viz.builtin} choice={viz.choice} setChoice={viz.setChoice} onDone={() => setEditing(false)} />
       )}
       <PlanAdvisor findings={findings} onNode={(id) => setFocus((f) => ({ id, seq: (f?.seq ?? 0) + 1 }))} />
       {view === 'flow' && !hasStats && <p className="callout">{NO_STATS_NOTE}</p>}

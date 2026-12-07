@@ -4,7 +4,7 @@ import type { RawOpt } from '../../data/types'
 import { lineLabel } from '../../data/optdoc'
 import { storeAnnotations } from '../../data/opt'
 import { optSourceOf } from '../../data/optsource'
-import { planVizBase } from '../../data/planviz'
+import { usePlanVizTarget } from '../../shell/planviz'
 import { useActions, useClient, useStore, useStoreApi } from '../../state/session'
 import type { Store } from '../../state/store'
 import { useOptLinks } from '../../shell/optlinks'
@@ -33,7 +33,7 @@ export function OptTab({ doc }: { doc: TraceDoc & { opt: RawOpt } }) {
   const goTo = req && req.seq > since.current ? req : undefined
   useEffect(() => { if (req) taken.set(store, req.seq) }, [store, req])
   const notes = doc.diag.notes ?? []
-  const planViz = useMemo(() => ({ base: planVizBase(doc) }), [doc])
+  const { target: planViz } = usePlanVizTarget(doc)
   return (
     <div className="opt-tab" style={{ display: 'grid', gridTemplateRows: notes.length ? 'auto minmax(0, 1fr)' : 'minmax(0, 1fr)', blockSize: '100%', minBlockSize: 0 }}>
       {notes.length > 0 && (
