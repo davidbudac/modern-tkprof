@@ -22,7 +22,7 @@ import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
 import { selectedCount, fileCount } from '../data/fileset'
-import { concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
+import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
 import { ledgerOrder, shadeCss, shadeRanks } from '../data/eventshades'
@@ -299,7 +299,7 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
       {top.map((st) => {
         const s = doc.statements[st.id]
         const resp = responseUs(st)
-        const segs = quickSegments(doc, st, roles).filter((x) => x.us > 0)
+        const bar = barParts(quickSegments(doc, st, roles).filter((x) => x.us > 0), totalUs, resp)
         const own = findings.filter((f) => f.statement === st.id)
         return (
           <div key={st.id} className="srow row-click" onClick={() => actions.selectStmt(st.id)}>
@@ -309,7 +309,10 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
               <span className="t">{fmtDur(resp)}</span>
               <span className="p" title={shareNote(responseShare(st, totalUs))}>{fmtPct(resp, totalUs)}</span>
             </div>
-            <div className="bar">{segs.map((x) => <i key={x.role} style={{ width: `${(100 * x.us) / totalUs}%`, background: `var(--c-${x.role})` }} title={`${x.label} ${fmtDur(x.us)}`} />)}</div>
+            {/* over 100 % (a window) the bar is cut at the column's end, its parts in proportion, with a break before the end */}
+            <div className={'bar' + (bar.over ? ' over' : '')} title={bar.over ? `${fmtPct(resp, totalUs)} of the response time: the bar is cut at the end of the axis` : undefined}>
+              {bar.parts.map((x) => <i key={x.role} style={{ width: `${x.pct}%`, background: `var(--c-${x.role})` }} title={`${x.label} ${fmtDur(x.us)}`} />)}
+            </div>
             <div className="note">
               <Note doc={doc} st={st} waits={waits?.get(st.id)} />
               {own.map((f, i) => <span key={i} className="fnote"><span className={`badge ${f.severity}`}>{f.severity}</span><b>{f.title}</b> <LinkText doc={doc} text={findingText(doc, f)} /></span>)}

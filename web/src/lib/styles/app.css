@@ -241,8 +241,10 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .srow .txt { white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
 .srow .t { text-align: end; font-weight: 500; font-size: var(--text-md); }
 .srow .p { text-align: end; color: var(--ink-2); }
-.srow .bar { display: flex; block-size: 0.55rem; margin-block-start: 0.35rem; }
+.srow .bar { display: flex; block-size: 0.55rem; margin-block-start: 0.35rem; overflow: clip; }
 .srow .bar i { display: block; block-size: 100%; min-inline-size: 1px; }
+/* a share over 100 % (a window; barParts): the bar fills the column and breaks before its end, as an axis break */
+.srow .bar.over { mask-image: linear-gradient(to right, #000 calc(100% - 1rem), transparent calc(100% - 1rem) calc(100% - 0.75rem), #000 calc(100% - 0.75rem) calc(100% - 0.6rem), transparent calc(100% - 0.6rem) calc(100% - 0.4rem), #000 calc(100% - 0.4rem)); }
 .srow .note { font-size: var(--text-sm); color: var(--ink-2); margin-block-start: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.2rem var(--sp-4); }
 .srow .note:empty { display: none; }
 .srow .fnote b { color: var(--ink); font-weight: 500; }

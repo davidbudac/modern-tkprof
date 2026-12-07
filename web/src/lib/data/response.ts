@@ -159,6 +159,20 @@ export function shareNote(share: number): string | undefined {
   return share > 1 ? 'above 100 %: calls reaching outside the scope\'s time count whole' : undefined
 }
 
+/**
+ * A statement's bar on the Overview's axis (the scope's response time): each part's width in % of the plot column. A bar longer than
+ * the axis (with a time window, calls reaching outside it count whole) fills the column, its parts in proportion to each other, and
+ * `over` says it is cut there (the share in text keeps the real percentage). `lengthUs` is the statement's time the share is of
+ * (`responseUs`): with a window the parts can add up to less (a statement's CPU counts its calls whole, its waits only inside the
+ * window), and a share over 100 % is cut all the same.
+ */
+export function barParts<T extends { us: number }>(parts: readonly T[], axisUs: number, lengthUs = 0): { parts: (T & { pct: number })[]; over: boolean } {
+  const sum = parts.reduce((a, p) => a + Math.max(0, p.us), 0)
+  const over = Math.max(sum, lengthUs) > axisUs && sum > 0
+  const base = over ? sum : axisUs
+  return { parts: parts.map((p) => ({ ...p, pct: base > 0 ? (100 * Math.max(0, p.us)) / base : 0 })), over }
+}
+
 /** "4 sessions · wall 3.849 s" for a scope of several sessions, else "". */
 export function sessionsLabel(r: ScopeResponse, fmt: (us: number) => string): string {
   return r.sessions > 1 ? `${r.sessions} sessions · wall ${fmt(r.wallUs)}` : ''
