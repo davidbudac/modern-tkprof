@@ -68,7 +68,11 @@ says *Waiting for the engine…* until the engine is ready).
 - *Open files…* (one or more `.trc` files) or *Open folder…*. The files picked together open as one
   trace set in one tab, like `mtkprof report a.trc b.trc`; the engine follows `TRACE CONTINUES IN
   FILE` chains, so a set can hold more files than you picked. A folder is not opened at once: see
-  "Choosing from a folder" below.
+  "Choosing from a folder" below. *Open files…* starts in the folder of the last trace opened,
+  however it was opened (a dialog, a drop, the paths box, Recent, from outside the app; a folder
+  counts as its own files' folder); *Open folder…* starts one level above the last folder opened,
+  with its neighbours in view. The app remembers them over restarts; a folder that is gone is
+  skipped and the system picks.
 - Drop files or folders anywhere on the window (several at once: one set; a folder lists first). On this screen a drop
   opens with the **Options** shown below, exactly as the buttons and the paths box do; on any other
   screen (a tab, Settings, ...) it opens with the default options from Settings. The drop overlay
@@ -735,7 +739,8 @@ engine: the text report (sort, top N, executions, bind sets, recursive SYS state
 the JSON document, the CSV files (one zip) and the standalone HTML report. The text report's
 settings are in an *Options* rollout under it (folded; its summary lists the current values, e.g.
 *Options · sort elapsed · top 0 · 20 executions · 5 bind sets · width 120 · SYS on*; *Defaults*
-resets them). *Save…* asks where (the downloads folder first, named after the trace); large files
+resets them). *Save…* asks where (named after the trace, in the folder of the last save or import, the downloads
+folder the first time; every save and import dialog of the app starts there); large files
 are streamed to disk. *Open standalone HTML* writes the report to `reports/` in the app's cache
 folder (see "Files") and opens it in the default browser. Errors show under the list.
 
@@ -1098,7 +1103,7 @@ In the data folder: `settings.json` (the settings above), `workspace.json` (open
 recent list), `annotations.json` (bookmarks and notes per trace, keyed by its content identity),
 `assist.json` (the assistant's chat and consents per trace; never in a backup), `library.json`
 (saved pivots), `connections.json` (connection definitions, the team file path, last test
-results). Nothing in them is secret: a remembered assistant key is in the OS keychain (service
+results), `dialog-dirs.json` (the folders the open and save dialogs start in). Nothing in them is secret: a remembered assistant key is in the OS keychain (service
 `com.davidbudac.mtkprof`), not here. Deleting them resets the app. *Settings → About* shows the
 exact data and log folders, *Settings → Engine* the engine binary. `reports/` can be deleted at
 any time.

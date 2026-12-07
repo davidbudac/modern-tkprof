@@ -9,6 +9,7 @@ import { app, BrowserWindow, dialog, ipcMain, net, protocol, session, shell, typ
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { DialogDirs, placeOf } from './dialogdirs'
 import { EngineManager, type EngineOptions } from './engine'
 import * as files from './files'
 import { log } from './log'
@@ -269,6 +270,9 @@ function engineOptions(o: unknown): EngineOptions | undefined {
 }
 type Command = (a: Args) => unknown
 
+/** Where the open and save dialogs start; the main process's own file in the data dir. */
+const dialogDirs = new DialogDirs(() => path.join(dataDir(), 'dialog-dirs.json'), (m) => log.warn(m))
+
 function dialogFilters(f: unknown): Electron.FileFilter[] | undefined {
   if (!Array.isArray(f)) return undefined
   return f.map((x: { name?: unknown; extensions?: unknown }) => ({
@@ -328,31 +332,39 @@ const commands: Record<string, Command> = {
   store_set: (a) => storeSet(String(a.name), String(a.key), a.value),
   store_delete: (a) => storeDelete(String(a.name), String(a.key)),
 
-  // a picked file may be read (open) or written (save) by the page for the rest of the run
+  // a picked file may be read (open) or written (save) by the page for the rest of the run; the
+  // dialogs start where the last one of their kind ended (`place`: dialogdirs.ts)
   dialog_open: async (a) => {
     const directory = a.directory === true
+    const place = placeOf(a.place)
     const props: Electron.OpenDialogOptions['properties'] = [directory ? 'openDirectory' : 'openFile']
     if (a.multiple === true) props.push('multiSelections')
     const r = await dialog.showOpenDialog(win!, {
       title: typeof a.title === 'string' ? a.title : undefined,
+      defaultPath: place ? dialogDirs.start(place, directory) : undefined,
       properties: props,
       filters: directory ? undefined : dialogFilters(a.filters),
     })
     if (r.canceled || !r.filePaths.length) return null
     if (!directory) r.filePaths.forEach(files.allowRead)
+    if (place) dialogDirs.opened(place, directory, r.filePaths)
     return r.filePaths
   },
   dialog_save: async (a) => {
     const name = typeof a.defaultName === 'string' ? path.basename(a.defaultName) : undefined
+    const dir = dialogDirs.start('documents', false)
     const r = await dialog.showSaveDialog(win!, {
       title: typeof a.title === 'string' ? a.title : undefined,
-      defaultPath: name ? path.join(app.getPath('downloads'), name) : undefined,
+      defaultPath: name ? path.join(dir ?? app.getPath('downloads'), name) : dir,
       filters: dialogFilters(a.filters),
     })
     if (r.canceled || !r.filePath) return null
     files.allowWrite(r.filePath)
+    dialogDirs.saved(r.filePath)
     return r.filePath
   },
+  // a trace set the page opened without a dialog (a drop, the paths box, Recent, from outside): where *Open files…* starts next
+  dialog_note_opened: (a) => dialogDirs.noted(a.paths),
   allow_team_file: (a) => files.allowTeamFile(a.path),
   fs_read_text: (a) => files.readText(a.path),
   write_begin: (a) => files.writeBegin(a.target as files.WriteTarget),
