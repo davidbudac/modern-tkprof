@@ -61,9 +61,9 @@ of trace time. The numbers match tkprof (recursive executes 5,156,635; fetches 5
 |---|---|
 | tkprof in the VM (no profile, no binds) | 7 s |
 | `mtkprof fetch` over SSH (gzip, resumable) | 11.9 s, 18 MB RSS |
-| `mtkprof report` (CLI, everything in memory) | 16.1 s (parse 8.3 s), 4.7 GB peak RSS |
-| `mtkprof report -aggregate` | 10.6 s, 2.8 GB peak RSS |
-| engine (desktop) fresh open, index cache written (2.7 GB on disk) | 17.3 s, 2.8 GB peak RSS, 90 MB after |
+| `mtkprof report` (CLI, everything in memory) | 13.4 s (parse 8.3 s), 4.4-5.0 GB peak RSS (was 16.1 s, 4.7 GB) |
+| `mtkprof report -aggregate` | 8.5 s, 0.20 GB peak RSS (was 10.6 s, 2.8 GB) |
+| engine (desktop) fresh open, index cache written (2.7 GB on disk) | 15-20 s, 0.22 GB peak RSS, 71 MB after (was 17-25 s, 2.8 GB, 90 MB) |
 | engine reopen from its cache | 0.31 s, 135 MB RSS |
 | a pivot (waits by event) on the open trace | 5 ms |
 
@@ -71,7 +71,13 @@ What to show: the open's progress bar, then the Overview (CPU 88 %, the 18 two-s
 18 actions, the Trace view scrolling anywhere in 52 million lines, a search over the whole file, the statement with
 4.6 million executions and its bind values; close the tab and reopen it (0.3 s).
 
-**Seen while measuring**: the peak RSS of a fresh open (2.8 GB) is far above the 146 MB measured for a 2 GB file before
-(HANDOFF § Measured budgets). This file is call-dense (15 million calls, one every 150 bytes) where the earlier one was
-wait-heavy; whether the peak is live data or garbage the collector had no reason to return (78 GB machine, default
-`GOGC`) is not measured. `-aggregate` peaking at 2.8 GB is the same question.
+**Seen while measuring** (and fixed the same day): the fresh open peaked at 2.8 GB RSS, far above the 146 MB measured
+for a 2 GB file before (HANDOFF § Measured budgets), and `-aggregate` at 2.8 GB too. It was live data, not garbage
+(`GODEBUG=gctrace=1`: the heap after each collection grew to 1.6 GB; a heap profile during the open: 96 % in
+`model.(*Builder).completeCall`): the builder's queue of recursive calls waiting for their parent, 56 bytes a call in
+a growing slice. The whole batch is one PL/SQL block, so all 15.4 million calls wait until its EXEC line at the end of
+the file (the 2 GB file before was `big_loop.trc` ×17: 17 blocks of 0.6 million). GC settings only trimmed it (`GOGC=10`
+1.9 GB, `GOMEMLIMIT=1200MiB` 1.8 GB, `GOGC=100` 3.5 GB). The queue is now varint-encoded in chunks, about 7 bytes a
+call (ARCHITECTURE § Aggregation-only mode); the report, the document and the cache files are byte-identical. The full
+`report` keeps every call (15.4M × 168 B = 2.6 GB) and every execution (5.2M × 200 B = 1.0 GB) by design; its peak varies
+with the collector's timing. Timings vary by a few seconds on this machine, shared with other work.

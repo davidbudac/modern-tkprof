@@ -343,16 +343,34 @@ func (f *finder) execs(sid model.ID) []Execution {
 // AllExecutions is Executions for every statement (indexed by statement id) at once. Two passes so that
 // every per-statement slice and every Fetches list is allocated once at its
 // final size (a trace with millions of fetches would otherwise spend more
-// memory on append garbage than on the executions themselves).
+// memory on append garbage than on the executions themselves). A FETCH
+// belongs to the latest EXEC of its cursor (it carries that EXEC's number,
+// as EachExecution reads it), so the open execution of each cursor is all
+// the passes look up: an array by cursor, not a map by (cursor, exec number),
+// which cost 100 bytes an execution (0.5 GB for 5 million).
 func AllExecutions(m *model.Model) [][]Execution {
 	out := make([][]Execution, len(m.Statements))
-	type key struct {
-		cursor model.ID
-		execNo int32
+	lastNo := make([]int32, len(m.Cursors))     // exec number of the cursor's latest EXEC
+	lastAt := make([]int32, len(m.Cursors))     // pass 1: its ordinal among all executions; pass 2: its index in out[statement]; -1: none
+	open := func(c *model.Call) (int32, bool) { // the execution c (a FETCH) belongs to
+		k := c.Cursor
+		if k < 0 || int(k) >= len(lastAt) || lastAt[k] < 0 || lastNo[k] != c.ExecNo {
+			return 0, false
+		}
+		return lastAt[k], true
+	}
+	setOpen := func(c *model.Call, at int) {
+		if k := c.Cursor; k >= 0 && int(k) < len(lastAt) {
+			lastAt[k], lastNo[k] = int32(at), c.ExecNo
+		}
 	}
 	// pass 1: count executions per statement and fetches per execution
+	for i := range lastAt {
+		lastAt[i] = -1
+	}
 	nExec := make([]int, len(m.Statements))
-	fetches := map[key]int32{}
+	var nFetch []int32 // by execution ordinal
+	total := 0
 	for i := range m.Calls {
 		c := &m.Calls[i]
 		if m.PXChild(c.Context) {
@@ -361,25 +379,25 @@ func AllExecutions(m *model.Model) [][]Execution {
 		switch c.Kind {
 		case trace.CallExec:
 			nExec[c.Statement]++
-			fetches[key{c.Cursor, c.ExecNo}] = 0
+			setOpen(c, len(nFetch))
+			nFetch = append(nFetch, 0)
 		case trace.CallFetch:
-			k := key{c.Cursor, c.ExecNo}
-			if n, ok := fetches[k]; ok {
-				fetches[k] = n + 1
+			if o, ok := open(c); ok {
+				nFetch[o]++
+				total++
 			}
 		}
 	}
-	total := 0
 	for sid, n := range nExec {
 		if n > 0 {
 			out[sid] = make([]Execution, 0, n)
 		}
 	}
-	for _, n := range fetches {
-		total += int(n)
-	}
 	backing := make([]model.ID, 0, total)
-	idx := map[key]int{} // cursor,execNo -> index in out[statement]
+	for i := range lastAt {
+		lastAt[i] = -1
+	}
+	ord := 0
 	for i := range m.Calls {
 		c := &m.Calls[i]
 		if m.PXChild(c.Context) {
@@ -387,17 +405,17 @@ func AllExecutions(m *model.Model) [][]Execution {
 		}
 		switch c.Kind {
 		case trace.CallExec:
-			k := key{c.Cursor, c.ExecNo}
 			e := Execution{Cursor: c.Cursor, Statement: c.Statement, ExecNo: c.ExecNo, Exec: c.ID, BindSet: c.BindSet, StartTim: c.Tim - c.E, EndTim: c.Tim, WallUs: m.CallWall(c) - c.E, Context: c.Context, Line: c.Line}
-			if n := int(fetches[k]); n > 0 && len(backing)+n <= cap(backing) {
+			if n := int(nFetch[ord]); n > 0 && len(backing)+n <= cap(backing) {
 				e.Fetches = backing[len(backing) : len(backing) : len(backing)+n]
 				backing = backing[:len(backing)+n]
 			}
+			ord++
 			e.Stats.add(c)
-			idx[k] = len(out[c.Statement])
+			setOpen(c, len(out[c.Statement]))
 			out[c.Statement] = append(out[c.Statement], e)
 		case trace.CallFetch:
-			if j, ok := idx[key{c.Cursor, c.ExecNo}]; ok && j < len(out[c.Statement]) && out[c.Statement][j].Cursor == c.Cursor {
+			if j, ok := open(c); ok && int(j) < len(out[c.Statement]) && out[c.Statement][j].Cursor == c.Cursor {
 				e := &out[c.Statement][j]
 				e.Fetches = append(e.Fetches, c.ID)
 				e.Stats.add(c)

@@ -5,7 +5,8 @@ import "github.com/davidbudac/modern-tkprof/internal/trace"
 // ChildRec is what the aggregation needs of a recursive call (dep > 0) until
 // its parent call shows up: the parent is the next call of a lower depth, and
 // a long PL/SQL block can hold millions of children back, so the pending ones
-// are kept in this compact form (48 bytes) instead of as Calls.
+// are kept in this form instead of as Calls, encoded (childQueue: about 7
+// bytes a call).
 type ChildRec struct {
 	ID              ID // the call's own id (Call.ID), so a sink that stored it can attach the parent
 	Cursor, Context ID

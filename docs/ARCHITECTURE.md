@@ -870,17 +870,29 @@ report and HTML in minutes. What the model costs and how it is kept small:
   with exact sizes (one backing array for all `Fetches`), and the text report
   shares one copy between the executions tables and the findings
   (`FindingsExec`); the per-statement `analyze.Executions` is O(statements x
-  calls).
+  calls). A FETCH belongs to the latest EXEC of its cursor, so both passes
+  look the open execution up in arrays by cursor (two maps by cursor and exec
+  number cost ~100 bytes an execution, 0.5 GB for 5.2M, until 2026-12-07).
+* The calls waiting for a parent (`Builder.pendingDepth`: a PL/SQL loop holds
+  every call it makes until the block ends) are ids in 16k-id chunks
+  (`model.idQueue`), never copied while they grow.
 * GC target 40 % (20 % with `-lowmem`; `GOGC` in the environment wins): the
-  heap is a few huge pointer-free slices, so collecting early is cheap.
+  heap is a few huge pointer-free slices, so collecting early is cheap. No
+  default memory limit (`GOMEMLIMIT`): measured 2026-12-07, it lowers no peak
+  that is live data, and the aggregate builds no longer have garbage worth
+  limiting (DEMO.md: `-aggregate` 195 MB at `GOGC` 10 and 20, 191 MB with
+  `GOMEMLIMIT=150MiB`, 291 MB at `GOGC=100`).
 * `-lowmem` = `model.Options.NoFacts`: bind values are not retained
   (`Binds`/`BindSets` empty, `Diag.BindMode` = none). Calls and waits stay:
   every aggregation (statements, profiles, executions, findings, pivot) reads
   them, so the numbers are identical (`TestNoFactsKeepsNumbers`). The
   aggregation-only mode (`-aggregate`, below) is what removes them.
 * Hidden developer hooks: `MTKPROF_CPUPROFILE`, `MTKPROF_MEMPROFILE` (allocs at
-  exit) and `MTKPROF_HEAPPROFILE` (heap in use right after the build) write
-  pprof files.
+  exit), `MTKPROF_HEAPPROFILE` (heap in use right after the build) and
+  `MTKPROF_HEAPAT=6,11.5` with `MTKPROF_HEAPAT_DIR=dir` (heap in use 6 and 11.5 s
+  after the start, `dir/heap-6.pb.gz`: during a build, where the peak is; any
+  command, the engine too) write pprof files. With `GODEBUG=gctrace=1` they
+  separate live data (the heap after each collection) from garbage.
 
 Measured on this machine (16 cores, SSD, file cache warm; `/usr/bin/time -v`),
 before = commit e705298:
@@ -906,6 +918,7 @@ With `-aggregate` (same machine, same files, 18 GB baseline re-measured for the
 | big_loop (118 MB) | | 220 MB / 0.59 s | 116 MB / 0.43 s |
 | 1 GB (x9) | | 2.05 GB / 5.8 s (`-lowmem` 1.58 GB / 5.5 s) | 116 MB / 3.2 s |
 | 10 GB (x90, 262M lines, 54.6M calls) | | 18.0 GB / 60.8 s | 454 MB / 32.3 s |
+| demo batch (DEMO.md: 2.35 GB, 15.4M calls under one PL/SQL block), 2026-12-07 | | 4.4-5.0 GB / 13.2-13.6 s (was 4.6-5.2 GB / 15.7-16.3 s) | 195 MB / 8.5 s (was 2.8 GB / 10.4 s: the pending calls) |
 
 The 1 GB targets (HTML under 15 s and 4 GB) are met with room to spare. The
 10 GB run finishes in about a minute but needs ~2 GB of RAM per GB of trace
@@ -927,9 +940,16 @@ the moment it is settled; `analyze.Accumulator` is the sink. What stays in
 memory is the dimensions (statements, cursors, contexts, events, plans,
 transactions, errors: small) plus the accumulators; what is open stays open:
 the call being completed, the `XCTEND` that cursor-#0 waits can still join,
-the recursive calls waiting for a parent (`model.ChildRec`, 48 bytes each: a
-PL/SQL block that runs for an hour holds its children back until it ends) and
-the waits waiting for a call.
+the recursive calls waiting for a parent (a PL/SQL block that runs for an
+hour holds its children back until it ends; the demo batch of DEMO.md holds
+15.4M) and the waits waiting for a call. The pending calls are what
+`Sink.Child` needs of them (`model.ChildRec`: id, cursor, context, tim, e, c,
+r, kind), kept per depth in 64 KB chunks (`model.childQueue`): a header byte
+with the kind and same-as-before bits, then varints of what changed (id,
+cursor, context and tim as differences to the previous record) and of e, c
+and r: about 7 bytes a call. As a slice of 56-byte `ChildRec`s they were
+0.86 GB for the demo batch, 1.9 GB while the slice grew, and the whole peak of
+its aggregate and engine builds (2.8 GB; 0.2 GB since 2026-12-07).
 
 The accumulator folds in two steps. A call is folded when complete: call
 tables per statement and kind (count, misses, c, e, p, cr, cu, rows, self and
@@ -994,7 +1014,7 @@ is read before the trace). Everything else in the text report, the document
 statistics and the findings equals the full model.
 
 Memory is the dimensions plus the accumulators: independent of the number of
-calls and waits except for 8 bytes per execution (`els`), 32-48 bytes per
+calls and waits except for 8 bytes per execution (`els`), about 7 bytes per
 recursive call whose parent has not been seen and 88 bytes per wait that has
 no call yet (cursor-#0 waits that no `XCTEND` claims accumulate until the file
 ends). A trace whose size comes from many distinct statements (literal SQL)

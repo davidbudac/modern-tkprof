@@ -76,7 +76,7 @@ type Builder struct {
 	open         map[uint64]ID // cursor number -> open cursor instance
 	pendingWaits map[uint64][]ID
 	pendingBinds map[uint64]ID
-	pendingDepth [][]ID // calls awaiting a parent, by depth
+	pendingDepth []idQueue // calls awaiting a parent, by depth
 	stmtByKey    map[string]ID
 	eventByName  map[string]ID
 	synthCursor  map[string]ID // synthetic cursors (XCTEND, LOB ops, RPC)
@@ -94,7 +94,7 @@ type Builder struct {
 	cur      Call         // the call being completed
 	openX    *Call        // the XCTEND that cursor-#0 waits can still join; completed by closeX
 	xbuf     Call         // storage of openX
-	pendA    [][]ChildRec // pendingDepth of an aggregate build, by depth
+	pendA    []childQueue // pendingDepth of an aggregate build, by depth
 	pendSum  [][5]int64   // E, C, P, CR, CU of the pending calls at each depth
 	waitBuf  []Wait       // waits not yet attached (pendingWaits indexes it)
 	pendWait int          // how many waitBuf entries are still in pendingWaits
@@ -267,11 +267,14 @@ func (b *Builder) flushPending() {
 		return
 	}
 	for d := 1; d < len(b.pendingDepth); d++ {
-		for _, id := range b.pendingDepth[d] {
-			m.Calls[id].Orphan = true
-			m.Diag.OrphanCalls++
+		q := &b.pendingDepth[d]
+		for _, ch := range q.chunks {
+			for _, id := range ch {
+				m.Calls[id].Orphan = true
+			}
 		}
-		b.pendingDepth[d] = nil
+		m.Diag.OrphanCalls += q.n
+		*q = idQueue{}
 	}
 	for num, ids := range b.pendingWaits {
 		for _, wid := range ids {
@@ -849,19 +852,25 @@ func (b *Builder) attachChildren(call *Call, dep int) {
 	}
 	id := call.ID
 	for len(b.pendingDepth) <= dep {
-		b.pendingDepth = append(b.pendingDepth, nil)
+		b.pendingDepth = append(b.pendingDepth, idQueue{})
 	}
 	for d := dep + 1; d < len(b.pendingDepth); d++ {
-		for _, cid := range b.pendingDepth[d] {
-			child := &b.m.Calls[cid]
-			child.Parent = id
-			call.SelfE -= child.E
-			call.SelfC -= child.C
-			call.SelfP -= child.P
-			call.SelfCR -= child.CR
-			call.SelfCU -= child.CU
+		q := &b.pendingDepth[d]
+		if q.n == 0 {
+			continue
 		}
-		b.pendingDepth[d] = b.pendingDepth[d][:0]
+		for _, ch := range q.chunks {
+			for _, cid := range ch {
+				child := &b.m.Calls[cid]
+				child.Parent = id
+				call.SelfE -= child.E
+				call.SelfC -= child.C
+				call.SelfP -= child.P
+				call.SelfCR -= child.CR
+				call.SelfCU -= child.CU
+			}
+		}
+		q.reset()
 	}
 	for _, v := range []*int64{&call.SelfE, &call.SelfC, &call.SelfP, &call.SelfCR, &call.SelfCU} {
 		if *v < 0 {
@@ -877,9 +886,9 @@ func (b *Builder) awaitParent(id ID, dep int) {
 		return // depth-0 calls never get a parent
 	}
 	for len(b.pendingDepth) <= dep {
-		b.pendingDepth = append(b.pendingDepth, nil)
+		b.pendingDepth = append(b.pendingDepth, idQueue{})
 	}
-	b.pendingDepth[dep] = append(b.pendingDepth[dep], id)
+	b.pendingDepth[dep].push(id)
 }
 
 // xctendDep is the depth of an XCTEND line, which prints none: one below the
