@@ -142,9 +142,66 @@ in the UI is reachable from the CLI.
   actual_elapsed_time, cr_buffer_gets, physical_reads, physical_writes,
   sql_id, plan_hash_value`) plus the SQL text and execution number.
   "Open in plan viz" links the latest dump per plan hash (per-execution
-  choice when several exist) to a configurable base URL (default the hosted
-  site; CLI flag for `html`/`serve`, UI setting in localStorage); the plan
-  travels only in the URL fragment.
+  choice when several exist) to a visualizer; the plan travels only in the
+  URL fragment (`#gz=`), which never reaches a server. *Copy link* beside
+  every *Open in plan viz* (statement plan, 10053 plan) copies it.
+- **The visualizer ships inside mtkprof** (2026-12-07). Its single-file
+  build is vendored gzip-compressed in `internal/planviz` (`viz.html.gz`,
+  +660 kB in the binary; `SOURCE` names the commit;
+  `scripts/sync-planviz.mjs` refreshes it and refuses a build that loads
+  anything from the network). `serve` (and `compare -serve`,
+  `fetch -follow -serve`) and `engine` serve it at `/planviz/`:
+  - serve: public like the rest of serve (a static page, no trace data);
+  - engine: behind the bearer token like every engine route; the desktop
+    reaches it only through its main process (below);
+  - CSP: only the page's own inline scripts by sha256 (computed at start
+    from the page), styles inline, images/fonts `data:`/`blob:`, nothing
+    loaded from the network; `connect-src` https and loopback http only
+    for the visualizer's opt-in AI features (the user's key or a local
+    model); `frame-ancestors 'none'`, no referrer.
+  - Gzip as stored when the client takes it, ETag, `no-cache`.
+- **Which visualizer** a link uses:
+  - Desktop: one setting, *Settings → Plan visualizer*: *Built-in*
+    (default), *Hosted* (`https://davidbudac.github.io/ora-explain-plan-viz/`)
+    or *Custom URL* (http/https only, validated as typed; an invalid URL
+    never replaces the saved one). It applies at once to every plan link;
+    no engine restart. The page's ⚙ opens that setting; the lib's own
+    localStorage choice does not apply in the app (it used to override the
+    setting without saying so). The engine no longer gets `-plan-viz-url`.
+  - Built-in in the desktop opens in a window of the app at
+    `mtkprof://planviz/#gz=…`: a custom-scheme origin of its own (stable
+    across launches, unlike the engine's port, so the visualizer's
+    localStorage persists; separate from `mtkprof://app`), sandboxed, no
+    preload or bridge, web links go to the system browser. The main process
+    fetches the page from the engine with the token. *Copy link* then
+    copies the hosted link (an `mtkprof://` link opens nowhere else) and
+    says so. Hosted and custom open in the system browser
+    (`open_external_url`); a failure shows a message.
+  - CLI's UI (`serve`): this browser's choice (the plan's ⚙: Default,
+    Built-in, Hosted, Custom URL; shows the one in effect and where it
+    comes from), else `-plan-viz-url`, else the built-in one of the server
+    that served the page, else hosted.
+  - Standalone `mtkprof html` and `mtkprof plan -viz`: `-plan-viz-url`,
+    else hosted (no server, no built-in).
+- **Never silently broken links.** A link is checked before it is offered:
+  - Limits (`LINK_LIMITS`, `web/src/lib/data/planviz.ts`):
+    - a browser tab 100 000 characters (Chromium takes 2 MiB, Firefox
+      ~1 MB, Safari more; Linux hands a browser at most 128 KiB per
+      argument, `MAX_ARG_STRLEN`);
+    - the desktop's own window 2 000 000 (Chromium's 2 MiB URL limit);
+    - Windows' shell (ShellExecute) cuts URLs near 2 083 characters
+      without an error, so the desktop on Windows opens hosted/custom
+      links only up to 2 000;
+    - Copy link warns above 2 000 (mail and chat clients break longer
+      links).
+  - Over the target's limit: *Open* is disabled with the reason in words
+    beside it, *Copy link* still works (up to 2 MiB); over that, or
+    without CompressionStream, or when encoding fails: no link, and the
+    message offers *Copy JSON* (paste into the visualizer). A failed open
+    says so, also with *Copy JSON*.
+  - The visualizer itself refuses a corrupt or truncated `#gz=` link with
+    "Shared link could not be opened… corrupt or truncated" (checked on
+    the shipped build and on GitHub Pages at the same commit, 317b914).
 - Plan-level findings (misestimates, spills, nested-loop volume, pruning)
   stay in the visualizer's advisor.
 - Done (2026-10-24): the shared core package `@davidbudac/ora-plan-core`
@@ -292,6 +349,13 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   made Chromium read its keychain item at every launch, which macOS asks to
   allow again after each update of an ad-hoc signed build. The keychain is
   read only for remembered Assistant keys.
+- The built-in plan visualizer (§ Plans) is a second origin,
+  `mtkprof://planviz`, with nothing of the page's privileges: its windows have
+  no preload (no `window.mtkprof`), are sandboxed, may only write the
+  clipboard, navigate only within that origin (web links go to the system
+  browser) and close with the main window. `open_plan_viz` takes only a
+  `#gz=` fragment of base64url characters (at most 2 000 000); the main
+  process serves `/planviz/` and nothing else from the engine there.
 - Electron is kept current: a Chromium security fix reaches users only through
   an Electron upgrade, and only the newest three majors get fixes (a major every
   eight weeks). `desktop/scripts/release-local.sh` refuses a release whose

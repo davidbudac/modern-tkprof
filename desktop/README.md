@@ -83,6 +83,8 @@ the message, as Tauri's invoke did), `onEvent` (`engine://ready|crashed|failed`,
 frame or window are refused. The UI is served from `mtkprof://app/` (a privileged standard
 scheme over `dist/`, with the CSP the Tauri config had), the engine's only allowed CORS origin;
 a new window or a navigation away goes to the system browser (http/https) or nowhere.
+`mtkprof://planviz/` is the built-in plan visualizer (`open_plan_viz {fragment}` opens a window there;
+`servePlanViz` fetches the engine's `/planviz/` with the token): no preload, sandboxed, clipboard writes only.
 
 ### Dev browser mode
 
@@ -132,7 +134,7 @@ in `MTKPROF_TOKEN` (never on the command line), from `resources/bin/` of the ins
 Commands: `engine_start(opts?)` (idempotent), `engine_stop`, `engine_restart(opts?)`,
 `engine_status` (`{state: running|stopped|crashed|failed, pid, uptime, restarts, error}`),
 `engine_kill` (debug builds or `MTKPROF_SMOKE=1` only: kills the engine as a crash would). `opts`
-is `{cacheDir?, cacheCap?, planVizUrl?}`.
+is `{cacheDir?, cacheCap?}`.
 
 On the UI side `EngineProvider`/`useEngine()` (`src/engine/`) hold the state, the `/engine/*`
 client and an `EngineEvents` emitter fed from `GET /engine/events` (read with streaming `fetch`,
@@ -231,13 +233,15 @@ each store and sends every change; a file is written 300 ms after its last chang
 
 | file | keys |
 |---|---|
-| `settings.json` | `cacheDir`, `cacheCapGB`, `binds`, `salt`, `startEmpty`, `planVizUrl`, `theme`, `updateCheck`, `skippedVersion` |
+| `settings.json` | `cacheDir`, `cacheCapGB`, `binds`, `salt`, `startEmpty`, `planViz` (`builtin`, `hosted`, `custom`), `planVizUrl` (the custom URL), `theme`, `updateCheck`, `skippedVersion` |
 | `workspace.json` | `open` (`[{title, set: {paths, options}}]`, restored on start), `active`, `recent` (last 20 `{title, set, at}`) |
 | `annotations.json` | `{"<identity>": {bookmarks: [{file, line, label, note?, updated?}], notes: [Annotation]}}` (lib `Annotation`: statement, execution, window notes) |
 | `library.json` | `pivots`: `[{id, name, config: PivotConfig, created, updated}]` (lib `SavedPivot`) |
 
-`cacheDir`, `cacheCapGB` (`-cache-cap NG`) and `planVizUrl` are passed to `engine_start(opts)`;
-changing them asks for *Restart engine* (`engine_restart(opts)`). `app_info` answers the cache,
+`cacheDir` and `cacheCapGB` (`-cache-cap NG`) are passed to `engine_start(opts)`;
+changing them asks for *Restart engine* (`engine_restart(opts)`). `planViz`/`planVizUrl` apply at once
+(`src/settings/planviz.tsx`); an older `planVizUrl` alone (the engine option until 2026-12) becomes *Custom URL*, or
+*Hosted* when it is the hosted URL. `app_info` answers the cache,
 data and log dirs, the engine binary and, in smoke runs, `MTKPROF_SMOKE_OPEN`.
 
 ## The engine and the shared UI

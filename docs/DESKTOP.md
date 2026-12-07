@@ -302,6 +302,15 @@ on the call names the statement it runs and how often per execution; a function 
 plan, and its call is tinted with its own ≈ share. DML, PL/SQL blocks and plans without statistics show the table
 with a note.
 
+**Plan visualizer.** Each plan's header has *Open in plan viz ↗* (the plan in the visualizer chosen in *Settings →
+Plan visualizer*: by default the built-in one, in a window of the app), *Copy link* (the link, to open elsewhere or
+share; with the built-in visualizer it is the hosted visualizer's link, since an app window's link opens nowhere else),
+a copy icon (the plan's JSON rows, to paste into the visualizer) and ⚙ (that setting). What happened shows in words
+under the buttons: "Link copied (674 characters)", a warning when a copied link is over 2,000 characters (mail and
+chat break such links), a link too long to open there (Windows hands a browser about 2,000 characters; the button
+then stays off, *Copy link* still works), a plan too big for any link, or a visualizer that did not open, each with
+*Copy JSON*. The 10053 plan band has the same buttons and messages on one line.
+
 **Dialogue.** In Statements, click one execution and switch its detail from *Binds* to *Dialogue*
 (the choice is kept): the execution as a sequence diagram. The client's calls go to the server
 process, the server's waits go to Disk, TEMP or Others (only the ones used are drawn), the rows go
@@ -1009,7 +1018,8 @@ Sections, in this order, each with its actions inside it:
 | Opening traces | the default bind values (keep · redact · none) and salt of the open options; *Start empty* (do not re-open last run's tabs) | next open; next start |
 | Appearance | Theme: System, Light or Dark | at once |
 | Assistant | bind values sent (mask · keep); *Ask before moving the view*; providers with *Test*, *Forget key*, *Edit*, *Remove*; the CLI agents found (see "Assistant") | at once |
-| Engine | Cache location (*Change…* picks a folder, *Default* resets), cap (GiB) and plan visualizer URL (where *Open in plan viz* sends plans), *Restart engine*; then the facts: version and protocol (and the protocol the app speaks), binary, listening address, status, uptime | location, cap and URL after *Restart engine* |
+| Engine | Cache location (*Change…* picks a folder, *Default* resets), cap (GiB), *Restart engine*; then the facts: version and protocol (and the protocol the app speaks), binary, listening address, status, uptime | location and cap after *Restart engine* |
+| Plan visualizer | Where *Open in plan viz* opens plans: *Built-in* (default: the visualizer that ships with this version, in a window of the app, offline, links up to 2 million characters), *Hosted* (the GitHub Pages site, in the system browser) or *Custom URL* (any http/https copy, e.g. a local `npm run dev` of the visualizer, in the system browser). An invalid URL is flagged as typed and never replaces the saved one. The plan ⚙ in a statement opens this section | at once, every tab |
 | Index cache | usage bar, *Refresh*, *Wipe cache…*; a folded rollout with the entries and *Remove* (see "Index cache") | at once |
 | Backup | export and import of connections and the library (below) | at once |
 | About (a folded rollout) | app version, the data and log folders; *Check for updates on start*, *Check now* (or *Download*), the releases page | at once |

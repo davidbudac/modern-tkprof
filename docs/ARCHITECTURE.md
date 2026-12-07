@@ -238,8 +238,55 @@ first row also carries `sql_text`, `execution` and `trace_line`). `LatestPlans`
 plan viz" link (`<base>#gz=` + gzip + base64url of
 `{"plans":[{"rawInput":rows}],"viewMode":"hierarchical"}`, refused above
 100 000 chars). `mtkprof plan` is the CLI front end (`-list`, `-sql_id`,
-`-plan-hash`, `-exec`, `-viz`); `html`/`serve`/`json` take `-plan-viz-url`,
-stored as `Document.planViz` for the UI.
+`-plan-hash`, `-exec`, `-viz`, always the hosted visualizer unless
+`-plan-viz-url`); `html`/`serve`/`json` take `-plan-viz-url`, stored as
+`Document.planViz` for the UI (empty by default: the UI picks, see below).
+
+### The built-in plan visualizer (`internal/planviz`, `web/src/lib/shell/planviz.tsx`)
+
+`internal/planviz` embeds the visualizer's single-file build gzip-compressed
+(`viz.html.gz`; `SOURCE`: repository, commit, sizes, sha256) and serves it at
+`planviz.Path` (`/planviz/`, exactly; other paths 404, GET/HEAD only). The CSP
+is computed once from the page: `InlineScripts` finds the `<script>`s without
+`src` the way an HTML parser ends them (comments and `<style>` skipped) and
+`CSP` allows exactly their sha256 hashes. Gzip-accepting clients get the stored
+bytes; others a decompressed stream. `serve`, `compare -serve` and
+`fetch -follow -serve` mount the handler; the engine has the route
+`GET /planviz/` behind its token (OpenAPI `planViz`). `scripts/sync-planviz.mjs`
+builds the visualizer (`npm run build:single` in a checkout), refuses analytics,
+a service worker or an external script, drops Google Fonts links, and writes
+both files; `TestVendoredPage` re-checks the page and SOURCE.
+
+The lib's half (`web/src/lib/data/planviz.ts` + `web/src/lib/shell/planviz.tsx`):
+
+- `PlanVizTarget {kind: builtin|hosted|custom, base, from, maxLink, limitWhy,
+  open?, shareBase?, configure?}`: where a plan link goes, the longest link it
+  takes and why, how to open it (default: a plain `<a target=_blank>`), the
+  base *Copy link* uses (hosted, when the target works only in the app), and
+  what the ⚙ does.
+- `PlanVizContext` (`PlanVizShell {target?, builtin?}`): the desktop gives a
+  whole `target` (from Settings); the CLI's `main.tsx` gives `builtin` (the
+  `/planviz/` URL of the server that served the page; none for an inline
+  document or a non-http page). `usePlanVizTarget(doc)` resolves it:
+  the shell's target, else `resolvePlanViz(doc, {builtin, choice})` with
+  this browser's choice (localStorage `mtkprof.planVizUrl`: '', `builtin`,
+  `hosted` or a URL; `subscribePlanVizOverride` updates every plan at once),
+  then `doc.planViz`, then built-in, then hosted.
+- `usePlanVizUi(target, rows)`: the link (`linkOf`: `ok` up to `maxLink`,
+  `long` up to `LINK_LIMITS.appWindow` (copy only), `big`, `nogzip`,
+  `failed`), why *Open* / *Copy link* are off, and the message to show
+  (`linkStatus`, `copiedMessage`, `openFailedMessage`), with `open`,
+  `copyLink`, `copyJson`. `PlanVizActions` / `PlanVizNote` / `PlanVizConfig`
+  (`web/src/lib/views/PlanVizActions.tsx`) render it in the statement plan;
+  the 10053 band (`OptViewer`'s `PlanLink`) renders the same state on one
+  line (`message.short`, the full text as its title).
+
+The desktop's half: `desktop/src/settings/planviz.tsx` (`desktopPlanViz(settings,
+env)` → the target; `PlanVizProvider` above the frame) and, in
+`electron/main.ts`, the `mtkprof://planviz` host of the protocol handler
+(`servePlanViz`: fetches the engine's `/planviz/` with the token and keeps its
+CSP and headers; 503 page while the engine is down) and `open_plan_viz`
+(`openPlanViz`: one sandboxed window per plan, no preload).
 
 ### Plan advisor (`web/vendor/ora-plan-core`, `web/src/lib/data/advisor.ts`)
 
@@ -1089,7 +1136,8 @@ not `EventSource`.
 
 **Routes.** The control plane (`routes` in `internal/engine/server.go`):
 health, `events` (SSE), `prompts/{id}`, `sessions` (open, list, get, close),
-`jobs` (list, cancel), `cache` (list, remove one, wipe). `GET /engine/cache` is served from an in-memory listing (`cache_listing.go`) built by one scan and updated by the cache's own commits, removals and touches; it is trusted while the mtime of `<cache>/index` is the one it saw (and at least 50 ms old), so another process's `engine cache rm` is noticed on the next call. Per session
+`jobs` (list, cancel), `cache` (list, remove one, wipe), and `GET /planviz/`
+(the built-in plan visualizer, a static page; § The built-in plan visualizer). `GET /engine/cache` is served from an in-memory listing (`cache_listing.go`) built by one scan and updated by the cache's own commits, removals and touches; it is trusted while the mtime of `<cache>/index` is the one it saw (and at least 50 ms old), so another process's `engine cache rm` is noticed on the next call. Per session
 (`sessionRoutes` in `session.go`, mounted under `/s/{id}`): `api/doc`,
 `api/report` (`internal/engine/report.go`), and the endpoints of
 `internal/slice`: the 14 JSON ones (the 13 above and `api/plan`, `plan.go`)
