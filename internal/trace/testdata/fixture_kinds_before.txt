@@ -82,6 +82,7 @@ testdata/traces/19c/px_io_slave_p001.trc lines=172 kind=10046 blank=7 header=20 
 testdata/traces/19c/px_io_slave_p002.trc lines=310 kind=10046 blank=7 header=20 separator=2 marker=15 parsing-in-cursor=2 sql-text=2 end-of-stmt=2 call=6 wait=240 stat=14
 testdata/traces/19c/px_io_slave_p003.trc lines=305 kind=10046 blank=7 header=20 separator=2 marker=15 parsing-in-cursor=2 sql-text=2 end-of-stmt=2 call=6 wait=235 stat=14
 testdata/traces/19c/stats_basic.trc lines=276 kind=10046 blank=5 header=20 separator=10 marker=10 parsing-in-cursor=10 sql-text=31 end-of-stmt=10 call=67 wait=63 binds=7 bind-line=36
+testdata/traces/19c/think_time.trc lines=594 kind=10046 blank=12 header=20 separator=21 marker=17 parsing-in-cursor=21 sql-text=29 end-of-stmt=21 call=88 wait=144 stat=55 binds=13 bind-line=138 xctend=2
 testdata/traces/19c/truncated.trc lines=5620 kind=10046 blank=4 header=20 separator=209 marker=10 parsing-in-cursor=209 sql-text=218 end-of-stmt=209 call=1445 wait=4 stat=412 binds=412 bind-line=2055
 testdata/traces/21c/basic_binds.trc lines=3210 kind=10046 blank=7 header=14 separator=27 marker=14 parsing-in-cursor=27 sql-text=89 end-of-stmt=27 call=496 wait=782 stat=44 binds=39 bind-line=1605
 testdata/traces/21c/bind_types.trc lines=319 kind=10046 blank=4 header=14 separator=4 marker=11 parsing-in-cursor=4 sql-text=56 end-of-stmt=4 call=22 wait=13 stat=3 binds=4 bind-line=176

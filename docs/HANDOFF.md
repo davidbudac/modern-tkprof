@@ -14,13 +14,17 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.9.1** (2026-11-26): the keychain prompt after a macOS update gone (cookie-encryption fuse
+- Latest release **v0.10.0** (2026-12-07, from `fb7e4b1`, released from the MacBook): the 2026-12-07 round and the
+  in-place updates below, the engine memory fix and three model fixes; notes `docs/releases/v0.10.0.md`. The
+  installers' first `gh release upload` failed on a network error and was redone by hand from the same `out/`
+  (the script's three upload steps); a Docker Hub TLS error right after `orbctl start` went away on retry.
+  Before it **v0.9.1** (2026-11-26): the keychain prompt after a macOS update gone (cookie-encryption fuse
   off), *Context* and *Recursive statements* at the bottom of the statement detail, leftover *Lines* labels now
   *Trace*. Notes `docs/releases/v0.9.1.md`. Before it **v0.9.0** (2026-11-19): the dump reader, SQL heat and the Search map. CLI binaries, the
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
-- **2026-12-07 round** (not released; owner's notes, five parallel worktrees merged to `main`):
+- **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
   - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
     share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
     whole-trace strip moved into the Timeline (it is a clock, the bar is not). A trace without a file header no longer
@@ -49,7 +53,13 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
     `-aggregate` 0.20 GB, outputs and cache files byte-identical; no default memory limit (measured, DESIGN § Inputs).
   - *Method R comparison* (`docs/COMPARE-METHOD-R.md`): the gaps worth closing, first the user-experience
     segmentation (islands) and an mrskew-like `where` over the pivot.
-- **In-place updates** (2026-11-26, not released; DESIGN § Desktop app, desktop/README.md § Updates): the
+- **User experiences** (after v0.10.0, not released; DESIGN § User experiences, Method R gap 1): every session cut
+  into experiences at client think time (`-think`, default 1 s): report section USER EXPERIENCES, `-experience ID`
+  as a scope for report, brief and pivot, `/api/experiences` (serve `-spill`, engine; additive), a strip on the
+  Overview lanes and in the Timeline (a click scopes the app), a list in Sessions. Real fixture
+  `19c/think_time.trc` (`run_gen.sh think_time`): four experiences at 1 s, seven at 100 ms. Next from the
+  comparison: an mrskew-like `where` over the pivot.
+- **In-place updates** (2026-11-26, released in v0.10.0; DESIGN § Desktop app, desktop/README.md § Updates): the
   Electron app installs updates itself from the release's signed `latest.json` (the Tauri feed and key,
   `desktop/scripts/update-feed.mjs`, was `tauri-bridge.mjs`), verified in the main process
   (`electron/updatesig.ts`: minisign, BLAKE2b-512 from `@noble/hashes`, file name and version signed).
