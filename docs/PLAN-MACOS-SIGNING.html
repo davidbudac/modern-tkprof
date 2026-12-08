@@ -1,0 +1,171 @@
+<title>mtkprof macOS signing</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical explainer for the owner of a small internal app
+   IDEA a transit line map: the release travels one route through four zones (your Mac, Apple, GitHub, a user's Mac)
+   PICTURE the route itself, stations drawn as stops with what happens at each, on the green first screen
+   COLOUR deep green ground #00463c, white, lime-white #e6f5c8, coral #ff6f59 for the old trouble
+   TYPE Inter Tight 700 + Inter
+   LAYOUT finding across the top, the route full width beneath; then before/after, keys, duties, phases */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1715);--ink:light-dark(#0e1a17,#e8efec);--mute:light-dark(#4c5b57,#9fb0ab);--line:light-dark(#d6dfdc,#24332f);--green:#00463c;--green2:light-dark(#00463c,#06332c);--lime:#e6f5c8;--coral:#ff6f59;--card:light-dark(#f3f7f5,#13211e);--ok:light-dark(#0a7a5c,#6fd3ad)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);max-width:22ch}
+h2{font-size:clamp(22px,2.6vw,30px);margin-bottom:14px;max-width:34ch}
+h3{font-size:18px;margin-bottom:6px}
+p{margin:0 0 10px;max-width:68ch}
+code{font:13.5px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--green2);color:#fff;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + clamp(28px,4vw,56px))}
+.hero .lede{color:var(--lime);font-size:18px;margin-top:14px;max-width:60ch}
+.zones{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr;gap:6px;margin-top:34px}
+.zone{border-radius:10px 10px 0 0;padding:8px 12px;font:600 14px Inter;color:var(--lime);background:rgba(230,245,200,.09)}
+.route{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;padding-top:30px}
+.route::before{content:"";position:absolute;left:4%;right:4%;top:44px;height:8px;border-radius:4px;background:var(--lime)}
+.stop{position:relative;text-align:left;padding-right:4px}
+.dot{position:relative;width:36px;height:36px;border-radius:50%;background:var(--green2);border:6px solid var(--lime);margin-bottom:14px;display:grid;place-items:center}
+.dot svg{width:16px;height:16px}
+.stop.key .dot{border-color:var(--coral);background:var(--coral)}
+.stop b{display:block;font:600 15px/1.25 Inter;color:#fff;margin-bottom:4px}
+.stop span{display:block;font-size:13.5px;line-height:1.4;color:#cfe3db}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin-top:26px;font-size:14px;color:#cfe3db}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
+.side{border:1px solid var(--line);border-radius:12px;padding:20px;background:var(--card)}
+.side.old{border-top:6px solid var(--coral)}.side.new{border-top:6px solid var(--ok)}
+.tag{display:inline-block;font:600 13px Inter;padding:2px 8px;border-radius:99px;margin-bottom:10px}
+.old .tag{background:color-mix(in srgb,var(--coral) 22%,transparent)}.new .tag{background:color-mix(in srgb,var(--ok) 20%,transparent)}
+.ident{font:13.5px/1.45 ui-monospace,Menlo,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0 14px;overflow-wrap:anywhere}
+.ident em{font-style:normal;background:color-mix(in srgb,var(--coral) 28%,transparent);border-radius:3px;padding:0 2px}
+.new .ident em{background:color-mix(in srgb,var(--ok) 26%,transparent)}
+.updates{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.upd{flex:1 1 90px;border-radius:8px;padding:8px;font-size:13.5px;line-height:1.35;border:1px solid var(--line);background:var(--bg)}
+.upd b{display:block;font-size:14px}
+.ask{color:var(--coral);font-weight:600}.keep{color:var(--ok);font-weight:600}
+ul{margin:0;padding-left:20px}li{margin-bottom:6px;max-width:68ch}
+.chain{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.tree{display:grid;gap:0}
+.node{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:var(--card)}
+.node small{display:block;color:var(--mute);font-size:13.5px}
+.link{width:2px;height:18px;background:var(--line);margin-left:26px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.node.priv{border:2px solid var(--coral)}.node.pub{border:2px solid var(--ok)}
+.duties{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}
+@media(max-width:860px){.duties{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.duties{grid-template-columns:minmax(0,1fr)}}
+.duty{border-left:4px solid var(--green);padding:4px 0 4px 14px}
+:root[data-theme=dark] .duty{border-color:var(--ok)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .duty{border-color:var(--ok)}}
+.phases{display:grid;gap:0;border-top:1px solid var(--line)}
+.ph{display:grid;grid-template-columns:52px minmax(0,1fr) max-content;gap:14px;padding:14px 0;border-bottom:1px solid var(--line);align-items:start}
+.ph .l{font:700 26px/1 "Inter Tight";color:var(--green)}
+:root[data-theme=dark] .ph .l{color:var(--lime)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .ph .l{color:var(--lime)}}
+.ph .st{font-size:13.5px;font-weight:600;white-space:nowrap}
+.st.done{color:var(--ok)}.st.wait{color:var(--mute)}.st.you{color:var(--coral)}
+.foot{color:var(--mute);font-size:14px}
+@media(max-width:860px){
+ .zones{display:none}
+ .route{grid-template-columns:1fr;gap:0;padding-top:6px}
+ .route::before{left:15px;right:auto;top:20px;bottom:20px;width:8px;height:auto}
+ .stop{display:grid;grid-template-columns:36px minmax(0,1fr);gap:14px;padding-bottom:18px}
+ .dot{margin:0}
+ .two,.chain,.pair{grid-template-columns:minmax(0,1fr)}
+ .ph{grid-template-columns:40px minmax(0,1fr)}.ph .st{grid-column:2}
+}
+.zn{display:block;font:600 12.5px Inter;font-style:normal;color:var(--lime);margin-bottom:2px}
+</style>
+
+<section class="band hero"><div class="wrap">
+  <h1>Your Developer ID gives mtkprof one fixed identity, so macOS stops forgetting it</h1>
+  <p class="lede">Today every mtkprof build looks like a brand-new app to macOS, so each update asks for the same permissions again. Signed with your certificate and checked by Apple, every release counts as the same app, permissions carry over between updates, and a download opens without the Privacy &amp; Security detour.</p>
+
+  <div class="route" style="margin-top:34px" role="list" aria-label="The route of a signed release">
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">Your Mac</i><b>Build</b><span>ci-local.sh builds the app and the engine, as today.</span></div></div>
+    <div class="stop key" role="listitem"><div class="dot"><svg viewBox="0 0 16 16"><circle cx="5" cy="8" r="3.2" fill="none" stroke="#fff" stroke-width="2"/><path d="M8 8h7M12.5 8v3" stroke="#fff" stroke-width="2"/></svg></div><div><i class="zn">Your Mac</i><b>Sign</b><span>Your private key in the keychain signs every file: “made by team &lt;Team ID&gt;, unchanged since”.</span></div></div>
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">Your Mac → Apple</i><b>Upload to Apple</b><span>notarytool sends the app, then each DMG, using the mtkprof-notary password from the keychain.</span></div></div>
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">Apple</i><b>Notarize</b><span>Apple scans it for malware, checks the signature, and issues a ticket. A few minutes per file.</span></div></div>
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">Your Mac</i><b>Staple</b><span>The ticket goes into the app and DMG, so macOS can check them offline. Gatekeeper must accept them before the script goes on.</span></div></div>
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">GitHub</i><b>Release</b><span>DMGs and the updater’s .app.tar.gz, plus latest.json signed with the updater key as before.</span></div></div>
+    <div class="stop" role="listitem"><div class="dot"></div><div><i class="zn">A user's Mac</i><b>Open &amp; update</b><span>Gatekeeper sees team + ticket and opens it. Permissions are stored against the team, so they carry over to the next update.</span></div></div>
+  </div>
+  <div class="legend"><span><i style="background:var(--coral)"></i>Needs your Developer ID (only on your Mac)</span><span><i style="background:var(--lime)"></i>Automatic in the release scripts</span></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What macOS remembers the app by, and why that matters on every update</h2>
+  <div class="two">
+    <div class="side old">
+      <span class="tag">Today: ad-hoc, v0.10.0 and earlier</span>
+      <p>Its identity (the <em>designated requirement</em>) is a fingerprint of the exact build:</p>
+      <div class="ident">cdhash <em>H"4c7d8c9d…c8c5"</em> ← changes with every build</div>
+      <div class="updates">
+        <div class="upd"><b>0.9.1</b>you allow keychain, folders</div>
+        <div class="upd"><b>→ 0.10.0</b><span class="ask">asks again</span></div>
+        <div class="upd"><b>→ 0.11.0</b><span class="ask">would ask again</span></div>
+      </div>
+      <p>First open from a download: blocked, then System Settings → Privacy &amp; Security → <i>Open Anyway</i>.</p>
+    </div>
+    <div class="side new">
+      <span class="tag">Next: Developer ID + notarized</span>
+      <p>Its identity is who made it, not what the bytes are:</p>
+      <div class="ident">identifier <em>"com.davidbudac.mtkprof"</em> and anchor apple generic and leaf[subject.OU] = <em>&lt;your Team ID&gt;</em></div>
+      <div class="updates">
+        <div class="upd"><b>0.10.0</b>ad-hoc</div>
+        <div class="upd"><b>→ first signed</b><span class="ask">asks one last time</span></div>
+        <div class="upd"><b>→ every later one</b><span class="keep">keeps them</span></div>
+      </div>
+      <p>First open from a download: one “downloaded from the internet, open?” question, then it runs.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--card)"><div class="wrap chain">
+  <div>
+    <h2>The certificate is a chain of trust that ends at Apple</h2>
+    <p>Apple vouches for your team, and your certificate vouches for each file. Any Mac can check the chain offline because Apple’s root is built into macOS.</p>
+    <p>The <b>private key</b> is the only secret: it never leaves your keychain or your <code>.p12</code> backup. The certificate (its public half) is copied into every app you sign.</p>
+    <p>The <b>app-specific password</b> only lets notarytool upload for notarization. It cannot sign anything, and you can revoke it at appleid.apple.com at any time.</p>
+  </div>
+  <div class="tree" aria-label="Certificate chain">
+    <div class="node"><b>Apple Root CA</b><small>built into every Mac</small></div>
+    <div class="link"></div>
+    <div class="node"><b>Developer ID Certification Authority</b><small>Apple’s, issues Developer ID certificates</small></div>
+    <div class="link"></div>
+    <div class="pair">
+      <div class="node pub"><b>Your certificate</b><small>“Developer ID Application: … (&lt;Team ID&gt;)”, public, embedded in the app, valid 5 years</small></div>
+      <div class="node priv"><b>Your private key</b><small>login keychain + .p12 backup only. Whoever has it can sign as you</small></div>
+    </div>
+    <div class="link"></div>
+    <div class="node"><b>mtkprof.app, its engine, the DMG</b><small>signed by the key; stapled ticket from Apple’s notary</small></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>What it means for you</h2>
+  <div class="duties">
+    <div class="duty"><h3>Membership: $99 a year</h3><p>If it lapses, apps already released keep working. You just can’t sign new releases until you renew.</p></div>
+    <div class="duty"><h3>Guard the private key</h3><p>Export the .p12 once and keep it next to the updater key. If it leaks, revoke the certificate in your Apple account and make a new one.</p></div>
+    <div class="duty"><h3>Releases take a bit longer</h3><p>Notarization adds a few minutes per app and per DMG, and needs Apple’s service to be up. The script waits up to 30 minutes per file.</p></div>
+    <div class="duty"><h3>No release without it</h3><p>release-local.sh refuses if the certificate or the notary profile is missing, so an ad-hoc build can’t ship again by mistake.</p></div>
+    <div class="duty"><h3>Renew every 5 years</h3><p>A new certificate from the same team keeps the same identity, so users keep their permissions.</p></div>
+    <div class="duty"><h3>macOS only</h3><p>Windows (SmartScreen) and Linux builds stay unsigned. Local quick builds stay ad-hoc and need no certificate.</p></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>The plan, phase by phase</h2>
+  <div class="phases">
+    <div class="ph"><span class="l">A</span><div><h3>Apple account</h3><p>When Apple activates the membership: create the Developer ID Application certificate in Xcode, export the .p12, create the app-specific password, run <code>notarytool store-credentials mtkprof-notary</code>, then run the two check commands.</p></div><span class="st you">You · waiting on Apple</span></div>
+    <div class="ph"><span class="l">B</span><div><h3>Release scripts</h3><p>Sign under the hardened runtime, notarize and staple the app and DMGs, require Gatekeeper to accept them, refuse a release without the certificate, update the docs. The unsigned build still works as before.</p></div><span class="st done">Claude · written, uncommitted</span></div>
+    <div class="ph"><span class="l">C</span><div><h3>First signed build</h3><p>Build both architectures, confirm the identity is your team (not a cdhash), smoke-test the signed app (engine starts, no JIT crash), and open a quarantined DMG the way a user would. Then commit.</p></div><span class="st wait">Claude · after A</span></div>
+    <div class="ph"><span class="l">D</span><div><h3>First signed release</h3><p>Release it, then test the update from 0.10.0 (asks once more; never tried before, worst case one manual install) and from signed to signed (must ask nothing).</p></div><span class="st wait">Both · after C</span></div>
+    <div class="ph"><span class="l">E</span><div><h3>Updater follow-ups</h3><p>Windows in-place updates, Move to Applications, downloading the installer when the app can’t update in place, and a team-ID check before the macOS swap.</p></div><span class="st wait">You pick</span></div>
+  </div>
+  <p class="foot" style="margin-top:18px">Source: docs/PLAN-MACOS-SIGNING.md, 2026-12-08. The identity shown for today’s app is the real one from /Applications/mtkprof.app.</p>
+</div></section>
