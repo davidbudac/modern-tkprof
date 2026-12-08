@@ -19,7 +19,7 @@ browser download without the Privacy & Security → *Open Anyway* detour.
 | 3 | Build scripts: sign, notarize, check; release guard; docs | Claude | done |
 | 4 | First signed build and smoke | Claude | done 2026-12-08 (below) |
 | 5 | Commit and push | Claude | done |
-| 6 | First signed release | owner + Claude | after 5 |
+| 6 | First signed release | owner + Claude | v0.10.1 published 2026-12-08; migration test (D2) pending |
 | 7 | Follow-ups (updater) | Claude | after 6, owner picks |
 
 Step 4, 2026-12-08: `ci-local.sh --only macos` passed all 13 steps in 12 min (notarization ~1.5 min per app,

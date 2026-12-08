@@ -14,7 +14,13 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.10.0** (2026-12-07, from `fb7e4b1`, released from the MacBook): the 2026-12-07 round and the
+- Latest release **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
+  builds (`docs/PLAN-MACOS-SIGNING.md`, team UN99B3NKXM, notary profile `mtkprof-notary`) and user experiences;
+  notes `docs/releases/v0.10.1.md`. The desktop leg failed twice at the DMG codesign ("A timestamp was expected but
+  was not found": Apple's timestamp server once, a local outage once); the third run built everything but the
+  upload stopped on HTTP 408 (AppImage), so the installers were uploaded by hand from the same `out/`, one file at a
+  time, `latest.json` last. Migration test v0.10.0 → v0.10.1 (PLAN-MACOS-SIGNING Phase D step 2): pending, owner.
+  Before it **v0.10.0** (2026-12-07, from `fb7e4b1`, released from the MacBook): the 2026-12-07 round and the
   in-place updates below, the engine memory fix and three model fixes; notes `docs/releases/v0.10.0.md`. The
   installers' first `gh release upload` failed on a network error and was redone by hand from the same `out/`
   (the script's three upload steps); a Docker Hub TLS error right after `orbctl start` went away on retry.
@@ -53,7 +59,7 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
     `-aggregate` 0.20 GB, outputs and cache files byte-identical; no default memory limit (measured, DESIGN § Inputs).
   - *Method R comparison* (`docs/COMPARE-METHOD-R.md`): the gaps worth closing, first the user-experience
     segmentation (islands) and an mrskew-like `where` over the pivot.
-- **User experiences** (after v0.10.0, not released; DESIGN § User experiences, Method R gap 1): every session cut
+- **User experiences** (released in v0.10.1; DESIGN § User experiences, Method R gap 1): every session cut
   into experiences at client think time (`-think`, default 1 s): report section USER EXPERIENCES, `-experience ID`
   as a scope for report, brief and pivot, `/api/experiences` (serve `-spill`, engine; additive), a strip on the
   Overview lanes and in the Timeline (a click scopes the app), a list in Sessions. Real fixture
