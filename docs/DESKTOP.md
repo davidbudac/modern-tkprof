@@ -11,8 +11,9 @@ button names it (*Notes ▾*) and is marked as the current page. Saved Pivot con
 **Assistant** chat and **Connections** for fetching traces from other machines complete it.
 
 It is an Electron shell around the `mtkprof engine` process (`docs/ARCHITECTURE.md` § Engine mode); the
-code is in `desktop/` (build, dev mode, CI: `desktop/README.md`). Internal team tool: builds are
-unsigned; the app checks the releases page for updates (see "Updates").
+code is in `desktop/` (build, dev mode, CI: `desktop/README.md`). Internal team tool: the macOS app is
+signed with a Developer ID and notarized by Apple (from the release after v0.10.0), the Windows and
+Linux builds are unsigned; the app checks the releases page for updates (see "Updates").
 
 ## Install
 
@@ -29,11 +30,13 @@ local build (`desktop/scripts/ci-local.sh`).
 | macOS Intel | `mtkprof_<version>_x64.dmg` | drag to Applications |
 | Linux x64 | `mtkprof_<version>_*.AppImage` or `.deb` | |
 
-The builds are not signed, so the first start needs one extra step:
+The macOS app is signed and notarized from the release after v0.10.0: it opens like any app from
+the internet (macOS asks once whether to open it). The other builds, and v0.10.0 and earlier on
+macOS, are not signed, so the first start needs one extra step:
 
 - **Windows**: SmartScreen says "Windows protected your PC". Click *More info*, then *Run
   anyway*. Only the first start asks.
-- **macOS**: Gatekeeper says "mtkprof.app" Not Opened ("Apple could not verify…"). Click
+- **macOS, v0.10.0 and earlier**: Gatekeeper says "mtkprof.app" Not Opened ("Apple could not verify…"). Click
   *Done*, open System Settings → Privacy & Security, scroll to Security, click *Open Anyway*
   next to "mtkprof.app was blocked", then *Open Anyway* again and confirm with your password.
   Only the first start asks. (Right-click → *Open* no longer does this since macOS 15.) Or, in a
@@ -1099,11 +1102,15 @@ updates on start*). When there is one, a note at the bottom right offers:
 - **Later**: hides it until the next start.
 - **Skip this version**: never offers that version on start again (*Check now* still finds it).
 
-*Settings → About → Check now* checks at any time and says what it found. The app needs to reach
+*Settings → About → Check now*, and on macOS *mtkprof → Check for Updates…* in the menu bar, check
+at any time and say what they found (the menu's answer is a note too: up to date, the new version
+even if you skipped it, or why the check failed). The app needs to reach
 github.com; a failed check is only written to the log. v0.5.0 and earlier have no updater:
 install the next release by hand once. v0.7.0 to v0.9.1 only offer *Download*: install the next
 release from its page once; it installs the ones after it itself. On macOS an update of the
-unsigned app may ask once more to allow mtkprof to use a remembered Assistant key.
+unsigned app (v0.10.0 and earlier) asks again for what you allowed mtkprof (a remembered Assistant
+key, folders): macOS knows an unsigned app only by its exact build. The signed app keeps them across
+updates; the update from v0.10.0 to it asks one last time.
 
 **Coming from v0.6.0** (the last build of the old shell): its *Install and restart* moves you to
 the new app once, on macOS and Linux; your tabs, settings, notes, connections and index cache

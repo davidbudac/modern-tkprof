@@ -4,7 +4,8 @@
 # logs and results.tsv to out-logs/.
 #
 #   checks    install, api types up to date, typecheck, tests                       (host)
-#   macos     arm64 + x64 DMG (--arm64 skips x64), arm64 smoke (x64 smoke only with Rosetta 2) (host, Darwin)
+#   macos     arm64 + x64 DMG (--arm64 skips x64), arm64 smoke (x64 smoke only with Rosetta 2) (host, Darwin);
+#             Developer ID signed and notarized when the identity is in the keychain (mac_signing)
 #   linux     deb + AppImage and the smoke, in the Docker image                       (amd64 container)
 #   windows   NSIS installer cross-built with electron-builder (wine), no smoke possible (amd64 container)
 #
@@ -109,15 +110,55 @@ can_run() { # <arch>: can this host execute binaries of that arch?
     x64) [ "$(uname -m)" = x86_64 ] || arch -x86_64 /usr/bin/true 2>/dev/null ;;
   esac
 }
+# macOS signing (DESIGN § Desktop app, macOS signing). With a "Developer ID Application" identity
+# in the keychain: signed with it under the hardened runtime (build/entitlements.mac.plist), the app
+# notarized and stapled by electron-builder (the notarytool keychain profile MTKPROF_NOTARY_PROFILE,
+# default mtkprof-notary: `xcrun notarytool store-credentials`), then the DMG too, and Gatekeeper
+# must accept both. Without it: ad-hoc signed as before, a build for this Mac only (macOS asks
+# for every permission again after each such update); release-local.sh refuses it.
+# electron-builder.yml stays ad-hoc, so scripts/build-mac-quick.sh needs no identity.
+mac_identity() { security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"Developer ID Application: \(.*\)"$/\1/p' | head -1; }
+mac_signed=0 mac_args=()
+mac_signing() {
+  local id
+  id=$(mac_identity)
+  if [ -z "$id" ]; then
+    skip "macos: developer id" "no Developer ID Application identity in the keychain: ad-hoc signed, not for release"
+    return 0
+  fi
+  mac_signed=1
+  export APPLE_KEYCHAIN_PROFILE=${MTKPROF_NOTARY_PROFILE:-mtkprof-notary}
+  mac_args=(-c.mac.identity="$id" -c.mac.hardenedRuntime=true -c.mac.entitlements=build/entitlements.mac.plist
+    -c.mac.entitlementsInherit=build/entitlements.mac.plist -c.dmg.sign=true)
+  echo "ci-local: macOS: signing as Developer ID Application: $id, notarizing with the profile $APPLE_KEYCHAIN_PROFILE"
+}
+# notarize_dmg <dmg>: the app inside is notarized already; the DMG gets its own ticket, so a DMG
+# from the browser opens without a warning
+notarize_dmg() {
+  xcrun notarytool submit "$1" --keychain-profile "$APPLE_KEYCHAIN_PROFILE" --wait --timeout 30m \
+    && xcrun stapler staple "$1" && spctl -a -vv -t open --context context:primary-signature "$1"
+}
+# gatekeeper <app>: what macOS decides for the app downloaded from a browser
+gatekeeper() {
+  codesign --verify --deep --strict "$1" && xcrun stapler validate "$1" \
+    && spctl -a -vv -t exec "$1" 2>&1 | tee /dev/stderr | grep -q 'source=Notarized Developer ID'
+}
 macos_target() { # <arch> <name>
-  local a=$1 n=$2
+  local a=$1 n=$2 dmg
   run_step "$n: engine" pnpm build:engine --target "mac-$a" || return 1
   rm -rf release
-  run_step "$n: dmg" node_modules/.bin/electron-builder --mac dmg --"$a" || return 1
-  collect_installers || return 1
-  # the bundle as the updaters install it (scripts/update-feed.mjs signs it at release)
+  run_step "$n: dmg" node_modules/.bin/electron-builder --mac dmg --"$a" ${mac_args[@]+"${mac_args[@]}"} || return 1
   local dir=release/mac-$a tauri_arch=aarch64 v
   [ "$a" = x64 ] && dir=release/mac tauri_arch=x64
+  if [ $mac_signed -eq 1 ]; then
+    run_step "$n: gatekeeper app" gatekeeper "$dir/mtkprof.app" || return 1
+    for dmg in release/*.dmg; do
+      run_step "$n: notarize dmg" notarize_dmg "$dmg" || return 1
+    done
+  fi
+  collect_installers || return 1
+  # the bundle as the updaters install it (scripts/update-feed.mjs signs it at release), with
+  # its notarization ticket stapled in
   v=$(node -p "require('./package.json').version")
   run_step "$n: app.tar.gz" env COPYFILE_DISABLE=1 tar -czf "out/mtkprof_${v}_${tauri_arch}.app.tar.gz" -C "$dir" mtkprof.app || return 1
   if [ $skip_smoke -eq 1 ]; then
@@ -132,6 +173,7 @@ macos() {
   if [ "$(uname -s)" != Darwin ]; then skip "macos" "not a Mac"; return 0; fi
   need go "Go of ../go.mod"
   run_step "macos: ui and main process" pnpm build || return 1
+  mac_signing
   macos_target arm64 macos-arm64 || return 1
   if [ $macos_x64 -eq 1 ]; then
     macos_target x64 macos-x64 || return 1

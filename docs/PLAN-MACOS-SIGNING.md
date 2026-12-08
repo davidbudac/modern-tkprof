@@ -14,13 +14,19 @@ browser download without the Privacy & Security → *Open Anyway* detour.
 
 | | Step | Who | State |
 |---|---|---|---|
-| 1 | Join the Apple Developer Program | owner | done 2026-12-08, waiting for Apple to activate it |
-| 2 | Developer ID certificate, notary credentials | owner | to do (§ Phase A) |
-| 3 | Build scripts: sign, notarize, check; release guard; docs | Claude | written, **uncommitted** in the main checkout |
-| 4 | First signed build and smoke | Claude | waits for 2 |
-| 5 | Commit and push | Claude | after 4 |
+| 1 | Join the Apple Developer Program | owner | done 2026-12-08 (team UN99B3NKXM, Individual) |
+| 2 | Developer ID certificate, notary credentials | owner | done 2026-12-08 (certificate valid to 2028-01-07; profile `mtkprof-notary`) |
+| 3 | Build scripts: sign, notarize, check; release guard; docs | Claude | done |
+| 4 | First signed build and smoke | Claude | done 2026-12-08 (below) |
+| 5 | Commit and push | Claude | done |
 | 6 | First signed release | owner + Claude | after 5 |
 | 7 | Follow-ups (updater) | Claude | after 6, owner picks |
+
+Step 4, 2026-12-08: `ci-local.sh --only macos` passed all 13 steps in 12 min (notarization ~1.5 min per app,
+1.5–3 min per DMG). Both apps: designated requirement `identifier "com.davidbudac.mtkprof" and anchor apple generic
+and … leaf[subject.OU] = UN99B3NKXM`, hardened runtime, `allow-jit` only; the smoke (engine start, crash restart,
+renderer) passed on arm64 and x64 with no further entitlement. Quarantined copies of both DMGs, the apps copied out
+of them and the extracted `.app.tar.gz`: `spctl` *accepted, source=Notarized Developer ID*, `stapler validate` OK.
 
 Already verified for step 3: the ad-hoc path is unchanged (`ci-local.sh --only macos --arm64`: DMG, `.app.tar.gz`
 and smoke pass; the app is still `Signature=adhoc`).
@@ -31,6 +37,11 @@ Once developer.apple.com/account shows the membership active (Apple can take up 
 
 1. **Certificate.** Xcode → Settings → Accounts → the team → *Manage Certificates…* → **+** →
    **Developer ID Application**. It lands in the login keychain with its private key.
+   *What happened 2026-12-08:* Xcode answered "only the Account Holder" (on an Individual team, where the owner is
+   the Account Holder) and Keychain Access's *Request a Certificate* failed ("item could not be found"). What worked:
+   key and CSR with `openssl` (key in `~/.config/mtkprof/`), CSR uploaded on developer.apple.com (Developer ID
+   Application, G2 Sub-CA), the `.cer` joined with the key into `developer-id.p12` (`openssl pkcs12 -export -legacy`)
+   and imported with `security import … -T /usr/bin/codesign`.
 2. **Back it up.** Keychain Access → the certificate → *Export…* → `.p12` with a password, kept next to
    the updater key (`~/.config/mtkprof/updater.key`). Without it a new certificate works too, but a lost key cannot be recovered.
 3. **App-specific password.** appleid.apple.com → Sign-In and Security → App-Specific Passwords → `mtkprof-notary`.
@@ -100,6 +111,6 @@ Once developer.apple.com/account shows the membership active (Apple can take up 
 ## Risks
 
 - Apple's activation or notarization service is slow or down: the release waits (notarytool has a 30 min timeout per DMG).
-- The certificate expires after 5 years; notarized builds keep working, new ones need a renewed certificate.
+- The certificate expires 2028-01-07; notarized builds keep working, new ones need a renewed certificate.
 - Losing the `.p12` and the Mac at once: a new certificate from the same team keeps the same designated
   requirement, so users keep their permissions.

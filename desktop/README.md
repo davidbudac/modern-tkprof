@@ -2,7 +2,7 @@
 
 The desktop client of [mtkprof](https://github.com/davidbudac/modern-tkprof), the Oracle SQL trace
 analyzer: an Electron shell that runs the mtkprof engine as a sidecar process and shows the shared
-mtkprof UI against it. (Until 2026-11-09 the shell was Tauri 2, `src-tauri/` in Rust.) Internal team tool; builds are unsigned.
+mtkprof UI against it. (Until 2026-11-09 the shell was Tauri 2, `src-tauri/` in Rust.) Internal team tool; the macOS app is Developer ID signed and notarized, the other builds are unsigned.
 
 It lives in `desktop/` of the mtkprof repository, next to the engine and the CLI (repository
 root: `go.mod`, `cmd/mtkprof`, `internal/`, `api/`) and the shared UI library (`web/src/lib`).
@@ -279,7 +279,7 @@ the arm64 app (`release/mac-arm64/mtkprof.app`; no checks, tests or smoke).
 
 | leg | where | installers | smoke |
 |---|---|---|---|
-| macOS arm64, x64 | the host (a Mac) | `mtkprof_<v>_arm64.dmg`, `mtkprof_<v>_x64.dmg` (ad-hoc signed) | arm64 yes; x64 only where Rosetta 2 is installed (Apple Silicon Macs without it skip it) |
+| macOS arm64, x64 | the host (a Mac) | `mtkprof_<v>_arm64.dmg`, `mtkprof_<v>_x64.dmg` (Developer ID signed and notarized with the identity in the keychain, else ad-hoc: § Signing) | arm64 yes; x64 only where Rosetta 2 is installed (Apple Silicon Macs without it skip it) |
 | Linux x64 | Docker, `ci/Dockerfile` (linux/amd64) | `.deb`, `.AppImage` (`--no-appimage` skips the AppImage) | yes (Xvfb + D-Bus in the container) |
 | Windows x64 | the same image, cross-built by electron-builder (wine runs rcedit) | `mtkprof_<v>_x64-setup.exe` | none: nothing here runs Windows binaries |
 
@@ -381,10 +381,24 @@ signatures `@tauri-apps/cli signer sign --app-version` made, without the Tauri C
 The .deb and the AppImage keep their Tauri names (`mtkprof_<v>_amd64.*`, package `mtkprof`), so
 links, dpkg and the AppImage swap carry on.
 
-The builds are not signed:
+### Signing
+
+**macOS** (DESIGN § Desktop app, macOS signing): `scripts/ci-local.sh` signs with the
+*Developer ID Application* identity it finds in the keychain, under the hardened runtime
+(`build/entitlements.mac.plist`: V8's JIT only), and notarizes: electron-builder the app (stapled, so
+the `.app.tar.gz` of the updater carries the ticket), then each DMG (`notarytool submit`, `stapler
+staple`); `spctl` must accept both. Notarization uses the notarytool keychain profile
+`mtkprof-notary` (`MTKPROF_NOTARY_PROFILE`), made once with `xcrun notarytool store-credentials
+mtkprof-notary --apple-id <id> --team-id <team>` and an app-specific password. Without the identity
+the build is ad-hoc signed (`electron-builder.yml`, also `scripts/build-mac-quick.sh`): fine on this
+Mac, but macOS asks again for every permission after each update (an ad-hoc app is known only by its
+cdhash); `release-local.sh` refuses to release one. Back up the certificate with its key (`.p12`) next
+to the updater key.
+
+The Windows and Linux builds are not signed, nor are macOS builds of v0.10.0 and earlier:
 
 - **Windows**: SmartScreen says "Windows protected your PC": *More info* → *Run anyway*.
-- **macOS**: Gatekeeper says "Not Opened": *Done*, then System Settings → Privacy & Security →
+- **macOS (unsigned builds)**: Gatekeeper says "Not Opened": *Done*, then System Settings → Privacy & Security →
   *Open Anyway*, or `xattr -dr com.apple.quarantine /Applications/mtkprof.app`.
 - **Linux**: `chmod +x mtkprof_*.AppImage`, or install the `.deb` with `sudo apt install ./mtkprof_*.deb`.
 

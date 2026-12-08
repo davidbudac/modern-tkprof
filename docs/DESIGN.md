@@ -314,7 +314,17 @@ in `serve` is done: see Inputs.)
 Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
 
 - Internal team tool for Windows, macOS and Linux (all first-class); private,
-  unsigned GitHub releases. Traces of 1–2 GB are the ceiling.
+  GitHub releases, unsigned except macOS (below). Traces of 1–2 GB are the ceiling.
+- macOS signing (decided 2026-12-08, replacing ad-hoc): the app is signed with a
+  Developer ID under the hardened runtime (entitlement: V8's JIT only) and
+  notarized, the app and the DMGs. Why: macOS keeps permissions (keychain
+  items such as the safeStorage key, folder access) by the app's designated
+  requirement; ad-hoc that is the build's cdhash, so every update asked for all
+  of them again. A Developer ID's requirement is the bundle id and the team,
+  stable across releases; Gatekeeper opens a notarized app without the
+  Privacy & Security detour. `electron-builder.yml` stays ad-hoc for local
+  builds; `ci-local.sh` signs when the identity is in the keychain and
+  `release-local.sh` refuses without it. Windows and Linux stay unsigned.
 - Updates (decided 2026-11-08, replacing "no updater"; narrowed 2026-11-09
   with the Electron shell; in place again 2026-11-26): the app asks GitHub for
   the newest release on every start (setting, on by default) and, when it is
@@ -336,7 +346,9 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   disk-image app, a folder the user cannot write, no feed entry, a dev build) it
   stays *Download*, the release page. electron-updater was not taken: on macOS
   it needs a code-signed app (Squirrel.Mac) and it checks hashes, not a
-  signature of ours. OS code signing stays out of scope.
+  signature of ours. Windows code signing stays out of scope; macOS is signed
+  since 2026-12-08 (above), and electron-updater stays out: the minisign feed
+  serves every platform and the Tauri bridge.
   Check for updates (2026-12-08): on start, Settings → About (*Check now*) and,
   on macOS, the app menu's *Check for Updates…*. The menu's check is answered
   in the update toast whatever the answer (checking, up to date, failed, or a

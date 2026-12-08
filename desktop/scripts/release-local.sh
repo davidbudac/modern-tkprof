@@ -13,7 +13,10 @@
 # installs (v0.6.0 and older) do: scripts/update-feed.mjs signs the builds with the updater key
 # (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY) and writes it; it is uploaded last.
 # Refuses when the key is missing or the app's Electron major is no longer supported (the newest
-# three majors are; a Chromium security fix reaches users only through an Electron upgrade).
+# three majors are; a Chromium security fix reaches users only through an Electron upgrade), and
+# without the macOS Developer ID: the identity in the keychain and the notarytool profile
+# (MTKPROF_NOTARY_PROFILE, default mtkprof-notary); an ad-hoc signed app makes macOS ask for every
+# permission again after each update. The DMGs must come out notarized.
 # It never creates or pushes the tag or creates the release.
 #   --dry-run     everything except the upload (prints the commands and the notes addition)
 #   --check-only  only the checks above, no build
@@ -60,6 +63,13 @@ echo "release-local: Electron $e_have (newest $e_latest)"
 # the updater key: without it no installed app can install this release itself
 [ -n "${MTKPROF_UPDATER_KEY:-}" ] || [ -f "$HOME/.config/mtkprof/updater.key" ] \
   || die "no updater key (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY): installed apps could not update to $tag"
+# macOS: Developer ID signed and notarized (scripts/ci-local.sh, mac_signing)
+mac_id=$(security find-identity -v -p codesigning 2>/dev/null | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -1)
+[ -n "$mac_id" ] || die "no Developer ID Application identity in the keychain: the macOS app would be ad-hoc signed (desktop/README.md § Signing)"
+notary=${MTKPROF_NOTARY_PROFILE:-mtkprof-notary}
+xcrun notarytool history --keychain-profile "$notary" >/dev/null 2>&1 \
+  || die "the notarytool profile '$notary' does not work (xcrun notarytool store-credentials $notary --apple-id … --team-id …)"
+echo "release-local: macOS signed as $mac_id, notarized with the profile $notary"
 [ $check_only -eq 0 ] || exit 0
 
 if [ $dry -eq 0 ]; then
@@ -82,6 +92,10 @@ for pat in "${req[@]}"; do
   ls out/$pat >/dev/null 2>&1 || die "out/ has no $pat; refusing a partial release"
 done
 
+for dmg in out/*.dmg; do
+  spctl -a -t open --context context:primary-signature "$dmg" 2>/dev/null || die "$dmg is not notarized (spctl rejects it)"
+done
+
 # the update feed (signs the artifacts in out/, writes their .sig next to them)
 manifest=out-logs/latest.json
 node scripts/update-feed.mjs "$tag" out > "$manifest" || die "latest.json (scripts/update-feed.mjs) failed"
@@ -94,7 +108,7 @@ files+=(out-logs/SHA256SUMS-desktop)
 add=out-logs/release-notes-desktop.md
 {
   echo
-  echo "Desktop installers, built and smoke-tested on $(hostname -s) ($(uname -sm)) with desktop/scripts/ci-local.sh; unsigned (see desktop/README.md). SHA-256:"
+  echo "Desktop installers, built and smoke-tested on $(hostname -s) ($(uname -sm)) with desktop/scripts/ci-local.sh. macOS: signed with a Developer ID and notarized by Apple; Windows and Linux: unsigned (see desktop/README.md). SHA-256:"
   echo '```'
   cat out/SHA256SUMS
   echo '```'
