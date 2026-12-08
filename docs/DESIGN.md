@@ -337,6 +337,12 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   stays *Download*, the release page. electron-updater was not taken: on macOS
   it needs a code-signed app (Squirrel.Mac) and it checks hashes, not a
   signature of ours. OS code signing stays out of scope.
+  Check for updates (2026-12-08): on start, Settings → About (*Check now*) and,
+  on macOS, the app menu's *Check for Updates…*. The menu's check is answered
+  in the update toast whatever the answer (checking, up to date, failed, or a
+  newer version even if skipped or put off with *Later*); the start's check
+  stays silent unless there is something to install. Windows and Linux have no
+  app menu, so Settings is their way.
 - The Tauri bridge (2026-11-09): installs of v0.6.0 and older keep their own
   updater, which reads `latest.json` of the newest release. So every release
   also ships the Electron app in the shapes that updater installs, signed with

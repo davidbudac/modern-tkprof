@@ -2,8 +2,9 @@
 // the menu before the page, so the page never sees the keydown and the window would close with the
 // active tab). This is the default menu with that item turned into "Close Tab" (⌘W), which tells
 // the UI (`menu://close-tab`, see `src/workspace/shortcuts.ts`); the window closes with
-// "Close Window" (⇧⌘W) or the red button. Windows and Linux get no menu, as with Tauri: the page
-// handles Ctrl+W itself.
+// "Close Window" (⇧⌘W) or the red button. The app menu adds "Check for Updates…"
+// (`menu://check-updates`). Windows and Linux get no menu, as with Tauri: the page handles Ctrl+W
+// itself, and Settings → About checks for updates.
 
 import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron'
 
@@ -22,6 +23,8 @@ export function installMenu(win: () => BrowserWindow | null, send: (event: strin
       label: app.getName(),
       submenu: [
         { role: 'about' },
+        // the page runs the check and answers in its update toast (src/updates/UpdateToast.tsx)
+        { label: 'Check for Updates…', click: () => send('menu://check-updates') },
         { type: 'separator' },
         { role: 'services' },
         { type: 'separator' },
