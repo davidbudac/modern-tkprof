@@ -354,8 +354,9 @@ the newest release, so no "future" signed update exists.
 **The Tauri bridge.** Installs of v0.6.0 and older still run the Tauri updater: it reads
 `latest.json` of the newest release, takes the entry of its platform and bundle, checks the
 download's minisign signature against the public key built into it and that the signature names
-the announced version. `scripts/update-feed.mjs <tag> out` signs the Electron builds for it with
-`@tauri-apps/cli signer sign --app-version` and prints that manifest:
+the announced version. `scripts/update-feed.mjs <tag> out` signs the Electron builds for it (`scripts/minisign.mjs`: the
+signatures `@tauri-apps/cli signer sign --app-version` made, without the Tauri CLI since 2026-12-08;
+`electron/minisign.test.ts` checks them against `updatesig.ts`) and prints that manifest:
 
 | Tauri install | it downloads | and then |
 |---|---|---|
@@ -364,9 +365,11 @@ the announced version. `scripts/update-feed.mjs <tag> out` signs the Electron bu
 | Linux .deb (`linux-x86_64-deb`) | `mtkprof_<v>_amd64.deb` | `pkexec dpkg -i`: package `mtkprof` in both shells, an upgrade |
 | Windows (`windows-x86_64[-nsis]`), only with `--with-windows` | `mtkprof_<v>_x64-setup.exe` | runs it; `build/installer.nsh` removes the Tauri install first. Not tried on Windows yet, so not offered |
 
-- **The key**: `~/.tauri/mtkprof-updater.key` on the release Mac (no password, mode 600), or
-  `TAURI_SIGNING_PRIVATE_KEY` (the key or a path; `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if it has
-  one). Back it up: without it the Tauri installs cannot be moved over, only reinstalled by hand.
+- **The key**: `~/.config/mtkprof/updater.key` on the release Mac (no password, mode 600; until
+  2026-12-08 `~/.tauri/mtkprof-updater.key`, the same key), or `MTKPROF_UPDATER_KEY` (the key or a
+  path; `MTKPROF_UPDATER_KEY_PASSWORD` if it has one). It is a minisign secret key; its public half
+  is built into every install (`electron/updatesig.ts`, and the Tauri apps), so it can never be
+  replaced: back it up. Without it no install can update itself, only be reinstalled by hand.
 - **Trying it** (done 2026-11-09 on arm64, 0.6.0 → 0.7.0): build the last Tauri app from tag
   `tauri-final` with `--config '{"identifier":"com.davidbudac.mtkprof.bridgetest","plugins":{"updater":{"endpoints":["http://127.0.0.1:8765/latest.json"],"dangerousInsecureTransportProtocol":true}}}'`,
   pack the Electron `.app` into a folder, `node scripts/update-feed.mjs v<new> <folder> --partial

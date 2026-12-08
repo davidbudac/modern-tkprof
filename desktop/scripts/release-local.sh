@@ -11,7 +11,7 @@
 # adds the installers' checksums to the release notes. The installed apps find the release through
 # GitHub's "latest release" and install from its latest.json (electron/updates.ts), as Tauri-era
 # installs (v0.6.0 and older) do: scripts/update-feed.mjs signs the builds with the updater key
-# (~/.tauri/mtkprof-updater.key or TAURI_SIGNING_PRIVATE_KEY) and writes it; it is uploaded last.
+# (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY) and writes it; it is uploaded last.
 # Refuses when the key is missing or the app's Electron major is no longer supported (the newest
 # three majors are; a Chromium security fix reaches users only through an Electron upgrade).
 # It never creates or pushes the tag or creates the release.
@@ -58,8 +58,8 @@ e_latest=$(npm view electron version 2>/dev/null) || die "cannot ask the npm reg
 echo "release-local: Electron $e_have (newest $e_latest)"
 
 # the updater key: without it no installed app can install this release itself
-[ -n "${TAURI_SIGNING_PRIVATE_KEY:-}" ] || [ -f "$HOME/.tauri/mtkprof-updater.key" ] \
-  || die "no updater key (~/.tauri/mtkprof-updater.key or TAURI_SIGNING_PRIVATE_KEY): installed apps could not update to $tag"
+[ -n "${MTKPROF_UPDATER_KEY:-}" ] || [ -f "$HOME/.config/mtkprof/updater.key" ] \
+  || die "no updater key (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY): installed apps could not update to $tag"
 [ $check_only -eq 0 ] || exit 0
 
 if [ $dry -eq 0 ]; then

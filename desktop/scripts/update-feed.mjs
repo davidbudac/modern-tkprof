@@ -16,18 +16,19 @@
 //            it starts the app again), for Tauri installs under windows-x86_64[-nsis] (it removes
 //            the Tauri install first, build/installer.nsh). Only with --with-windows until an
 //            update is tried on Windows
-// Signs each artifact in <out dir> (writes <file>.sig) with the Tauri CLI and prints latest.json.
-// The key: TAURI_SIGNING_PRIVATE_KEY (the key or a path), else ~/.tauri/mtkprof-updater.key;
-// TAURI_SIGNING_PRIVATE_KEY_PASSWORD if it has one.
+// Signs each artifact in <out dir> (writes <file>.sig; scripts/minisign.mjs, the signatures the
+// Tauri CLI made) and prints latest.json.
+// The key (the one updater key, desktop/README.md § Updates): MTKPROF_UPDATER_KEY (the key or a
+// path), else ~/.config/mtkprof/updater.key; MTKPROF_UPDATER_KEY_PASSWORD if it has one.
 // usage: node scripts/update-feed.mjs <vX.Y.Z> <out dir> [--with-windows] > latest.json
 // Testing (desktop/README.md § Updates): --partial signs what is there, --base <url> points the
 // manifest at another server (a local one, with MTKPROF_UPDATE_FEED or an old app built with that endpoint).
-import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { loadSecretKey, signUpdate } from './minisign.mjs'
 
-const TAURI_CLI = '@tauri-apps/cli@2.12.4' // the CLI of the last Tauri release; --app-version binds the version
+const UPDATER_KEY = join(homedir(), '.config', 'mtkprof', 'updater.key')
 
 const args = process.argv.slice(2)
 const withWindows = args.includes('--with-windows')
@@ -41,14 +42,18 @@ if (!tag || !dir || !/^v\d+\.\d+\.\d+$/.test(tag)) {
 }
 const version = tag.slice(1)
 
-let key = process.env.TAURI_SIGNING_PRIVATE_KEY || ''
-if (!key && existsSync(join(homedir(), '.tauri', 'mtkprof-updater.key'))) key = join(homedir(), '.tauri', 'mtkprof-updater.key')
-if (!key) {
-  console.error('update-feed: no updater key (TAURI_SIGNING_PRIVATE_KEY or ~/.tauri/mtkprof-updater.key): no app could update')
+const keyRef = process.env.MTKPROF_UPDATER_KEY || (existsSync(UPDATER_KEY) ? UPDATER_KEY : '')
+if (!keyRef) {
+  console.error(`update-feed: no updater key (MTKPROF_UPDATER_KEY or ${UPDATER_KEY}; before 2026-12-08 it was ~/.tauri/mtkprof-updater.key): no app could update`)
   process.exit(1)
 }
-const keyArgs = existsSync(key) ? ['-f', key] : ['-k', key]
-const password = process.env.TAURI_SIGNING_PRIVATE_KEY_PASSWORD ?? ''
+let secret
+try {
+  secret = loadSecretKey(existsSync(keyRef) ? readFileSync(keyRef, 'utf8') : keyRef, process.env.MTKPROF_UPDATER_KEY_PASSWORD ?? '')
+} catch (e) {
+  console.error(`update-feed: the updater key: ${e.message}`)
+  process.exit(1)
+}
 
 /** [the artifact's name in <out dir>, the manifest keys it answers, required] */
 const artifacts = [
@@ -70,14 +75,8 @@ for (const [name, keys, required] of artifacts) {
     }
     continue
   }
-  execFileSync('pnpm', ['dlx', TAURI_CLI, 'signer', 'sign', ...keyArgs, '-p', password, '--app-version', version, join(dir, name)], {
-    stdio: ['ignore', 'ignore', 'inherit'],
-  })
-  const signature = readFileSync(join(dir, `${name}.sig`), 'utf8').trim()
-  if (!Buffer.from(signature, 'base64').toString('utf8').includes(`version:${version}`)) {
-    console.error(`update-feed: ${name}.sig does not name version ${version}`)
-    process.exit(1)
-  }
+  const signature = signUpdate(secret, readFileSync(join(dir, name)), { file: name, version })
+  writeFileSync(join(dir, `${name}.sig`), signature)
   for (const k of keys) platforms[k] = { signature, url: `${base}/${encodeURIComponent(name)}` }
 }
 

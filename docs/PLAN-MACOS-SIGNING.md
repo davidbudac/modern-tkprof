@@ -32,7 +32,7 @@ Once developer.apple.com/account shows the membership active (Apple can take up 
 1. **Certificate.** Xcode → Settings → Accounts → the team → *Manage Certificates…* → **+** →
    **Developer ID Application**. It lands in the login keychain with its private key.
 2. **Back it up.** Keychain Access → the certificate → *Export…* → `.p12` with a password, kept next to
-   `~/.tauri/mtkprof-updater.key`. Without it a new certificate works too, but a lost key cannot be recovered.
+   the updater key (`~/.config/mtkprof/updater.key`). Without it a new certificate works too, but a lost key cannot be recovered.
 3. **App-specific password.** appleid.apple.com → Sign-In and Security → App-Specific Passwords → `mtkprof-notary`.
 4. **Notary profile** (the password stays in the keychain, never in a script or the environment):
    ```sh
