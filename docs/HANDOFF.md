@@ -14,7 +14,10 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
+- Latest release **v0.10.2** (2026-12-10, from `2dc9837`): no feature changes; released to test the update from one
+  signed macOS build to the next (PLAN-MACOS-SIGNING Phase D step 3, result pending, owner). The desktop release now
+  uploads one file at a time with three tries each; this run needed none. Notes `docs/releases/v0.10.2.md`.
+  Before it **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
   builds (`docs/PLAN-MACOS-SIGNING.md`, team UN99B3NKXM, notary profile `mtkprof-notary`) and user experiences;
   notes `docs/releases/v0.10.1.md`. The desktop leg failed twice at the DMG codesign ("A timestamp was expected but
   was not found": Apple's timestamp server once, a local outage once); the third run built everything but the
