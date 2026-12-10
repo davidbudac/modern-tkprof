@@ -123,7 +123,15 @@ if [ $dry -eq 1 ]; then
   echo "  and append $add to the notes of $tag"
   exit 0
 fi
-"${upload[@]}" || die "upload failed"
+# one file per call, three tries each: a long upload of everything at once broke off with HTTP 408 at v0.10.0 and
+# v0.10.1; --clobber so a retry replaces a half-written asset
+for f in "${files[@]}"; do
+  for try in 1 2 3; do
+    gh release upload "$tag" "$f" --clobber && continue 2
+    echo "release-local: upload of $f failed (try $try)"; sleep 10
+  done
+  die "upload of $f failed three times; rerun the upload from out/ by hand (the build is complete)"
+done
 "${upload_manifest[@]}" || die "upload of latest.json failed (the installers are up: gh release upload $tag $manifest)"
 body=out-logs/release-notes.md
 gh release view "$tag" --json body -q .body > "$body" && cat "$add" >> "$body" && gh release edit "$tag" --notes-file "$body" \
