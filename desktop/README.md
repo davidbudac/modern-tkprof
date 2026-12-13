@@ -300,8 +300,8 @@ and NSIS installer are built, never installed); the Windows installer is built b
 Releasing: one version and one tag for the CLI and the app. Bump the app version
 (`package.json`) to the release version, commit, tag
 `vX.Y.Z` on that commit and push the tag. Then `scripts/release-local.sh vX.Y.Z` at the repository
-root publishes the GitHub release with the CLI binaries (it checks the app versions first), and on
-a Mac
+root publishes the GitHub release with the CLI binaries as a pre-release (it checks the app versions
+first; the apps skip pre-releases), and on a Mac
 
 ```
 scripts/release-local.sh vX.Y.Z --dry-run   # everything but the upload
@@ -312,8 +312,8 @@ adds the installers to that release. It refuses unless the tree is clean, HEAD i
 versions match, the release exists without installers, the Tauri updater key is there and the
 app's Electron major is one of the three newest (DESIGN § Desktop app); it runs all legs of
 `ci-local.sh`, signs the Tauri bridge (below) and writes its `latest.json`, uploads `out/*`
-(their checksums as `SHA256SUMS-desktop`), then `latest.json`, and appends the checksums to the
-release notes. It never creates or pushes the tag. Releases v0.3.1 and earlier are on the archived
+(their checksums as `SHA256SUMS-desktop`), then `latest.json`, makes the release the latest (only now
+do the apps see it) and appends the checksums to the release notes. It never creates or pushes the tag. Releases v0.3.1 and earlier are on the archived
 [mtkprof-desktop releases page](https://github.com/davidbudac/mtkprof-desktop/releases).
 
 ### Updates

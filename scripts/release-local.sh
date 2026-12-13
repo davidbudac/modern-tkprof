@@ -7,7 +7,9 @@
 # Refuses unless the working tree is clean and HEAD is exactly <tag> (the tag
 # must already exist locally). Runs scripts/ci-local.sh --strict --no-release,
 # then `make release VERSION=<tag>`, then
-# `gh release create <tag> --title <tag> --notes-file ... dist/mtkprof-* dist/SHA256SUMS`.
+# `gh release create <tag> --prerelease --title <tag> --notes-file ... dist/mtkprof-* dist/SHA256SUMS`.
+# A pre-release, so the installed apps (which go by GitHub's latest release) do not see it before its
+# latest.json is up: the desktop script uploads latest.json last and then makes the release the latest.
 # The desktop installers go to the same release afterwards, from a Mac:
 # desktop/scripts/release-local.sh <tag>.
 # Never pushes tags (push the tag yourself first if gh should not create it:
@@ -81,11 +83,11 @@ fi
 echo "==> release notes ($NOTES)"; cat "$NOTES"
 
 if [ "$DRY" = 1 ]; then
-  echo "==> dry run: would run: gh release create $TAG --title $TAG --notes-file $NOTES dist/mtkprof-* dist/SHA256SUMS"
+  echo "==> dry run: would run: gh release create $TAG --prerelease --title $TAG --notes-file $NOTES dist/mtkprof-* dist/SHA256SUMS"
   ls -l "$ROOT"/dist
 else
   echo "==> gh release create $TAG"
-  gh release create "$TAG" --title "$TAG" --notes-file "$NOTES" "$ROOT"/dist/mtkprof-* "$ROOT/dist/SHA256SUMS"
+  gh release create "$TAG" --prerelease --title "$TAG" --notes-file "$NOTES" "$ROOT"/dist/mtkprof-* "$ROOT/dist/SHA256SUMS"
 fi
 [ "$GENERATED" = 1 ] && rm -f "$NOTES"
 exit 0

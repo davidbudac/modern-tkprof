@@ -11,7 +11,9 @@
 # adds the installers' checksums to the release notes. The installed apps find the release through
 # GitHub's "latest release" and install from its latest.json (electron/updates.ts), as Tauri-era
 # installs (v0.6.0 and older) do: scripts/update-feed.mjs signs the builds with the updater key
-# (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY) and writes it; it is uploaded last.
+# (~/.config/mtkprof/updater.key or MTKPROF_UPDATER_KEY) and writes it; it is uploaded last. The root script
+# creates the release as a pre-release, which the apps skip; after latest.json this script makes it the
+# latest release (until then an app saw the new version without its latest.json: "HTTP 404", v0.10.3).
 # Refuses when the key is missing or the app's Electron major is no longer supported (the newest
 # three majors are; a Chromium security fix reaches users only through an Electron upgrade), and
 # without the macOS Developer ID: the identity in the keychain and the notarytool profile
@@ -120,7 +122,7 @@ upload_manifest=(gh release upload "$tag" "$manifest")
 if [ $dry -eq 1 ]; then
   echo "release-local: dry run, would run:"; printf '  %q' "${upload[@]}"; echo
   printf '  %q' "${upload_manifest[@]}"; echo
-  echo "  and append $add to the notes of $tag"
+  echo "  then gh release edit $tag --prerelease=false --latest, and append $add to the notes of $tag"
   exit 0
 fi
 # one file per call, three tries each: a long upload of everything at once broke off with HTTP 408 at v0.10.0 and
@@ -132,7 +134,10 @@ for f in "${files[@]}"; do
   done
   die "upload of $f failed three times; rerun the upload from out/ by hand (the build is complete)"
 done
-"${upload_manifest[@]}" || die "upload of latest.json failed (the installers are up: gh release upload $tag $manifest)"
+"${upload_manifest[@]}" || die "upload of latest.json failed (the installers are up: gh release upload $tag $manifest, then gh release edit $tag --prerelease=false --latest)"
+# only now do the apps see the release
+gh release edit "$tag" --prerelease=false --latest >/dev/null || die "could not make $tag the latest release: gh release edit $tag --prerelease=false --latest"
+echo "release-local: $tag is the latest release"
 body=out-logs/release-notes.md
 gh release view "$tag" --json body -q .body > "$body" && cat "$add" >> "$body" && gh release edit "$tag" --notes-file "$body" \
   && echo "release-local: installers added to $tag"
