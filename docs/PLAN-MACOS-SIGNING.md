@@ -19,7 +19,7 @@ browser download without the Privacy & Security → *Open Anyway* detour.
 | 3 | Build scripts: sign, notarize, check; release guard; docs | Claude | done |
 | 4 | First signed build and smoke | Claude | done 2026-12-08 (below) |
 | 5 | Commit and push | Claude | done |
-| 6 | First signed release | owner + Claude | v0.10.1 published 2026-12-08; migration test (D2) pending |
+| 6 | First signed release | owner + Claude | done: v0.10.1 2026-12-08 (D2: ended on 0.10.1, route not recorded); D3 passed 0.10.2 → 0.10.3 on 2026-12-14 |
 | 7 | Follow-ups (updater) | Claude | after 6, owner picks |
 
 Step 4, 2026-12-08: `ci-local.sh --only macos` passed all 13 steps in 12 min (notarization ~1.5 min per app,
@@ -95,6 +95,11 @@ Once developer.apple.com/account shows the membership active (Apple can take up 
    from the DMG. Either way, write the result into HANDOFF.
 3. **Persistence test**, signed → next signed release (or a local feed, `MTKPROF_UPDATE_FEED` with a smoke
    profile): no permission prompts after the update. This is the point of the whole change.
+   **Result 2026-12-14**: 0.10.1 → 0.10.2 → 0.10.3 through *Check for Updates…* → *Install and restart* in
+   `/Applications` on this Mac; the owner reports both updates fine ("all good"), no prompts reported. While
+   v0.10.3 was being built the app showed it with "no latest.json … HTTP 404": the CLI leg had published the
+   release as latest before the desktop leg uploaded the feed; since `1d3d892` the CLI leg publishes a
+   pre-release and the desktop leg makes it the latest after `latest.json`.
 
 ## Phase E: follow-ups (from the updater review of 2026-12-08; owner picks)
 

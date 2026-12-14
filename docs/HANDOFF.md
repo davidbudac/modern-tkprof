@@ -14,15 +14,19 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.10.2** (2026-12-10, from `2dc9837`): no feature changes; released to test the update from one
-  signed macOS build to the next (PLAN-MACOS-SIGNING Phase D step 3, result pending, owner). The desktop release now
+- Latest release **v0.10.3** (2026-12-13, from `d868352`): no feature changes, like v0.10.2 (2026-12-10, from
+  `2dc9837`); both released to test updates between signed macOS builds (PLAN-MACOS-SIGNING Phase D step 3):
+  0.10.1 → 0.10.2 → 0.10.3 installed themselves on the owner's Mac ("all good", 2026-12-14). Since `1d3d892` the
+  CLI leg publishes a pre-release and the desktop leg makes it the latest after `latest.json` (during the v0.10.3
+  build an app was offered it without its feed: HTTP 404); the first release with this order is the next one. The desktop release now
   uploads one file at a time with three tries each; this run needed none. Notes `docs/releases/v0.10.2.md`.
   Before it **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
   builds (`docs/PLAN-MACOS-SIGNING.md`, team UN99B3NKXM, notary profile `mtkprof-notary`) and user experiences;
   notes `docs/releases/v0.10.1.md`. The desktop leg failed twice at the DMG codesign ("A timestamp was expected but
   was not found": Apple's timestamp server once, a local outage once); the third run built everything but the
   upload stopped on HTTP 408 (AppImage), so the installers were uploaded by hand from the same `out/`, one file at a
-  time, `latest.json` last. Migration test v0.10.0 → v0.10.1 (PLAN-MACOS-SIGNING Phase D step 2): pending, owner.
+  time, `latest.json` last. Migration test v0.10.0 → v0.10.1 (PLAN-MACOS-SIGNING Phase D step 2): the Mac ended on the signed 0.10.1;
+  whether by the in-app update or the DMG was not recorded.
   Before it **v0.10.0** (2026-12-07, from `fb7e4b1`, released from the MacBook): the 2026-12-07 round and the
   in-place updates below, the engine memory fix and three model fixes; notes `docs/releases/v0.10.0.md`. The
   installers' first `gh release upload` failed on a network error and was redone by hand from the same `out/`
