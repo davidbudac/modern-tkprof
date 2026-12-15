@@ -1,0 +1,80 @@
+/* Shared analysis surfaces. Leave virtual row heights, canvas dimensions and
+   the splitters to the views that measure them. */
+.main:not(.full) { padding: 1rem 1.25rem 1.5rem; gap: 1rem; }
+.main > .section, .ov-console > .section { min-inline-size: 0; flex: none; }
+.main:is([data-view="waits"], [data-view="sessions"], [data-view="timeline"], [data-view="pivot"], [data-view="compare"]) > .section,
+.ov-console > .section, .ann-group, .report-list {
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.main:is([data-view="waits"], [data-view="sessions"], [data-view="timeline"], [data-view="pivot"], [data-view="compare"]) > .section,
+.ov-console > .section { padding: 0 1rem 1rem; }
+.main:is([data-view="waits"], [data-view="sessions"], [data-view="timeline"], [data-view="pivot"], [data-view="compare"]) > .section > header,
+.ov-console > .section > header {
+  margin-inline: -1rem;
+  padding: 0.6rem 1rem;
+  background: var(--console-head);
+  border-block-end: 1px solid var(--hairline);
+  border-radius: var(--radius) var(--radius) 0 0;
+  align-items: center;
+}
+.section > header h2, .cut-head h2 { font-size: var(--text-md); }
+.tbl thead th, .tbl-foot, .inspector-head, .chat-head, .lines-side-head,
+.opt-side-head, .opt-sqlv-head, .iom-bar, .cut-head { background: var(--console-head); }
+.tbl thead th { font-size: var(--text-xs); color: var(--ink-2); }
+.tbl thead th[aria-sort]:not([aria-sort="none"]), .ovc-panel .link, .tbl .link, .inspector .link { color: var(--accent); }
+.tbl tbody tr { border-color: var(--ruling); }
+.tbl tbody tr[aria-selected="true"] { background: var(--accent-wash); box-shadow: inset 3px 0 var(--accent); }
+.tbl td.num, .inspector .kv dd { font-family: var(--font-mono); font-size: var(--text-xs); }
+.tbl td.bar > i { opacity: 0.21; border-radius: 2px; }
+span.seg[data-pill]::before, span.seg:not([data-pill]) > button[aria-pressed="true"] { background: var(--accent-wash); }
+span.seg > button[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+span.seg > button { padding-block: 0.27rem; }
+.inspector-body { gap: 1rem; }
+.inspector-body > .section + .section { border-block-start: 1px solid var(--ruling); padding-block-start: 1rem; }
+.pv-controls { gap: 0.75rem; }
+.pv-controls .pv-actions { border-block-start: 1px solid var(--ruling); padding-block-start: 0.65rem; }
+.report-list, .ann-group { gap: 0; }
+.report-list li, .ann-list li { padding: 0.85rem 1rem; border-color: var(--ruling); }
+.report-list li:last-child, .ann-list li:last-child { border-block-end: 0; }
+.report-list .actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.report-opts-body { background: var(--surface-sunken); }
+.ann-group h3 { background: var(--console-head); padding: 0.65rem 1rem; border-block-end: 1px solid var(--hairline); }
+.ann-note { margin-block-start: 0.5rem; }
+.cut-head .primary:enabled { color: var(--surface); background: var(--accent); border-color: var(--accent); }
+@media (width < 64rem) {
+  .main:not(.full) { padding: 0.75rem; }
+  .report-list li { grid-template-columns: minmax(0, 1fr); }
+}
+.report-layout { display: grid; align-items: start; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.report-layout .report-opts { grid-column: auto; background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius); }
+.report-layout summary { padding: 0.75rem 1rem; background: var(--console-head); }
+.report-layout .report-opts-body { margin: 0; border: 0; padding: 1rem; display: grid; gap: 0.8rem; background: transparent; }
+.report-layout .pv-ctl { justify-content: space-between; }
+.report-layout .report-opts-body button { justify-self: end; }
+@media (width >= 64rem) {
+  .report-layout:has(.report-opts) { grid-template-columns: minmax(0, 1fr) minmax(19rem, 30%); }
+}
+.report-layout details[open] summary span { display: none; }
+.report-layout summary { flex-wrap: wrap; }
+
+/* Comparison uses a shared time axis. Give the profiles priority and
+   align the paired numbers even when the values have very different lengths. */
+.compare-paths { overflow-wrap: anywhere; }
+.main[data-view="compare"] .hero { flex: none; }
+.main[data-view="compare"] .hero h1 { font-size: 1.15rem; }
+.hero .cmp-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-inline-size: none; gap: 1rem; margin: 0; }
+.cmp-files > span { padding: 0.65rem 0.85rem; background: var(--console-head); border: 1px solid var(--hairline); border-radius: var(--radius); font-size: var(--text-sm); }
+.cmp-files .mono { color: var(--ink); }
+.cmp-files .side-tag { flex: none; }
+.cmp-files > span:last-child .side-tag, .cmp-bar-row:nth-child(2) .side-tag { background: var(--accent); }
+.cmp-totals {
+  order: 1; grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr));
+  border: 1px solid var(--hairline); border-radius: var(--radius); overflow: auto;
+  background: var(--ruling); gap: 1px;
+}
+.cmp-total { display: grid; grid-template-columns: minmax(8rem, 1fr) 3fr; align-items: baseline; border: 0; border-radius: 0; }
+.cmp-total dd { grid-template-columns: 1fr 1fr 1.6fr; font: var(--text-xs) var(--font-mono); }
+.cmp-total .ab { justify-content: end; gap: 0.6em; }
+.cmp-bars { margin-block: 0.5rem; }

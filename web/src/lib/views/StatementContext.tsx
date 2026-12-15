@@ -1,3 +1,4 @@
+import type { StmtWait } from '../data/derive'
 import type { TraceDoc } from '../data/doc'
 import { isBlockIO } from '../data/iomap'
 import { StmtLink, LinkText } from '../components/StmtLink'
@@ -61,12 +62,16 @@ export function StatementContext({ doc, id, stats: scoped, narrowed = false }: {
 
 /** The statement's top waits (the scope's when `narrowed`), under its response time in the statement detail. */
 export function StatementWaits({ doc, id, narrowed = false }: { doc: TraceDoc; id: ID; narrowed?: boolean }) {
-  const actions = useActions()
   const source = sourceOf(doc)
   const stateScope = useScope(doc)
   const scope = narrowed ? stateScope : WHOLE
   const waitsQ = useSourceQuery(source, `waits:${id}:${scopeKey(scope)}`, (signal) => (source.ready ? source.stmtWaits([id], 6, scope, signal) : null), `waits:${id}`)
-  const waits = waitsQ.data?.get(id) ?? []
+  return <StatementWaitRows doc={doc} id={id} waits={waitsQ.data?.get(id) ?? []} />
+}
+
+export function StatementWaitRows({ doc, id, waits }: { doc: TraceDoc; id: ID; waits: readonly StmtWait[] }) {
+  const actions = useActions()
+  const source = sourceOf(doc)
   if (waits.length === 0) return null
   return (
         <div className="ctx-sec">

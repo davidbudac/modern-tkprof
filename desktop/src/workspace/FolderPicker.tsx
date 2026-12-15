@@ -137,22 +137,27 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
   const total = files.reduce((n, f) => n + f.size, 0)
 
   return (
-    <div className="folder-pick">
-      <div className="fp-back">
-        <button onClick={() => ws.closePick()} aria-label="Back to the open screen">
-          <span aria-hidden>←</span> Open a trace
-        </button>
-      </div>
-      <header className="fp-head">
+    <div className="folder-pick cp cp-page cp-fp">
+      <header className="cp-head fp-head">
         <h1><FolderIcon className="folder-mark" /> <span>{title}</span></h1>
-        <p className="muted small mono fp-paths">{pick.list.dirs.join(' · ')}</p>
-        <p className="muted small">
-          {files.length === 0
-            ? 'No trace files (*.trc) in this folder.'
-            : <>{files.length} trace file{files.length === 1 ? '' : 's'} · {fmtBytes(total)}{peeked < files.length && <> · reading {peeked} of {files.length}…</>}. Nothing is opened until you choose.</>}
-        </p>
+        <span className="cp-sub mono fp-paths">{pick.list.dirs.join(' · ')}</span>
+        <span className="cp-actions fp-back">
+          <button onClick={() => ws.closePick()} aria-label="Back to the open screen">
+            <span aria-hidden>←</span> Open a trace
+          </button>
+        </span>
       </header>
 
+      <section className="cp-panel" aria-labelledby="fp-contents-h">
+      <div className="cp-ph">
+        <h2 id="fp-contents-h">Folder contents</h2>
+        <span className="cp-ph-aside">
+          {files.length === 0
+            ? 'No trace files (*.trc) in this folder.'
+            : <>{files.length} trace file{files.length === 1 ? '' : 's'} · {fmtBytes(total)}{peeked < files.length && <> · reading {peeked} of {files.length}…</>}</>}
+        </span>
+      </div>
+      {files.length === 0 && <p className="cp-inset muted small">Nothing to choose here. Go back and open another folder.</p>}
       {files.length > 0 && (
         <>
           <div className="fp-bar">
@@ -172,6 +177,7 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
               </select>
             </label>
             {hiddenText(hidden) && <span className="muted small">{hiddenText(hidden)}</span>}
+            <span className="muted small">Nothing is opened until you choose.</span>
           </div>
 
           <div className="fp-table-wrap">
@@ -217,7 +223,7 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
             )}
           </div>
 
-          <div className="fp-actions">
+          <div className="fp-actions cp-foot">
             <span className="small">
               {sum.files === 0 ? (
                 <span className="muted">Select the files to open (double-click opens one).</span>
@@ -240,6 +246,7 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
           </div>
         </>
       )}
+      </section>
     </div>
   )
 }

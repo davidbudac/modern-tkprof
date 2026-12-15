@@ -1,3 +1,4 @@
+import { useConsoleLayout } from './consoleLayout'
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { TraceDoc } from '../data/doc'
@@ -25,8 +26,12 @@ import { stmtRef } from '../data/annotations'
 
 const ROW_H = 76
 
-/** Two panes: the ranked statement list and the selected statement (its context is a section of the detail). */
-export function Statements({ doc }: { doc: TraceDoc }) {
+/**
+ * Two panes: the ranked statement list and the selected statement (its context is a section of the detail).
+ * `consoleLayout` (the desktop's console) marks the root `wb-console` and lays the detail out as panels; the list and its keys are the same.
+ */
+export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; consoleLayout?: boolean }) {
+  const consoleLayout = useConsoleLayout(layout)
   const actions = useActions()
   const sel = useStore((s) => s.selection.stmt)
   const inclusive = useStore((s) => s.inclusive)
@@ -92,7 +97,7 @@ export function Statements({ doc }: { doc: TraceDoc }) {
   })
 
   return (
-    <div className="wb" style={listW ? ({ '--list-w': `${listW}px` } as CSSProperties) : undefined}>
+    <div className={'wb' + (consoleLayout ? ' wb-console' : '')} style={listW ? ({ '--list-w': `${listW}px` } as CSSProperties) : undefined}>
       <aside className="wb-list" aria-label="Statements">
         <div className="wb-head">
           <div className="t"><h2>Statements</h2><span className="dim">{narrowed ? rows.length : rows.length === doc.statements.length ? rows.length : `${rows.length} of ${doc.statements.length}`}</span></div>
@@ -146,7 +151,7 @@ export function Statements({ doc }: { doc: TraceDoc }) {
         </div>
       </aside>
       <section className="wb-detail" ref={detailRef}>
-        {sel !== null && doc.statements[sel] ? <StatementDetail doc={doc} id={sel} stats={stats[sel]} narrowed={narrowed} /> : <p className="muted">No statement selected.</p>}
+        {sel !== null && doc.statements[sel] ? <StatementDetail doc={doc} id={sel} stats={stats[sel]} narrowed={narrowed} consoleLayout={consoleLayout} /> : <p className="muted">No statement selected.</p>}
       </section>
       <ResizeHandle anchor="start" className="resizer-list" label="Resize statement list" min={240} maxFrac={0.4} onChange={setListW} />
     </div>

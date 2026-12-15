@@ -27,6 +27,8 @@ interface Props {
   /** the owner shows the line under the pointer (true) or the selected line (false); with `onFollow` the head shows the checkbox */
   follow?: boolean
   onFollow?(v: boolean): void
+  /** the desktop's console: a last section with the line as written, and a button that copies it */
+  rawLine?: boolean
 }
 
 type Summary = { key: string; state: 'loading' | 'none' | 'ok'; s?: ExecSummary }
@@ -37,7 +39,7 @@ type Summary = { key: string; state: 'loading' | 'none' | 'ok'; s?: ExecSummary 
  * and the raw token are tooltips), the numbers of its execution and the bind set of a bind line. What the line belongs to and the ways
  * to its neighbours are in the breadcrumb above the viewer. It reads the cache while rendering: the view re-renders when a page arrives.
  */
-export function LineInspector({ doc, cache, line, at, decodeCtx, note, onRef, follow, onFollow }: Props) {
+export function LineInspector({ doc, cache, line, at, decodeCtx, note, onRef, follow, onFollow, rawLine = false }: Props) {
   const cached = cache.line(line)
   const text = cached?.text
   const kind = cached ? LINE_KINDS[cached.kind] : undefined
@@ -181,6 +183,12 @@ export function LineInspector({ doc, cache, line, at, decodeCtx, note, onRef, fo
               })}
             </tbody>
           </table>
+        </section>
+      )}
+      {rawLine && text !== undefined && (
+        <section className="insp-sec insp-raw">
+          <h3>Raw trace line <button type="button" className="quiet icon-btn" onClick={() => void copyText(text).then((ok) => note(ok ? 'Copied the line' : 'Could not copy the line'))} aria-label="Copy the line as written" title="copy the line as written in the trace"><CopyIcon /></button></h3>
+          <pre className="mono">{text}</pre>
         </section>
       )}
     </div>

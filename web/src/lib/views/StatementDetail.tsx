@@ -27,6 +27,7 @@ import { usePlanVizTarget, usePlanVizUi } from '../shell/planviz'
 import { PlanVizActions, PlanVizConfig, PlanVizNote } from './PlanVizActions'
 import { StatementContext, StatementFindings, StatementLinesMenu, StatementWaits } from './StatementContext'
 import { MenuItem, ToolbarMenu } from '../components/ToolbarMenu'
+import { StatementBreakdown, StmtMetrics } from './StatementFocus'
 import { kindGroups, type KindGroup } from '../data/callkinds'
 import { CheckIcon, CopyIcon } from '../components/icons'
 import { RowFlow } from './RowFlow'
@@ -58,8 +59,12 @@ function useScrollOn(seq: number, el: { current: HTMLElement | null }) {
 /** What the lists below are asked for when the statistics are the whole trace's (no scope, or an engine that cannot answer for one). */
 const WHOLE: Scope = { window: null, files: null, contexts: null, includeIdle: true }
 
-/** `stats` are the numbers to show (the scope's when `narrowed`, else the document's); the waits, executions and plans below follow them. */
-export function StatementDetail({ doc, id, stats: scoped, narrowed = false }: { doc: TraceDoc; id: ID; stats?: StmtStats; narrowed?: boolean }) {
+/**
+ * `stats` are the numbers to show (the scope's when `narrowed`, else the document's); the waits, executions and plans below follow them.
+ * `consoleLayout` (the desktop's console) puts the response figures under the SQL and the waits beside a longest-wait and slowest-execution
+ * card ahead of the plans; the sections and what they do are the same.
+ */
+export function StatementDetail({ doc, id, stats: scoped, narrowed = false, consoleLayout = false }: { doc: TraceDoc; id: ID; stats?: StmtStats; narrowed?: boolean; consoleLayout?: boolean }) {
   const st = doc.statements[id]
   const stats = scoped ?? doc.stats.statements[id]
   if (!st || !stats) return <p className="muted">Unknown statement</p>
@@ -122,10 +127,17 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false }: { 
         </span>
       </div>
       <StmtNote stmt={ref} open={noteOpen} setOpen={setNoteOpen} title={doc.label(st)} />
-      <SqlText text={st.text} />
+      {consoleLayout ? (
+        <div className="stmt-sqlbox">
+          <SqlText text={st.text} />
+          <StmtMetrics doc={doc} stats={stats} narrowed={narrowed} scope={scope} />
+        </div>
+      ) : <SqlText text={st.text} />}
       {narrowed && stats.allCalls.count === 0 && <p className="callout">No calls of this statement in the selection.</p>}
       <ResponseTime doc={doc} stats={stats} narrowed={narrowed} scope={scope} />
-      <StatementWaits doc={doc} id={id} narrowed={narrowed} />
+      {consoleLayout && ready ? (
+        <StatementBreakdown doc={doc} id={id} stats={stats} scope={scope} onSlowest={stats.exec.count > 0 ? () => go('dialogue') : undefined} />
+      ) : <StatementWaits doc={doc} id={id} narrowed={narrowed} />}
       <Plans doc={doc} id={id} inScope={narrowed ? stats.plans ?? [] : null} jump={jump && jump.to !== 'dialogue' ? jump : null} />
       {st.refPlan && (
         <section className="section">
@@ -135,11 +147,11 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false }: { 
           </details>
         </section>
       )}
-      <StatementFindings doc={doc} id={id} narrowed={narrowed} />
+      {consoleLayout ? <div className="stmt-findings-slot"><StatementFindings doc={doc} id={id} narrowed={narrowed} /></div> : <StatementFindings doc={doc} id={id} narrowed={narrowed} />}
       <CallTable stats={stats} />
       {ready && <Executions key={id} doc={doc} id={id} scope={scope} jump={jump?.to === 'dialogue' ? jump.seq : 0} />}
       <Errors doc={doc} id={id} />
-      <StatementContext doc={doc} id={id} stats={stats} narrowed={narrowed} />
+      {consoleLayout ? <div className="stmt-context-slot"><StatementContext doc={doc} id={id} stats={stats} narrowed={narrowed} /></div> : <StatementContext doc={doc} id={id} stats={stats} narrowed={narrowed} />}
     </>
   )
 }

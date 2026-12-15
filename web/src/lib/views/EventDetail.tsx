@@ -1,3 +1,4 @@
+import { useConsoleLayout } from './consoleLayout'
 import { useMemo } from 'react'
 import { isBlockIO } from '../data/iomap'
 import { ctxKey } from '../data/fileset'
@@ -29,7 +30,8 @@ export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
   const histQ = useSourceQuery(source, `hist:${k}`, (signal) => (source.ready ? source.waitHist(id, scope, signal) : null), `hist:${id}`)
   const scatterQ = useSourceQuery(source, `scatter:${id}:${scopeKey(noWindow, false)}`, (signal) => (source.ready ? source.waitScatter(id, noWindow, signal) : null), `scatter:${id}`)
   const slowestQ = useSourceQuery(source, `slowest:${k}`, (signal) => (source.ready ? source.waitTop(id, scope, 12, signal) : null), `slowest:${id}`)
-  const byStmtQ = useSourceQuery(source, `bystmt:${k}`, (signal) => (source.ready ? source.waitsBy(id, scope, 'stmt', 12, signal) : null), `bystmt:${id}`)
+  const separateSql = useConsoleLayout() && state.view === 'waits'
+  const byStmtQ = useSourceQuery(source, `bystmt:${k}:${separateSql}`, (signal) => (source.ready && !separateSql ? source.waitsBy(id, scope, 'stmt', 12, signal) : null), `bystmt:${id}`)
   const byObjQ = useSourceQuery(source, `byobj:${k}`, (signal) => (source.ready ? source.waitsBy(id, scope, 'obj', 12, signal) : null), `byobj:${id}`)
   const byP1Q = useSourceQuery(source, `byp1:${k}`, (signal) => (source.ready ? source.waitsBy(id, scope, 'p1', 12, signal) : null), `byp1:${id}`)
   const hist = useMemo(() => {
@@ -136,7 +138,7 @@ export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
           </table></div>
         </section>
       )}
-      {byStmt.length > 0 && (
+      {!separateSql && byStmt.length > 0 && (
         <section className="section">
           <header><h2>By statement</h2></header>
           <div className="tbl-wrap"><table className="tbl"><tbody>

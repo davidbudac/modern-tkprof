@@ -1,3 +1,4 @@
+import { useConsoleLayout } from './consoleLayout'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { TraceDoc } from '../data/doc'
 import { LINE_KINDS, PageCache, type CachedPage } from '../data/linecache'
@@ -227,7 +228,8 @@ function useWindowLines(doc: TraceDoc, file: number): WindowLines | null {
  * coloured by line kind, with gutter marks for the selected statement, "what is at this line", text search, jump to time and bookmarks.
  * Needs the engine / `serve -spill` (the `linesApi` state, probed once).
  */
-export function Lines({ doc }: { doc: TraceDoc }) {
+export function Lines({ doc, consoleLayout: layout }: { doc: TraceDoc; /** the desktop's console: the root is marked `lines-console`, the bar shows the hot-spot and execution steps (j J, d D) as buttons and the inspector the raw line */ consoleLayout?: boolean }) {
+  const consoleLayout = useConsoleLayout(layout)
   const actions = useActions()
   const file = useStore((s) => s.linesView.file)
   const fresh = useStore((s) => s.linesView.seq === 0)
@@ -240,10 +242,10 @@ export function Lines({ doc }: { doc: TraceDoc }) {
     prev.current = { files: selected, mounted: true }
     if (selected && selected.size > 0 && !selected.has(file) && (changed || (first && fresh))) actions.openLinesAt(Math.min(...selected), 1)
   }, [selected]) // eslint-disable-line react-hooks/exhaustive-deps
-  return <LinesOfFile key={file} doc={doc} file={file} />
+  return <LinesOfFile key={file} doc={doc} file={file} consoleLayout={consoleLayout} />
 }
 
-function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
+function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number; consoleLayout: boolean }) {
   const store = useStoreApi()
   const actions = useActions()
   const client = useClient()
@@ -1374,7 +1376,7 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
   )
 
   return (
-    <section className="lines" aria-label="Trace lines" onKeyDown={onKeyDown}>
+    <section className={'lines' + (consoleLayout ? ' lines-console' : '')} aria-label="Trace lines" onKeyDown={onKeyDown}>
       <div className="lines-bar">
         <div className="lines-row">
           {/* the first control of the bar: how the rows read (the formatted view's own controls follow it) */}
@@ -1539,6 +1541,12 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
               <button type="button" className="quiet" onClick={() => set({ hl: NO_HL })} aria-label="Stop highlighting" title="stop highlighting">×</button>
             </span>
           )}
+          {consoleLayout && (
+            <span className="lines-exec-steps" role="group" aria-label="Step through the trace">
+              <button type="button" className="quiet" onClick={() => stepExec(-1)} title="previous execution (D)" aria-label="Previous execution">↑</button>
+              <button type="button" className="quiet" onClick={() => stepExec(1)} title="next execution (d)">Execution ↓</button>
+            </span>
+          )}
           {/* the Display button: the settings that are set once and left live in the side panel's Display tab; the badge says Show / dim settings are off their defaults */}
           <button type="button" className="quiet tb-display" aria-pressed={displayOpen} onClick={() => togglePanel('display')} aria-label="Display"
             title={`Display: ${readable ? 'colour the lanes, Fold repeats, the Δ column, ' : ''}the Δ filter, what the rows show, the line colours, the bulk folds${readable ? ' and the key to the formatted rows' : ''}, in the side panel${displayCount > 0 ? `\n${displayCount} ${displayCount === 1 ? 'setting differs' : 'settings differ'} from the defaults (Show and dim)` : ''}`}>
@@ -1587,7 +1595,7 @@ function LinesOfFile({ doc, file }: { doc: TraceDoc; file: number }) {
           <aside className="lines-side" aria-label="Side panel">
             <PanelHead tab={ui.tab} counts={{ hits: tabCount('hits'), bookmarks: tabCount('bookmarks') }} onTab={(tab) => set({ tab })} onClose={() => setPrefs({ inspect: false })} />
             <div className={`lines-side-body lines-side-${ui.tab}`} role="tabpanel">
-              {ui.tab === 'line' && <LineInspector doc={doc} cache={cache} line={inspectedLine} at={inspAt} decodeCtx={decodeCtx} note={flash} onRef={onInspectRef} follow={prefs.follow} onFollow={(v) => setPrefs({ follow: v })} />}
+              {ui.tab === 'line' && <LineInspector doc={doc} cache={cache} line={inspectedLine} at={inspAt} decodeCtx={decodeCtx} note={flash} onRef={onInspectRef} follow={prefs.follow} onFollow={(v) => setPrefs({ follow: v })} rawLine={consoleLayout} />}
               {ui.tab === 'display' && (
                 <LinesDisplay readable={readable} prefs={prefs} setPrefs={setPrefs} laneKey={laneKey} onFoldRepeats={toggleRepeats} repeatsBusy={switching === 'repeats' || repeatsLoading}
                   delta={{ loading: deltaLoading, count: delta?.lines.length, truncated: delta?.truncated, error: delta?.error, what: deltaWhat }}

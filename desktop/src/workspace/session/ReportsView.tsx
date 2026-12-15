@@ -107,57 +107,59 @@ export function ReportsView({ doc }: { doc: TraceDoc }) {
         <h2>Reports</h2>
         <span className="hint">the outputs of the mtkprof CLI for this trace, produced by the engine</span>
       </header>
-      <ul className="report-list">
-        {FORMATS.map((f0) => {
-          const f = doc.dump ? { ...f0, ...DUMP_FORMS[f0.id] } : doc.opt ? { ...f0, ...OPT_FORMS[f0.id] } : { ...f0, off: undefined as string | undefined }
-          return (
-          <li key={f.id}>
-            <div>
-              <b>{f.label}</b> <span className="muted small">.{f.ext}</span>
-              <p className="small muted">{f.what}</p>
-              {f.off && <p className="small muted">{f.off}</p>}
-            </div>
-            <span className="actions">
-              <button onClick={() => go(f.id, false)} disabled={busy !== null || !!f.off} title={f.off}>
-                {busy === f.id ? 'Saving…' : 'Save…'}
-              </button>
-              {f.id === 'html' && (
-                <button onClick={() => go(f.id, true)} disabled={busy !== null} title="writes it to the app cache folder and opens it in the browser">
-                  {busy === 'html:open' ? 'Opening…' : 'Open standalone HTML'}
-                </button>
-              )}
-            </span>
-            {f.id === 'text' && !isReaderDoc(doc) && (
-              <details className="rollout report-opts">
-                <summary>
-                  <b>Options</b> · sort {opts.sort} · top {opts.top} · {opts.execs < 0 ? 'all' : opts.execs} executions · {opts.binds} bind sets · width {opts.width} · SYS {opts.sys ? 'on' : 'off'}
-                </summary>
-                <div className="report-opts-body">
-                <label className="pv-ctl">
-                  Sort
-                  <select value={opts.sort} onChange={(e) => set({ sort: e.target.value as TextOptions['sort'] })}>
-                    {SORTS.map((s) => (
-                      <option key={s}>{s}</option>
-                    ))}
-                  </select>
-                </label>
-                {num('top', 0, 'Top', 'only the top N statements (0 = all)')}
-                {num('execs', -1, 'Executions', 'executions listed per statement (0 = none, -1 = all); an aggregate session leaves them out')}
-                {num('binds', 0, 'Bind sets', 'bind sets printed per statement (0 = none)')}
-                {num('width', 0, 'Width', 'report width (below 80 = 120)')}
-                <label className="check">
-                  <input type="checkbox" checked={opts.sys} onChange={(e) => set({ sys: e.target.checked })} /> recursive SYS statements
-                </label>
-                <button className="quiet" onClick={() => setOpts(DEFAULTS)}>
-                  Defaults
-                </button>
+      <div className="report-layout">
+        <ul className="report-list">
+          {FORMATS.map((f0) => {
+            const f = doc.dump ? { ...f0, ...DUMP_FORMS[f0.id] } : doc.opt ? { ...f0, ...OPT_FORMS[f0.id] } : { ...f0, off: undefined as string | undefined }
+            return (
+              <li key={f.id}>
+                <div>
+                  <b>{f.label}</b> <span className="muted small">.{f.ext}</span>
+                  <p className="small muted">{f.what}</p>
+                  {f.off && <p className="small muted">{f.off}</p>}
                 </div>
-              </details>
-            )}
-          </li>
-          )
-        })}
-      </ul>
+                <span className="actions">
+                  <button onClick={() => go(f.id, false)} disabled={busy !== null || !!f.off} title={f.off}>
+                    {busy === f.id ? 'Saving…' : `Save .${f.ext}…`}
+                  </button>
+                  {f.id === 'html' && (
+                    <button onClick={() => go(f.id, true)} disabled={busy !== null} title="writes it to the app cache folder and opens it in the browser">
+                      {busy === 'html:open' ? 'Opening…' : 'Open standalone HTML'}
+                    </button>
+                  )}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        {!isReaderDoc(doc) && (
+          <details className="rollout report-opts" open>
+            <summary>
+              <b>Text report options</b><span>Sort {opts.sort} · top {opts.top} · {opts.execs < 0 ? 'all' : opts.execs} executions · {opts.binds} bind sets · width {opts.width} · SYS {opts.sys ? 'on' : 'off'}</span>
+            </summary>
+            <div className="report-opts-body">
+              <label className="pv-ctl">
+                Sort
+                <select value={opts.sort} onChange={(e) => set({ sort: e.target.value as TextOptions['sort'] })}>
+                  {SORTS.map((s) => (
+                    <option key={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
+              {num('top', 0, 'Top', 'only the top N statements (0 = all)')}
+              {num('execs', -1, 'Executions', 'executions listed per statement (0 = none, -1 = all); an aggregate session leaves them out')}
+              {num('binds', 0, 'Bind sets', 'bind sets printed per statement (0 = none)')}
+              {num('width', 0, 'Width', 'report width (below 80 = 120)')}
+              <label className="check">
+                <input type="checkbox" checked={opts.sys} onChange={(e) => set({ sys: e.target.checked })} /> recursive SYS statements
+              </label>
+              <button className="quiet" onClick={() => setOpts(DEFAULTS)}>
+                Defaults
+              </button>
+            </div>
+          </details>
+        )}
+      </div>
       {msg && (
         <p className={msg.ok ? 'small muted' : 'callout report-error'} role={msg.ok ? 'status' : 'alert'}>
           {msg.text}

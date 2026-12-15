@@ -1,0 +1,92 @@
+/* Desktop theme. Keep these at the root so SVG, canvas and portals read the same colours. */
+:root {
+  --surface: light-dark(#f3f6f9, #0e1319);
+  --surface-raised: light-dark(#fff, #131b23);
+  --surface-sunken: light-dark(#edf2f7, #101820);
+  --console-head: light-dark(#f4f7fa, #17212b);
+  --console-control: light-dark(#f1f5f8, #1a242e);
+  --ink: light-dark(#182636, #e4ebf3);
+  --ink-2: light-dark(#495d71, #a7bacb);
+  --ink-3: light-dark(#54687a, #93a9bc);
+  --hairline: light-dark(#d5dfe8, #303c47);
+  --hairline-strong: light-dark(#b6c6d5, #425162);
+  --ruling: light-dark(#e3eaf0, #25303b);
+  --accent: light-dark(#00674f, #75e3b4);
+  --accent-wash: light-dark(#d9f3ea, #16352f);
+  --focus: var(--accent);
+  --s-critical: light-dark(#b82732, #ff8585);
+  --c-cpu: light-dark(#216fc2, #67afff);
+  --c-userio: light-dark(#c95723, #ff9e66);
+  --c-other: light-dark(#694ac7, #ae96ff);
+  --c-network: light-dark(#007f85, #55cfcc);
+  --c-idle: light-dark(#778a9e, #899aaf);
+  --c-grid: var(--ruling);
+  --c-axis: var(--hairline-strong);
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --radius: 5px;
+  --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "SFMono-Regular", Menlo, Consolas, "IBM Plex Mono", monospace;
+  accent-color: var(--accent);
+}
+.frame-top, .session-nav, .statusbar {
+  background: var(--surface-raised);
+}
+.frame-top, .session-nav { border-block-end: 1px solid var(--hairline); }
+.frame-top .brand { font: 600 1rem var(--font-mono); letter-spacing: -0.035em; gap: 0.55rem; }
+.frame-top .nav-hist { flex: none; border: 0; gap: 2px; }
+.frame-top .nav-hist button { padding: 0.3rem; border: none; border-radius: var(--radius); }
+.frame-top .nav-hist button:disabled { opacity: 0.48; }
+.frame-top .session-tab.on { background: var(--console-control); }
+.frame-top .session-tab { border-radius: var(--radius); block-size: 1.9rem; }
+.workspace-commands {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  gap: 0.5rem;
+  background: var(--console-control);
+  border-color: var(--hairline);
+  padding-block: 0.3rem;
+}
+.workspace-commands kbd { font: var(--text-xs) var(--font-mono); color: var(--ink-2); margin-inline-start: 1rem; }
+.workspace-commands:hover { border-color: var(--accent); }
+.frame-top .page-links { border-inline-start: 1px solid var(--hairline); padding-inline-start: var(--sp-2); }
+.frame-top .page-links button:is([aria-current="page"], [aria-pressed="true"]) { color: var(--accent); background: var(--accent-wash); }
+.session-nav .tabs .tab {
+  display: inline-flex;
+  gap: 0.55rem;
+  align-items: center;
+  border-radius: 0;
+  padding-inline: clamp(0.55rem, 1vw, 1.1rem);
+  font-weight: 500;
+  outline-offset: -2px;
+}
+.session-nav .view-number { order: -1; color: var(--ink-3); font: 0.6875rem var(--font-mono); }
+.session-nav .tabs .tab[aria-current="page"], .session-nav .tab[aria-current] .view-number { color: var(--accent); }
+.session-nav .tabs[data-pill]::before { background: transparent; border-radius: 0; box-shadow: inset 0 -2px var(--accent); }
+.session-nav .tabs:not([data-pill]) .tab[aria-current] { box-shadow: inset 0 -2px var(--accent); }
+.scope-label { margin-inline-start: auto; color: var(--ink-2); font-size: var(--text-sm); }
+.scope-label::before { content: ''; display: inline-block; inline-size: 0.45rem; block-size: 0.45rem; border: 1px solid; border-radius: 50%; margin-inline-end: 0.5rem; }
+.statusbar { min-block-size: 1.8rem; }
+.statusbar .engine-btn { font-size: inherit; }
+.statusbar[data-status="ready"] .dot { background: var(--accent); }
+.trace-status { display: flex; margin-inline-start: auto; overflow: hidden; gap: var(--sp-4); }
+.trace-status span { flex: none; }
+.trace-status span + span { padding-inline-start: var(--sp-4); border-inline-start: 1px solid var(--hairline); }
+@media (width < 76rem) {
+  .scope-label { display: none; }
+}
+@media (width < 64rem) {
+  .session-nav .view-number, .workspace-commands kbd, .trace-status .status-time { display: none; }
+  .session-nav .tabs .tab { padding-inline: 0.5rem; }
+}
+@media (width < 48rem) {
+  .workspace-commands span, .frame-top .nav-hist { display: none; }
+  .session-nav { padding-inline: var(--sp-2); gap: var(--sp-1); }
+}
+/* Tabs scroll horizontally. Keep the shortcut badges inside their clipping area. */
+.frame-top .session-tabs .key-hint { inset-block-start: 50%; translate: -50% -50%; }
+.frame-top .session-tab.plus { position: sticky; inset-inline-end: 0; background-color: var(--surface-raised); }
+.frame-top .session-tab.plus:is(.on, :hover) { background-color: var(--console-control); }
+.session-tabs { scroll-padding-inline-end: 2.5rem; }

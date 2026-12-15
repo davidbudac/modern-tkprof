@@ -1,0 +1,151 @@
+/*
+ * Expert console: Statements and Trace (desktop/docs/mockups/expert-console-suite.html).
+ * Every rule is scoped to the opt-in roots the lib adds under `consoleLayout`: `.wb.wb-console` (Statements) and
+ * `.lines.lines-console` (Trace); the web build never sets them. Only tokens.css variables; `--accent` (the mockup's mint) is the
+ * theme's to set, `--s-good` otherwise.
+ */
+.wb.wb-console, .lines.lines-console {
+  --cx-accent: var(--accent, var(--s-good));
+  --cx-select: color-mix(in oklch, var(--cx-accent) 14%, transparent);
+  --cx-head: var(--surface-sunken);
+}
+
+/* ---- Statements: the list ------------------------------------------------------------------------------------------------ */
+/* the grid columns, --list-w and the resizer stay as the lib sets them; the virtualizer's row height (76px) is fixed */
+.wb.wb-console .wb-list { background: var(--surface); }
+.wb.wb-console .wb-head { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); background: var(--cx-head); }
+.wb.wb-console .wb-head h2 { font-size: var(--text-lg); }
+.wb.wb-console .wb-head input[type="search"] { font-family: var(--font-mono); font-size: var(--text-sm); }
+.wb.wb-console .wb-head .opts { font-size: var(--text-sm); }
+.wb.wb-console .item { padding: 0.6rem var(--sp-4) 0.5rem var(--sp-4); border-inline-start-width: 3px; gap: 0.25rem var(--sp-3); }
+.wb.wb-console .item .txt { font-size: var(--text-sm); color: var(--ink-2); }
+.wb.wb-console .item .bar { block-size: 0.45rem; border-radius: 2px; overflow: clip; background: var(--wash); }
+.wb.wb-console .item .n { font-family: var(--font-mono); font-size: var(--text-md); color: var(--ink); }
+.wb.wb-console .item .id { font-size: var(--text-xs); }
+.wb.wb-console .item .id .stmtlink, .wb.wb-console .item .id > :first-child { font-family: var(--font-mono); font-size: var(--text-sm); color: var(--ink); }
+.wb.wb-console .item.on { background: var(--cx-select); border-inline-start-color: var(--cx-accent); }
+.wb.wb-console .item.on .txt { color: var(--ink); }
+.wb.wb-console .item.on .id > :first-child { color: var(--cx-accent); }
+
+/* ---- Statements: the detail, as panels -------------------------------------------------------------------------------------- */
+.wb.wb-console .wb-detail { padding: var(--sp-4) var(--sp-5) var(--sp-7); gap: var(--sp-4); background: var(--surface); }
+.wb.wb-console .wb-detail > .title h1 { font-size: var(--text-xl); font-weight: 600; color: var(--cx-accent); }
+.wb.wb-console .wb-detail > .stmt-facts { margin-block-start: calc(-1 * var(--sp-3)); }
+
+/* each block of the detail reads as a panel: a raised surface, a hairline, a head band */
+.wb.wb-console .wb-detail > .section,
+.wb.wb-console .stmt-sqlbox,
+.wb.wb-console .stmt-breakdown > *,
+.wb.wb-console .stmt-findings-slot > .ctx-sec,
+.wb.wb-console .stmt-context-slot > * {
+  background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius); min-inline-size: 0;
+}
+.wb.wb-console .wb-detail > .section { padding: 0 0 var(--sp-3); gap: var(--sp-3); }
+.wb.wb-console .wb-detail > .section > header {
+  align-items: center; padding: var(--sp-2) var(--sp-4); min-block-size: 2.5rem; background: var(--cx-head); border-block-end: 1px solid var(--hairline);
+}
+.wb.wb-console .wb-detail > .section > header h2 { font-size: var(--text-md); }
+.wb.wb-console .wb-detail > .section > :not(header) { margin-inline: var(--sp-4); }
+.wb.wb-console .wb-detail > .section > .tbl-wrap { margin-inline: var(--sp-3); }
+.wb.wb-console .wb-detail > .section > :only-child { margin-block-end: 0; }
+.wb.wb-console .wb-detail > .callout { margin: 0; }
+
+/* the SQL and its response figures */
+.wb.wb-console .stmt-sqlbox { overflow: clip; }
+.wb.wb-console .stmt-sqlbox > .sql { margin: 0; border: 0; border-radius: 0; background: var(--surface-sunken); padding: var(--sp-4) var(--sp-5); font-size: var(--text-md); line-height: 1.7; max-block-size: 18rem; }
+.wb.wb-console .stmt-metrics {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr)); margin: 0; border-block-start: 1px solid var(--hairline);
+}
+.wb.wb-console .stmt-metrics > div { padding: var(--sp-3) var(--sp-4); border-inline-end: 1px solid var(--hairline); min-inline-size: 0; }
+.wb.wb-console .stmt-metrics > div:last-child { border-inline-end: 0; }
+.wb.wb-console .stmt-metrics dt { font-size: var(--text-xs); color: var(--ink-2); margin-block-end: 0.2rem; }
+.wb.wb-console .stmt-metrics dd { margin: 0; font-family: var(--font-mono); font-size: var(--text-lg); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.wb.wb-console .stmt-metrics > div:first-child dd { color: var(--cx-accent); font-weight: 600; }
+
+/* the waits beside the longest-wait card */
+.wb.wb-console .stmt-breakdown { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 20rem); gap: var(--sp-4); align-items: start; }
+.wb.wb-console .stmt-breakdown > .stmt-waits-slot:empty { display: none; }
+.wb.wb-console .stmt-breakdown:has(> .stmt-waits-slot:empty) { grid-template-columns: minmax(15rem, 24rem); }
+.wb.wb-console .stmt-breakdown:not(:has(> .stmt-focus)) { grid-template-columns: minmax(0, 1fr); }
+.wb.wb-console .stmt-breakdown:not(:has(> .stmt-focus)):has(> .stmt-waits-slot:empty) { display: none; }
+.wb.wb-console .stmt-waits-slot { overflow: clip; }
+.wb.wb-console .stmt-waits-slot > .ctx-sec { max-inline-size: none; }
+.wb.wb-console .ctx-sec > h3,
+.wb.wb-console .stmt-focus > header {
+  margin: 0; padding: var(--sp-2) var(--sp-4); min-block-size: 2.5rem; display: flex; align-items: center; gap: var(--sp-2);
+  font-size: var(--text-md); font-weight: 600; background: var(--cx-head); border-block-end: 1px solid var(--hairline);
+}
+.wb.wb-console .stmt-waits-slot .wobj { padding: var(--sp-2) var(--sp-4); border-block-start: 0; border-block-end: 1px solid var(--hairline); }
+.wb.wb-console .stmt-waits-slot .wobj:last-of-type { border-block-end: 0; }
+.wb.wb-console .stmt-waits-slot .wobj .n { font-family: var(--font-mono); }
+.wb.wb-console .stmt-waits-slot > .ctx-sec > p { padding: var(--sp-2) var(--sp-4); margin: 0; }
+
+.wb.wb-console .stmt-focus { display: flex; flex-direction: column; gap: var(--sp-2); padding-block-end: var(--sp-4); }
+.wb.wb-console .stmt-focus > header .lineref { margin-inline-start: auto; font-family: var(--font-mono); font-size: var(--text-sm); font-weight: 400; }
+.wb.wb-console .stmt-focus > :not(header) { margin-inline: var(--sp-4); }
+.wb.wb-console .stmt-focus-us { font-family: var(--font-mono); font-size: 1.6rem; font-weight: 500; line-height: 1.1; margin-block-start: var(--sp-2); }
+.wb.wb-console .stmt-focus-ev { display: flex; align-items: center; gap: 0.45rem; font-size: var(--text-md); }
+.wb.wb-console .stmt-focus-go {
+  justify-content: center; text-align: center; padding-block: 0.4rem; font-weight: 600; color: var(--cx-accent);
+  background: var(--cx-select); border: 1px solid color-mix(in oklch, var(--cx-accent) 45%, var(--hairline)); border-radius: var(--radius);
+}
+.wb.wb-console .stmt-focus-go:hover { background: color-mix(in oklch, var(--cx-accent) 22%, transparent); }
+.wb.wb-console .stmt-focus-exec { justify-content: center; text-align: center; }
+
+/* findings and context, the unowned sections, inside their own panels */
+.wb.wb-console .stmt-findings-slot:empty, .wb.wb-console .stmt-context-slot:empty { display: none; }
+.wb.wb-console .stmt-findings-slot > .ctx-sec { max-inline-size: none; overflow: clip; }
+.wb.wb-console .stmt-findings-slot .cfind { padding: var(--sp-2) var(--sp-4) 0; }
+.wb.wb-console .stmt-context-slot { display: flex; flex-direction: column; gap: var(--sp-4); }
+.wb.wb-console .stmt-context-slot > * { padding-block-end: var(--sp-3); overflow: clip; }
+.wb.wb-console .stmt-context-slot > * > :not(h3) { margin-inline: var(--sp-4); }
+.wb.wb-console .stmt-context-slot .ctx-sec { max-inline-size: none; }
+
+/* a compact plan: denser rows, mono numbers, the hot lines in the accent */
+.wb.wb-console .tbl.plan td, .wb.wb-console .tbl.plan th { padding-block: 0.3rem; }
+.wb.wb-console .tbl.plan td.num { font-family: var(--font-mono); font-size: var(--text-sm); }
+.wb.wb-console .tbl.plan tr.hot td.op { color: var(--ink); font-weight: 500; }
+.wb.wb-console .tbl.plan tr.focus { background: var(--cx-select); box-shadow: inset 3px 0 0 var(--cx-accent); }
+.wb.wb-console .tbl thead th { background: var(--cx-head); font-size: var(--text-xs); color: var(--ink-2); }
+.wb.wb-console .tbl tbody tr[aria-selected="true"] { background: var(--cx-select); box-shadow: inset 3px 0 0 var(--cx-accent); }
+
+@container main (width < 60rem) {
+  .wb.wb-console .stmt-breakdown { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- Trace -------------------------------------------------------------------------------------------------------------------- */
+.lines.lines-console { background: var(--surface); }
+.lines.lines-console .lines-bar { padding: var(--sp-2) var(--sp-4); background: var(--cx-head); }
+.lines.lines-console .lines-row { gap: var(--sp-2); }
+.lines.lines-console .lines-mode { padding: 0; gap: 0; border-radius: var(--radius); overflow: clip; background: var(--surface-raised); }
+.lines.lines-console .lines-mode > button { border-radius: 0; padding: 0.3rem 0.85rem; }
+.lines.lines-console .lines-mode > button[aria-checked="true"] { background: var(--cx-select); color: var(--cx-accent); box-shadow: none; }
+.lines.lines-console .lines-mode > kbd { margin-inline: var(--sp-2); }
+.lines.lines-console .lines-search { background: var(--surface); }
+
+/* Execution steps beside the existing hot spot controls. */
+.lines.lines-console .lines-exec-steps { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--hairline-strong); border-radius: var(--radius); overflow: clip; }
+.lines.lines-console .lines-exec-steps > button { border: 0; border-radius: 0; padding: 0.25rem 0.6rem; font-size: var(--text-sm); white-space: nowrap; }
+.lines.lines-console .lines-exec-steps > button + button { border-inline-start: 1px solid var(--hairline); }
+.lines.lines-console .lines-exec-steps > button:hover { background: var(--wash); }
+
+/* the selected line: the accent rail, a tint that does not hide the line colours */
+.lines.lines-console .lv-sel { background: var(--cx-select); box-shadow: inset 3px 0 0 var(--cx-accent); }
+.lines.lines-console .lv-sel .lv-ln { color: var(--cx-accent); background: color-mix(in oklch, var(--cx-accent) 18%, var(--surface-sunken)); }
+
+/* the side panel as the inspector */
+.lines.lines-console .lines-side { background: var(--surface-raised); padding: 0; }
+.lines.lines-console .lines-side-head { padding: var(--sp-2) var(--sp-3); background: var(--cx-head); }
+.lines.lines-console .lines-side-body { padding: 0 var(--sp-3) var(--sp-3); }
+.lines.lines-console .insp-head { padding-block: var(--sp-3) 0; }
+.lines.lines-console .insp-title > span:first-child { font-family: var(--font-mono); color: var(--cx-accent); }
+.lines.lines-console .insp-sec h3 { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--text-xs); color: var(--ink-2); text-transform: none; }
+.lines.lines-console .insp-fields { row-gap: 0; }
+.lines.lines-console .insp-fields > div > * { padding-block: 0.3rem; border-block-end: 1px solid var(--hairline); }
+.lines.lines-console .insp-fields .v { font-family: var(--font-mono); font-size: var(--text-sm); }
+.lines.lines-console .insp-exec dd, .lines.lines-console .insp-waits dd { font-family: var(--font-mono); }
+.lines.lines-console .insp-raw h3 > button { margin-inline-start: auto; }
+.lines.lines-console .insp-raw pre {
+  margin: 0; padding: var(--sp-2) var(--sp-3); background: var(--surface-sunken); border: 1px solid var(--hairline); border-radius: var(--radius);
+  font-size: var(--text-sm); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text;
+}

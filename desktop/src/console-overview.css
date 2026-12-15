@@ -1,0 +1,91 @@
+/* The Overview's Expert Console layout (web/src/lib/views/OverviewConsole.tsx), desktop only: the lib's tokens, no colours of its own.
+   .ov stays display: contents (app.css), so the strip, the grid and the sections below are the flex items of .main. */
+.main:has(> .ov-console) { gap: var(--sp-4); }
+
+/* ---- the summary strip: the response time, then the trace's metadata, one row that wraps ---- */
+.ovc-summary {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: var(--sp-3) 0;
+  padding-block-end: var(--sp-3); border-block-end: 1px solid var(--hairline);
+}
+.ovc-metric {
+  display: flex; flex-direction: column; justify-content: center; gap: 0.15rem;
+  min-inline-size: 0; max-inline-size: 18rem;
+  padding-inline: var(--sp-4); border-inline-start: 1px solid var(--hairline);
+}
+.ovc-metric:first-child { padding-inline-start: 0; border-inline-start: 0; }
+.ovc-metric h1 { display: contents; font: inherit; }
+.ovc-ml { font-size: var(--text-xs); color: var(--ink-3); }
+.ovc-metric strong { font-size: var(--text-md); font-weight: 500; color: var(--ink); white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.ovc-metric strong.mono { font-family: var(--font-mono); font-size: var(--text-sm); }
+.ovc-time strong { font-size: var(--text-xl); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ovc-ms { font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.ovc-warn { color: var(--s-critical); }
+.ovc-lede { font-size: var(--text-md); color: var(--ink-2); margin: 0; }
+
+/* ---- the two panels side by side; stacked when the pane is narrow ---- */
+.ovc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 29rem), 1fr)); gap: var(--sp-4); align-items: start; }
+.ovc-panel {
+  display: flex; flex-direction: column; min-inline-size: 0;
+  background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: var(--radius); overflow: clip;
+}
+.ovc-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4); border-block-end: 1px solid var(--hairline); background: var(--surface-sunken);
+}
+.ovc-head h2 { font-size: var(--text-md); font-weight: 600; }
+.ovc-head .tools { margin-inline-start: auto; display: flex; gap: var(--sp-2); align-items: center; }
+.ovc-dim { color: var(--ink-2); font-size: var(--text-sm); }
+.ovc-pad { margin: 0; padding: var(--sp-3) var(--sp-4); }
+.ovc-pad.callout { margin: var(--sp-3) var(--sp-4) 0; padding: 0 0 0 var(--sp-3); }
+.ovc-lead { display: flex; align-items: baseline; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); color: var(--ink-2); font-size: var(--text-sm); }
+.ovc-lead strong { font-family: var(--font-mono); font-size: var(--text-lg); font-weight: 600; color: var(--ink); }
+.ovc-bar { display: flex; flex-direction: column; align-items: stretch; gap: 0.2rem; }
+.ovc-bar .track { block-size: 1.6rem; }
+.ovc-bar .track .seg { font-size: var(--text-xs); }
+
+/* ---- the tables ---- */
+.ovc-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.ovc-table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.ovc-table th, .ovc-table td { text-align: end; padding: 0.35rem var(--sp-3); border-block-end: 1px solid var(--hairline); white-space: nowrap; vertical-align: middle; }
+.ovc-table th { font-size: var(--text-xs); font-weight: 500; color: var(--ink-3); background: var(--surface-sunken); }
+.ovc-table :is(th, td):first-child { text-align: start; padding-inline-start: var(--sp-4); }
+.ovc-table :is(th, td):last-child { padding-inline-end: var(--sp-4); }
+.ovc-table tbody tr:last-child td { border-block-end: 0; }
+.ovc-pick { cursor: pointer; }
+.ovc-pick:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .ovc-pick:hover { background: var(--wash); } }
+.ovc-name { display: inline-flex; align-items: center; gap: 0.45rem; min-inline-size: 0; max-inline-size: 22rem; overflow: clip; text-overflow: ellipsis; }
+.ovc-panel .swatch.rest { background: var(--c-unaccounted); }
+.ovc-restrow td { color: var(--ink-2); }
+
+/* top SQL: the id, its text and note under it; the bar column on the bars' shared axis */
+.ovc-rank td { padding-block: 0.45rem; }
+.ovc-rank th:nth-child(2), .ovc-rank td:nth-child(2) { text-align: start; }
+.ovc-sqlcell { max-inline-size: 0; inline-size: 100%; }
+.ovc-sqlid { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font-mono); }
+.ovc-sqlid .badge { font-family: var(--font-ui); margin: 0; max-inline-size: 12rem; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.ovc-sub { display: block; margin-block-start: 0.15rem; font-size: var(--text-xs); color: var(--ink-2); overflow: clip; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 12rem; }
+.ovc-note { color: var(--ink-3); }
+.ovc-sbar { display: flex; inline-size: clamp(5rem, 9vw, 8rem); block-size: 0.55rem; gap: 1px; border-radius: 2px; overflow: clip; background: var(--surface-sunken); }
+.ovc-sbar i { display: block; flex: none; }
+.ovc-sbar.over { mask-image: linear-gradient(to right, #000 calc(100% - 0.6rem), transparent calc(100% - 0.6rem), transparent calc(100% - 0.4rem), #000 calc(100% - 0.4rem)); }
+
+/* ---- the residual (and the folded statements): its own line under the table ---- */
+.ovc-residual {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3);
+  padding: var(--sp-2) var(--sp-4); border-block-start: 1px solid var(--hairline); background: var(--surface-sunken);
+  font-size: var(--text-sm); color: var(--ink-2);
+}
+.ovc-residual b { font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums; }
+.ovc-residual .link { margin-inline-start: auto; }
+
+@media (prefers-reduced-motion: reduce) { .ovc-pick { transition: none; } }
+
+/* When an inspector takes space, keep the wait statistics within the timeline. */
+.ov-console .lanes-waitstats {
+  display: block;
+  max-inline-size: 100%;
+  margin-inline-start: clamp(0px, 100% - 44rem, var(--ov-gutter));
+  overflow-x: auto;
+}
+.ovc-residual { flex-wrap: wrap; }

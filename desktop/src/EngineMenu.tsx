@@ -18,14 +18,13 @@ function showSettingsAbout(tries = 5) {
   })
 }
 
-/** The engine as a dot in the top row; its popover has the state, open traces, cache, restarts, uptime, About (the Settings section) and (dev tools) Kill. */
+/** The engine in the status bar; its popover has the state, open traces, cache, restarts, uptime, About (the Settings section) and (dev tools) Kill. */
 export function EngineMenu() {
   const ws = useWorkspace()
   const { tabs } = useWorkspaceState()
   const { status, restarts, health, devTools, kill, error } = useEngine()
   const [open, setOpen] = useState(false)
-  // the top row clips sideways overflow: the popover is fixed under the button, right-aligned to it
-  const [at, setAt] = useState({ top: 0, right: 0 })
+  // Anchor the popover to the footer so it also follows window resizes.
   const root = useRef<HTMLSpanElement>(null)
   useEffect(() => {
     if (!open) return
@@ -44,17 +43,13 @@ export function EngineMenu() {
         aria-haspopup="dialog"
         aria-expanded={open}
         title={`engine ${label}`}
-        onClick={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          setAt({ top: r.bottom + 4, right: window.innerWidth - r.right })
-          setOpen(!open)
-        }}
+        onClick={() => setOpen(!open)}
       >
         <span className="dot" aria-hidden />
-        <span className="sr-only">engine {label}</span>
+        <span className="engine-label">Engine {label}</span>
       </button>
       {open && (
-        <div className="pop engine-pop" role="dialog" aria-label="Engine" style={{ insetBlockStart: at.top, insetInlineEnd: at.right }}>
+        <div className="pop engine-pop" role="dialog" aria-label="Engine">
           <h4><span className="dot" aria-hidden /> engine {label}</h4>
           <dl className="kv">
             <dt>open traces</dt>

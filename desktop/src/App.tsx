@@ -1,3 +1,4 @@
+import { ConsoleLayoutContext } from '@lib/views/consoleLayout'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ConnectionsProvider, JobsPanel, type WorkspaceBridge } from './connections'
 import { EngineProvider, useEngine } from './engine'
@@ -21,7 +22,9 @@ import { UpdateToast } from './updates/UpdateToast'
 export function App() {
   return (
     <SettingsProvider>
-      <EngineWithSettings />
+      <ConsoleLayoutContext.Provider value={true}>
+        <EngineWithSettings />
+      </ConsoleLayoutContext.Provider>
     </SettingsProvider>
   )
 }

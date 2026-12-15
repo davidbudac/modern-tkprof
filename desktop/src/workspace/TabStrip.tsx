@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { LiveBadge, SessionProvider, isMac, type Session } from '@lib'
 import { EXIT_MS, useExit } from '@lib/components/motion'
 import { pages } from '../pages'
 import { BrandIcon } from '../branding/BrandIcon'
 import { useEngine } from '../engine'
-import { EngineMenu } from '../EngineMenu'
+import { Commands } from './Commands'
 import { useWorkspace, useWorkspaceState } from './WorkspaceProvider'
 import { setTooltip } from './traceSet'
 import { canCompare, leaveRoute, type Tab } from './workspace'
@@ -14,7 +14,7 @@ import { tabKeyLabel } from './shortcuts'
 import { FolderIcon } from '../ui/FolderIcon'
 import { CloseIcon, PlusIcon } from '../ui/icons'
 import { TabTraceExtras, TabTracePop } from './session/TabTrace'
-import { SessionNav } from './session/SessionNav'
+import { SessionNav, AssistantToggle, NavButtons } from './session/SessionNav'
 
 const stateMark = (t: Tab) =>
   t.state === 'opening' ? <i className="tab-dot busy" aria-label="opening" /> : t.state === 'failed' ? <i className="tab-dot bad" aria-label="failed" /> : null
@@ -25,11 +25,7 @@ function useHasDoc(session: Session | null): boolean {
   return useSyncExternalStore(subscribe, () => !!session?.store.getState().doc)
 }
 
-/**
- * The frame's one top row: brand, one tab per session, "+" (the open screen), then on the right the views of the open trace
- * (`SessionNav`), the desktop pages and the engine dot. (Compare tabs… is on the open screen.)
- * The active session tab is the trace's identity: it also carries the trace's status and opens the trace popover.
- */
+/** The first row belongs to the workspace. The second row belongs to the active trace. */
 export function TabStrip() {
   const ws = useWorkspace()
   const { tabs, route, origin } = useWorkspaceState()
@@ -38,50 +34,57 @@ export function TabStrip() {
   const [compare, setCompare] = useState<CompareRequest | null>(null)
   const busy = status === 'starting' || status === 'restarting' || tabs.some((t) => t.state === 'opening')
   const active = route.kind === 'tab' ? tabs.find((t) => t.key === route.key) : undefined
+  useEffect(() => {
+    document.querySelector('.session-tabs .on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [active?.key, route.kind])
   // the views of the trace belong to the active session tab; a comparison tab has its own body and no such views
   const navSession = active && active.origin !== 'comparison' ? active.session : null
   return (
-    <header className="frame-top">
-      <button type="button" className="brand" aria-label="Go to Overview" title="Go to Overview" onClick={() => {
-        const to = route.kind === 'page' ? leaveRoute(tabs, origin) : route
-        const tab = to.kind === 'tab' ? tabs.find((t) => t.key === to.key) : undefined
-        if (tab && tab.origin !== 'comparison') {
-          tab.session?.store.actions.setView('overview')
-          ws.go({ kind: 'tab', key: tab.key })
-        } else ws.go({ kind: 'open' })
-      }}><BrandIcon motion={busy ? 'loop' : undefined} /><span className="brand-name">mtkprof</span></button>
-      <nav className="session-tabs" aria-label="Open traces" role="tablist" style={{ '--tabs': tabs.length, '--badged': tabs.filter((t) => t.kind).length } as CSSProperties}>
-        {tabs.map((t, index) => (
-          <SessionTab key={t.key} tab={t} index={index} on={route.kind === 'tab' && route.key === t.key} onMenu={setMenu} />
-        ))}
-        <button
-          role="tab"
-          aria-selected={route.kind === 'open'}
-          className={'session-tab plus' + (route.kind === 'open' ? ' on' : '')}
-          onClick={() => ws.go({ kind: 'open' })}
-          aria-label="Open a trace"
-          title="Open a trace"
-        >
-          <PlusIcon />
-        </button>
-      </nav>
-      <span className="spacer" />
-      {navSession && <SessionProvider session={navSession}><SessionNav /></SessionProvider>}
-      <nav className="page-links" aria-label="App">
-        {pages.filter((p) => !p.hidden).map((p) => (
+    <header>
+      <div className="frame-top">
+        <button type="button" className="brand" aria-label="Go to Overview" title="Go to Overview" onClick={() => {
+          const to = route.kind === 'page' ? leaveRoute(tabs, origin) : route
+          const tab = to.kind === 'tab' ? tabs.find((t) => t.key === to.key) : undefined
+          if (tab && tab.origin !== 'comparison') {
+            tab.session?.store.actions.setView('overview')
+            ws.go({ kind: 'tab', key: tab.key })
+          } else ws.go({ kind: 'open' })
+        }}><BrandIcon motion={busy ? 'loop' : undefined} /><span className="brand-name">mtkprof</span></button>
+        {navSession && <SessionProvider session={navSession}><NavButtons /></SessionProvider>}
+        <nav className="session-tabs" aria-label="Open traces" role="tablist">
+          {tabs.map((t, index) => (
+            <SessionTab key={t.key} tab={t} index={index} on={route.kind === 'tab' && route.key === t.key} onMenu={setMenu} />
+          ))}
           <button
-            key={p.id}
-            className="quiet"
-            aria-current={route.kind === 'page' && route.id === p.id ? 'page' : undefined}
-            onClick={() => ws.go({ kind: 'page', id: p.id })}
-            aria-label={p.label}
-            title={p.label}
+            role="tab"
+            aria-selected={route.kind === 'open'}
+            className={'session-tab plus' + (route.kind === 'open' ? ' on' : '')}
+            onClick={() => ws.go({ kind: 'open' })}
+            aria-label="Open a trace"
+            title="Open a trace"
           >
-            {p.icon}
+            <PlusIcon />
           </button>
-        ))}
-        <EngineMenu />
-      </nav>
+        </nav>
+        <span className="spacer" />
+        <Commands session={navSession} />
+        <nav className="page-links" aria-label="App">
+          {pages.filter((p) => !p.hidden).map((p) => (
+            <button
+              key={p.id}
+              className="quiet"
+              aria-current={route.kind === 'page' && route.id === p.id ? 'page' : undefined}
+              onClick={() => ws.go({ kind: 'page', id: p.id })}
+              aria-label={p.label}
+              title={p.label}
+            >
+              {p.icon}
+            </button>
+          ))}
+          {navSession && <AssistantToggle />}
+        </nav>
+      </div>
+      {navSession && <SessionProvider session={navSession}><SessionNav /></SessionProvider>}
       {menu && <TabMenu at={menu} onClose={() => setMenu(null)} onCompare={(a) => setCompare({ a })} />}
       <CompareTabsDialog request={compare} onClose={() => setCompare(null)} />
     </header>

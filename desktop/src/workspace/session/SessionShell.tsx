@@ -81,7 +81,7 @@ export function SessionShell({ banner, panes, onPanes }: { banner?: ReactNode; p
       <div className="banner-slot">{banner}</div>
       <div className="body" ref={shell.body} style={shell.bodyStyle}>
         {!isReaderDoc(doc) && <FilesPane doc={doc} onWidth={(w) => onPanes({ filesW: w ?? undefined })} />}
-        <main className={'main' + (current.full ? ' full' : '')}>{current.render(doc, state)}</main>
+        <main data-view={current.id} className={'main' + (current.full ? ' full' : '')}>{current.render(doc, state)}</main>
         {shell.inspectorOpen && <Inspector doc={doc} />}
         {shell.inspectorOpen && <ResizeHandle anchor="end" className="resizer-inspector" label="Resize details pane" onChange={(w) => onPanes({ inspectorW: w ?? undefined })} />}
         {shell.eventView && <PaneToggle open={shell.inspectorOpen} onToggle={() => onPanes({ inspectorOpen: !shell.inspectorOpen })} label="details pane" className="inspector-toggle" />}

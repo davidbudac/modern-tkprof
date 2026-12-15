@@ -90,23 +90,34 @@ export function ConnectionsView() {
   }, [entries, selId, selIdx, loaded, mode.kind])
 
   const taken = entries.map((e) => e.id)
+  const nLocal = entries.filter((e) => e.source !== 'team').length
   return (
-    <div className="conn-view">
-      <aside className="conn-list">
-        <div className="conn-toolbar" role="toolbar" aria-label="Connections">
-          <DeskMenu label="+ Add" title="Add a connection" align="start" fixed open={addOpen} onOpenChange={setAddOpen}>
+    <div className="conn-view cp cp-page cp-conn">
+      <header className="cp-head">
+        <h1>Connections</h1>
+        <span className="cp-sub">
+          {entries.length === 0 ? 'ssh hosts and Oracle databases' : `${nLocal} personal · ${entries.length - nLocal} shared`}
+        </span>
+        <div className="conn-toolbar cp-actions" role="toolbar" aria-label="Connections">
+          <DeskMenu label="+ Add" title="Add a connection" align="end" fixed open={addOpen} onOpenChange={setAddOpen}>
             <button onClick={() => setMode({ kind: 'new', connKind: 'ssh' })}>ssh host</button>
             <button onClick={() => setMode({ kind: 'new', connKind: 'db' })}>Oracle database</button>
             <hr />
             <button onClick={() => void cx.importFile()} title="Add the definitions of an mtkprof-connections.json">Import from file…</button>
           </DeskMenu>
-          <span className="tb-sep" role="separator" />
           <TeamFile />
-          <span className="tb-sep" role="separator" />
           <button onClick={() => void cx.exportFile()} disabled={!entries.length} title="Save all definitions as mtkprof-connections.json (no secrets)">Export…</button>
+        </div>
+      </header>
+      <div className="cp-cols cp-conn-cols">
+      <aside className="conn-list cp-panel">
+        <div className="cp-ph">
+          <h2 id={`${listId}-h`}>Saved connections</h2>
+          <span className="cp-ph-aside">{entries.length || ''}</span>
         </div>
         <ul
           ref={listRef}
+          className="cp-list"
           role="listbox"
           aria-label="Connections"
           tabIndex={entries.length ? 0 : undefined}
@@ -190,6 +201,7 @@ export function ConnectionsView() {
           </div>
         )}
       </main>
+      </div>
     </div>
   )
 }
@@ -226,34 +238,37 @@ function Detail({ conn, onEdit }: { conn: Entry; onEdit: () => void }) {
 
   return (
     <div className="conn-detail-inner">
-      <header className="conn-head">
+      <section className="conn-detail-panel cp-panel" aria-labelledby={`conn-${conn.id}-h`}>
+      <header className="conn-head cp-ph">
         <KindIcon kind={conn.kind} />
-        <div>
-          <h2>
-            {conn.name}
-            {conn.source === 'team' && <span className="badge team">team</span>}
-            {conn.source === 'override' && <span className="badge">overrides team</span>}
-          </h2>
-          <div className="mono muted">
-            {address(conn)}
-            {conn.kind === 'ssh' && ` · transport ${conn.transport ?? 'auto'}`}
-            {conn.kind === 'db' && conn.tcps && ` · TCPS${conn.tlsSkipVerify ? ' (unverified)' : ''}`}
-            {conn.adrHome && ` · ADR ${conn.adrHome}`}
-          </div>
-        </div>
-        <span className="spacer" />
-        <button className="primary" onClick={() => void test()} disabled={testing}>{testing ? 'Testing…' : 'Test'}</button>
-        <button onClick={() => void forget()} title="The engine drops the passwords and passphrases it holds for this connection">Forget credentials</button>
-        {conn.source === 'team' ? (
-          <button onClick={() => cx.overrideLocally(conn.id)} title="Copy into your local connections; the copy overrides the team file's">Override locally</button>
-        ) : (
-          <button className="icon-btn" onClick={onEdit} aria-label={`Edit ${conn.name}`} title="Edit"><PencilIcon /></button>
-        )}
-        {conn.source === 'override' && <button onClick={() => cx.remove(conn.id)} title="Drop the local copy">Revert to team</button>}
-        {conn.source === 'local' && (
-          <button className="danger icon-btn" onClick={() => window.confirm(`Delete ${conn.name}?`) && cx.remove(conn.id)} aria-label={`Delete ${conn.name}`} title="Delete"><TrashIcon /></button>
-        )}
+        <h2 id={`conn-${conn.id}-h`}>
+          {conn.name}
+          {conn.source === 'team' && <span className="badge team">team</span>}
+          {conn.source === 'override' && <span className="badge">overrides team</span>}
+        </h2>
+        <span className="cp-ph-aside">
+          <button onClick={() => void forget()} title="The engine drops the passwords and passphrases it holds for this connection">Forget credentials</button>
+          {conn.source === 'team' ? (
+            <button onClick={() => cx.overrideLocally(conn.id)} title="Copy into your local connections; the copy overrides the team file's">Override locally</button>
+          ) : (
+            <button className="icon-btn" onClick={onEdit} aria-label={`Edit ${conn.name}`} title="Edit"><PencilIcon /></button>
+          )}
+          {conn.source === 'override' && <button onClick={() => cx.remove(conn.id)} title="Drop the local copy">Revert to team</button>}
+          {conn.source === 'local' && (
+            <button className="danger icon-btn" onClick={() => window.confirm(`Delete ${conn.name}?`) && cx.remove(conn.id)} aria-label={`Delete ${conn.name}`} title="Delete"><TrashIcon /></button>
+          )}
+        </span>
       </header>
+
+      <dl className="cp-kv">
+        <dt>{conn.kind === 'ssh' ? 'Host' : 'Database'}</dt>
+        <dd>{address(conn)}</dd>
+        {conn.kind === 'ssh' && <><dt>Transport</dt><dd>{conn.transport ?? 'auto'}</dd></>}
+        {conn.kind === 'db' && conn.tcps && <><dt>Encryption</dt><dd>TCPS{conn.tlsSkipVerify ? ' (unverified)' : ''}</dd></>}
+        {conn.adrHome && <><dt>ADR home</dt><dd>{conn.adrHome}</dd></>}
+        <dt>Source</dt>
+        <dd>{conn.source === 'team' ? 'team file' : conn.source === 'override' ? 'local, overrides the team file' : 'local'}</dd>
+      </dl>
 
       <div className="conn-test" data-state={error ? 'error' : result ? 'ok' : st?.state ?? 'unknown'}>
         <StatusDot s={error ? { state: 'error' } : result ? { state: 'ok' } : st} />
@@ -277,17 +292,15 @@ function Detail({ conn, onEdit }: { conn: Entry; onEdit: () => void }) {
         ) : (
           <span className="muted">Not tested. Passwords are asked on use and kept only in the engine's memory.</span>
         )}
+        <span className="spacer" />
+        {conn.kind === 'ssh' && !browse && <button onClick={() => setBrowse(true)}>Browse trace files</button>}
+        <button className="primary" onClick={() => void test()} disabled={testing}>{testing ? 'Testing…' : 'Test'}</button>
       </div>
       {conn.notes && <p className="conn-notes">{conn.notes}</p>}
+      </section>
 
       {conn.kind === 'ssh' ? (
-        browse ? (
-          <RemoteBrowser conn={conn} />
-        ) : (
-          <p className="muted">
-            <button onClick={() => setBrowse(true)}>Browse trace files</button>
-          </p>
-        )
+        browse && <RemoteBrowser conn={conn} />
       ) : (
         <DbPanel conn={conn} />
       )}
