@@ -14,11 +14,15 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.10.3** (2026-12-13, from `d868352`): no feature changes, like v0.10.2 (2026-12-10, from
+- Latest release **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
+  palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
+  cache format unchanged (12); notes `docs/releases/v0.11.0.md`. The first release with the pre-release → latest
+  order (`1d3d892`); it worked. The desktop leg first stopped because OrbStack was not running (`orbctl start`).
+  Before it **v0.10.3** (2026-12-13, from `d868352`): no feature changes, like v0.10.2 (2026-12-10, from
   `2dc9837`); both released to test updates between signed macOS builds (PLAN-MACOS-SIGNING Phase D step 3):
   0.10.1 → 0.10.2 → 0.10.3 installed themselves on the owner's Mac ("all good", 2026-12-14). Since `1d3d892` the
   CLI leg publishes a pre-release and the desktop leg makes it the latest after `latest.json` (during the v0.10.3
-  build an app was offered it without its feed: HTTP 404); the first release with this order is the next one. The desktop release now
+  build an app was offered it without its feed: HTTP 404). The desktop release now
   uploads one file at a time with three tries each; this run needed none. Notes `docs/releases/v0.10.2.md`.
   Before it **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
   builds (`docs/PLAN-MACOS-SIGNING.md`, team UN99B3NKXM, notary profile `mtkprof-notary`) and user experiences;
