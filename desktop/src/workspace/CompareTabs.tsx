@@ -71,8 +71,8 @@ export function ComparisonTab({ tab }: { tab: Tab }) {
     <div className="comparison-snapshot">
       <div className="tab-banner" role="note">Fixed snapshot of whole traces. Source filters are ignored. Comparison tabs are not restored when the app closes. Open A or B to inspect a statement in its original tab, keeping that tab’s filters.</div>
       {error && <div className="tab-banner bad" role="alert">{error}</div>}
-      <main className="main">
-        <p className="small muted">A: {tab.comparison.labelA}<br />B: {tab.comparison.labelB}</p>
+      <main className="main" data-view="compare">
+        <details className="small muted compare-paths"><summary>Source paths</summary>A · {tab.comparison.labelA}<br />B · {tab.comparison.labelB}</details>
         <Compare data={data} onOpenStatement={(side, id) => {
           let source: Tab
           try { source = comparisonSource(tab, side, tabs) } catch (e) { setError(e instanceof Error ? e.message : String(e)); return }

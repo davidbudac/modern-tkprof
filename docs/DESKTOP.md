@@ -52,21 +52,19 @@ the releases page.
 The app starts its engine (`mtkprof-engine`, the sidecar), which listens on `127.0.0.1` on a
 free port with a random token per run. Nothing else on the machine can use it.
 
-The **engine dot** at the top right of the window shows the engine state: green when *ready*,
-amber while *starting…* or *restarting…*, red when *failed*. Clicking it opens a popover with the
-state, the number of open traces, the index cache usage, the restarts since the app started and
-the engine's uptime, plus *About* (goes to Settings, opens its About rollout and scrolls to it)
-and, with dev tools, *Kill engine*. A one-line bar at the bottom of the window (*engine
-starting…*, *restarting…* or *failed*, with *restarts N* after automatic restarts) appears only
-while the engine is not ready.
+The **Engine** button at the bottom left shows the engine state. Green means ready, amber
+means starting or restarting, and red means failed. Click it for uptime, open traces, cache
+usage, restarts and *About*. With developer tools enabled, this menu also offers *Kill engine*.
+The status bar shows the version and, for an open trace, whole-file totals and available
+timestamps. These totals stay fixed when you filter the view.
 
 Parsed traces are kept in the **index cache**, so the same file opens again in about a second
 (see "Index cache").
 
 ## Opening traces
 
-The **+** tab is the open screen. Its buttons and the paths box sit in a dashed drop zone (it
-says *Waiting for the engine…* until the engine is ready).
+The **+** tab is the open screen. Use the buttons in the dashed drop zone, drag files onto
+the window, or paste paths in the panel below.
 
 - *Open files…* (one or more `.trc` files) or *Open folder…*. The files picked together open as one
   trace set in one tab, like `mtkprof report a.trc b.trc`; the engine follows `TRACE CONTINUES IN
@@ -149,8 +147,7 @@ opened before comes from the index cache at once.
 
 ## Making a trace
 
-*Make a 10046 trace* (the book icon, top right; also *How to make a trace* under the open screen's
-title) is a cheatsheet of the ways to switch SQL trace on. Each recipe is split into steps (switch
+*Make a 10046 trace* (the book icon at the top right or the button on the open screen) is a cheatsheet of the ways to switch SQL trace on. Each recipe is split into steps (switch
 on, switch off, find), each with its own *Copy*, so a paste never switches trace on and off at once;
 the example values to change (a SID, a user, a SQL_ID, a path) are marked, and copied without the
 marks.
@@ -181,9 +178,19 @@ One tab per open trace, named after its file or folder (`name (+N)` for a set of
 folder icon marks a folder). The tooltip lists the paths and, when the engine opened more files
 than you gave (folder expanded, continuation files followed), how many.
 
-There is one header row: the tabs on the left and, on the right, the views of the open trace
-(Back / Forward, Overview … Lines, Tools) and the app's pages. The active tab is the trace's
-identity: after its name it shows the file count, the file's status (`cut by
+The top row holds Back and Forward, open tabs, **Commands** and the app pages. The second row
+holds the active trace’s views and **Tools**. Press **⌘⇧P** on macOS or **Ctrl+Shift+P** elsewhere
+to search views, tools, pages and open tabs. The Trace view keeps its own ⌘K or Ctrl+K commands.
+
+In **Overview**, compare the response profile with **Top SQL**. The first five statements appear
+by default. Expand the list to see up to eight, or open the full Statements view. The bars scale
+to the largest statement while the percentages use the response time. In **Waits**, select an
+event to see its SQL breakdown below the table. Select a statement to inspect its calls and jump
+to the longest non-idle wait with a trace line. For statements with many events this uses the
+top 50 events by total wait time. The jump follows your trace-line preference. Hold Shift to
+use the other destination.
+
+After its name, the active tab shows the file count, the file's status (`cut by
 max_dump_file_size`, `continues an earlier file`), the response time as a small colour strip and a
 ▾. Clicking the active tab again opens a popover with the trace's facts (Oracle version and
 instance, session, module, wall-clock span, the response profile) and the Files panel toggle. A
@@ -799,12 +806,11 @@ It also lists the pinned and coloured statements, with their pin and colour.
 
 The **Reports** view of a tab saves what the mtkprof CLI writes for the trace, produced by the
 engine: the text report (sort, top N, executions, bind sets, recursive SYS statements, width),
-the JSON document, the CSV files (one zip) and the standalone HTML report. The text report's
-settings are in an *Options* rollout under it (folded; its summary lists the current values, e.g.
-*Options · sort elapsed · top 0 · 20 executions · 5 bind sets · width 120 · SYS on*; *Defaults*
-resets them). *Save…* asks where (named after the trace, in the folder of the last save or import, the downloads
-folder the first time; every save and import dialog of the app starts there); large files
-are streamed to disk. *Open standalone HTML* writes the report to `reports/` in the app's cache
+the JSON document, the CSV files (one zip) and the standalone HTML report. **Text report options** opens
+beside the formats or below them in a narrow window. Collapse it for a summary of the current
+values. *Defaults* resets them. Each *Save* button opens a file dialog with a name based on
+the trace. The dialog starts in the folder of the last save or import, or the downloads folder
+on first use. Large files are streamed to disk. *Open standalone HTML* writes the report to `reports/` in the app's cache
 folder (see "Files") and opens it in the default browser. Errors show under the list.
 
 A live session's model is the aggregate one: its text report has no executions tables ("bind
@@ -1075,7 +1081,7 @@ Sections, in this order, each with its actions inside it:
 | Section | What it holds | Applies |
 |---|---|---|
 | Opening traces | the default bind values (keep · redact · none) and salt of the open options; *Start empty* (do not re-open last run's tabs) | next open; next start |
-| Appearance | Theme: System, Light or Dark | at once |
+| Appearance | System follows the computer. Choose Light, Sand, Glacier, Dark, Midnight, Plum or Graphite for a fixed theme. | at once |
 | Assistant | bind values sent (mask · keep); *Ask before moving the view*; providers with *Test*, *Forget key*, *Edit*, *Remove*; the CLI agents found (see "Assistant") | at once |
 | Engine | Cache location (*Change…* picks a folder, *Default* resets), cap (GiB), *Restart engine*; then the facts: version and protocol (and the protocol the app speaks), binary, listening address, status, uptime | location and cap after *Restart engine* |
 | Plan visualizer | Where *Open in plan viz* opens plans: *Built-in* (default: the visualizer that ships with this version, in a window of the app, offline, links up to 2 million characters), *Hosted* (the GitHub Pages site, in the system browser) or *Custom URL* (any http/https copy, e.g. a local `npm run dev` of the visualizer, in the system browser). An invalid URL is flagged as typed and never replaces the saved one. The plan ⚙ in a statement opens this section | at once, every tab |

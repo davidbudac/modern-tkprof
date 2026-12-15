@@ -1,4 +1,4 @@
-// The views of the open trace in the frame's top row: history, the A|B side of a comparison, the view tabs (the lib's
+// The views of the open trace in the analysis row: the A|B side of a comparison, the view tabs (the lib's
 // `ViewTabs`, as in the standalone shell's top bar) and the Tools menu. The views come from the `sessionViews` table.
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { flushSync } from 'react-dom'
@@ -11,7 +11,7 @@ import { BriefDialog } from './BriefDialog'
 import { AssistantIcon, ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 
 /** Opens and closes the active tab's assistant panel (⌘J, SessionShell.tsx); its state is the tab's (`Panes.assistantOpen`). */
-function AssistantToggle() {
+export function AssistantToggle() {
   const ws = useWorkspace()
   const { tabs, route } = useWorkspaceState()
   const tab = route.kind === 'tab' ? tabs.find((t) => t.key === route.key) : undefined
@@ -27,7 +27,7 @@ function AssistantToggle() {
 }
 
 /** Back and Forward through this tab's history of views and selections. */
-function NavButtons() {
+export function NavButtons() {
   const h = navHistoryOf(useStoreApi())
   const { canBack, canForward } = useSyncExternalStore(h.subscribe, h.getSnapshot)
   return (
@@ -62,7 +62,7 @@ export function menuHint(rows: SessionViewDef[], mac: boolean): string | null {
 /**
  * The views whose tabs do not fit the bar, in nav order. The bar wraps (app.css `.session-nav > .tabs`): a tab that went to a
  * second line is off the bar. The bar is then narrowed to the tabs left on it, so the room the wrapped one leaves goes back to
- * the row (the active tab's title) rather than staying a gap in the bar. Measured whenever an item of the row, the bar or a tab
+ * the row rather than staying a gap in the bar. Measured whenever an item of the row, the bar or a tab
  * changes size (window, fonts, tabs opened or closed, the views shown). `flushSync`: the hidden tabs and the menu change in the
  * frame that measured them, so a wrapped tab never shows below the row.
  */
@@ -70,7 +70,7 @@ function useOverflow(nav: RefObject<HTMLDivElement | null>, shown: string): View
   const [over, setOver] = useState<View[]>([])
   useLayoutEffect(() => {
     const bar = nav.current?.querySelector<HTMLElement>(':scope > .tabs')
-    const row = nav.current?.parentElement
+    const row = nav.current
     if (!bar || !row) return
     const tabs = () => Array.from(bar.querySelectorAll<HTMLElement>(':scope > .tab'))
     const measure = () => {
@@ -86,7 +86,7 @@ function useOverflow(nav: RefObject<HTMLDivElement | null>, shown: string): View
     measure()
     let first = true // observe() reports every target once at the start: measured above
     const ro = new ResizeObserver(() => { if (first) first = false; else flushSync(measure) })
-    for (const el of [...row.children, ...tabs()]) ro.observe(el)
+    for (const el of [row, ...row.children, ...tabs()]) ro.observe(el)
     return () => { ro.disconnect(); bar.style.maxInlineSize = '' }
   }, [nav, shown])
   return over
@@ -141,7 +141,6 @@ export function SessionNav() {
   return (
     <>
       <div className="session-nav" ref={nav}>
-        <NavButtons />
         {compare && (
           <span className="seg side" role="group" aria-label="Trace shown by the views" title="trace shown in the views">
             {(['a', 'b'] as const).map((k) => (
@@ -149,7 +148,7 @@ export function SessionNav() {
             ))}
           </span>
         )}
-        <ViewTabs views={sessionViews} overflow={new Set(overIds)} hint={(_, chord) => <kbd className="key-hint" data-for="views" aria-hidden="true">{chord}</kbd>} />
+        <ViewTabs views={sessionViews} overflow={new Set(overIds)} hint={(v, chord) => <><span className="view-number" aria-hidden="true">{String(v.key).toUpperCase().padStart(typeof v.key === 'number' ? 2 : 1, '0')}</span><kbd className="key-hint" data-for="views" aria-hidden="true">{chord}</kbd></>} />
         {(tools.length > 0 || over.length > 0) && (
           <>
             <span className="tabs-divider" role="separator" />
@@ -159,9 +158,12 @@ export function SessionNav() {
             </span>
           </>
         )}
-        <AssistantToggle />
+        {!doc.opt && !doc.dump && (
+          <span className="scope-label">
+            {state.window || state.files || state.contexts || !state.includeIdle ? 'Filtered trace' : 'Whole trace'}
+          </span>
+        )}
       </div>
-      <span className="nav-divider" role="separator" aria-orientation="vertical" />
       <BriefDialog open={briefOpen} onClose={() => setBriefOpen(false)} />
     </>
   )

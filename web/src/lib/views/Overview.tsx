@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ctxKey } from '../data/fileset'
 import { TimelineChart } from './TimelineChart'
 import type { TraceDoc } from '../data/doc'
@@ -7,11 +7,8 @@ import { fmtDur, fmtInt, fmtCompact, fmtPct, preview } from '../data/format'
 import { scopeOf, type Scope } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
-import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile, type StmtWait } from '../data/derive'
-import { fitTicks, ticks, tickLabel, tickUnit, zoomedAxis } from '../data/scale'
-import { useAxisFit } from '../components/useAxisFit'
-import { labelInk } from '../components/colors'
-import { useThemeTick } from '../components/useThemeTick'
+import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile } from '../data/derive'
+import { zoomedAxis } from '../data/scale'
 import { Findings, findingText } from './Findings'
 import { Lanes, LABEL_W, type LaneColor } from './Lanes'
 import { Minimap } from '../components/Minimap'
@@ -26,12 +23,20 @@ import { selectedCount, fileCount } from '../data/fileset'
 import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
-import { ledgerOrder, shadeCss, shadeRanks } from '../data/eventshades'
+import { ledgerOrder, shadeRanks } from '../data/eventshades'
+import { Axis, Note, Track, rowColor } from './overviewParts'
+import { useConsoleLayout } from './consoleLayout'
+import { ConsoleSummary, ResponsePanel, TopSqlPanel } from './OverviewConsole'
 
 const TOP_STATEMENTS = 8
 const LEDGER_ROWS = 5
 
-export function Overview({ doc }: { doc: TraceDoc }) {
+/**
+ * The Overview. `consoleLayout` draws the desktop's Expert Console layout (OverviewConsole.tsx); without it the nearest
+ * `ConsoleLayoutContext` decides, and without that the page keeps the web UI's layout.
+ */
+export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?: boolean }) {
+  const showConsole = useConsoleLayout(consoleLayout)
   const actions = useActions()
   const state = useStore((s) => s)
   const source = sourceOf(doc)
@@ -70,12 +75,58 @@ export function Overview({ doc }: { doc: TraceDoc }) {
   const zoom = useMemo(() => zoomedAxis(axis, zoomTop), [axis, zoomTop])
   const hasMinimap = (doc.stats.minimap?.cpu.length ?? 0) > 0
   const profileOk = !(profile.loading && !profile.data) && !(profile.error || (!profile.data && (scope.window || scope.contexts)))
+  const timeline = (
+    <section className="section ov-time">
+      <header><h2>Timeline</h2>
+        <span className="hint">{timeView === 'lanes' ? 'lane per statement, by first call · drag: set window · click a block: window it · double-click: open · Esc: clear' : 'busy time per bucket · slider: set window · Esc: clear'}</span>
+        <span className="tools">
+          <ToolbarMenu label="Show" badge={laneWaits ? 'waits' : undefined} disabled={timeView !== 'lanes'} title={timeView === 'lanes' ? 'how the lanes are coloured, and the wait strips under them' : 'the lane options apply to the lanes view'} className="tbmenu-sm" open={showOpen} onOpenChange={setShowOpen}>
+            <div className="tb-items">
+              <MenuItem on={laneColor === 'phase'} onClick={() => setLaneColor('phase')} title="PARSE / EXEC / FETCH / CLOSE / other">Colour by phase</MenuItem>
+              <MenuItem on={laneColor === 'resource'} onClick={() => setLaneColor('resource')} title="the statement's dominant resource">Colour by resource</MenuItem>
+              <div className="tb-sep" role="separator" />
+              <MenuItem on={laneWaits} onClick={() => setLaneWaits((v) => !v)} title="a strip of the wait events under each lane">Wait strips</MenuItem>
+            </div>
+          </ToolbarMenu>
+          <span className="seg" role="group" aria-label="Time view">
+          <button aria-pressed={timeView === 'lanes'} onClick={() => setTimeView('lanes')}>lanes</button>
+          <button aria-pressed={timeView === 'event'} onClick={() => setTimeView('event')} title="top 10 events, rest folded">by event</button>
+          <button aria-pressed={timeView === 'class'} onClick={() => setTimeView('class')} title="by wait class">by class</button>
+        </span></span></header>
+      <WindowBar doc={doc} zoom={timeView === 'lanes'} />
+      {hasMinimap && (
+        <div className="ov-fig ov-mini">
+          <div className="ov-gut"><span className="ov-gs">whole trace</span></div>
+          <Minimap doc={doc} detail={timeView === 'lanes' && zoom ? { startTim: zoom.base, endTim: zoom.base + zoom.span } : null} />
+        </div>
+      )}
+      {timeView === 'lanes' && <ExperienceStrip doc={doc} axis={zoom ?? axis} gutter />}
+      {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} />}
+    </section>
+  )
+  const notes = [sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '']
+  const stmtBaseUs = ss.notice ? responseOf(doc, { window: null, contexts: null }).responseUs : totalUs
+  if (showConsole) {
+    return (
+      <div className="ov ov-console" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
+        <ConsoleSummary doc={doc} scope={scope} totalUs={totalUs} notes={notes} counts={traceCounts(doc, ss, profile.data ?? null)} />
+        {totalUs <= 0 && lede && <p className="lede ovc-lede">{lede}</p>}
+        <div className="ovc-grid">
+          <ResponsePanel rows={rows} totalUs={totalUs} shades={shades} loading={profile.loading && !profile.data} ok={profileOk} />
+          <TopSqlPanel doc={doc} ss={ss} stmts={stmts} totalUs={stmtBaseUs} windowed={!!scope.window} loading={ss.pending || ss.loading || profile.loading} />
+        </div>
+        {timeline}
+        <Findings doc={doc} />
+        <TraceFacts doc={doc} ss={ss} scope={scope} profile={profile.data ?? null} />
+      </div>
+    )
+  }
   return (
     // one grid for the page: a label gutter as wide as the lanes' labels, then the plot column, where every bar and lane of
     // the Overview starts and ends (the masthead's facts, the response-time bar, the whole-trace strip, the lanes, the chart, the statements' bars)
     <div className="ov" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
       <section className="hero">
-        <Masthead doc={doc} scope={scope} totalUs={totalUs} notes={[sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '']} />
+        <Masthead doc={doc} scope={scope} totalUs={totalUs} notes={notes} />
         {lede && <p className="lede">{lede}</p>}
         <div className={'ov-fig ov-resp' + (profileOk ? ' with-axis' : '')}>
           <div className="ov-gut"><span className="ov-gl">Response time</span><span className="ov-gs">by event, largest first</span></div>
@@ -86,40 +137,14 @@ export function Overview({ doc }: { doc: TraceDoc }) {
         </div>
       </section>
 
-      <section className="section ov-time">
-        <header><h2>Timeline</h2>
-          <span className="hint">{timeView === 'lanes' ? 'lane per statement, by first call · drag: set window · click a block: window it · double-click: open · Esc: clear' : 'busy time per bucket · slider: set window · Esc: clear'}</span>
-          <span className="tools">
-            <ToolbarMenu label="Show" badge={laneWaits ? 'waits' : undefined} disabled={timeView !== 'lanes'} title={timeView === 'lanes' ? 'how the lanes are coloured, and the wait strips under them' : 'the lane options apply to the lanes view'} className="tbmenu-sm" open={showOpen} onOpenChange={setShowOpen}>
-              <div className="tb-items">
-                <MenuItem on={laneColor === 'phase'} onClick={() => setLaneColor('phase')} title="PARSE / EXEC / FETCH / CLOSE / other">Colour by phase</MenuItem>
-                <MenuItem on={laneColor === 'resource'} onClick={() => setLaneColor('resource')} title="the statement's dominant resource">Colour by resource</MenuItem>
-                <div className="tb-sep" role="separator" />
-                <MenuItem on={laneWaits} onClick={() => setLaneWaits((v) => !v)} title="a strip of the wait events under each lane">Wait strips</MenuItem>
-              </div>
-            </ToolbarMenu>
-            <span className="seg" role="group" aria-label="Time view">
-            <button aria-pressed={timeView === 'lanes'} onClick={() => setTimeView('lanes')}>lanes</button>
-            <button aria-pressed={timeView === 'event'} onClick={() => setTimeView('event')} title="top 10 events, rest folded">by event</button>
-            <button aria-pressed={timeView === 'class'} onClick={() => setTimeView('class')} title="by wait class">by class</button>
-          </span></span></header>
-        <WindowBar doc={doc} zoom={timeView === 'lanes'} />
-        {hasMinimap && (
-          <div className="ov-fig ov-mini">
-            <div className="ov-gut"><span className="ov-gs">whole trace</span></div>
-            <Minimap doc={doc} detail={timeView === 'lanes' && zoom ? { startTim: zoom.base, endTim: zoom.base + zoom.span } : null} />
-          </div>
-        )}
-        {timeView === 'lanes' && <ExperienceStrip doc={doc} axis={zoom ?? axis} gutter />}
-        {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} />}
-      </section>
+      {timeline}
 
       <section className="section">
         <header><h2>Statements</h2><span className="hint">incl. recursive children and idle between calls · statement totals can overlap{ss.narrowed ? ` · ${ss.inScope} of ${ss.total} statements in scope` : ''}</span>
           <span className="tools"><button className="link" onClick={() => actions.setView('statements')}>all {stmts.length} statements</button></span></header>
         {ss.notice && <p className="callout">{ss.notice}</p>}
         {ss.narrowed && scope.window && <p className="small muted">Calls overlapping the window count whole; percentages use the response time inside the window and can exceed 100%.</p>}
-        {ss.pending || ss.loading || profile.loading ? <p className="muted small"><Shimmer>Loading selection statistics…</Shimmer></p> : <StatementLedger doc={doc} stmts={stmts} totalUs={ss.notice ? responseOf(doc, { window: null, contexts: null }).responseUs : totalUs} />}
+        {ss.pending || ss.loading || profile.loading ? <p className="muted small"><Shimmer>Loading selection statistics…</Shimmer></p> : <StatementLedger doc={doc} stmts={stmts} totalUs={stmtBaseUs} />}
       </section>
 
       <Findings doc={doc} />
@@ -187,69 +212,6 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
           {info.actions.length > 0 && <span className="mh-s">{info.actions.length === 1 ? `action ${info.actions[0]}` : `${info.actions.length} actions: ${someOf(info.actions)}`}</span>}
         </div>
       )}
-    </div>
-  )
-}
-
-function Axis({ totalUs }: { totalUs: number }) {
-  const tk = ticks(totalUs)
-  const fit = useAxisFit<HTMLDivElement>()
-  const end = fmtDur(totalUs)
-  // a tick label that would run into the total, or into the label before it, is left out (as the lanes' axis)
-  const labels = fitTicks(tk.at.map((t, i) => ({ at: t / totalUs, text: i === 0 ? `0 ${tickUnit(tk.step)}` : tickLabel(t, tk.step), t })), end, fit.width, fit.measure)
-  return (
-    <div className="axis" ref={fit.ref}>
-      {labels.map((l) => <i key={l.t} className={l.t === 0 ? 'first' : undefined} style={{ left: `${(100 * l.t) / totalUs}%` }}>{l.text}</i>)}
-      <i className="last">{end}</i>
-    </div>
-  )
-}
-
-/** Measured width of an element, for deciding which labels fit. */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null)
-  const [w, setW] = useState(0)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(() => setW(el.clientWidth))
-    ro.observe(el)
-    setW(el.clientWidth)
-    return () => ro.disconnect()
-  }, [])
-  return [ref, w]
-}
-
-const MIN_SEG = 0.004
-
-/** A component's colour: a wait event in its shade (eventshades.ts), CPU in its own. */
-const rowColor = (r: ComponentRow, shades: Map<number, number>) => (r.kind === 'wait' ? shadeCss(r.role, shades.get(r.event) ?? 0) : `var(--c-${r.role})`)
-
-/** The response-time bar: one segment per component, on the axis above it. */
-function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
-  const actions = useActions()
-  const [ref, width] = useWidth<HTMLDivElement>()
-  useThemeTick() // the labels' ink is read from the fills as the theme draws them
-  const shown = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
-  const big = shown.filter((r) => r.us / totalUs >= MIN_SEG)
-  const rest = shown.filter((r) => r.us / totalUs < MIN_SEG).reduce((a, r) => a + r.us, 0)
-  const scale = Math.max(totalUs, shown.reduce((a, r) => a + r.us, 0))
-  return (
-    <div className="track" ref={ref} role="img" aria-label={big.map((r) => `${r.label} ${fmtPct(r.us, totalUs, 0)}`).join(', ')}>
-      {big.map((r) => {
-        const px = (width * r.us) / scale
-        const fits = px >= r.label.length * 6.6 + 14
-        // white or dark, whichever reads better on the fill as drawn (a role's colour or a lighter shade of it, either theme)
-        const fill = rowColor(r, shades)
-        return (
-          <div key={r.label} className={'seg' + (fits && labelInk(fill) === 'dark' ? ' ink-dark' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: fill, cursor: r.event !== NONE ? 'pointer' : undefined }}
-            title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}`}
-            onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
-            {fits ? r.label : ''}
-          </div>
-        )
-      })}
-      {rest > 0 && <div className="seg rest" style={{ width: `${(100 * rest) / scale}%` }} title={`other: ${fmtDur(rest)}`} />}
     </div>
   )
 }
@@ -327,20 +289,20 @@ function StatementLedger({ doc, stmts, totalUs }: { doc: TraceDoc; stmts: StmtSt
   )
 }
 
-/** One line per statement: top wait, volume, plan, recursive work. */
-function Note({ doc, st, waits }: { doc: TraceDoc; st: StmtStats; waits?: StmtWait[] }) {
-  const parts: string[] = []
-  const w = (waits ?? []).find((x) => x.role !== 'idle')
-  const resp = responseUs(st)
-  if (w && w.us / resp >= 0.2) parts.push(`${w.name} ${fmtDur(w.us)} in ${fmtInt(w.count)} wait${w.count === 1 ? '' : 's'}${w.obj > 0 && (w.role === 'userio' || w.role === 'sysio') ? ` on obj# ${w.obj}${doc.objectName(w.obj) ? ` (${doc.objectName(w.obj)})` : ''}` : ''}`)
-  else if (st.cpu / resp >= 0.5) parts.push(`${fmtDur(st.cpu)} CPU`)
-  if (st.executions > 1) parts.push(`${fmtInt(st.executions)} executions`)
-  if (st.allCalls.rows > 0) parts.push(`${fmtCompact(st.allCalls.rows)} row${st.allCalls.rows === 1 ? '' : 's'}${st.fetch.count > 1 ? ` in ${fmtInt(st.fetch.count)} fetches` : ''}`)
-  if (st.allCalls.disk > 0) parts.push(`${fmtCompact(st.allCalls.disk)} disk reads`)
-  if (st.childUs >= 0.01 * st.elapsed && st.children?.length) parts.push(`${st.children.length} recursive statement${st.children.length === 1 ? '' : 's'} ${fmtPct(st.childUs, st.elapsed, 0)}`)
-  if (st.planHashes?.length) parts.push(`plan ${st.planHashes.join(', ')}`)
-  if (st.errors > 0) parts.push(`${st.errors} error${st.errors === 1 ? '' : 's'}`)
-  return <span>{parts.join(' · ')}</span>
+/** The counts of the trace, or of the scope where the scope can answer them (TraceFacts; the console's summary strip). */
+export function traceCounts(doc: TraceDoc, ss: ScopedStatements, profile: ScopeProfile | null) {
+  const narrows = ss.narrowed
+  const rowsOf = ss.stats
+  const sum = (f: (s: StmtStats) => number) => rowsOf.reduce((a, s) => a + f(s), 0)
+  return {
+    statements: narrows ? ss.inScope : doc.statements.length,
+    nExec: sum((s) => s.executions),
+    rows: sum((s) => s.allCalls.rows),
+    disk: sum((s) => s.allCalls.disk),
+    query: sum((s) => s.allCalls.query),
+    calls: narrows ? sum((s) => s.allCalls.count) : doc.hasFacts ? doc.calls.n : sum((s) => s.allCalls.count),
+    waits: narrows && profile ? profile.events.reduce((a, e) => a + e.count, 0) : doc.hasFacts ? doc.waits.n : doc.stats.events.reduce((a, e) => a + e.count, 0),
+  }
 }
 
 /**
@@ -350,16 +312,9 @@ function Note({ doc, st, waits }: { doc: TraceDoc; st: StmtStats; waits?: StmtWa
  */
 function TraceFacts({ doc, ss, scope, profile }: { doc: TraceDoc; ss: ScopedStatements; scope: Scope; profile: ScopeProfile | null }) {
   const links = useOptLinks()
-  const stats = doc.stats
   const narrows = ss.narrowed
-  const rowsOf = ss.stats
-  const nExec = rowsOf.reduce((a, s) => a + s.executions, 0)
-  const rows = rowsOf.reduce((a, s) => a + s.allCalls.rows, 0)
-  const disk = rowsOf.reduce((a, s) => a + s.allCalls.disk, 0)
-  const query = rowsOf.reduce((a, s) => a + s.allCalls.query, 0)
-  const calls = narrows ? rowsOf.reduce((a, s) => a + s.allCalls.count, 0) : doc.hasFacts ? doc.calls.n : rowsOf.reduce((a, s) => a + s.allCalls.count, 0)
-  const waits = narrows && profile ? profile.events.reduce((a, e) => a + e.count, 0) : doc.hasFacts ? doc.waits.n : stats.events.reduce((a, e) => a + e.count, 0)
-  const errors = narrows ? rowsOf.reduce((a, s) => a + s.errors, 0) : doc.errors.length
+  const { statements, nExec, rows, disk, query, calls, waits } = traceCounts(doc, ss, profile)
+  const errors = narrows ? ss.stats.reduce((a, s) => a + s.errors, 0) : doc.errors.length
   const txs = narrows ? doc.transactions.filter((t) => (!scope.contexts || scope.contexts.has(t.context)) && (!scope.window || (t.tim >= scope.window.startTim && t.tim <= scope.window.endTim))) : doc.transactions
   const commits = txs.filter((t) => !t.rollback).length, rollbacks = txs.length - commits
   const lines = scope.files ? (doc.file.files ?? []).reduce((a, f, i) => a + (scope.files!.has(i) ? f.lines : 0), 0) : doc.diag.lines
@@ -375,7 +330,7 @@ function TraceFacts({ doc, ss, scope, profile }: { doc: TraceDoc; ss: ScopedStat
     <section className="section facts-sec">
       <header><h2>Trace</h2>{narrows && <span className="hint">counts of the selection · notes are for the whole set</span>}</header>
       <div className="facts">
-        <div className="fact"><span className="v">{fmtInt(narrows ? ss.inScope : doc.statements.length)}</span><span className="l">statements</span></div>
+        <div className="fact"><span className="v">{fmtInt(statements)}</span><span className="l">statements</span></div>
         <div className="fact"><span className="v">{fmtCompact(nExec)}</span><span className="l">executions</span></div>
         <div className="fact"><span className="v">{fmtCompact(calls)}</span><span className="l">db calls</span></div>
         <div className="fact"><span className="v">{fmtCompact(waits)}</span><span className="l">waits</span></div>

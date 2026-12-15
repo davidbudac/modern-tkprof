@@ -47,13 +47,17 @@ export function SettingsView() {
   const pending = !sameEngineOptions(wanted, engine.options ?? {})
 
   return (
-    <div className="page settings">
+    <div className="page settings cp cp-page cp-settings">
+      <header className="cp-head">
+        <h1>Settings</h1>
+        <span className="cp-sub">mtkprof {app} · engine {engine.status}</span>
+      </header>
+      <div className="cp-cols cp-set-cols">
       <SettingsIndex />
       <div className="settings-body">
-        <h1>Settings</h1>
 
-        <section id="settings-opening" aria-labelledby="settings-opening-h">
-          <h2 id="settings-opening-h">Opening traces</h2>
+        <section id="settings-opening" className="cp-panel" aria-labelledby="settings-opening-h">
+          <div className="cp-ph"><h2 id="settings-opening-h">Opening traces</h2></div>
           <Card>
             <Row
               label="Default bind values"
@@ -73,8 +77,8 @@ export function SettingsView() {
           </Card>
         </section>
 
-        <section id="settings-appearance" aria-labelledby="settings-appearance-h">
-          <h2 id="settings-appearance-h">Appearance</h2>
+        <section id="settings-appearance" className="cp-panel" aria-labelledby="settings-appearance-h">
+          <div className="cp-ph"><h2 id="settings-appearance-h">Appearance</h2></div>
           <Card>
             <Row label="Theme" desc="System follows the light or dark setting of your computer" stack>
               <ThemeTiles value={settings.theme} onChange={(theme) => update({ theme })} />
@@ -82,18 +86,18 @@ export function SettingsView() {
           </Card>
         </section>
 
-        <section id="settings-planviz" aria-labelledby="settings-planviz-h">
-          <h2 id="settings-planviz-h">Plan visualizer</h2>
+        <section id="settings-planviz" className="cp-panel" aria-labelledby="settings-planviz-h">
+          <div className="cp-ph"><h2 id="settings-planviz-h">Plan visualizer</h2></div>
           <PlanVizSection />
         </section>
 
-        <section id="settings-assistant" aria-labelledby="settings-assistant-h">
-          <h2 id="settings-assistant-h">Assistant</h2>
+        <section id="settings-assistant" className="cp-panel" aria-labelledby="settings-assistant-h">
+          <div className="cp-ph"><h2 id="settings-assistant-h">Assistant</h2></div>
           <AssistantSection />
         </section>
 
-        <section id="settings-engine" aria-labelledby="settings-engine-h">
-          <h2 id="settings-engine-h">Engine</h2>
+        <section id="settings-engine" className="cp-panel" aria-labelledby="settings-engine-h">
+          <div className="cp-ph"><h2 id="settings-engine-h">Engine</h2></div>
           <Card>
             <div className="engine-head" data-status={engine.status}>
               <span className="dot" aria-hidden />
@@ -159,19 +163,19 @@ export function SettingsView() {
           </Card>
         </section>
 
-        <section id="settings-cache" aria-labelledby="settings-cache-h">
-          <h2 id="settings-cache-h">Index cache</h2>
+        <section id="settings-cache" className="cp-panel" aria-labelledby="settings-cache-h">
+          <div className="cp-ph"><h2 id="settings-cache-h">Index cache</h2></div>
           <CacheEntries />
         </section>
 
-        <section id="settings-backup" aria-labelledby="settings-backup-h">
-          <h2 id="settings-backup-h">Backup</h2>
+        <section id="settings-backup" className="cp-panel" aria-labelledby="settings-backup-h">
+          <div className="cp-ph"><h2 id="settings-backup-h">Backup</h2></div>
           <BackupSection />
         </section>
 
-        <section id="settings-about" aria-labelledby="settings-about-h">
+        <section id="settings-about" className="cp-panel" aria-labelledby="settings-about-h">
           <details className="rollout about">
-            <summary><h2 id="settings-about-h">About</h2><span className="muted small">mtkprof {app}</span></summary>
+            <summary className="cp-ph"><h2 id="settings-about-h">About</h2><span className="cp-ph-aside">mtkprof {app}</span></summary>
             <Card>
               <div className="about-brand">
                 <BrandIcon className="brand-icon-about" motion="once" />
@@ -193,6 +197,7 @@ export function SettingsView() {
             </Card>
           </details>
         </section>
+      </div>
       </div>
     </div>
   )
@@ -304,12 +309,15 @@ function SettingsIndex() {
     el.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
   return (
-    <nav ref={ref} className="settings-index" aria-label="Settings sections">
-      {SECTIONS.map((s) => (
-        <a key={s.id} href={`#${s.id}`} aria-current={current === s.id ? 'true' : undefined} onClick={(e) => { e.preventDefault(); go(s.id) }}>
-          {s.label}
-        </a>
-      ))}
+    <nav ref={ref} className="settings-index cp-panel" aria-label="Settings sections">
+      <div className="cp-ph"><span className="cp-ph-title">Preferences</span></div>
+      <div className="cp-list">
+        {SECTIONS.map((s) => (
+          <a key={s.id} href={`#${s.id}`} aria-current={current === s.id ? 'true' : undefined} onClick={(e) => { e.preventDefault(); go(s.id) }}>
+            {s.label}
+          </a>
+        ))}
+      </div>
     </nav>
   )
 }

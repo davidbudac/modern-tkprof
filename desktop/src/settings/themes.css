@@ -1,0 +1,86 @@
+/* Each preview declares the same palette as the window. Keep resource and
+   severity colours on the standard light/dark scales across all palettes. */
+:is(:root, .mini)[data-theme="sand"] {
+  color-scheme: light;
+  --surface: #f4eddf;
+  --surface-raised: #fffbf2;
+  --surface-sunken: #efe6d5;
+  --console-head: #f7efdf;
+  --console-control: #eee3ce;
+  --ink: #32271d;
+  --ink-2: #62503e;
+  --ink-3: #705c48;
+  --hairline: #d7c8b1;
+  --hairline-strong: #baa587;
+  --ruling: #e7dcc9;
+  --accent: #903810;
+  --accent-wash: #f8dcc3;
+}
+
+:is(:root, .mini)[data-theme="glacier"] {
+  color-scheme: light;
+  --surface: #e2eff7;
+  --surface-raised: #f7fcff;
+  --surface-sunken: #daeaf5;
+  --console-head: #e8f4fc;
+  --console-control: #dfedf8;
+  --ink: #102b45;
+  --ink-2: #355570;
+  --ink-3: #42617a;
+  --hairline: #bfd5e6;
+  --hairline-strong: #95b6d0;
+  --ruling: #d5e6f1;
+  --accent: #104caa;
+  --accent-wash: #cee3ff;
+}
+
+:is(:root, .mini)[data-theme="midnight"] {
+  color-scheme: dark;
+  --surface: #080f24;
+  --surface-raised: #101b35;
+  --surface-sunken: #0a142d;
+  --console-head: #162443;
+  --console-control: #1c2c50;
+  --ink: #edf3ff;
+  --ink-2: #b7c8ea;
+  --ink-3: #99afd2;
+  --hairline: #2b4065;
+  --hairline-strong: #48628d;
+  --ruling: #203253;
+  --accent: #79e1ff;
+  --accent-wash: #103955;
+}
+
+:is(:root, .mini)[data-theme="plum"] {
+  color-scheme: dark;
+  --surface: #1b1423;
+  --surface-raised: #251c30;
+  --surface-sunken: #201729;
+  --console-head: #30243c;
+  --console-control: #392b45;
+  --ink: #f7efff;
+  --ink-2: #d4bfdc;
+  --ink-3: #bba7cc;
+  --hairline: #493853;
+  --hairline-strong: #695279;
+  --ruling: #3a2c46;
+  --accent: #f6a8d7;
+  --accent-wash: #502847;
+}
+
+:is(:root, .mini)[data-theme="graphite"] {
+  color-scheme: dark;
+  --surface: #090909;
+  --surface-raised: #151515;
+  --surface-sunken: #101010;
+  --console-head: #222222;
+  --console-control: #2b2b2b;
+  --ink: #fafafa;
+  --ink-2: #d5d5d5;
+  --ink-3: #b6b6b6;
+  --hairline: #434343;
+  --hairline-strong: #707070;
+  --ruling: #303030;
+  --accent: #ffd269;
+  --accent-wash: #403218;
+}

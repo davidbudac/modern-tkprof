@@ -6,12 +6,14 @@ body { overflow: hidden; }
 
 .frame {
   display: grid;
-  grid-template-rows: 2.5rem minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   block-size: 100dvh;
 }
 
-/* ---- top row: brand, session tabs (the active one carries the trace's status), "+", the views of the open trace, pages ---- */
+/* Workspace and document navigation occupy separate rows. */
 .frame-top {
+  block-size: 2.75rem;
   display: flex;
   align-items: center;
   gap: var(--sp-3);
@@ -23,17 +25,17 @@ body { overflow: hidden; }
 .frame-top .brand:active { background: var(--wash-strong); }
 @media (hover: hover) and (pointer: fine) { .frame-top .brand:hover { background: var(--wash); } }
 .frame-top .spacer { flex: 1; }
-/* Many tabs shrink (titles ellipsize) rather than scroll. When the row is short of room the tabs give way first (shrink 1000),
-   the other tabs before the active one, but only down to a floor: the active tab with ~16 characters of its title, every
-   other tab at its minimum, the "+". From there the view tabs give way (they move into the Tools menu, SessionNav.tsx).
-   `--tabs` (TabStrip.tsx) counts the tabs. */
+/* Keep the active tab readable. A long tab list scrolls independently of view navigation. */
 .session-tabs {
-  --tab-on-floor: 14.5rem;
   --tab-floor: 5.5rem;
-  --badge-w: 2.6rem; /* a tab with a kind badge (an optimizer trace) is this much wider at its minimum, so its title is not squeezed out (--badged counts them) */
-  display: flex; align-items: center; gap: 4px; overflow-x: clip;
-  flex: 0 1000 auto;
-  min-inline-size: calc(var(--tab-on-floor) + (var(--tabs, 1) - 1) * (var(--tab-floor) + 4px) + var(--badged, 0) * var(--badge-w) + 2.25rem);
+  --badge-w: 2.6rem;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-inline-size: 0;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: thin;
 }
 .session-tab {
   position: relative;
@@ -95,9 +97,9 @@ body { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) { .page-links button:hover { background: var(--wash); color: var(--ink); } }
 /* the current page reads like the current session tab */
 .page-links button[aria-current="page"] { background: var(--surface-raised); color: var(--ink); box-shadow: 0 0 0 1px var(--hairline); }
-/* the engine as a dot at the end of the top row; its popover is .pop.engine-pop */
+/* The engine menu opens above the status bar. */
 .engine-wrap { display: inline-flex; }
-.engine-btn { display: inline-flex; align-items: center; justify-content: center; inline-size: 1.75rem; block-size: 1.75rem; padding: 0; margin-inline-start: var(--sp-2); border: 0; border-radius: 6px; background: none; }
+.engine-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); block-size: 1.5rem; padding: 0 var(--sp-1); border: 0; border-radius: 6px; background: none; }
 .engine-btn:hover, .engine-btn[aria-expanded="true"] { background: var(--wash); }
 .engine-btn .dot, .engine-pop .dot, .statusbar .dot, .engine-head .dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: 50%; background: var(--ink-3); display: inline-block; flex: none; }
 .engine-wrap[data-status="ready"] .dot, .statusbar[data-status="ready"] .dot, .engine-head[data-status="ready"] .dot { background: var(--s-good); }
@@ -393,35 +395,18 @@ input[type="number"], input[type="url"] { font-size: max(16px, 1rem); padding: 0
 .ann-head .clip { overflow: clip; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; }
 .ann-note { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: baseline; gap: var(--sp-3); padding-inline-start: var(--sp-3); border-inline-start: 2px solid var(--c-note); }
 .ann-note p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-/* the views of the open trace, right-aligned before the app's pages; two more here than in the standalone app (Notes, Reports) */
-.session-nav { flex: 0 1 auto; display: flex; align-items: center; gap: var(--sp-3); }
+/* SessionNav measures wrapped tabs to populate More on narrow windows. */
+.session-nav { display: flex; align-items: center; gap: var(--sp-3); padding-inline: var(--sp-4); }
 .session-nav > * { flex: none; white-space: nowrap; }
-/* The view tabs wrap where the row has no room for them all: a tab on a second line is off the bar (SessionNav.tsx
-   measures that, hides it, lists it in the Tools menu and fits the bar to the tabs left, so the room a wrapped tab leaves
-   goes back to the row). The bar is one line tall; the first tab always fits. */
-.session-nav > .tabs { flex: 0 1 auto; flex-wrap: wrap; align-content: start; block-size: 1.75rem; margin-inline-start: 0; }
-.session-nav > .tabs > .tab { position: relative; block-size: 1.75rem; }
+.session-nav > .tabs { flex: 0 1 auto; flex-wrap: wrap; align-content: start; block-size: 2.5rem; margin-inline-start: 0; }
+.session-nav > .tabs > .tab { position: relative; block-size: 2.5rem; }
 .session-nav .tools-slot { position: relative; display: inline-flex; }
 .session-nav .side button { font-weight: 600; padding-inline: 0.6rem; }
-/* the assistant's toggle (⌘J) reads like the current view while its panel is open */
-.session-nav .assistant-toggle { position: relative; display: inline-flex; align-items: center; block-size: 1.75rem; padding-block: 0; padding-inline: 0.45rem; font-size: 1rem; }
-.session-nav .assistant-toggle[aria-pressed="true"] { background: var(--wash); color: var(--ink); border-color: transparent; font-weight: 500; }
-/* a hairline between "views of this trace" and "app pages" */
-.nav-divider { flex: none; inline-size: 1px; block-size: 1.1rem; background: var(--hairline-strong); }
-/* the one row holds the tabs, the views and the pages. Beside the flex rules above (the tabs, then the view tabs give way),
-   these give room back in this order: the brand's name; paddings; the history buttons and the file count. */
-@media (width < 80rem) {
-  .frame-top .brand-name { display: none; }
-}
-@media (width < 76rem) {
-  .frame-top { gap: var(--sp-2); }
-  .frame-top .tabs .tab { padding-inline: 0.45rem; }
-  .engine-btn { margin-inline-start: 0; }
-}
-/* the history buttons (⌘[ ⌘] and the mouse buttons still go back and forward) and the tab's file count (it is in the popover) give way too */
+.page-links .assistant-toggle { position: relative; }
 @media (width < 64rem) {
-  .session-nav .nav-hist, .session-tab-main .dim { display: none; }
-  .frame-top .tabs .tab { padding-inline: 0.35rem; }
+  .frame-top .brand-name, .session-tab-main .dim { display: none; }
+  .frame-top { gap: var(--sp-2); }
+  .session-nav .tabs .tab { padding-inline: 0.45rem; }
 }
 /* Notes and Reports are tools of the tab, not views of the trace: a hairline sets the Tools menu apart */
 .tabs-divider { align-self: stretch; inline-size: 1px; margin-block: 0.6rem; background: var(--hairline-strong); flex: none; }
@@ -429,13 +414,13 @@ input[type="number"], input[type="url"] { font-size: max(16px, 1rem); padding: 0
 .mini-spark { display: inline-flex; inline-size: 3.5rem; block-size: 0.5rem; border-radius: 2px; overflow: clip; background: var(--surface-sunken); flex: none; }
 .mini-spark i { display: block; block-size: 100%; }
 .mini-spark i.unaccounted, .trace-pop .track i.unaccounted, .trace-pop .sw.unaccounted { background-image: repeating-linear-gradient(135deg, transparent 0 2px, color-mix(in oklch, var(--ink) 25%, transparent) 2px 3px); }
-/* popovers (the trace under the active tab, the engine under the dot): fixed, placed under their button by TabStrip.tsx / EngineMenu.tsx, as the top rows' overflow-x would clip an absolute one */
+/* Fixed positioning keeps the trace popover outside the scrolling tab strip. The engine popover opens above the footer. */
 .pop { position: fixed; z-index: 30; padding: var(--sp-3) var(--sp-4); background: var(--surface-raised); border: 1px solid var(--hairline-strong); border-radius: 8px; box-shadow: 0 8px 28px color-mix(in oklch, var(--ink) 16%, transparent); font-size: var(--text-sm); white-space: normal; text-align: start; }
 .pop h4 { margin: 0 0 var(--sp-2); font-weight: 600; font-size: inherit; overflow-wrap: anywhere; }
 .pop .kv b { font-weight: 500; }
 .pop .foot { display: flex; align-items: center; gap: var(--sp-3); margin-block-start: var(--sp-3); padding-block-start: var(--sp-2); border-block-start: 1px solid var(--hairline); color: var(--ink-2); }
 .trace-pop { min-inline-size: 22rem; max-inline-size: 34rem; }
-.engine-pop { min-inline-size: 16rem; }
+.engine-pop { min-inline-size: 16rem; inset: auto auto 2.1rem 1rem; max-block-size: calc(100dvh - 3rem); overflow: auto; }
 .engine-pop h4 { display: flex; align-items: center; gap: var(--sp-2); }
 .engine-pop p { margin: var(--sp-2) 0 0; }
 .trace-pop .track { display: flex; block-size: 0.85rem; border-radius: 3px; overflow: clip; background: var(--surface-sunken); margin-block-start: var(--sp-3); }
@@ -455,7 +440,7 @@ input[type="number"], input[type="url"] { font-size: max(16px, 1rem); padding: 0
 @media (prefers-reduced-motion: no-preference) {
   /* popovers grow from the corner of what opened them (the engine dot is at the window's right edge); the trace popover also closes */
   .pop { transform-origin: top left; animation: motion-drop-in var(--motion-fast) var(--motion-ease); }
-  .pop.engine-pop { transform-origin: top right; }
+  .pop.engine-pop { transform-origin: bottom left; }
   .pop.closing { animation: motion-drop-out var(--motion-quick) var(--motion-ease) forwards; }
   .toast { animation: motion-toast-in var(--motion-medium) var(--motion-ease); }
   .toast.closing { animation: motion-toast-out var(--motion-fast) var(--motion-ease) forwards; }
@@ -524,9 +509,9 @@ details.rollout > summary b { font-weight: 600; color: var(--ink); }
 }
 /* in the top row a hint hangs under what it names (a key tip), so holding the key never widens a tab and squeezes the row;
    the row is lifted over the view while the hints show (only then: a full-window overlay such as .blocker covers it otherwise) */
-.frame-top .key-hint {
+:is(.frame-top, .session-nav) .key-hint {
   position: absolute; inset-block-start: calc(100% + 3px); inset-inline-start: 50%; translate: -50% 0;
   white-space: nowrap; pointer-events: none; box-shadow: 0 1px 4px color-mix(in oklch, var(--ink) 25%, transparent);
 }
-:root[data-key-hints] .frame-top { position: relative; z-index: 10; }
+:root[data-key-hints] :is(.frame-top, .session-nav) { position: relative; z-index: 10; }
 .key-tip kbd { padding: 0 0.3em; border: 1px solid var(--hairline-strong); border-radius: 4px; background: var(--surface-raised); font-family: inherit; font-size: var(--text-xs); }

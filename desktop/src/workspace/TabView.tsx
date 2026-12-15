@@ -125,26 +125,33 @@ function OpenProgress({ tab }: { tab: Tab }) {
   const ws = useWorkspace()
   const j = tab.job
   return (
-    <div className="panel-center">
-      <section className="card open-progress" aria-labelledby={`op-${tab.key}`}>
-        <h2 id={`op-${tab.key}`}>
-          <BrandIcon motion="loop" />
-          Opening <span className="mono">{tab.title}</span>
-          {tab.live && <span className="badge-live">live</span>}
-        </h2>
-        <ul className="paths mono small muted">
-          {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
-        </ul>
-        <Progress tab={tab} />
-        <dl className="stats">
+    <div className="panel-center cp">
+      <section className="card open-progress cp-panel" aria-labelledby={`op-${tab.key}`}>
+        <div className="cp-ph">
+          <h2 id={`op-${tab.key}`}>
+            <BrandIcon motion="loop" />
+            Opening <span className="mono">{tab.title}</span>
+            {tab.live && <span className="badge-live">live</span>}
+          </h2>
+          {tab.set.paths.length > 1 && <span className="cp-ph-aside"><span className="cp-pill">{tab.set.paths.length} files</span></span>}
+        </div>
+        <div className="cp-inset">
+          <ul className="paths mono small muted">
+            {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+          <Progress tab={tab} />
+        </div>
+        <dl className="stats cp-metrics">
           <div><dt>Lines</dt><dd className="mono">{j?.lines !== undefined ? fmtInt(j.lines) : '–'}</dd></div>
           <div><dt>Statements</dt><dd className="mono">{j?.statements !== undefined ? fmtInt(j.statements) : '–'}</dd></div>
-          <div><dt>Phase</dt><dd>{j?.phase ?? '–'}</dd></div>
+          <div><dt>Phase</dt><dd>{j ? (phaseLabel[j.phase] ?? j.phase) : '–'}</dd></div>
         </dl>
-        <p className="actions">
-          <button onClick={() => void ws.cancel(tab.key)} disabled={!j || j.state !== 'running'}>Cancel</button>
-          <button className="quiet" onClick={() => ws.close(tab.key)}>Close tab</button>
-        </p>
+        <div className="actions cp-foot">
+          <span className="cp-end">
+            <button className="quiet" onClick={() => ws.close(tab.key)}>Close tab</button>
+            <button onClick={() => void ws.cancel(tab.key)} disabled={!j || j.state !== 'running'}>Cancel</button>
+          </span>
+        </div>
       </section>
     </div>
   )
@@ -154,17 +161,25 @@ function OpenFailed({ tab }: { tab: Tab }) {
   const ws = useWorkspace()
   const cancelled = tab.error === 'cancelled'
   return (
-    <div className="panel-center">
-      <section className={'card' + (cancelled ? '' : ' bad')} role="alert">
-        <h2>{cancelled ? 'Cancelled' : 'Could not open'} <span className="mono">{tab.title}</span></h2>
-        {!cancelled && <pre className="blocker-error">{tab.error}</pre>}
-        <ul className="paths mono small muted">
-          {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
-        </ul>
-        <p className="actions">
-          <button onClick={() => ws.retry(tab.key)}>Open again</button>
-          <button className="quiet" onClick={() => ws.close(tab.key)}>Close tab</button>
-        </p>
+    <div className="panel-center cp">
+      <section className={'card cp-panel' + (cancelled ? '' : ' bad')} role="alert">
+        <div className="cp-ph">
+          <h2>{cancelled ? 'Cancelled' : 'Could not open'} <span className="mono">{tab.title}</span></h2>
+          <span className="cp-ph-aside"><span className={'cp-pill' + (cancelled ? '' : ' cp-fail-pill')}>{cancelled ? 'Cancelled' : 'Open failed'}</span></span>
+        </div>
+        <div className="cp-inset">
+          <ul className="paths mono small muted">
+            {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+          {!cancelled && <pre className="blocker-error">{tab.error}</pre>}
+          <p className="cp-hint">Your other trace tabs stay open.</p>
+        </div>
+        <div className="actions cp-foot">
+          <span className="cp-end">
+            <button className="quiet" onClick={() => ws.close(tab.key)}>Close tab</button>
+            <button className="primary" onClick={() => ws.retry(tab.key)}>Open again</button>
+          </span>
+        </div>
       </section>
     </div>
   )

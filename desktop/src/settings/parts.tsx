@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import type { Theme } from './settings'
+import { THEMES, type Theme } from './themes'
 
 /** A group of settings rows on one raised surface. */
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
@@ -112,9 +112,9 @@ const MINI_ROWS = [
   { t: 60, w: 46, c: 'userio' },
 ]
 
-function Mini({ scheme }: { scheme: 'light' | 'dark' }) {
+function Mini({ theme }: { theme: Exclude<Theme, 'system'> }) {
   return (
-    <span className="mini" data-scheme={scheme}>
+    <span className="mini" data-theme={theme}>
       <span className="mini-top"><i className="mini-brand" /><i className="mini-tab" /><i className="mini-tab dim" /></span>
       <span className="mini-lines">
         {MINI_ROWS.map((r, i) => (
@@ -128,20 +128,13 @@ function Mini({ scheme }: { scheme: 'light' | 'dark' }) {
   )
 }
 
-const THEMES: { id: Theme; label: string }[] = [
-  { id: 'system', label: 'System' },
-  { id: 'light', label: 'Light' },
-  { id: 'dark', label: 'Dark' },
-]
-
 export function ThemeTiles({ value, onChange }: { value: Theme; onChange(t: Theme): void }) {
   return (
     <div className="theme-tiles" role="group" aria-label="Theme">
       {THEMES.map((t) => (
         <button key={t.id} className="theme-tile" aria-pressed={value === t.id} onClick={() => onChange(t.id)}>
           <span className={'theme-mini' + (t.id === 'system' ? ' split' : '')} aria-hidden>
-            {t.id === 'dark' ? <Mini scheme="dark" /> : <Mini scheme="light" />}
-            {t.id === 'system' && <Mini scheme="dark" />}
+            {t.id === 'system' ? <><Mini theme="light" /><Mini theme="dark" /></> : <Mini theme={t.id} />}
           </span>
           <span className="theme-name">{t.label}</span>
         </button>
