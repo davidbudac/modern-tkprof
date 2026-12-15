@@ -103,13 +103,19 @@ label.set-label { cursor: pointer; }
 .bind-preview code.bp-dropped { color: var(--ink-3); }
 
 /* ---- theme tiles: the Lines view in miniature, in each color scheme ---- */
-.theme-tiles { display: flex; flex-wrap: wrap; gap: var(--sp-4); }
+.theme-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-4);
+  inline-size: min(100%, 42rem);
+}
+@media (width < 44rem) { .theme-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .theme-tile { display: grid; gap: var(--sp-2); justify-items: center; padding: 0; border: 0; background: none; color: var(--ink-2); font-size: var(--text-sm); cursor: pointer; }
 .theme-tile[aria-pressed="true"] { border: 0; background: none; color: var(--ink); } /* not the filled pressed button of base.css: the ring marks it */
 .theme-mini {
   position: relative;
   display: block;
-  inline-size: 9rem;
+  inline-size: 100%;
   block-size: 5.75rem;
   border-radius: 8px;
   overflow: clip;
@@ -120,12 +126,12 @@ label.set-label { cursor: pointer; }
 .theme-tile[aria-pressed="true"] .theme-mini { box-shadow: 0 0 0 2px var(--surface-raised), 0 0 0 4px var(--ink); }
 .theme-tile:focus-visible { outline: none; }
 .theme-tile:focus-visible .theme-mini { outline: 2px solid var(--focus); outline-offset: 6px; }
-.mini { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; background: var(--surface); color-scheme: light; }
-.mini[data-scheme="dark"] { color-scheme: dark; }
+.mini { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr; background: var(--surface); }
 .theme-mini.split .mini + .mini { clip-path: inset(0 0 0 50%); }
 .mini i { display: block; }
-.mini-top { display: flex; align-items: center; gap: 5px; block-size: 14px; padding-inline: 7px; background: var(--surface-sunken); border-block-end: 1px solid var(--hairline); }
-.mini-brand { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--ink); }
+.mini-top { display: flex; align-items: center; gap: 5px; block-size: 14px; padding-inline: 7px; background: var(--console-head); border-block-end: 1px solid var(--hairline); }
+.mini-brand { inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--accent); }
+.mini-brand + .mini-tab { background: var(--accent); }
 .mini-tab { inline-size: 22px; block-size: 4px; border-radius: 2px; background: var(--ink-3); }
 .mini-tab.dim { inline-size: 16px; background: var(--hairline-strong); }
 .mini-lines { display: grid; align-content: start; gap: 6px; padding: 9px 8px; }

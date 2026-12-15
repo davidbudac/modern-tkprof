@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isTheme, type Theme } from './themes'
 import { openKV } from '../platform'
 import type { EngineOptions } from '../engine'
 import { parseProviders, type AssistProvider } from '../assist/providers'
@@ -7,7 +8,7 @@ import { planVizKindOf, planVizUrlProblem, type PlanVizKind } from '@lib/data/pl
 export type BindMode = 'keep' | 'redact' | 'none'
 /** what the assistant's tools send of the bind values */
 export type AssistBinds = 'mask' | 'keep'
-export type Theme = 'system' | 'light' | 'dark'
+export type { Theme } from './themes'
 
 /** The app's settings, one key each in `settings.json` (store plugin, app data dir). */
 export interface Settings {
@@ -74,6 +75,7 @@ async function loadSettings(): Promise<Settings> {
     if (v !== undefined && v !== null && typeof v === typeof defaults[k]) (s as unknown as Record<string, unknown>)[k] = v
     else if (v !== undefined && defaults[k] === null) (s as unknown as Record<string, unknown>)[k] = v
   }
+  if (!isTheme(s.theme)) s.theme = defaults.theme
   const p = parseProviders(s.assistProviders)
   if (p.problems.length) console.warn('settings: assistant providers:', p.problems.join('; '))
   s.assistProviders = p.providers

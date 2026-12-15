@@ -1,3 +1,4 @@
+import { isTheme, type Theme } from './settings/themes'
 import { annotationsFile, cleanMarks, parseAnnotationsFile, type Annotation } from '@lib'
 import type { TraceAnnotations } from './workspace/annotations'
 import { mergeLibrary, parseLibraryFile, type SavedPivot } from '@lib/data/pivotconfig'
@@ -105,7 +106,7 @@ export function describeMerge(m: MergedBackup['counts'], p: Pick<ParsedBackup, '
 /** Opt-in metadata only. Workspace references remain inert on import. */
 export interface InvestigationBackup {
   annotations?: Record<string, TraceAnnotations>
-  settings?: { theme?: 'system' | 'light' | 'dark'; binds?: 'keep' | 'redact' | 'none'; startEmpty?: boolean }
+  settings?: { theme?: Theme; binds?: 'keep' | 'redact' | 'none'; startEmpty?: boolean }
   workspace?: { paths: string[] }[]
 }
 
@@ -148,7 +149,10 @@ export function validateInvestigation(value: unknown): InvestigationBackup {
     if (!record(value.settings)) throw new Error('investigation settings must be an object')
     const s = value.settings
     out.settings = {}
-    if (s.theme !== undefined) { if (!['system', 'light', 'dark'].includes(String(s.theme))) throw new Error('invalid theme'); out.settings.theme = s.theme as 'system' | 'light' | 'dark' }
+    if (s.theme !== undefined) {
+      if (!isTheme(s.theme)) throw new Error('invalid theme')
+      out.settings.theme = s.theme
+    }
     if (s.binds !== undefined) { if (!['keep', 'redact', 'none'].includes(String(s.binds))) throw new Error('invalid bind mode'); out.settings.binds = s.binds as 'keep' | 'redact' | 'none' }
     if (s.startEmpty !== undefined) { if (typeof s.startEmpty !== 'boolean') throw new Error('invalid start setting'); out.settings.startEmpty = s.startEmpty }
   }

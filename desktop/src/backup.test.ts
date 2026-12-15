@@ -1,3 +1,4 @@
+import { THEMES } from './settings/themes'
 import { describe, expect, it } from 'vitest'
 import { libraryFile, parseLibraryFile, type SavedPivot } from '@lib/data/pivotconfig'
 import { describeMerge, mergeBackup, parseBackup, serializeBackup } from './backup'
@@ -12,6 +13,12 @@ const pivot = (id: string, name: string, updated: number): SavedPivot => ({
 })
 
 describe('serializeBackup / parseBackup', () => {
+  it.each(THEMES)('round-trips the $label theme', ({ id }) => {
+    const text = serializeBackup([], [], { settings: { theme: id } })
+    expect(parseBackup(text).investigation?.settings?.theme).toBe(id)
+  })
+
+
   it('keeps a saved pivot\'s clock-time window (windowClock) through the backup and the lib\'s version 1 library file', () => {
     const clock = { fromWallUs: 1_700_000_000_000_000, toWallUs: 1_700_000_060_000_000 }
     const p = pivot('p1', 'Clock', 5)
@@ -125,6 +132,7 @@ describe('optional investigation backups', () => {
     { annotations: { trace: { marks: [{ stmt: { sqlId: 'x' }, pinned: true }] } } },
     { annotations: { trace: { marks: 'pinned' } } },
     { settings: { theme: 'unknown' } },
+    { settings: { theme: ['dark'] } },
     { workspace: [{ paths: [7] }] },
   ])('rejects invalid optional metadata before merging', (investigation) => {
     expect(parseBackup(JSON.stringify({ 'mtkprof-desktop': 2, investigation })).fatal).toBeTruthy()

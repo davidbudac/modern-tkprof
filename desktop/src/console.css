@@ -1,5 +1,5 @@
 /* Desktop theme. Keep these at the root so SVG, canvas and portals read the same colours. */
-:root {
+:root, .theme-mini .mini {
   --surface: light-dark(#f3f6f9, #0e1319);
   --surface-raised: light-dark(#fff, #131b23);
   --surface-sunken: light-dark(#edf2f7, #101820);
@@ -70,7 +70,7 @@
 .scope-label::before { content: ''; display: inline-block; inline-size: 0.45rem; block-size: 0.45rem; border: 1px solid; border-radius: 50%; margin-inline-end: 0.5rem; }
 .statusbar { min-block-size: 1.8rem; }
 .statusbar .engine-btn { font-size: inherit; }
-.statusbar[data-status="ready"] .dot { background: var(--accent); }
+.statusbar[data-status="ready"] .dot { background: light-dark(#00714e, #75e3b4); }
 .trace-status { display: flex; margin-inline-start: auto; overflow: hidden; gap: var(--sp-4); }
 .trace-status span { flex: none; }
 .trace-status span + span { padding-inline-start: var(--sp-4); border-inline-start: 1px solid var(--hairline); }
