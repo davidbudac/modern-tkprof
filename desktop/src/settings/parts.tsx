@@ -134,7 +134,7 @@ export function ThemeTiles({ value, onChange }: { value: Theme; onChange(t: Them
       {THEMES.map((t) => (
         <button key={t.id} className="theme-tile" aria-pressed={value === t.id} onClick={() => onChange(t.id)}>
           <span className={'theme-mini' + (t.id === 'system' ? ' split' : '')} aria-hidden>
-            {t.id === 'system' ? <><Mini theme="light" /><Mini theme="dark" /></> : <Mini theme={t.id} />}
+            {t.id === 'system' ? <><Mini theme="light" /><Mini theme="graphite" /></> : <Mini theme={t.id} />}
           </span>
           <span className="theme-name">{t.label}</span>
         </button>

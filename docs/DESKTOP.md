@@ -1081,7 +1081,7 @@ Sections, in this order, each with its actions inside it:
 | Section | What it holds | Applies |
 |---|---|---|
 | Opening traces | the default bind values (keep · redact · none) and salt of the open options; *Start empty* (do not re-open last run's tabs) | next open; next start |
-| Appearance | System follows the computer. Choose Light, Sand, Glacier, Dark, Midnight, Plum or Graphite for a fixed theme. | at once |
+| Appearance | System follows the computer: Light by day, Graphite in dark mode. Choose Light, Sand, Glacier, Dark, Midnight, Plum or Graphite for a fixed theme. | at once |
 | Assistant | bind values sent (mask · keep); *Ask before moving the view*; providers with *Test*, *Forget key*, *Edit*, *Remove*; the CLI agents found (see "Assistant") | at once |
 | Engine | Cache location (*Change…* picks a folder, *Default* resets), cap (GiB), *Restart engine*; then the facts: version and protocol (and the protocol the app speaks), binary, listening address, status, uptime | location and cap after *Restart engine* |
 | Plan visualizer | Where *Open in plan viz* opens plans: *Built-in* (default: the visualizer that ships with this version, in a window of the app, offline, links up to 2 million characters), *Hosted* (the GitHub Pages site, in the system browser) or *Custom URL* (any http/https copy, e.g. a local `npm run dev` of the visualizer, in the system browser). An invalid URL is flagged as typed and never replaces the saved one. The plan ⚙ in a statement opens this section | at once, every tab |

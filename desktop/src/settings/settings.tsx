@@ -95,11 +95,19 @@ export function planVizSettings(kind: unknown, url: string): Pick<Settings, 'pla
   return { planViz: defaults.planViz, planVizUrl: '' }
 }
 
-/** Applies the theme to the document (the lib's tokens follow `data-theme`, or the system without it). */
-function applyTheme(t: Theme) {
+/** Applies the theme to the document (the lib's tokens follow `data-theme`, or the system without it).
+ *  System follows the computer, with Graphite as its dark palette; returns the cleanup of that listener. */
+function applyTheme(t: Theme): (() => void) | undefined {
   const root = document.documentElement
-  if (t === 'system') root.removeAttribute('data-theme')
-  else root.setAttribute('data-theme', t)
+  if (t !== 'system') {
+    root.setAttribute('data-theme', t)
+    return
+  }
+  const dark = matchMedia('(prefers-color-scheme: dark)')
+  const follow = () => (dark.matches ? root.setAttribute('data-theme', 'graphite') : root.removeAttribute('data-theme'))
+  follow()
+  dark.addEventListener('change', follow)
+  return () => dark.removeEventListener('change', follow)
 }
 
 interface SettingsApi {
@@ -119,7 +127,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     })
   }, [])
   useEffect(() => {
-    if (settings) applyTheme(settings.theme)
+    if (settings) return applyTheme(settings.theme)
   }, [settings?.theme])
   const update = useCallback((patch: Partial<Settings>) => {
     setSettings((s) => (s ? { ...s, ...patch } : s))
