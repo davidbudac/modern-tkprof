@@ -1,0 +1,251 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_33989_mtk_lk_holder.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 8
+Unix process pid: 33989, image: oracle@ol9-19-dg1.localdomain
+
+
+*** 2026-12-16T19:18:24.768671+00:00 (PDB1(3))
+*** SESSION ID:(43.41708) 2026-12-16T19:18:24.768693+00:00
+*** CLIENT ID:(mtk_client_lk_holder) 2026-12-16T19:18:24.768697+00:00
+*** SERVICE NAME:(pdb1) 2026-12-16T19:18:24.768700+00:00
+*** MODULE NAME:(mtk_lk_holder) 2026-12-16T19:18:24.768704+00:00
+*** ACTION NAME:(start) 2026-12-16T19:18:24.768707+00:00
+*** CLIENT DRIVER:(SQL*PLUS) 2026-12-16T19:18:24.768710+00:00
+*** CONTAINER ID:(3) 2026-12-16T19:18:24.768713+00:00
+ 
+WAIT #140572469090984: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=0 tim=6671094412
+WAIT #140572469090984: nam='SQL*Net message from client' ela= 138 driver id=1952673792 #bytes=1 p3=0 obj#=0 tim=6671095689
+CLOSE #140572469090984:c=2,e=2,dep=0,type=1,tim=6671095720
+=====================
+PARSING IN CURSOR #140572468016288 len=57 dep=0 uid=165 oct=47 lid=165 tim=6671096423 hv=2175216795 ad='85d72bf8' sqlid='bf752m60ufb4v'
+BEGIN dbms_application_info.set_action('episodes'); END;
+
+END OF STMT
+PARSE #140572468016288:c=690,e=690,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=6671096422
+*** ACTION NAME:(episodes) 2026-12-16T19:18:24.770325+00:00
+ 
+EXEC #140572468016288:c=30,e=30,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=6671096493
+WAIT #140572468016288: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=0 tim=6671096518
+WAIT #140572468016288: nam='SQL*Net message from client' ela= 228 driver id=1952673792 #bytes=1 p3=0 obj#=0 tim=6671096756
+CLOSE #140572468016288:c=5,e=5,dep=0,type=0,tim=6671096778
+=====================
+PARSING IN CURSOR #140572469086976 len=332 dep=1 uid=0 oct=3 lid=0 tim=6671103845 hv=2698389488 ad='97e4e300' sqlid='acmvv4fhdc9zh'
+select obj#,type#,ctime,mtime,stime, status, dataobj#, flags, oid$, spare1, spare2, spare3, signature, spare7, spare8, spare9, nvl(dflcollid, 16382), creappid, creverid, modappid, modverid, crepatchid, modpatchid from obj$ where owner#=:1 and name=:2 and namespace=:3 and remoteowner is null and linkname is null and subname is null
+END OF STMT
+EXEC #140572469086976:c=2502,e=4560,p=0,cr=0,cu=0,mis=1,r=0,dep=1,og=4,plh=813480514,tim=6671103843
+FETCH #140572469086976:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=0,dep=1,og=4,plh=813480514,tim=6671103906
+STAT #140572469086976 id=1 cnt=0 pid=0 pos=1 obj=18 op='TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=3 pr=0 pw=0 str=1 time=23 us cost=4 size=113 card=1)'
+STAT #140572469086976 id=2 cnt=0 pid=1 pos=1 obj=37 op='INDEX RANGE SCAN I_OBJ2 (cr=3 pr=0 pw=0 str=1 time=23 us cost=3 size=0 card=1)'
+CLOSE #140572469086976:c=0,e=0,dep=1,type=3,tim=6671104483
+EXEC #140572469086976:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=813480514,tim=6671104688
+FETCH #140572469086976:c=27,e=27,p=0,cr=4,cu=0,mis=0,r=1,dep=1,og=4,plh=813480514,tim=6671104735
+CLOSE #140572469086976:c=4,e=4,dep=1,type=3,tim=6671104751
+=====================
+PARSING IN CURSOR #140572468014240 len=191 dep=1 uid=0 oct=3 lid=0 tim=6671105613 hv=1070240621 ad='97e29030' sqlid='3un99a0zwp4vd'
+select owner#,name,namespace,remoteowner,linkname,p_timestamp,p_obj#, nvl(property,0),subname,type#,flags,d_attrs from dependency$ d, obj$ o where d_obj#=:1 and p_obj#=obj#(+) order by order#
+END OF STMT
+PARSE #140572468014240:c=595,e=595,p=0,cr=0,cu=0,mis=1,r=0,dep=1,og=4,plh=0,tim=6671105613
+EXEC #140572468014240:c=1365,e=2077,p=0,cr=0,cu=0,mis=1,r=0,dep=1,og=4,plh=1475428744,tim=6671107747
+WAIT #140572468014240: nam='db file sequential read' ela= 7 file#=9 block#=1193 blocks=1 obj#=83 tim=6671107820
+FETCH #140572468014240:c=149,e=149,p=1,cr=7,cu=0,mis=0,r=1,dep=1,og=4,plh=1475428744,tim=6671107928
+FETCH #140572468014240:c=5,e=5,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=1475428744,tim=6671107956
+STAT #140572468014240 id=1 cnt=1 pid=0 pos=1 obj=0 op='SORT ORDER BY (cr=7 pr=1 pw=0 str=1 time=295 us cost=13 size=348 card=4)'
+STAT #140572468014240 id=2 cnt=1 pid=1 pos=1 obj=0 op='HASH JOIN OUTER (cr=7 pr=1 pw=0 str=1 time=286 us cost=12 size=348 card=4)'
+STAT #140572468014240 id=3 cnt=1 pid=2 pos=1 obj=0 op='NESTED LOOPS OUTER (cr=7 pr=1 pw=0 str=1 time=273 us cost=12 size=348 card=4)'
+STAT #140572468014240 id=4 cnt=1 pid=3 pos=1 obj=0 op='STATISTICS COLLECTOR  (cr=4 pr=1 pw=0 str=1 time=205 us)'
+STAT #140572468014240 id=5 cnt=1 pid=4 pos=1 obj=83 op='TABLE ACCESS BY INDEX ROWID BATCHED DEPENDENCY$ (cr=4 pr=1 pw=0 str=1 time=50 us cost=4 size=108 card=4)'
+STAT #140572468014240 id=6 cnt=1 pid=5 pos=1 obj=85 op='INDEX RANGE SCAN I_DEPENDENCY1 (cr=3 pr=0 pw=0 str=1 time=13 us cost=3 size=0 card=4)'
+STAT #140572468014240 id=7 cnt=1 pid=3 pos=2 obj=18 op='TABLE ACCESS BY INDEX ROWID BATCHED OBJ$ (cr=3 pr=0 pw=0 str=1 time=16 us cost=2 size=60 card=1)'
+STAT #140572468014240 id=8 cnt=1 pid=7 pos=1 obj=36 op='INDEX RANGE SCAN I_OBJ1 (cr=2 pr=0 pw=0 str=1 time=15 us cost=1 size=0 card=1)'
+STAT #140572468014240 id=9 cnt=0 pid=2 pos=2 obj=18 op='TABLE ACCESS FULL OBJ$ (cr=0 pr=0 pw=0 str=0 time=0 us cost=2 size=60 card=1)'
+CLOSE #140572468014240:c=3,e=3,dep=1,type=0,tim=6671108180
+=====================
+PARSING IN CURSOR #140572468014240 len=56 dep=1 uid=0 oct=3 lid=0 tim=6671108502 hv=3993603298 ad='97e19750' sqlid='8swypbbr0m372'
+select order#,columns,types from access$ where d_obj#=:1
+END OF STMT
+PARSE #140572468014240:c=302,e=302,p=0,cr=0,cu=0,mis=1,r=0,dep=1,og=4,plh=0,tim=6671108502
+EXEC #140572468014240:c=1175,e=509,p=0,cr=0,cu=0,mis=1,r=0,dep=1,og=4,plh=570326988,tim=6671109053
+FETCH #140572468014240:c=8,e=8,p=0,cr=2,cu=0,mis=0,r=0,dep=1,og=4,plh=570326988,tim=6671109085
+STAT #140572468014240 id=1 cnt=0 pid=0 pos=1 obj=84 op='TABLE ACCESS BY INDEX ROWID BATCHED ACCESS$ (cr=2 pr=0 pw=0 str=1 time=10 us cost=3 size=180 card=3)'
+STAT #140572468014240 id=2 cnt=0 pid=1 pos=1 obj=87 op='INDEX RANGE SCAN I_ACCESS1 (cr=2 pr=0 pw=0 str=1 time=9 us cost=2 size=0 card=3)'
+CLOSE #140572468014240:c=2,e=2,dep=1,type=0,tim=6671109149
+EXEC #140572469086976:c=0,e=39,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=813480514,tim=6671112419
+FETCH #140572469086976:c=0,e=31,p=0,cr=4,cu=0,mis=0,r=1,dep=1,og=4,plh=813480514,tim=6671112473
+CLOSE #140572469086976:c=0,e=4,dep=1,type=3,tim=6671112488
+=====================
+PARSING IN CURSOR #140572468036720 len=279 dep=1 uid=0 oct=3 lid=0 tim=6671112525 hv=3695076508 ad='851e0a30' sqlid='8nwsztmf3wt4w'
+select privilege#,nvl(col#,0),max(mod(nvl(option$,0),2)),max(bitand(nvl(option$,0), 8) /8), max(bitand(nvl(option$,0), 16) /16), max(bitand(nvl(option$,0), 64) /64), max(bitand(nvl(option$,0), 128) /128) from objauth$ where obj#=:1 and grantee#=:2 group by privilege#,nvl(col#,0)
+END OF STMT
+EXEC #140572468036720:c=0,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=3290949889,tim=6671112525
+WAIT #140572468036720: nam='db file sequential read' ela= 7 file#=9 block#=577 blocks=1 obj#=61 tim=6671112581
+FETCH #140572468036720:c=0,e=58,p=1,cr=3,cu=0,mis=0,r=1,dep=1,og=4,plh=3290949889,tim=6671112611
+FETCH #140572468036720:c=0,e=3,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=4,plh=3290949889,tim=6671112626
+CLOSE #140572468036720:c=0,e=0,dep=1,type=3,tim=6671112636
+=====================
+PARSING IN CURSOR #140572468009336 len=873 dep=0 uid=165 oct=47 lid=165 tim=6671115838 hv=4110563209 ad='962e5640' sqlid='15wqj6vuh4dw9'
+declare
+  t0     constant number := 1797448710;
+  row_id constant number := case 'hot' when 'ctl' then 99 else 1 end;
+  type nums is table of number;
+  at_s nums := nums(8.0, 10.5, 13.0, 15.5, 18.0, 20.5, 23.0, 25.5, 28.0, 30.5);
+  hold nums := nums(0.08, 0.50, 0.15, 1.00, 0.30, 0.08, 0.70, 0.20, 0.40, 0.12);
+  function now_s return number is
+    d interval day(9) to second(6) := sys_extract_utc(systimestamp) - timestamp '1970-01-01 00:00:00';
+  begin
+    return extract(day from d) * 86400 + extract(hour from d) * 3600 + extract(minute from d) * 60 + extract(second from d);
+  end;
+begin
+  for i in 1 .. at_s.count loop
+    if now_s < t0 + at_s(i) then
+      dbms_session.sleep(t0 + at_s(i) - now_s);
+    end if;
+    update /* mtk_lock_hold */ mtk_hot set n = n + 1 where id = row_id;
+    dbms_session.sleep(hold(i));
+    commit write immediate wait;
+  end loop;
+end;
+END OF STMT
+PARSE #140572468009336:c=12934,e=19047,p=6,cr=74,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=6671115838
+
+*** 2026-12-16T19:18:37.999901+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 13210042 duration=0 p2=0 p3=0 obj#=0 tim=6684326033
+=====================
+PARSING IN CURSOR #140572466736704 len=44 dep=1 uid=165 oct=6 lid=165 tim=6684326298 hv=2673875386 ad='8cc55b40' sqlid='d9hwy62gq06du'
+UPDATE MTK_HOT SET N = N + 1 WHERE ID = :B1 
+END OF STMT
+PARSE #140572466736704:c=103,e=103,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=3341566316,tim=6684326297
+EXEC #140572466736704:c=253,e=253,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6684326597
+STAT #140572466736704 id=1 cnt=0 pid=0 pos=1 obj=184928 op='UPDATE  MTK_HOT (cr=1 pr=0 pw=0 str=1 time=197 us)'
+STAT #140572466736704 id=2 cnt=1 pid=1 pos=1 obj=184929 op='INDEX UNIQUE SCAN MTK_HOT_PK (cr=1 pr=0 pw=0 str=1 time=12 us cost=1 size=26 card=1)'
+CLOSE #140572466736704:c=0,e=0,dep=1,type=3,tim=6684326730
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 80065 duration=0 p2=0 p3=0 obj#=-1 tim=6684406812
+=====================
+PARSING IN CURSOR #140572466733824 len=27 dep=1 uid=165 oct=44 lid=165 tim=6684406913 hv=991469245 ad='0' sqlid='bj3vuf8xjj7px'
+COMMIT WRITE IMMEDIATE WAIT
+END OF STMT
+PARSE #140572466733824:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=0,plh=0,tim=6684406913
+XCTEND rlbk=0, rd_only=0, tim=6684407035
+WAIT #140572466733824: nam='log file sync' ela= 5326 buffer#=4898 sync scn=66202443 p3=0 obj#=-1 tim=6684412423
+EXEC #140572466733824:c=210,e=5511,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6684412484
+CLOSE #140572466733824:c=0,e=0,dep=1,type=3,tim=6684412514
+
+*** 2026-12-16T19:18:40.496477+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2410068 duration=0 p2=0 p3=0 obj#=-1 tim=6686822630
+EXEC #140572466736704:c=76,e=76,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6686822764
+CLOSE #140572466736704:c=0,e=0,dep=1,type=3,tim=6686822786
+
+*** 2026-12-16T19:18:40.996780+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 500108 duration=0 p2=0 p3=0 obj#=-1 tim=6687322904
+XCTEND rlbk=0, rd_only=0, tim=6687323166
+WAIT #140572466733824: nam='log file sync' ela= 4113 buffer#=5012 sync scn=66202605 p3=0 obj#=-1 tim=6687327337
+EXEC #140572466733824:c=217,e=4244,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6687327398
+CLOSE #140572466733824:c=0,e=0,dep=1,type=3,tim=6687327420
+
+*** 2026-12-16T19:18:43.001401+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2000071 duration=0 p2=0 p3=0 obj#=-1 tim=6689327542
+EXEC #140572466736704:c=296,e=296,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6689327929
+CLOSE #140572466736704:c=1,e=1,dep=1,type=3,tim=6689328078
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 150099 duration=0 p2=0 p3=0 obj#=-1 tim=6689478201
+XCTEND rlbk=0, rd_only=0, tim=6689478390
+WAIT #140572466733824: nam='log file sync' ela= 4443 buffer#=5093 sync scn=66202728 p3=0 obj#=-1 tim=6689482891
+EXEC #140572466733824:c=284,e=4647,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6689482995
+CLOSE #140572466733824:c=1,e=1,dep=1,type=3,tim=6689483032
+
+*** 2026-12-16T19:18:45.497084+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2340117 duration=0 p2=0 p3=0 obj#=-1 tim=6691823183
+EXEC #140572466736704:c=107,e=107,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6691823462
+CLOSE #140572466736704:c=2,e=2,dep=1,type=3,tim=6691823604
+
+*** 2026-12-16T19:18:46.497783+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 1000260 duration=0 p2=0 p3=0 obj#=-1 tim=6692823919
+XCTEND rlbk=0, rd_only=0, tim=6692824089
+WAIT #140572466733824: nam='log file sync' ela= 4739 buffer#=5212 sync scn=66202901 p3=0 obj#=-1 tim=6692828885
+EXEC #140572466733824:c=213,e=4872,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6692828952
+CLOSE #140572466733824:c=1,e=1,dep=1,type=3,tim=6692828972
+
+*** 2026-12-16T19:18:48.002935+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 1500071 duration=0 p2=0 p3=0 obj#=-1 tim=6694329087
+EXEC #140572466736704:c=436,e=435,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6694329662
+CLOSE #140572466736704:c=2,e=2,dep=1,type=3,tim=6694329764
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 300100 duration=0 p2=0 p3=0 obj#=-1 tim=6694629903
+XCTEND rlbk=0, rd_only=0, tim=6694630318
+WAIT #140572466733824: nam='log file sync' ela= 4173 buffer#=5298 sync scn=66203022 p3=0 obj#=-1 tim=6694634670
+EXEC #140572466733824:c=471,e=4493,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6694634724
+CLOSE #140572466733824:c=0,e=0,dep=1,type=3,tim=6694634763
+
+*** 2026-12-16T19:18:50.498835+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2190110 duration=0 p2=0 p3=0 obj#=-1 tim=6696824926
+EXEC #140572466736704:c=94,e=93,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6696825164
+CLOSE #140572466736704:c=0,e=0,dep=1,type=3,tim=6696825191
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 80071 duration=0 p2=0 p3=0 obj#=-1 tim=6696905273
+XCTEND rlbk=0, rd_only=0, tim=6696905369
+WAIT #140572466733824: nam='log file sync' ela= 5139 buffer#=5393 sync scn=66203162 p3=0 obj#=-1 tim=6696910555
+EXEC #140572466733824:c=162,e=5416,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6696910776
+CLOSE #140572466733824:c=1,e=1,dep=1,type=3,tim=6696910847
+
+*** 2026-12-16T19:18:53.005050+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2420169 duration=0 p2=0 p3=0 obj#=-1 tim=6699331116
+EXEC #140572466736704:c=228,e=228,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6699331671
+CLOSE #140572466736704:c=1,e=1,dep=1,type=3,tim=6699331741
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 700068 duration=0 p2=0 p3=0 obj#=-1 tim=6700031823
+XCTEND rlbk=0, rd_only=0, tim=6700031897
+WAIT #140572466733824: nam='log file sync' ela= 5008 buffer#=5613 sync scn=66203417 p3=0 obj#=-1 tim=6700036966
+EXEC #140572466733824:c=204,e=5173,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6700037061
+CLOSE #140572466733824:c=1,e=1,dep=1,type=3,tim=6700037086
+
+*** 2026-12-16T19:18:55.501059+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 1790066 duration=0 p2=0 p3=0 obj#=-1 tim=6701827207
+EXEC #140572466736704:c=240,e=240,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6701827531
+CLOSE #140572466736704:c=0,e=0,dep=1,type=3,tim=6701827572
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 200077 duration=0 p2=0 p3=0 obj#=-1 tim=6702027665
+XCTEND rlbk=0, rd_only=0, tim=6702027769
+WAIT #140572466733824: nam='log file sync' ela= 7530 buffer#=5706 sync scn=66203540 p3=0 obj#=-1 tim=6702035343
+EXEC #140572466733824:c=166,e=7623,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6702035383
+CLOSE #140572466733824:c=0,e=0,dep=1,type=3,tim=6702035400
+
+*** 2026-12-16T19:18:57.999409+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2290103 duration=0 p2=0 p3=0 obj#=-1 tim=6704325538
+EXEC #140572466736704:c=79,e=79,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6704325729
+CLOSE #140572466736704:c=0,e=0,dep=1,type=3,tim=6704325755
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 400104 duration=0 p2=0 p3=0 obj#=-1 tim=6704725871
+XCTEND rlbk=0, rd_only=0, tim=6704726069
+WAIT #140572466733824: nam='log file sync' ela= 6231 buffer#=5824 sync scn=66203701 p3=0 obj#=-1 tim=6704732359
+EXEC #140572466733824:c=122,e=6368,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6704732415
+CLOSE #140572466733824:c=1,e=1,dep=1,type=3,tim=6704732442
+
+*** 2026-12-16T19:19:00.496418+00:00 (PDB1(3))
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 2090067 duration=0 p2=0 p3=0 obj#=-1 tim=6706822574
+EXEC #140572466736704:c=63,e=63,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=6706822698
+CLOSE #140572466736704:c=0,e=1,dep=1,type=3,tim=6706822721
+WAIT #140572468009336: nam='PL/SQL lock timer' ela= 120066 duration=0 p2=0 p3=0 obj#=-1 tim=6706942796
+XCTEND rlbk=0, rd_only=0, tim=6706942877
+WAIT #140572466733824: nam='log file sync' ela= 3756 buffer#=5919 sync scn=66203841 p3=0 obj#=-1 tim=6706946674
+EXEC #140572466733824:c=136,e=3875,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=6706946743
+CLOSE #140572466733824:c=0,e=0,dep=1,type=3,tim=6706946765
+EXEC #140572468009336:c=10345,e=35830897,p=0,cr=11,cu=30,mis=0,r=1,dep=0,og=1,plh=0,tim=6706946780
+WAIT #140572468009336: nam='PGA memory operation' ela= 193 which=5 bytes=1114112 where=1 obj#=-1 tim=6706947031
+WAIT #140572468009336: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=6706947055
+WAIT #140572468009336: nam='SQL*Net message from client' ela= 387 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=6706947452
+CLOSE #140572468009336:c=8,e=8,dep=0,type=0,tim=6706947478
+=====================
+PARSING IN CURSOR #140572468009336 len=55 dep=0 uid=165 oct=42 lid=165 tim=6706947581 hv=2217940283 ad='0' sqlid='06nvwn223659v'
+alter session set events '10046 trace name context off'
+END OF STMT
+PARSE #140572468009336:c=85,e=86,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=6706947580
+EXEC #140572468009336:c=0,e=866,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=6706948473

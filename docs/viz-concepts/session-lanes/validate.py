@@ -18,7 +18,8 @@ co-stall with the widest of each rotation (a max statistic), so under chance the
 co-stall in about GATE / 1000 of runs, not GATE / 1000 of its co-stalls.
 
 --truth NAME reads planted lock episodes from the holder's trace (the file whose name contains NAME): from
-the end of each EXEC of the statement tagged mtk_lock_hold to the holder's next XCTEND. An episode counts
+the end of each EXEC of the holder's UPDATE of MTK_HOT (the tag mtk_lock_hold does not survive: PL/SQL strips
+comments from its static SQL) to the holder's next XCTEND. An episode counts
 when at least K other sessions are in `enq: TX - row lock contention` at once inside it. Verdict (README):
 counted episodes overlapped (within W) by a gated co-stall: at least 80 %; gated co-stalls outside every
 episode: none, except one with a common cause (one wait event the top cause of at least K of its sessions,
@@ -206,7 +207,8 @@ def main():
     hc = sorted((c for c in cs if c['context_id'] in hold_ctx), key=lambda c: int(c['tim']))
     episodes = []
     for j, c in enumerate(hc):
-        if c['kind'] == 'EXEC' and 'mtk_lock_hold' in stmts.get(c['statement_id'], ''):
+        # PL/SQL strips the comment tag from its static SQL: the holder's only UPDATE is the one of MTK_HOT
+        if c['kind'] == 'EXEC' and stmts.get(c['statement_id'], '').upper().startswith('UPDATE MTK_HOT'):
             rel_end = next((rel(x['tim']) for x in hc[j + 1:] if x['kind'] == 'XCTEND'), None)
             if rel_end is not None:
                 episodes.append((rel(c['tim']), rel_end))

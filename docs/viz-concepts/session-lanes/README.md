@@ -102,6 +102,43 @@ session that did not run, waits in the control), never because of the rule's out
 recorded here. A pass shows that the gated rule finds planted episodes among independent work. It does not show
 that it handles a pool-shaped sustained queue.
 
+### Result (2026-12-16): both verdicts pass, on 2 counted episodes
+
+The run was made once (`testdata/sets/lock_episodes`, `lock_episodes_ctl`, 7 files each, 19:18 to 19:19:43 UTC). It
+did not misfire: the hot run has 18 `enq: TX - row lock contention` waits, the control has none, every session ran,
+and the holder committed 10 times.
+
+One harness fix came after the first run: PL/SQL strips comments from its static SQL, so the `mtk_lock_hold` tag
+never reached the trace and the first run found no episodes. `validate.py` now takes the holder's UPDATE of
+`MTK_HOT`, its only UPDATE. The episode definition, the rule, the gate and the criteria are unchanged. The rule's
+co-stalls had already been printed when the fix was made.
+
+| episode (from the first row) | held | waiters at once | co-stalls overlapping (* = reported) |
+| --- | --- | --- | --- |
+| +13.2 s | 80 ms | 0 | none |
+| +15.7 s | 500 ms | 2 | #1, #2, #3 |
+| +18.2 s | 150 ms | 2 | #4 |
+| +20.7 s | 1001 ms | 5 (counted) | #5, #6, #7* (349 ms, 7 sessions, 0 / 1000) |
+| +23.2 s | 301 ms | 1 | none |
+| +25.7 s | 80 ms | 0 | none |
+| +28.2 s | 700 ms | 4 (counted) | #8* (308 ms, 7 sessions, 0 / 1000) |
+| +30.7 s | 200 ms | 1 | #9 |
+| +33.2 s | 400 ms | 2 | #10, #11, #12 |
+| +35.7 s | 120 ms | 0 | none |
+
+- Hot run: recall 2 / 2, no reported co-stall outside an episode. **PASS.**
+- Control: 1 co-stall (2 ms, log file sync, 587 / 1000), none reported. **PASS.**
+- Without the gate the rule finds 12 co-stalls in the hot run, with a co-stall in 997 of 1000 rotations (7 per rotation
+  on average). Ten of the 12 are two lock waiters plus one session in a log file sync, as on pool. The gate is what
+  makes the rule usable.
+- The power is low. The shared row was hit less often than the plan assumed (about 4 a second, not 7), so only two
+  episodes reached 3 waiters, and the 400 and 500 ms holds stayed at 2.
+- The other sets under the gate: pinx reports its 3 co-stalls (0 / 1000; #2 has a common cause, `enq: SQ`), workload
+  none, pool none (its best, #2, is beaten in 14 / 1000).
+
+A finding built on this rule needs the gate, a bound on the cost of the chance test (1000 rotations), and a TypeScript
+twin. It is not built yet.
+
 ## Open before building
 
 - K, W and the share are tuned on one set. They need a second set: the `workload` set with PX, `multisession_a/_b`,
@@ -123,6 +160,8 @@ python3 -I docs/viz-concepts/session-lanes/extract.py /tmp/pinx docs/viz-concept
 python3 -I docs/viz-concepts/session-lanes/build.py        # -> session-lanes.html (open in a browser)
 mtkprof json -facts=false -o /tmp/pool.json testdata/big/demo/pool && mtkprof export -o /tmp/pool testdata/big/demo/pool
 python3 -I docs/viz-concepts/session-lanes/validate.py /tmp/pool /tmp/pool.json   # the validation above
+mtkprof export -o /tmp/lk testdata/sets/lock_episodes && mtkprof json -facts=false -o /tmp/lk.json testdata/sets/lock_episodes
+python3 -I docs/viz-concepts/session-lanes/validate.py /tmp/lk /tmp/lk.json --truth mtk_lk_holder   # --truth mtk_lkc_holder --control for the control
 cd /tmp && node <repo>/docs/viz-concepts/session-lanes/shoot.mjs <repo>/docs/viz-concepts/session-lanes/session-lanes.html /tmp/shot
 ```
 

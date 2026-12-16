@@ -394,8 +394,10 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 - **Built:** the Timeline's "by session" lanes. **Held:** the co-stall finding. On `testdata/big/demo/pool` the
   rule finds 75 co-stalls against 88 by chance (each session rotated within its lifetime, 1000 rotations, all with
   a co-stall); only #2 (+0.116 s, 180 ms, 7 sessions, library cache load lock / cursor: pin S wait on X) is rarer
-  than chance (14 / 1000). To revisit it: a lab run of real row-lock contention as an out-of-sample set, the rule
-  with a chance gate, `docs/viz-concepts/session-lanes/validate.py` to check it. Not re-proposed without that set.
+  than chance (14 / 1000). The out-of-sample run (`testdata/sets/lock_episodes` and `_ctl`, pre-registered in the
+  concept's README) passes with the gate: both episodes with 3+ waiters reported (0 / 1000), nothing else, nothing in
+  the control. Only 2 episodes counted, so the power is low. Building the finding means the gate, a bound on the
+  1000 rotations and a TS twin; that has not been asked for yet.
 - The filter chip of a session selection counts contexts ("2 of 600 sessions" on the pool set of 300 sessions, two
   contexts each); the lanes count sessions.
 - Lanes of a set on several tim clocks show one clock on its own range, but the bucket stays coarse: `api/timeline`
