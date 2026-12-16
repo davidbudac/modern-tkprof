@@ -43,28 +43,52 @@ const (
 
 // fixStaleAnchors gives a stale anchor the offset of the next anchor of its
 // process (its file, then the next file of its chain), and recomputes the wall
-// clock of the files it changed.
+// clock of the files it changed. An anchor is stale when its offset is more
+// than staleUs below the next anchor's and it is the first anchor of its
+// process or also that far below the one before it: a forward step of the wall
+// clock (a clock set) lowers every anchor before the step against the ones
+// after it, but not against its predecessor. Offsets are compared as parsed.
 func (m *Model) fixStaleAnchors() {
 	a, fs := m.anchors, m.File.Files
-	changed := map[int32]bool{}
-	var notes []string
-	for i := len(a) - 2; i >= 0; i-- {
-		// the next anchor of the process: of the same file or of the next file of its chain
-		if fs[a[i+1].file].Chain == fs[a[i].file].Chain && a[i+1].off-a[i].off > staleUs {
-			changed[a[i].file] = true
-			notes = append(notes, fmt.Sprintf("%s line %d: the time stamp before it is %s older than the line's tim; wall clock from the next stamp",
-				fs[a[i].file].Name, a[i].line, fmtGap(a[i+1].off-a[i].off)))
-			a[i].off = a[i+1].off
-		}
-	}
-	slices.Reverse(notes)
-	m.Diag.Notes = append(m.Diag.Notes, notes...)
-	if len(changed) == 0 {
+	if len(a) < 2 {
 		return
 	}
-	for f := range changed {
-		fe := &m.File.Files[f]
-		first, last, ok := m.fileOffsets(f)
+	orig := make([]int64, len(a))
+	for i := range a {
+		orig[i] = a[i].off
+	}
+	same := func(i, j int) bool { return fs[a[i].file].Chain == fs[a[j].file].Chain }
+	type fix struct {
+		n   int
+		gap int64
+	}
+	fixed := map[int32]*fix{}
+	var order []int32
+	for i := 0; i+1 < len(a); i++ {
+		if !same(i, i+1) || orig[i+1]-orig[i] <= staleUs {
+			continue
+		}
+		if i > 0 && same(i-1, i) && orig[i-1]-orig[i] <= staleUs {
+			continue // as high as its predecessor: the clock stepped forward after it
+		}
+		a[i].off = orig[i+1]
+		f := fixed[a[i].file]
+		if f == nil {
+			f = &fix{}
+			fixed[a[i].file] = f
+			order = append(order, a[i].file)
+		}
+		f.n++
+		f.gap = max(f.gap, orig[i+1]-orig[i])
+	}
+	for _, fi := range order {
+		f, fe := fixed[fi], &m.File.Files[fi]
+		stamps := "a time stamp " + fmtGap(f.gap)
+		if f.n > 1 {
+			stamps = fmt.Sprintf("%d time stamps up to %s", f.n, fmtGap(f.gap))
+		}
+		m.Diag.Notes = append(m.Diag.Notes, fmt.Sprintf("%s: %s behind the next stamp for the same tims; wall clock from the next stamp", fe.Name, stamps))
+		first, last, ok := m.fileOffsets(fi)
 		if !ok {
 			continue
 		}
@@ -76,7 +100,7 @@ func (m *Model) fixStaleAnchors() {
 			fe.LastWallUs = fe.LastTim + last
 		}
 	}
-	if len(m.File.Files) == 1 && len(a) > 0 && m.Span.FirstTim != 0 {
+	if len(order) > 0 && len(m.File.Files) == 1 && m.Span.FirstTim != 0 {
 		m.Span.FirstWallUs = m.Span.FirstTim + a[0].off
 	}
 }
@@ -161,12 +185,24 @@ func (m *Model) setClocks() {
 		}
 		return c
 	}
+	clockOff := map[int]int64{} // the largest offset of each clock: for a file without a stamp of its own
 	for i := range fs {
-		fs[i].Clock = clockOf(byChain[fs[i].Chain])
+		u := byChain[fs[i].Chain]
+		fs[i].Clock = clockOf(u)
+		if units[u].ok {
+			if o, ok := clockOff[fs[i].Clock]; !ok || units[u].off > o {
+				clockOff[fs[i].Clock] = units[u].off
+			}
+		}
 	}
+	// the span's walls: the offsets of the files that hold its first and last tim
 	for i := range fs {
-		if fe := &fs[i]; fe.offsetSet && fe.FirstTim == m.Span.FirstTim {
-			m.Span.FirstWallUs = m.Span.FirstTim + fe.offsetUs
+		if fe := &fs[i]; fe.FirstTim == m.Span.FirstTim {
+			if fe.offsetSet {
+				m.Span.FirstWallUs = m.Span.FirstTim + fe.offsetUs
+			} else if o, ok := clockOff[fe.Clock]; ok {
+				m.Span.FirstWallUs = m.Span.FirstTim + o
+			}
 			break
 		}
 	}
@@ -174,6 +210,8 @@ func (m *Model) setClocks() {
 		if fe := &fs[i]; fe.LastTim == m.Span.LastTim {
 			if _, last, ok := m.fileOffsets(int32(i)); ok {
 				m.Span.LastWallUs = m.Span.LastTim + last
+			} else if o, ok := clockOff[fe.Clock]; ok {
+				m.Span.LastWallUs = m.Span.LastTim + o
 			}
 			break
 		}

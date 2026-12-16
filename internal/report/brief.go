@@ -521,6 +521,10 @@ func (w *briefWriter) windowText() string {
 		what = "a time window"
 	}
 	span := fmt.Sprintf("tim %d to %d", lo, hi)
+	if n := m.Clocks(); n > 1 && whole {
+		first, last := m.WallRange(nil)
+		return fmt.Sprintf("%s (%s to %s; %s of wall clock; files on %d tim clocks)", what, w.h.wallZ(first), w.h.wallZ(last), dur(last-first), n)
+	}
 	if m.WallOf(lo) != 0 {
 		span = fmt.Sprintf("%s to %s, %s", w.h.wallZ(m.WallOf(lo)), w.h.wallZ(m.WallOf(hi)), span)
 	}
@@ -571,6 +575,11 @@ func (w *briefWriter) header() {
 	}
 	if m.Diag.UnknownLines > 0 {
 		w.p("- **Note:** %d trace lines were not recognised\n", m.Diag.UnknownLines)
+	}
+	for _, n := range m.Diag.Notes { // the set check: what the files mix
+		if s, ok := strings.CutPrefix(n, model.SetNotePrefix); ok {
+			w.p("- **Set:** %s\n", s)
+		}
 	}
 	w.nl()
 	if len(w.notes.window) > 0 {

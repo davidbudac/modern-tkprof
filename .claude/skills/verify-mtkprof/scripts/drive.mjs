@@ -60,8 +60,8 @@ if (paths.length) {
 const tabTitles = await page.locator('.session-tab-main .mono').allInnerTexts()
 const views = await page.locator('.session-nav .tabs button.tab').allInnerTexts()
 if (opt('view')) {
-  // the label is followed by a hidden key hint (<kbd class="key-hint">), so match on the text before it
-  const v = page.locator('.session-nav .tabs button.tab', { hasText: new RegExp('^' + opt('view') + '(\\s|⌘|Ctrl|$)') })
+  // the label comes after its key hint ("01", "I": the button's text is "01Overview"), so match the label after an optional hint
+  const v = page.locator('.session-nav .tabs button.tab', { hasText: new RegExp('^([0-9]+|[A-Z])?\\s*' + opt('view').replace(/[/]/g, '\\/') + '(\\s|⌘|Ctrl|$)') })
   if (!(await v.count())) await fail(`view "${opt('view')}" not offered; available: ${views.join(', ')}`)
   await v.click()
   try { await page.waitForSelector(`.session-nav .tabs button.tab[aria-current=page]:has-text("${opt('view')}")`, { timeout: 5000 }) } catch { await fail('view button never became aria-current=page') }

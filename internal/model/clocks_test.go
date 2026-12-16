@@ -1,6 +1,7 @@
 package model
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestClocksOneHostStaleStamps(t *testing.T) {
 	}
 	stale := 0
 	for _, n := range m.Diag.Notes {
-		if strings.Contains(n, "older than the line's tim") {
+		if strings.Contains(n, "behind the next stamp for the same tims") {
 			stale++
 		}
 	}
@@ -123,4 +124,24 @@ func buildSet(t *testing.T, opts Options, paths ...string) *Model {
 		t.Fatal(err)
 	}
 	return m
+}
+
+// A forward step of the wall clock inside a file is no stale stamp: the anchors before the step keep their offset;
+// a stamp low against the next one and the first of its process is.
+func TestStaleStampsOnly(t *testing.T) {
+	m := &Model{File: FileInfo{Files: []FileEntry{{Name: "a.trc", Chain: 0}, {Name: "b.trc", Chain: 1}}}}
+	h := int64(3_600_000_000)
+	m.anchors = []wallAnchor{
+		{file: 0, line: 10, off: 5 * h}, {file: 0, line: 20, off: 5 * h}, {file: 0, line: 30, off: 6 * h}, // a clock step after line 20
+		{file: 1, line: 10, off: 2 * h}, {file: 1, line: 20, off: 5 * h}, // b: a stale first stamp
+	}
+	m.fixStaleAnchors()
+	got := []int64{m.anchors[0].off, m.anchors[1].off, m.anchors[2].off, m.anchors[3].off, m.anchors[4].off}
+	want := []int64{5 * h, 5 * h, 6 * h, 5 * h, 5 * h}
+	if !slices.Equal(got, want) {
+		t.Errorf("offsets %v, want %v", got, want)
+	}
+	if len(m.Diag.Notes) != 1 || !strings.HasPrefix(m.Diag.Notes[0], "b.trc: a time stamp 3.0 h behind") {
+		t.Errorf("notes %q", m.Diag.Notes)
+	}
 }
