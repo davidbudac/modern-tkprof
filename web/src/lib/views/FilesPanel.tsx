@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties, type MouseEvent } from '
 import type { TraceDoc } from '../data/doc'
 import type { FileEntry } from '../data/types'
 import { fmtBytes, fmtCompact, fmtDur, fmtPct, fmtWall } from '../data/format'
-import { clickFile, fileCount, fileTree, invert, isSelected, selectedCount } from '../data/fileset'
+import { clickFile, fileCount, fileTree, invert, isSelected, selectedCount, setDiffers } from '../data/fileset'
 import { shareTotals, useFileShares, type FileShare } from '../data/fileshares'
 import { filesPanelOpen } from '../state/store'
 import { useStore, useActions } from '../state/session'
@@ -44,6 +44,12 @@ export function FilesPanel({ doc }: { doc: TraceDoc }) {
   const maxResp = useMemo(() => shares.reduce((a, s) => Math.max(a, s ? s.responseUs : 0), 0), [shares])
   const n = fileCount(doc)
   const list = doc.file.files ?? []
+  const differs = useMemo(() => setDiffers(doc.file.files ?? []), [doc])
+  // the files' walls carry their date when the set runs over more than one day
+  const manyDays = useMemo(() => {
+    const days = new Set((doc.file.files ?? []).flatMap((f) => [f.firstWallUs, f.lastWallUs]).filter((w) => w > 0).map((w) => Math.floor((w / 1000 + doc.tzOffsetMin * 60000) / 86400000)))
+    return days.size > 1
+  }, [doc])
 
   const pick = (idx: number, e: MouseEvent, how: 'name' | 'box') => {
     const mods = { toggle: e.metaKey || e.ctrlKey || how === 'box', range: e.shiftKey }
@@ -80,11 +86,13 @@ export function FilesPanel({ doc }: { doc: TraceDoc }) {
                 <button className="name mono" onClick={(e) => pick(node.idx, e, 'name')} title={`${f.path}\nclick: only this file`}>
                   {node.depth > 0 && <span className="dim">↳ </span>}{f.name}
                 </button>
-                <div className="meta dim">{fileMeta(doc, f, ctxCount[node.idx])}</div>
+                <div className="meta dim">{fileMeta(doc, f, ctxCount[node.idx], manyDays)}</div>
                 <div className="chips">
                   {f.px && <span className="chip-q" title={node.parent !== null ? `PX slave of ${list[node.parent]?.name}` : 'PX slave trace with no coordinator in the set'}>PX{node.parent === null ? ' ?' : ''}</span>}
                   {(chainSize.get(f.chain) ?? 1) > 1 && <span className="chip-q" title={chainTitle(f, list)}>Chain {chainPos(f, list)}</span>}
                   {f.followed && <span className="chip-q" title="not named by the user: found by following TRACE CONTINUES IN / CONTINUED FROM">Followed</span>}
+                  {differs.clock && <span className="chip-q" title={`tim clock ${(f.clock ?? 0) + 1}: its tim values compare only with those of files on the same clock (one host, one boot)`}>Clock {(f.clock ?? 0) + 1}</span>}
+                  {(differs.db || differs.instance || differs.node) && <span className="chip-q" title={identityTitle(f)}>{differs.db ? f.dbName || f.dbId || '?' : differs.instance ? f.instance || '?' : f.node || '?'}</span>}
                   <FileStatus file={f} />
                 </div>
                 <Share sh={sh} totals={totals} maxResp={maxResp} px={f.px && node.parent !== null} />
@@ -98,13 +106,19 @@ export function FilesPanel({ doc }: { doc: TraceDoc }) {
   )
 }
 
-function fileMeta(doc: TraceDoc, f: FileEntry, contexts: number): string {
+/** What the file's prologue says it was written by. */
+function identityTitle(f: FileEntry): string {
+  return [f.dbName && `database ${f.dbName}${f.dbId ? ` (id ${f.dbId})` : ''}`, f.instance && `instance ${f.instance}`, f.node && `host ${f.node}`, f.version && `Oracle ${f.version}`]
+    .filter(Boolean).join(' · ')
+}
+
+function fileMeta(doc: TraceDoc, f: FileEntry, contexts: number, date: boolean): string {
   const parts = [fmtBytes(f.size), `${fmtCompact(f.lines)} lines`]
   parts.push(`${contexts} context${contexts === 1 ? '' : 's'}`)
   if (f.processPid) parts.push(`pid ${f.processPid}`)
   if (f.instance) parts.push(f.instance)
   const span = f.firstWallUs
-    ? `${fmtWall(f.firstWallUs, doc.tzOffsetMin)} → ${fmtWall(f.lastWallUs, doc.tzOffsetMin)}`
+    ? `${fmtWall(f.firstWallUs, doc.tzOffsetMin, { date })} → ${fmtWall(f.lastWallUs, doc.tzOffsetMin)}`
     : f.firstTim > 0 ? `+${fmtDur(f.firstTim - doc.span.firstTim)} → +${fmtDur(f.lastTim - doc.span.firstTim)}` : ''
   return [...parts, span].filter(Boolean).join(' · ')
 }

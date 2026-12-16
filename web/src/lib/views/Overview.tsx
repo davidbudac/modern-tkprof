@@ -19,7 +19,7 @@ import { NONE, type StmtStats } from '../data/types'
 import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
-import { selectedCount, fileCount } from '../data/fileset'
+import { selectedCount, fileCount, setNotes, SET_NOTE_PREFIX } from '../data/fileset'
 import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
@@ -110,6 +110,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
     return (
       <div className="ov ov-console" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
         <ConsoleSummary doc={doc} scope={scope} totalUs={totalUs} notes={notes} counts={traceCounts(doc, ss, profile.data ?? null)} />
+        <SetCheck doc={doc} />
         {totalUs <= 0 && lede && <p className="lede ovc-lede">{lede}</p>}
         <div className="ovc-grid">
           <ResponsePanel rows={rows} totalUs={totalUs} shades={shades} loading={profile.loading && !profile.data} ok={profileOk} />
@@ -127,6 +128,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
     <div className="ov" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
       <section className="hero">
         <Masthead doc={doc} scope={scope} totalUs={totalUs} notes={notes} />
+        <SetCheck doc={doc} />
         {lede && <p className="lede">{lede}</p>}
         <div className={'ov-fig ov-resp' + (profileOk ? ' with-axis' : '')}>
           <div className="ov-gut"><span className="ov-gl">Response time</span><span className="ov-gs">by event, largest first</span></div>
@@ -150,6 +152,17 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
       <Findings doc={doc} />
 
       <TraceFacts doc={doc} ss={ss} scope={scope} profile={profile.data ?? null} />
+    </div>
+  )
+}
+
+/** What the set mixes, at the head of the page: tim clocks (their tim values do not compare), databases, instances, hosts, versions. */
+function SetCheck({ doc }: { doc: TraceDoc }) {
+  const notes = setNotes(doc)
+  if (notes.length === 0) return null
+  return (
+    <div className="callout set-check" role="note">
+      <ul>{notes.map((n) => <li key={n}>{n.charAt(0).toUpperCase() + n.slice(1)}</li>)}</ul>
     </div>
   )
 }
@@ -324,7 +337,7 @@ function TraceFacts({ doc, ss, scope, profile }: { doc: TraceDoc; ss: ScopedStat
   facts.push(`${fmtInt(lines)} lines${doc.diag.unknownLines ? `, ${fmtInt(doc.diag.unknownLines)} unrecognised (first: line ${fmtInt(doc.unknown[0]?.line ?? 0)})` : ''}`)
   if (doc.diag.assumedCursors) facts.push(`${doc.diag.assumedCursors} cursor${doc.diag.assumedCursors === 1 ? '' : 's'} opened before trace start (attributed as tkprof)`)
   if (doc.file.truncated) facts.push('cut by max_dump_file_size')
-  facts.push(...(doc.diag.notes ?? []))
+  facts.push(...(doc.diag.notes ?? []).filter((n) => !n.startsWith(SET_NOTE_PREFIX))) // the set check heads the page (SetCheck)
   const acts = (doc.diag.notes ?? []).flatMap((n) => { const a = links.noteAction?.(n); return a ? [a] : [] }) // the desktop: open the 10053 file a note says was left out
   return (
     <section className="section facts-sec">

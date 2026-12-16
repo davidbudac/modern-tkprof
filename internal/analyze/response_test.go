@@ -216,3 +216,27 @@ func TestResponseOfWorkloadSet(t *testing.T) {
 		t.Errorf("trace profile: total %d sessions %d wall %d", p.TotalUs, p.Sessions, p.WallUs)
 	}
 }
+
+// Two traces after two instance starts: their tims are on two clocks, so the set's wall clock is the wall range of its
+// files (Oct 22 to Oct 24), not the difference of tims of two clocks; one file alone keeps its own span.
+func TestResponseOfTwoClocks(t *testing.T) {
+	tr := "../../testdata/traces/19c/"
+	m, err := model.BuildFiles([]string{tr + "basic_binds.trc", tr + "bind_types.trc"}, model.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, last := m.WallRange(nil)
+	if r := TraceResponse(m); r.WallUs != last-first || r.Sessions != 2 {
+		t.Errorf("wall %d over %d sessions, want the wall range %d", r.WallUs, r.Sessions, last-first)
+	}
+	var one []model.ID
+	for i := range m.Contexts {
+		if m.Contexts[i].FileIdx == 1 {
+			one = append(one, model.ID(i))
+		}
+	}
+	fe := m.File.Files[1]
+	if r := ResponseOf(m, Contexts(m), Filter{Contexts: one}); r.WallUs != fe.LastTim-fe.FirstTim {
+		t.Errorf("one file: wall %d, want its span %d", r.WallUs, fe.LastTim-fe.FirstTim)
+	}
+}

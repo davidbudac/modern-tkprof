@@ -474,6 +474,8 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .plan-advisor .advice p { margin: 0 0 var(--sp-1); overflow-wrap: anywhere; }
 
 .callout { border-inline-start: 2px solid var(--hairline-strong); padding-inline-start: var(--sp-3); color: var(--ink-2); font-size: var(--text-sm); }
+.set-check { margin-block: var(--sp-2); }
+.set-check ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--sp-1); }
 .loading { display: grid; place-items: center; block-size: 100dvh; color: var(--ink-2); gap: var(--sp-4); align-content: center; }
 .drop { border: 1px dashed var(--hairline-strong); border-radius: var(--radius); padding: var(--sp-6); text-align: center; max-inline-size: 40rem; }
 

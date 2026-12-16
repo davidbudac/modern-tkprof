@@ -373,6 +373,19 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 - **History**: the stray 32 MB `mtkprof` binary (removed in `a89bc12`) is still in the history of the now
   public repo; rewriting it means a force-push.
 
+### Trace sets: clocks and the set check (2026-12-16; DESIGN § Inputs, ARCHITECTURE § Trace sets)
+
+- **Single-offset callers.** `Model.WallOf(tim)` anchors every tim with the span's first offset; across tim clocks
+  it is right only for the clock of the file holding the first tim. Its callers: the minimap and timeline buckets'
+  `StartUs` (`analyze/accum.go`, `analyze/analyze.go`), `Experience.StartWallUs`, the pivot's wall dimensions
+  (`analyze/pivot.go`, `cmd/mtkprof/pivot.go` window parsing), the brief's range, `cut/text.go`, the text report's
+  `clock()` fallback; in the UI `doc.wallOf` (timeline axis, window labels, `traceInfo` of a window). A window is
+  a tim range, so on a set with two clocks it selects different wall times in each. `CallWall`/`WaitWall` use the
+  per-file anchors and are right. The FILES table, the Files panel and the set's wall span use per-file walls.
+- **Not caught:** a file whose only stamp is stale (no later stamp in its chain) keeps the stale offset and may
+  land on a clock of its own. RAC: two nodes have two tim origins and become two clocks; aligning them (offsets
+  of seconds from NTP) is deferred.
+
 ### SQL heat and Search map (2026-11-19)
 
 - **SQL heat** leaves unparsed MODEL, PIVOT bodies, `AS OF` and hints that name indexes; joins on unqualified columns

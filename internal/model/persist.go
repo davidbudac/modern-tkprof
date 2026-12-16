@@ -19,7 +19,7 @@ import (
 // (TestPersistCoversEveryField counts the fields to catch a forgotten one).
 
 // PersistVersion is the format version of Encode.
-const PersistVersion = 5 // 5: a plan line's own trace line; 4: per-file diagnostic dump sections; 3: per-file optimizer (10053) dumps; 2: per-file truncation status
+const PersistVersion = 6 // 6: per-file version, node, database name and id, tim clock; 5: a plan line's own trace line; 4: per-file diagnostic dump sections; 3: per-file optimizer (10053) dumps; 2: per-file truncation status
 
 const persistMagic = "MTKPDIMS"
 
@@ -73,7 +73,7 @@ func (m *Model) indexRef() {
 // persistFields is the number of fields of every struct the format covers
 // (TestPersistCoversEveryField compares them with the structs).
 var persistFields = map[string]int{
-	"Model": 29, "FileInfo": 14, "FileEntry": 22, "DumpRange": 4, "SectionRange": 4, "KV": 2, "Span": 6, "Statement": 14, "Cursor": 13,
+	"Model": 29, "FileInfo": 14, "FileEntry": 27, "DumpRange": 4, "SectionRange": 4, "KV": 2, "Span": 6, "Statement": 14, "Cursor": 13,
 	"Event": 7, "Context": 13, "Plan": 8, "PlanLine": 24, "Transaction": 8, "ErrorEvent": 10,
 	"Marker": 5, "UnknownLine": 2, "Diagnostics": 11, "RefObject": 5, "RefFile": 4, "RefUser": 2,
 	"ctxExtent": 3, "wallAnchor": 3,
@@ -153,6 +153,11 @@ func codeFileEntry(c *binfmt.Codec, e *FileEntry) {
 	c.Strings(&e.ContinuedFrom)
 	c.Strings(&e.ContinuesIn)
 	c.Bool(&e.Truncated)
+	c.Str(&e.Version)
+	c.Str(&e.Node)
+	c.Str(&e.DBName)
+	c.Str(&e.DBID)
+	c.Int(&e.Clock)
 	binfmt.Slice(c, &e.Dumps, func(d *DumpRange) {
 		c.Int(&d.First)
 		c.Int(&d.Last)

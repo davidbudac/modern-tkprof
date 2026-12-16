@@ -284,7 +284,9 @@ func scanScope(ctx context.Context, m *model.Model, src Facts, f Filter, th *Thr
 }
 
 // scopeSpan is the wall time of a scope: the window (open ends at the trace
-// span), else the span of the files the contexts belong to, else the trace span.
+// span), else the span of the files the contexts belong to, else the trace
+// span; files on more than one tim clock (model.Model.Clocks) span the wall
+// clock from the earliest to the latest line of any of them.
 func scopeSpan(m *model.Model, f Filter) int64 {
 	if f.StartTim != 0 || f.EndTim != 0 {
 		lo, hi := f.StartTim, f.EndTim
@@ -299,12 +301,17 @@ func scopeSpan(m *model.Model, f Filter) int64 {
 	if f.NoContexts {
 		return 0
 	}
+	files := m.File.Files
 	if len(f.Contexts) == 0 {
+		if m.Clocks() > 1 {
+			first, last := m.WallRange(nil)
+			return last - first
+		}
 		return m.Span.Us()
 	}
-	files := m.File.Files
+	in := make([]bool, len(files))
 	var lo, hi int64
-	seen := false
+	seen, clock, clocks := false, 0, 0
 	for _, id := range f.Contexts {
 		if id < 0 || int(id) >= len(m.Contexts) {
 			continue
@@ -313,6 +320,10 @@ func scopeSpan(m *model.Model, f Filter) int64 {
 		if i < 0 || i >= len(files) || files[i].FirstTim <= 0 || files[i].LastTim < files[i].FirstTim {
 			continue
 		}
+		in[i] = true
+		if clocks == 0 || files[i].Clock != clock {
+			clock, clocks = files[i].Clock, clocks+1
+		}
 		if !seen || files[i].FirstTim < lo {
 			lo = files[i].FirstTim
 		}
@@ -320,6 +331,10 @@ func scopeSpan(m *model.Model, f Filter) int64 {
 			hi = files[i].LastTim
 		}
 		seen = true
+	}
+	if clocks > 1 { // the tims of the files do not compare, their walls do
+		first, last := m.WallRange(func(i int) bool { return in[i] })
+		return last - first
 	}
 	if !seen || hi <= lo {
 		return m.Span.Us()

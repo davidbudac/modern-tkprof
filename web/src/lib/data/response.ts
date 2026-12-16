@@ -1,7 +1,7 @@
 // The response time of a scope and a statement's share of it: one definition for the Overview heading and ledger, the top bar,
 // the Statements list, the statement detail, the findings and the Files panel, so the same number reads the same everywhere.
 import type { TraceDoc } from './doc'
-import type { ID, StmtStats } from './types'
+import type { FileEntry, ID, StmtStats } from './types'
 import { contextStats } from './ctxstats'
 import { fmtPct } from './format'
 
@@ -53,23 +53,46 @@ export function sessionsOf(doc: Pick<TraceDoc, 'contexts' | 'file'>): { of: Int3
   return out
 }
 
-/** The wall-clock span of a scope: the window, else the span of the files of the contexts, else the trace span. */
+/**
+ * The wall-clock span of a scope (`analyze.scopeSpan`): the window, else the span of the files of the contexts, else the trace span;
+ * files on more than one tim clock span the wall clock from the earliest to the latest line of any of them.
+ */
 export function wallSpanUs(doc: Pick<TraceDoc, 'contexts' | 'file' | 'spanUs'>, scope: ResponseScope): number {
   if (scope.window) return Math.max(0, scope.window.endTim - scope.window.startTim)
-  if (!scope.contexts) return doc.spanUs()
-  if (scope.contexts.size === 0) return 0
   const files = doc.file.files ?? []
+  if (!scope.contexts) return clocksOf(files) > 1 ? wallRangeUs(files) : doc.spanUs()
+  if (scope.contexts.size === 0) return 0
   let lo = 0, hi = 0, seen = false
+  const inScope = new Set<number>()
   for (const id of scope.contexts) {
     const ctx = doc.contexts[id]
     if (!ctx) continue
     const f = files[ctx.fileIdx ?? 0]
     if (!f || f.firstTim <= 0 || f.lastTim < f.firstTim) continue
+    inScope.add(ctx.fileIdx ?? 0)
     if (!seen || f.firstTim < lo) lo = f.firstTim
     if (!seen || f.lastTim > hi) hi = f.lastTim
     seen = true
   }
+  const sel = files.filter((_, i) => inScope.has(i))
+  if (clocksOf(sel) > 1) return wallRangeUs(sel) // the tims of the files do not compare, their walls do
   return !seen || hi <= lo ? doc.spanUs() : hi - lo
+}
+
+/** How many tim clocks the files use (`model.FileEntry.Clock`; 1 for files of documents without it). */
+export function clocksOf(files: readonly FileEntry[]): number {
+  return new Set(files.map((f) => f.clock ?? 0)).size
+}
+
+/** The wall clock from the earliest to the latest line of the files, each on its own clock (`model.Model.WallRange`). */
+export function wallRangeUs(files: readonly FileEntry[]): number {
+  let lo = 0, hi = 0
+  for (const f of files) {
+    if (!f.firstWallUs) continue
+    if (lo === 0 || f.firstWallUs < lo) lo = f.firstWallUs
+    hi = Math.max(hi, f.lastWallUs)
+  }
+  return Math.max(0, hi - lo)
 }
 
 /**

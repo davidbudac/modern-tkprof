@@ -217,3 +217,22 @@ export function ctxKey(contexts: ReadonlySet<ID> | null): string {
   if (contexts.size === 0) return 'none'
   return [...contexts].sort((a, b) => a - b).join(',')
 }
+
+/** Starts the notes of the set check (`model.SetNotePrefix`): what a set mixes (tim clocks, databases, instances, hosts, Oracle versions). */
+export const SET_NOTE_PREFIX = 'set: '
+
+/** The set check's notes, without their prefix (none for a single file or a set that mixes nothing). */
+export function setNotes(doc: { diag: { notes?: string[] | null } }): string[] {
+  return (doc.diag.notes ?? []).filter((n) => n.startsWith(SET_NOTE_PREFIX)).map((n) => n.slice(SET_NOTE_PREFIX.length))
+}
+
+/** The identity fields that differ between the files of a set: a chip per file names its value. */
+export function setDiffers(files: readonly FileEntry[]): { clock: boolean; db: boolean; instance: boolean; node: boolean } {
+  const n = (key: (f: FileEntry) => string | undefined) => new Set(files.map(key).filter((v) => !!v)).size > 1
+  return {
+    clock: new Set(files.map((f) => f.clock ?? 0)).size > 1,
+    db: n((f) => (f.dbName || f.dbId ? `${f.dbName ?? ''}\u0000${f.dbId ?? ''}` : undefined)),
+    instance: n((f) => f.instance),
+    node: n((f) => f.node),
+  }
+}

@@ -32,6 +32,17 @@ const doc = (over: Partial<InfoDoc> = {}): InfoDoc => ({
 const all = { window: null, files: null, contexts: null }
 
 describe('the trace info of the Overview masthead', () => {
+  it('names every database, version and host of a set that mixes them (19c io_waits + 23ai basic_binds), and the selected file\'s alone', () => {
+    const files = [
+      fileEntry(0, { dbName: 'cdb1', version: '19.27.0.0.0', node: 'ol9-19-dg1.localdomain' }),
+      fileEntry(1, { instance: 'FREE', dbName: 'FREE', version: '23.26.3.0.0', node: '7fba242c68f1' }),
+    ]
+    const d = doc({ file: { ...doc().file, files } })
+    expect(traceInfo(d, all)).toMatchObject({ db: 'cdb1 · FREE', version: '19.27 · 23.26.3', product: '', host: 'ol9-19-dg1 · 7fba242c68f1', instances: ['cdb1', 'FREE'] })
+    expect(traceInfo(d, { ...all, files: new Set([1]) })).toMatchObject({ db: 'FREE', version: '23.26.3', product: '', host: '7fba242c68f1' })
+    expect(traceInfo(d, { ...all, files: new Set([0]) })).toMatchObject({ db: 'cdb1', version: '19.27', product: '19c Enterprise Edition' })
+  })
+
   it('names the database, its PDB, release, host and the session of a single-session trace', () => {
     const i = traceInfo(doc(), all)
     expect(i).toMatchObject({

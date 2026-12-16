@@ -44,6 +44,13 @@ export interface FileEntry {
   truncated?: boolean
   continuedFrom?: string[]
   continuesIn?: string[]
+  /** what the file's prologue says (absent when it does not say, and in older documents): Oracle version, host, database name and id */
+  version?: string
+  node?: string
+  dbName?: string
+  dbId?: string
+  /** its tim clock (`model.FileEntry.Clock`): files with one number were traced on one clock (one host, one boot) and their tim values compare; 0 the first file's (absent in older documents) */
+  clock?: number
   /** the optimizer (10053) dumps found inside this file (an interleaved 10046 + 10053 trace); absent when it has none */
   dumps?: FileDump[]
   /** the diagnostic dump sections found in this file (heap dump, errorstack, process state, ...); absent when it has none */

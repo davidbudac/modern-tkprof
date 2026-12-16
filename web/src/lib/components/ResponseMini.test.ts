@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { TraceDoc } from '../data/doc'
-import { effectiveContexts } from '../data/fileset'
+import { effectiveContexts, setDiffers, setNotes } from '../data/fileset'
 import { fmtDur, fmtPct } from '../data/format'
 import { LocalSource } from '../data/source'
 import type { Scope } from '../state/store'
 import type { RawDocument } from '../data/types'
 import { responseSummary } from './ResponseMini'
+import { clocksOf, scopeResponse, wallRangeUs } from '../data/response'
 
 // basic_binds.trc + bind_types.trc, traced after two different instance starts: their tim values are 12.27 h apart, so the
 // set's span is not the time of either file (internal/report TestFindingsDocsCurrent writes the document).
@@ -34,6 +35,18 @@ describe('the top bar response time of a set traced across instance restarts', (
     const doc = await load()
     const s = responseSummary(doc, scopeOfFiles(doc, null), new LocalSource(doc).profile(scopeOfFiles(doc, null)))
     expect(s.resp).toMatchObject({ responseUs: 190063 + 6720, sessions: 2 })
+  })
+
+  it('measures the set\'s wall clock by the files\' walls, each on its own tim clock', async () => {
+    const doc = await load()
+    const files = doc.file.files!
+    expect(clocksOf(files)).toBe(2)
+    expect(setDiffers(files)).toEqual({ clock: true, db: false, instance: false, node: false })
+    expect(setNotes(doc)).toEqual(['files use 2 tim clocks (wall-minus-tim offsets up to 33.6 h apart); tim values compare only within a clock; clock 2: bind_types.trc'])
+    const r = scopeResponse(doc, { window: null, contexts: null })
+    expect(r.wallUs).toBe(wallRangeUs(files))
+    expect(fmtDur(r.wallUs)).toBe('45.92 h') // Oct 22 11:35 to Oct 24 09:30, not the 12.27 h between the tims of two clocks
+    expect(scopeResponse(doc, { window: null, contexts: effectiveContexts(doc, new Set([1]), null) }).wallUs).toBe(6720)
   })
 
   it('has no class split for a narrowed scope until its profile answers', async () => {

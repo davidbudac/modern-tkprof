@@ -39,6 +39,20 @@ Comparison of two traces or two executions is v2.
   and action (done 2026-10-24, milestone 4: see ARCHITECTURE § Trace sets;
   slave work is shown per statement as `PX slaves: N sessions, X s` and kept
   out of the coordinator's response time).
+- **The set check** (decided 2026-12-16): a set is checked when it opens and
+  says what it mixes, as facts (`set: ` notes in `Diag.Notes`, the text
+  report's Notes line, a callout at the head of the Overview): tim clocks,
+  databases, instances, hosts, Oracle versions (values a header does not give,
+  such as 21c XE's database name, are neutral). Files on one host and boot
+  share a **tim clock** (`FileEntry.Clock`); their tim values compare. Across
+  clocks the tims are **not shifted** onto one clock (a spilled session cannot
+  be rewritten, and an offset from one stamp is only as good as the stamp):
+  each file keeps its own wall clock, the set's wall-clock span is the range
+  of its files' walls, and a PX slave attaches only to a coordinator on its
+  own clock and, when both headers say, of its own database. A stale stamp (a
+  PX slave's stamp written at process start, hours before its next line) is
+  corrected from the next stamp of the process. Aligning the clocks of RAC
+  nodes (offsets of seconds, one tim origin per node) is deferred.
 - Size targets: a 1 GB trace produces the interactive HTML in under 15 s and
   under 4 GB RAM; a 10 GB trace produces the text report and HTML in
   minutes (`-aggregate` keeps no calls or waits: a 10 GB trace in ~0.5 GB;

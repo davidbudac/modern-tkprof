@@ -65,6 +65,15 @@ type FileEntry struct {
 
 	Truncated bool `json:"truncated,omitempty"`
 
+	// What the file's prologue says it was written by (empty when the header does not say: neutral).
+	Version string `json:"version,omitempty"` // Oracle version ("Version 19.27.0.0.0")
+	Node    string `json:"node,omitempty"`    // host ("Node name")
+	DBName  string `json:"dbName,omitempty"`  // "Database name" (19c, 23ai; not 21c XE)
+	DBID    string `json:"dbId,omitempty"`    // "Database id"
+	// Clock numbers the tim clocks of the set: files with the same number were traced on one clock (one host,
+	// one boot) and their tim values compare; 0 is the clock of the first file (clocks.go).
+	Clock int `json:"clock"`
+
 	// Dumps are the optimizer (10053) dumps found in the file, in file order;
 	// their lines are not 10046 lines (Diagnostics.LineKinds "optimizer").
 	Dumps []DumpRange `json:"dumps,omitempty"`

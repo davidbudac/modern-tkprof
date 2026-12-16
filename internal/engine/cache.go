@@ -92,8 +92,11 @@ import (
 // longer makes a statement text run past its END OF STMT, so such a session
 // cached before holds other statements, calls and waits. 12: STAT lines with
 // other lines between them are one plan, and a plan line keeps its own trace
-// line (model.PersistVersion 5).
-const CacheIndexFormat = 12
+// line (model.PersistVersion 5). 13: a file of a set keeps its header's
+// version, node, database name and id and its tim clock, a stale time stamp
+// takes the next stamp's offset, and the set check adds its notes
+// (model.PersistVersion 6).
+const CacheIndexFormat = 13
 
 // cacheParts are the versions of the files of an entry at CacheIndexFormat.
 var cacheParts = map[string]int{

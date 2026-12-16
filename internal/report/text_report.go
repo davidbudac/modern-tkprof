@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -167,7 +168,12 @@ func (t *textWriter) header() {
 	} else {
 		t.p("Trace file : %s\n", dash(m.File.TraceFile))
 	}
-	t.p("Database   : Oracle %s  instance %s  node %s (%s %s)\n", dash(m.File.Version), dash(m.File.Instance), dash(m.File.Node), dash(m.File.SystemName), dash(m.File.Machine))
+	if ver, inst, node := setValues(m, func(f *model.FileEntry) string { return f.Version }), setValues(m, func(f *model.FileEntry) string { return f.Instance }),
+		setValues(m, func(f *model.FileEntry) string { return f.Node }); strings.Contains(ver+inst+node, " / ") {
+		t.p("Database   : Oracle %s  instance %s  node %s  (several; see Notes)\n", dash(ver), dash(inst), dash(node))
+	} else {
+		t.p("Database   : Oracle %s  instance %s  node %s (%s %s)\n", dash(m.File.Version), dash(m.File.Instance), dash(m.File.Node), dash(m.File.SystemName), dash(m.File.Machine))
+	}
 	if len(m.Contexts) > 0 {
 		c := m.Contexts[0]
 		t.p("Session    : %s  service %s  module %s  action %s  client id %s  container %s  driver %s\n",
@@ -179,7 +185,10 @@ func (t *textWriter) header() {
 		}
 	}
 	span := m.Span
-	if span.FirstWallUs != 0 {
+	if n := m.Clocks(); n > 1 {
+		first, last := m.WallRange(nil)
+		t.p("Span       : %s -> %s  (%s s of wall clock; files on %d tim clocks)\n", t.wallZ(first), t.wallZ(last), secs(last-first), n)
+	} else if span.FirstWallUs != 0 {
 		t.p("Span       : %s -> %s  (%s s)\n", t.wallZ(span.FirstWallUs), t.wallZ(span.LastWallUs), secs(span.Us()))
 	} else {
 		t.p("Span       : tim %d -> %d  (%s s, no wall clock)\n", span.FirstTim, span.LastTim, secs(span.Us()))
@@ -206,6 +215,11 @@ func (t *textWriter) header() {
 		notes = append(notes, fmt.Sprintf("%d files in %d chain(s)/sessions", len(m.File.Files), len(chains)))
 		if px := analyze.PX(m); px.Sessions > 0 {
 			notes = append(notes, fmt.Sprintf("%d PX slave process(es)", px.Sessions))
+		}
+		for _, n := range m.Diag.Notes {
+			if s, ok := strings.CutPrefix(n, model.SetNotePrefix); ok {
+				notes = append(notes, s)
+			}
 		}
 	}
 	if m.Diag.UnknownLines > 0 {
@@ -242,23 +256,50 @@ func (t *textWriter) files() {
 	}
 	t.p("FILES  (chained files: one stream; independent files: separate sessions)\n")
 	t.rule('-')
-	t.p("%3s %5s %-44s %10s %9s  %-12s %-12s  %s\n", "#", "chain", "file", "bytes", "lines", "first", "last", "process")
+	// each file's own wall clock; with the date when the set spans more than one day
+	layout, w := "15:04:05.000", 12
+	if a, b := m.WallRange(nil); a != 0 && time.UnixMicro(a).In(t.loc).YearDay() != time.UnixMicro(b).In(t.loc).YearDay() {
+		layout, w = "01-02 15:04:05.000", 18
+	}
+	wall := func(us, tim int64) string {
+		if us == 0 {
+			return t.clock(tim)
+		}
+		return time.UnixMicro(us).In(t.loc).Format(layout)
+	}
+	clocks := m.Clocks() > 1
+	t.p("%3s %5s %-44s %10s %9s  %-*s %-*s  %s\n", "#", "chain", "file", "bytes", "lines", w, "first", w, "last", map[bool]string{false: "process", true: "clock  process"}[clocks])
 	for _, f := range m.File.Files {
 		name := f.Name
 		if len(name) > 44 {
 			name = name[:41] + "..."
 		}
-		first, last := t.clock(f.FirstTim), t.clock(f.LastTim)
+		first, last := wall(f.FirstWallUs, f.FirstTim), wall(f.LastWallUs, f.LastTim)
 		proc := dash(leadingPID(f.ProcessPID))
+		if clocks {
+			proc = fmt.Sprintf("%5d  %s", f.Clock+1, proc)
+		}
 		if f.PX {
 			proc += " PX slave"
 		}
 		if f.Followed {
 			proc += " (followed)"
 		}
-		t.p("%3d %5d %-44s %10s %9s  %-12s %-12s  %s\n", f.Idx, f.Chain, name, commas(f.Size), commas(int64(f.Lines)), first, last, proc)
+		t.p("%3d %5d %-44s %10s %9s  %-*s %-*s  %s\n", f.Idx, f.Chain, name, commas(f.Size), commas(int64(f.Lines)), w, first, w, last, proc)
 	}
 	t.nl()
+}
+
+// setValues lists the distinct non-empty values of a header field over the
+// files of a set, joined by " / ".
+func setValues(m *model.Model, key func(*model.FileEntry) string) string {
+	var vs []string
+	for i := range m.File.Files {
+		if v := key(&m.File.Files[i]); v != "" && !slices.Contains(vs, v) {
+			vs = append(vs, v)
+		}
+	}
+	return strings.Join(vs, " / ")
 }
 
 func leadingPID(v string) string {

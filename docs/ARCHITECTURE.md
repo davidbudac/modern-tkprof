@@ -160,12 +160,25 @@ the same model as before. Steps:
    the session context (cursor addresses are only unique per process). In both
    cases the next record opens a new `Context` carrying `FileIdx`, and in a
    multi-file build the header's `Unix process pid` becomes `Context.Process`
-   (as `trcsess` markers do). `tim` values are assumed to share a clock (same
-   host); the wall-clock anchor of each file is its own, and a note is added
-   when the files' wall-minus-tim offsets differ by more than 2 s.
+   (as `trcsess` markers do). The wall-clock anchor of each file is its own.
 4. `FileInfo.Files` (`FileEntry`: name, size, lines, first/last tim and wall
-   time, pid, instance, `PX`, `Chain`, `Followed`, the chain markers) lists the
-   files; `FileInfo` itself still describes the first file. Line numbers
+   time, pid, instance, `PX`, `Chain`, `Followed`, the chain markers, the
+   header's version, node, database name and id, and `Clock`) lists the
+   files; `FileInfo` itself still describes the first file. Clocks
+   (`model/clocks.go`, in `Builder.Finish`): every `*** timestamp` followed by
+   a tim gives a lower bound of the file's wall-minus-tim offset (the stamp is
+   written before the line); an anchor whose offset is more than 60 s below
+   the next anchor of its process (same file, or the next file of its chain)
+   is a stale stamp and takes that offset (`fixStaleAnchors`; a PX slave
+   writes a stamp when it starts and its first line hours later). The files of
+   a chain are one unit with the largest offset of its anchors; units whose
+   offsets are within 1 s of a neighbour's share a clock (measured: within
+   3.3 ms for 300 sessions of one host, 0.5 s for a trcsess file), numbered in
+   file order; a unit without a stamp joins clock 0 (`setClocks`). The span's
+   first and last wall come from the files that hold its first and last tim.
+   `setCheck` adds the `set: ` notes (`model.SetNotePrefix`): clocks,
+   databases, instances, hosts, versions. Across clocks the set's wall span is
+   `Model.WallRange` (`analyze.scopeSpan`, TS `wallSpanUs`). Line numbers
    (`Call.Line`, ...) are per file; `Context.FileIdx` says which. `Diag.Lines`
    and `Bytes` are summed. `Span` covers all files.
 5. PX (`attachPX`, only when several files were built): a file is a PX slave
@@ -173,7 +186,8 @@ the same model as before. Steps:
    its contexts get `Context.PX`. Each slave context is matched to a
    coordinator context: a non-PX context of another file whose tim window
    (widened by 0.5 s) overlaps the slave context's, without a contradicting
-   client id or module (empty is neutral); the best candidate by equal action,
+   client id or module (empty is neutral), on the slave's clock and, when both
+   headers give it, of the slave's database (`Database id`); the best candidate by equal action,
    equal client id, equal module, then overlap length becomes `Context.Parent`.
    (PX wait events carry no qcsid in 19c, so the QC's identity cannot be read
    from the slave's lines.) `Model.PXChild(ctx)` = slave with a parent.
@@ -787,7 +801,9 @@ on screen.
   has an `auto` track for it right after the top bar's. The top bar keeps only the `FilesToggle`.
 - **The panel.** One row per `doc.file.files` entry, PX slave files indented under the coordinator file their contexts attach
   to (`fileTree`: most `Context.parent` votes, no coordinator = top level). Checkbox, name, size, lines, contexts, pid,
-  instance, wall-clock span; chips `PX`, `Chain n/m` (files sharing `FileEntry.chain`), `Followed`, `Continued`; and the
+  instance, wall-clock span (with the date when the set runs over more than one day); chips `PX`, `Chain n/m` (files
+  sharing `FileEntry.chain`), `Followed`, `Continued`, `Clock n` when the set has several tim clocks, and the database
+  (else instance, else host) when the files differ in it (`setDiffers`); and the
   file's share of the set's response time (the response time of the file's own contexts, `scopeResponse`: a chain part counts
   its own rows, a PX slave file alone counts as its session and says in the tooltip that it runs in parallel with its
   coordinator) and of the non-idle wait time. The shares come from `stats.contexts` and one pass over the wait columns for

@@ -48,7 +48,8 @@ func contextExtents(m *Model) []ctxExtent {
 // file whose time window (widened by pxSlackUs) overlaps the slave context's,
 // and whose client id and module do not contradict the slave's (the slave
 // inherits the coordinator's client id, module and action; empty values are
-// neutral). Among the candidates the best match wins by: equal action, equal
+// neutral), on the slave's clock and, when both headers say, of its
+// database. Among the candidates the best match wins by: equal action, equal
 // client id, equal module, then the length of the time overlap.
 func attachPX(m *Model) {
 	ext := contextExtents(m)
@@ -63,6 +64,9 @@ func attachPX(m *Model) {
 			q := &m.Contexts[j]
 			if q.PX || q.FileIdx == s.FileIdx || !ext[j].ok {
 				continue
+			}
+			if qf, sf := &m.File.Files[q.FileIdx], &m.File.Files[s.FileIdx]; qf.Clock != sf.Clock || qf.DBID != "" && sf.DBID != "" && qf.DBID != sf.DBID {
+				continue // another clock: the windows do not compare; another database: not its coordinator
 			}
 			if s.ClientID != "" && q.ClientID != "" && s.ClientID != q.ClientID {
 				continue

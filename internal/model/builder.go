@@ -107,9 +107,8 @@ type Builder struct {
 	ctxDirty bool
 	ctxID    ID
 
-	curFile     int  // index into m.File.Files of the file being parsed
-	multi       bool // more than one file: the header pid becomes Context.Process
-	firstOffset int64
+	curFile int  // index into m.File.Files of the file being parsed
+	multi   bool // more than one file: the header pid becomes Context.Process
 
 	// wall-clock anchoring
 	anchorWall  time.Time
@@ -117,7 +116,6 @@ type Builder struct {
 	needAnchor  bool
 	offsetUs    int64 // wall µs - tim
 	offsetSet   bool
-	firstWallUs int64
 }
 
 // NewBuilder returns an empty builder. Call Build when the parse is done.
@@ -331,51 +329,19 @@ func (b *Builder) Finish(st trace.Stats) *Model {
 		fe := &m.File.Files[0]
 		fe.Lines, fe.Size = st.Lines, st.Bytes
 	}
+	m.fixStaleAnchors()
 	if b.offsetSet {
 		m.Span.LastWallUs = m.Span.LastTim + b.offsetUs
-		if len(m.File.Files) > 1 {
-			// the earliest tim may belong to a later file than the first anchor:
-			// anchor it with the offset of the file that holds it
-			m.Span.FirstWallUs = m.Span.FirstTim + b.firstOffset
-			for i := range m.File.Files {
-				if fe := &m.File.Files[i]; fe.FirstTim == m.Span.FirstTim && fe.offsetSet {
-					m.Span.FirstWallUs = m.Span.FirstTim + fe.offsetUs
-					break
-				}
-			}
-		}
 	}
 	if len(m.File.Files) > 1 {
-		b.checkClocks()
+		m.setClocks()
+		m.setCheck()
 		attachPX(m)
 	}
 	if b.agg {
 		b.sink.Finish()
 	}
 	return m
-}
-
-// checkClocks notes files whose wall-clock/tim relation differs: tim values
-// of independent files are only comparable when they come from one host.
-func (b *Builder) checkClocks() {
-	files := b.m.File.Files
-	var lo, hi int64
-	n := 0
-	for i := range files {
-		if !files[i].offsetSet {
-			continue
-		}
-		if n == 0 || files[i].offsetUs < lo {
-			lo = files[i].offsetUs
-		}
-		if n == 0 || files[i].offsetUs > hi {
-			hi = files[i].offsetUs
-		}
-		n++
-	}
-	if n > 1 && hi-lo > 2_000_000 {
-		b.m.Diag.Notes = append(b.m.Diag.Notes, fmt.Sprintf("files disagree on the tim clock by %.1f s; cross-file ordering and PX matching unreliable", float64(hi-lo)/1e6))
-	}
 }
 
 // ---- context & time -------------------------------------------------------
@@ -425,7 +391,6 @@ func (b *Builder) observeTim(tim int64, line int) int64 {
 		}
 		if !b.offsetSet {
 			b.offsetSet = true
-			b.firstOffset = b.offsetUs
 			m.Span.FirstWallUs = m.Span.FirstTim + b.offsetUs
 		}
 	}
@@ -487,6 +452,14 @@ func (b *Builder) HeaderLine(h trace.Header) {
 		if isPXImage(h.Value) {
 			fe.PX = true
 		}
+	case "Oracle Version":
+		fe.Version = strings.TrimSpace(h.Value)
+	case "Node name":
+		fe.Node = strings.TrimSpace(h.Value)
+	case "Database name":
+		fe.DBName = strings.TrimSpace(h.Value)
+	case "Database id":
+		fe.DBID = strings.TrimSpace(h.Value)
 	}
 	if b.curFile > 0 {
 		return // File describes the first file; Files[i] the others

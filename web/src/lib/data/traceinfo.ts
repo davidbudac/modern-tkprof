@@ -110,15 +110,21 @@ export function traceInfo(doc: InfoDoc, scope: InfoScope): TraceInfo {
     }
   }
 
+  // the header facts of every selected file when the document has them (model.FileEntry), else the first file's header
+  const dbs = distinct(selFiles.map((f) => f.dbName ?? ''))
+  const versions = distinct(selFiles.map((f) => (f.version ? shortVersion(f.version) : '')))
+  const hosts = distinct(selFiles.map((f) => (f.node ?? '').split('.')[0]))
+  const firstVersion = doc.file.version ? shortVersion(doc.file.version) : ''
   return {
     firstWallUs, lastWallUs, tzOffsetMin: doc.tzOffsetMin,
-    db: head('Database name') || doc.file.instance,
+    db: dbs.length ? dbs.join(' · ') : head('Database name') || doc.file.instance,
     pdbs: pdbs.length ? pdbs : distinct(names.values()),
-    product: productOf(headers.find((h) => /^Oracle(?: AI)? Database\b/.test(h.value))?.value ?? ''),
-    version: doc.file.version ? shortVersion(doc.file.version) : '',
+    // the banner is the first file's: only when the selected files run its version
+    product: versions.length === 0 || (versions.length === 1 && versions[0] === firstVersion) ? productOf(headers.find((h) => /^Oracle(?: AI)? Database\b/.test(h.value))?.value ?? '') : '',
+    version: versions.length ? versions.join(' · ') : firstVersion,
     role: role && role !== 'PRIMARY' ? role : '',
     instances: distinct(selFiles.length ? selFiles.map((f) => f.instance) : [doc.file.instance]),
-    host: doc.file.node.split('.')[0],
+    host: hosts.length ? hosts.join(' · ') : doc.file.node.split('.')[0],
     platform: [doc.file.systemName, doc.file.machine].filter(Boolean).join(' '),
     sessions: distinct(own.map((c) => c.sessionId)),
     pxSlaves: ctxs.length - own.length,
