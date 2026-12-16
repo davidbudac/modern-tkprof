@@ -284,9 +284,9 @@ export class LocalSource implements DataSource {
     return { cpuUs: topLevelCpu(doc, calls), events: waitsByEvent(doc, waits), ...scopeResponse(doc, scope) }
   }
 
-  // The chart and the lanes strips have always drawn the CPU of every context: only waits follow the filter.
+  // CPU and waits follow the scope's window and contexts, as the server's `api/timeline` (the session lanes draw one session each)
   timeline(bucketUs: number, scope: Scope): TimelineRaw | null {
-    return this.doc.hasFacts ? timelineRaw(this.doc, bucketUs, undefined, this.wf(scope)) : null
+    return this.doc.hasFacts ? timelineRaw(this.doc, bucketUs, this.cf(scope), this.wf(scope)) : null
   }
 
   calls(scope: Scope): CallsPicked {

@@ -262,6 +262,7 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .lane-label .mono { color: var(--ink-2); flex: none; font-size: var(--text-xs); }
 .lane-label .t { overflow: clip; text-overflow: ellipsis; }
 .lane-label.on { color: var(--ink); font-weight: 500; }
+.session-lanes .lane-label .t { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .lane-label.strip { color: var(--ink-3); }
 .lanes-plot { position: relative; cursor: crosshair; }
 .lanes-axis { position: relative; font-size: var(--text-xs); color: var(--ink-3); }

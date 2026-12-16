@@ -209,6 +209,15 @@ Selecting some files of a set (the UI) means selecting their contexts
 the next file, and is looked up there). Attached PX slaves' calls stay in
 `pxEla`/`pxCpu`/`pxSessions` in a subset too.
 
+Session lanes (the Timeline "by session", `web/src/lib/views/SessionLanes.tsx`, `data/sessionlanes.ts`):
+`sessionLanes(doc, scope, max)` groups the contexts in scope by `sessionsOf` (chain + process) without `pxOut`,
+drops sessions without time, keeps the clock with the most sessions (`otherClocks` counts the rest), and folds the
+sessions past the 24 longest into one lane. Each lane is one `source.timeline(bucket, {contexts: lane})` (local:
+synchronous; a server: 3 requests at a time), folded by class (`foldTimeline`); no endpoint of its own. The axis reads
+the lanes' clock (`clockOffsetUs`), not the span's first offset. A label is the session id and the part of the file
+name the lanes do not share (`distinctParts`). The LocalSource timeline's CPU follows the scope's contexts and window,
+as `api/timeline` does (it used to draw every context's CPU under filtered waits).
+
 ### internal/report — document for the UI
 
 The document is format 3: dimension tables as JSON objects, fact tables

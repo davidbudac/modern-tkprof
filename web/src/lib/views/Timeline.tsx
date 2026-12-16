@@ -21,6 +21,8 @@ import { WindowBar } from '../components/WindowBar'
 import { ExperienceStrip } from './Experiences'
 import { NoteEditor, NoteBox } from '../components/Note'
 import { makeAnnotation } from '../data/annotations'
+import { sessionsOf } from '../data/response'
+import { SessionLanes } from './SessionLanes'
 import '../styles/timeline.css'
 
 echarts.use([CustomChart])
@@ -36,6 +38,9 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
   const win = state.window
   const base = doc.span.firstTim
   const axis = useAxis(doc) // the selected files' / sessions' range, else the whole trace
+  // lanes per statement, or per session (a set's processes, SessionLanes)
+  const [by, setBy] = useState<'statement' | 'session'>('statement')
+  const manySessions = sessionsOf(doc).n > 1
 
   // Lanes: top statements by response time, ordered by first call; the rest folded into one lane.
   const ss = useScopedStatements(doc, { withWindow: false })
@@ -172,24 +177,35 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
         <header>
           <h2>Timeline</h2>
           <span className="hint">
-            {picked.sampled
-              ? `${fmtInt(picked.bars.length)} longest of ${fmtInt(picked.total)} calls; set a window for all`
-              : `${fmtInt(picked.total)} calls${win ? ' in window' : ''}`}
-            {lanes.list.length > MAX_LANES ? ` · lanes for top ${MAX_LANES} statements` : ''}
+            {by === 'session' ? 'a lane per session: CPU and waits by class · drag: set window · a name: only that session'
+              : <>{picked.sampled
+                ? `${fmtInt(picked.bars.length)} longest of ${fmtInt(picked.total)} calls; set a window for all`
+                : `${fmtInt(picked.total)} calls${win ? ' in window' : ''}`}
+              {lanes.list.length > MAX_LANES ? ` · lanes for top ${MAX_LANES} statements` : ''}</>}
           </span>
+          {manySessions && (
+            <span className="tools">
+              <span className="seg" role="group" aria-label="Lanes">
+                <button aria-pressed={by === 'statement'} onClick={() => setBy('statement')} title="a lane per statement: its calls">by statement</button>
+                <button aria-pressed={by === 'session'} onClick={() => setBy('session')} title="a lane per session: its CPU and waits over time">by session</button>
+              </span>
+            </span>
+          )}
         </header>
         <WindowBar doc={doc} />
         <WindowNotes doc={doc} />
         <Minimap doc={doc} height={40} />
         <ExperienceStrip doc={doc} axis={{ base: doc.span.firstTim, span: doc.spanUs() }} gutter={false} />
-        <div className="lane-legend" role="list" aria-label="Call kinds">
-          {kindGroups.map((g) => (
-            <span className="k" role="listitem" key={g.id}><i className="swatch phase-swatch" style={{ background: phaseBackground(g.id) }} />{g.label}</span>
-          ))}
-        </div>
-        {picked.rows.length === 0
-          ? <p className="muted small">No calls in window.</p>
-          : <div style={{ blockSize: height }}><Chart option={option} className="lanes" onEvents={events} /></div>}
+        {by === 'session' && manySessions ? <SessionLanes doc={doc} /> : <>
+          <div className="lane-legend" role="list" aria-label="Call kinds">
+            {kindGroups.map((g) => (
+              <span className="k" role="listitem" key={g.id}><i className="swatch phase-swatch" style={{ background: phaseBackground(g.id) }} />{g.label}</span>
+            ))}
+          </div>
+          {picked.rows.length === 0
+            ? <p className="muted small">No calls in window.</p>
+            : <div style={{ blockSize: height }}><Chart option={option} className="lanes" onEvents={events} /></div>}
+        </>}
       </section>
       {picked.longest.length > 0 && (
         <section className="section">

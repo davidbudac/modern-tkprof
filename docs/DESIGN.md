@@ -53,6 +53,20 @@ Comparison of two traces or two executions is v2.
   PX slave's stamp written at process start, hours before its next line) is
   corrected from the next stamp of the process. Aligning the clocks of RAC
   nodes (offsets of seconds, one tim origin per node) is deferred.
+- **Session lanes** (decided 2026-12-16): the Timeline of a set with more than
+  one session draws "by session": a lane per session (`sessionsOf`: a chain
+  and process; attached PX slaves are their coordinator's work and get no
+  lane), CPU and waits by class per bucket, as high as the share of the
+  bucket. The 24 longest sessions get a lane, in order of their first call;
+  the rest share one. Only the sessions of one tim clock are drawn (the clock
+  with the most of them); the others are counted in a callout. A lane's name
+  narrows the views to that session; a drag sets the window. **No co-stall
+  finding**: the rule (sessions stalled together, W 25 ms, share 10 %, K 3,
+  `docs/viz-concepts/session-lanes`) fires on pinx and not on workload, but
+  on the 300-session pool set it finds 75 co-stalls where rotating each
+  session within its lifetime finds 88 on average (1000 of 1000 rotations
+  had one): the rule mostly counts sessions that are busy at once. A finding
+  needs a chance test and an out-of-sample set of real lock contention.
 - Size targets: a 1 GB trace produces the interactive HTML in under 15 s and
   under 4 GB RAM; a 10 GB trace produces the text report and HTML in
   minutes (`-aggregate` keeps no calls or waits: a 10 GB trace in ~0.5 GB;

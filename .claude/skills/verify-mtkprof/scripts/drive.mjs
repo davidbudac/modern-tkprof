@@ -58,13 +58,17 @@ if (paths.length) {
   await page.waitForTimeout(1200) // the views reveal themselves (fade + rise) once the document is in; the nav is in the top row and shows before that ends
 }
 const tabTitles = await page.locator('.session-tab-main .mono').allInnerTexts()
-const views = await page.locator('.session-nav .tabs button.tab').allInnerTexts()
+let views = await page.locator('.session-nav .tabs button.tab').allInnerTexts()
 if (opt('view')) {
-  // the label comes after its key hint ("01", "I": the button's text is "01Overview"), so match the label after an optional hint
-  const v = page.locator('.session-nav .tabs button.tab', { hasText: new RegExp('^([0-9]+|[A-Z])?\\s*' + opt('view').replace(/[/]/g, '\\/') + '(\\s|⌘|Ctrl|$)') })
-  if (!(await v.count())) await fail(`view "${opt('view')}" not offered; available: ${views.join(', ')}`)
+  // match the button's title ("Timeline" or "Timeline (⌘5)"): its text also holds the key hint and a count; views show as the document fills in, so wait for it
+  const name = opt('view').replace(/"/g, '\\"')
+  const v = page.locator(`.session-nav .tabs button.tab[title="${name}"], .session-nav .tabs button.tab[title^="${name} ("]`).first()
+  try { await v.waitFor({ timeout: 30000 }) } catch {
+    views = await page.locator('.session-nav .tabs button.tab').evaluateAll((bs) => bs.map((b) => b.title))
+    await fail(`view "${opt('view')}" not offered; available: ${views.join(', ')}`)
+  }
   await v.click()
-  try { await page.waitForSelector(`.session-nav .tabs button.tab[aria-current=page]:has-text("${opt('view')}")`, { timeout: 5000 }) } catch { await fail('view button never became aria-current=page') }
+  try { await page.waitForFunction((t) => [...document.querySelectorAll('.session-nav .tabs button.tab[aria-current=page]')].some((b) => b.title === t || b.title.startsWith(t + ' (')), opt('view'), { timeout: 5000 }) } catch { await fail('view button never became aria-current=page') }
   await page.waitForTimeout(1500)
 }
 if (opt('page')) {

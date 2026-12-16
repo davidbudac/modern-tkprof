@@ -389,6 +389,18 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   land on a clock of its own. RAC: two nodes have two tim origins and become two clocks; aligning them (offsets
   of seconds from NTP) is deferred.
 
+### Session lanes and the co-stall finding (2026-12-16; DESIGN § Session lanes)
+
+- **Built:** the Timeline's "by session" lanes. **Held:** the co-stall finding. On `testdata/big/demo/pool` the
+  rule finds 75 co-stalls against 88 by chance (each session rotated within its lifetime, 1000 rotations, all with
+  a co-stall); only #2 (+0.116 s, 180 ms, 7 sessions, library cache load lock / cursor: pin S wait on X) is rarer
+  than chance (14 / 1000). To revisit it: a lab run of real row-lock contention as an out-of-sample set, the rule
+  with a chance gate, `docs/viz-concepts/session-lanes/validate.py` to check it. Not re-proposed without that set.
+- The filter chip of a session selection counts contexts ("2 of 600 sessions" on the pool set of 300 sessions, two
+  contexts each); the lanes count sessions.
+- Lanes of a set on several tim clocks show one clock; RAC alignment, an overlap picture in the folder picker,
+  compare within a set and lock-holder matching stay deferred.
+
 ### SQL heat and Search map (2026-11-19)
 
 - **SQL heat** leaves unparsed MODEL, PIVOT bodies, `AS OF` and hints that name indexes; joins on unqualified columns
