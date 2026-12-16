@@ -50,13 +50,19 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
   const state = useStore((s) => s)
   const scope: Scope = scopeOf(state)
   const win = state.window
-  const full = useAxis(doc) // the selected files' / sessions' range, else the whole trace
+  const sl = useMemo(() => sessionLanes(doc, scope, MAX_LANES), [doc, scope.contexts]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = useMemo(() => (sl.rest ? [...sl.lanes, sl.rest] : sl.lanes), [sl])
+  const scoped = useAxis(doc) // the selected files' / sessions' range, else the whole trace
+  // with sessions of another tim clock left out, that range spans both clocks' tims: the lanes' own range is the axis
+  const full = useMemo(() => {
+    if (sl.otherClocks === 0 || rows.length === 0) return scoped
+    const lo = Math.min(...rows.map((r) => r.firstTim)), hi = Math.max(...rows.map((r) => r.lastTim))
+    return hi > lo ? { base: lo, span: hi - lo, narrowed: true } : scoped
+  }, [scoped, sl.otherClocks, rows])
   // a window inside the range is the axis (as the statement lanes' chart zooms to it)
   const inRange = win && win.endTim > full.base && win.startTim < full.base + full.span ? win : null
   const base = inRange ? Math.max(inRange.startTim, full.base) : full.base
   const span = (inRange ? Math.min(inRange.endTim, full.base + full.span) : full.base + full.span) - base
-  const sl = useMemo(() => sessionLanes(doc, scope, MAX_LANES), [doc, scope.contexts]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rows = useMemo(() => (sl.rest ? [...sl.lanes, sl.rest] : sl.lanes), [sl])
   // buckets are counted from the trace's start, so a short range of a long trace needs a coarser bucket than span / BUCKETS
   const bucketUs = Math.max(1, Math.ceil(span / BUCKETS), Math.ceil(doc.spanUs() / MAX_BUCKETS))
   const source = sourceOf(doc)

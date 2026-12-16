@@ -398,7 +398,10 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   with a chance gate, `docs/viz-concepts/session-lanes/validate.py` to check it. Not re-proposed without that set.
 - The filter chip of a session selection counts contexts ("2 of 600 sessions" on the pool set of 300 sessions, two
   contexts each); the lanes count sessions.
-- Lanes of a set on several tim clocks show one clock; RAC alignment, an overlap picture in the folder picker,
+- Lanes of a set on several tim clocks show one clock on its own range, but the bucket stays coarse: `api/timeline`
+  buckets the whole span from its first tim (`MAX_BUCKETS` floor), and the span runs across both clocks' tims (two_boots:
+  a 190 ms session in 2.2 s buckets). A range (`from`, `to`) on `api/timeline` would fix it, and the statement chart
+  zoomed into a long trace. Otherwise: RAC alignment, an overlap picture in the folder picker,
   compare within a set and lock-holder matching stay deferred.
 
 ### SQL heat and Search map (2026-11-19)

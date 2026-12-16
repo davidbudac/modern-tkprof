@@ -214,7 +214,8 @@ Session lanes (the Timeline "by session", `web/src/lib/views/SessionLanes.tsx`, 
 drops sessions without time, keeps the clock with the most sessions (`otherClocks` counts the rest), and folds the
 sessions past the 24 longest into one lane. Each lane is one `source.timeline(bucket, {contexts: lane})` (local:
 synchronous; a server: 3 requests at a time), folded by class (`foldTimeline`); no endpoint of its own. The axis reads
-the lanes' clock (`clockOffsetUs`), not the span's first offset. A label is the session id and the part of the file
+the lanes' clock (`clockOffsetUs`), not the span's first offset; with sessions of another clock left out, the axis is the
+drawn sessions' range (the scope's range spans both clocks' tims). A label is the session id and the part of the file
 name the lanes do not share (`distinctParts`). The LocalSource timeline's CPU follows the scope's contexts and window,
 as `api/timeline` does (it used to draw every context's CPU under filtered waits).
 
