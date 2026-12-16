@@ -63,6 +63,45 @@ Decision: the session lanes are built, and the co-stall finding is not. A findin
 co-stalls that beat the chance test, for example those beaten in fewer than 1 % of rotations. That test was chosen
 after seeing the pool set, so it needs its own out-of-sample set: a lab run of real lock contention.
 
+## Out-of-sample run: planted lock episodes (pre-registered 2026-12-16)
+
+Written and committed before the traces existed. The pool set already holds row-lock contention: there, the
+order sessions queue on one row all the time, so a rotation cannot tell the queue from chance. What this run
+adds is a ground truth and room for the chance test to work.
+
+**Scenario** (`run_gen.sh lock_episodes`, `sc_lock_holder.sql`, `sc_lock_worker.sql`; level 8, 19c lab, 2 CPUs):
+- Six long-lived workers (connected 0.4 s apart, loops starting 0.15 s apart from +4 s, until +33 s). Each turn
+  looks up a customer, updates a row and commits with `commit write immediate wait`, then thinks for 0.1 s +
+  0.02 s × worker + up to 0.25 s. In about 35 % of turns the update is on the shared row (`MTK_HOT` id 1); otherwise
+  it is on the worker's own row.
+- One holder. From each planned offset, it updates the shared row, keeps the transaction open (a sleep) and
+  commits. The offsets are +8, +10.5, +13, +15.5, +18, +20.5, +23, +25.5, +28 and +30.5 s. The holds are 0.08, 0.50,
+  0.15, 1.00, 0.30, 0.08, 0.70, 0.20, 0.40 and 0.12 s.
+- A control run follows. It is the same except that each session's "shared" update is on a row of its own, so
+  nothing waits on another session's row.
+
+**Ground truth** (`validate.py --truth mtk_lk_holder`): an episode runs from the end of the holder's
+`mtk_lock_hold` EXEC to its next XCTEND. It counts when at least K = 3 workers are in
+`enq: TX - row lock contention` at once inside it. At roughly 7 hits on the shared row per second, the 0.08 to
+0.2 s holds should rarely gather 3 waiters, 0.3 s is borderline, and 0.4 s and longer should.
+
+**Rule and gate, frozen:** W 25 ms, share 10 %, K 3. A co-stall is reported when the widest co-stall of a
+rotation (each session's stretches rotated within its lifetime, 1000 rotations) is at least as wide in fewer
+than 10 of them. This is a max statistic: under chance a whole set gets a reported co-stall in about 1 % of
+runs, not 1 % of its co-stalls (pool's 75 would not give about one by chance).
+
+**Pass, all three:**
+1. At least 80 % of the counted episodes are overlapped (within W) by a reported co-stall.
+2. No reported co-stall falls outside every episode. The exception is one with a common cause, where one wait
+   event (log file sync, for example) is the top cause of at least K of its sessions; that is a real shared
+   stall and is listed, not counted.
+3. In the control run, no reported co-stall without a common cause.
+
+The run is made once. It is regenerated only if the scenario misfired (no `enq: TX` waits in the hot run, a
+session that did not run, waits in the control), never because of the rule's output, and a regeneration is
+recorded here. A pass shows that the gated rule finds planted episodes among independent work. It does not show
+that it handles a pool-shaped sustained queue.
+
 ## Open before building
 
 - K, W and the share are tuned on one set. They need a second set: the `workload` set with PX, `multisession_a/_b`,

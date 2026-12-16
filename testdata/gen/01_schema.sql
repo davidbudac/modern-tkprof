@@ -348,6 +348,23 @@ begin
 end mtk_diag_outer;
 /
 
+-- lock episodes (sc_lock_holder.sql, sc_lock_worker.sql): row 1 is the shared row, 99 the holder's own in the control,
+-- 101-106 and 201-206 the workers' own
+declare
+  v_n number;
+begin
+  begin
+    execute immediate 'create table mtk_hot (id number constraint mtk_hot_pk primary key, n number)';
+  exception when others then if sqlcode != -955 then raise; end if;
+  end;
+  execute immediate 'select count(*) from mtk_hot' into v_n;
+  if v_n = 0 then
+    execute immediate 'insert into mtk_hot (id, n) select column_value, 0 from table(sys.odcinumberlist(1, 99, 101, 102, 103, 104, 105, 106, 201, 202, 203, 204, 205, 206))';
+    commit;
+  end if;
+end;
+/
+
 select object_type, object_name, status from user_objects order by 1, 2;
 select 'mtk_cust' t, count(*) from mtk_cust union all select 'mtk_orders', count(*) from mtk_orders
 union all select 'mtk_lob', count(*) from mtk_lob union all select 'mtk_audit', count(*) from mtk_audit
