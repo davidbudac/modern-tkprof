@@ -37,3 +37,9 @@ statement inspector as **Replay** (`docs/PLAN-REPLAY.md`). `plan-replay/build.sh
 public fixtures (io_waits stmts 22 and 21, opt_interleaved's cached adaptive plan, px_io's coordinator with its
 four slave traces) and writes `plan-replay/replay.html` (not committed); open it in a browser. The PX scene is
 ahead of the app (HANDOFF § Plan replay).
+
+## Session lanes and co-stalls (2026-12-16)
+
+`session-lanes/`: a mock-up on the five concurrent `pinx_worker_w*` traces of two additions. One is a *Sessions* mode
+of the Timeline with a lane per session. The other is a *Sessions stalled together* findings rule, with a test
+against chance. Neither is built. The rule, the numbers and the open points are in `session-lanes/README.md`.

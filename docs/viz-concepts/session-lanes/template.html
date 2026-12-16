@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session lanes and co-stalls · pinx_worker</title>
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url("../../../web/src/lib/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 500; src: url("../../../web/src/lib/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url("../../../web/src/lib/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url("../../../web/src/lib/fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url("../../../web/src/lib/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
+:root {
+  color-scheme: light dark;
+  --surface: light-dark(oklch(98.8% 0.002 250), oklch(17.5% 0.007 240));
+  --surface-raised: light-dark(oklch(100% 0 none), oklch(20.5% 0.007 240));
+  --surface-sunken: light-dark(oklch(96.5% 0.004 250), oklch(15% 0.007 240));
+  --ink: light-dark(oklch(22% 0.015 250), oklch(92% 0.008 240));
+  --ink-2: light-dark(oklch(47% 0.015 250), oklch(72% 0.01 240));
+  --ink-3: light-dark(oklch(64% 0.012 250), oklch(56% 0.01 240));
+  --hairline: light-dark(oklch(91% 0.005 250), oklch(29% 0.007 240));
+  --hairline-strong: light-dark(oklch(82% 0.008 250), oklch(38% 0.008 240));
+  --ruling: light-dark(oklch(94% 0.004 250), oklch(24% 0.007 240));
+  --c-cpu: light-dark(#2a78d6, #3987e5);
+  --c-userio: light-dark(#eb6834, #d95926);
+  --c-sysio: light-dark(#1baf7a, #199e70);
+  --c-commit: light-dark(#eda100, #c98500);
+  --c-concurrency: light-dark(#e87ba4, #d55181);
+  --c-network: light-dark(#0a8a2a, #2a9a3a);
+  --c-other: light-dark(#6250d6, #9085e9);
+  --c-idle: light-dark(oklch(78% 0.01 240), oklch(42% 0.01 240));
+  --c-off: light-dark(oklch(84% 0.008 240), oklch(36% 0.008 240));
+  --c-off-ink: light-dark(oklch(52% 0.012 250), oklch(70% 0.01 240));
+  --s-critical: #c9343a;
+  --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface); color: var(--ink); font: 13px/1.45 var(--font-ui); }
+main { width: 1440px; padding: 24px 32px 40px; }
+h1 { font-size: 18px; font-weight: 600; margin: 0 0 2px; }
+h2 { font-size: 14px; font-weight: 600; margin: 0; }
+.sub { color: var(--ink-2); margin: 0 0 18px; }
+.mono { font-family: var(--font-mono); }
+.muted { color: var(--ink-2); }
+.dim { color: var(--ink-3); }
+section { background: var(--surface-raised); border: 1px solid var(--hairline); border-radius: 6px; padding: 14px 16px 16px; margin-bottom: 16px; }
+.head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; flex-wrap: wrap; }
+.seg { display: inline-flex; border: 1px solid var(--hairline-strong); border-radius: 4px; overflow: hidden; font-size: 12px; }
+.seg span { padding: 1px 9px; color: var(--ink-2); }
+.seg span.on { background: var(--ink); color: var(--surface-raised); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); margin-left: auto; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+svg text { font-family: var(--font-ui); }
+svg .m { font-family: var(--font-mono); }
+.zooms { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.zoom h3 { font-size: 13px; font-weight: 600; margin: 0 0 1px; }
+.zoom .cap { font-size: 12px; color: var(--ink-2); margin: 6px 0 0; min-height: 3.2em; }
+.zoom .note { font-size: 11.5px; color: var(--ink-3); font-style: italic; margin: 4px 0 0; }
+.num { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--s-critical); color: #fff; font-size: 11px; font-weight: 600; margin-right: 6px; vertical-align: 1px; }
+ul.findings { list-style: none; margin: 0; padding: 0; }
+li.finding { border-left: 3px solid var(--ink-3); padding: 2px 0 2px 12px; }
+.sev { display: inline-block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); border: 1px solid var(--hairline-strong); border-radius: 3px; padding: 0 5px; margin-right: 8px; }
+.ftitle { font-weight: 600; }
+table.ev { border-collapse: collapse; margin-top: 10px; font-size: 12px; }
+table.ev td:last-child { padding-left: 14px; }
+table.ev th { text-align: left; font-weight: 500; color: var(--ink-3); border-bottom: 1px solid var(--hairline); padding: 3px 10px 3px 0; white-space: nowrap; }
+table.ev td { border-bottom: 1px solid var(--ruling); padding: 4px 10px 4px 0; vertical-align: top; }
+table.ev td.r, table.ev th.r { text-align: right; font-variant-numeric: tabular-nums; }
+.rule { margin-top: 10px; font-size: 12px; color: var(--ink-2); }
+.rule code { font-family: var(--font-mono); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const D = /*DATA*/null;
+const S = D.sessions, F = D.costalls, R = D.rule;
+const SVGNS = 'http://www.w3.org/2000/svg';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ms = (us, d) => (us / 1000).toFixed(d ?? (us < 10000 ? 1 : 0))
+const sec = (us, d = 3) => (us / 1e6).toFixed(d)
+const wall = (us) => new Date((D.wall0 + us) / 1000).toISOString().slice(11, 23)
+const int = (n) => n.toLocaleString('en-US')
+const ROLE_ORDER = ['cpu', 'unacc', 'userio', 'sysio', 'commit', 'concurrency', 'network', 'other']
+const fillOf = (k) => k === 'unacc' ? 'url(#off)' : `var(--c-${k})`
+const CIRC = ['①', '②', '③', '④', '⑤', '⑥']
+const stmtOf = (id) => D.statements[id] || { sql_id: '', text: '' }
+const shortSql = (id) => { const t = stmtOf(id).text.replace(/\s+/g, ' ').trim(); return t.length > 26 ? t.slice(0, 26) + '…' : t }
+const lab = (i) => S[i].label
+
+const defs = `<defs>
+  <pattern id="off" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="4" height="4" fill="var(--c-off)"/><rect width="2" height="4" fill="var(--c-off-ink)"/>
+  </pattern></defs>`
+
+// ---------------------------------------------------------------- overview: one lane per session
+function overview() {
+  const W = 1376 - 32, G = 190, PW = W - G - 14, LH = 48, GAPY = 8, TOP = 52
+  const x = (us) => G + (us / D.span) * PW
+  const n = D.overview.n, bucket = D.span / n
+  const laneTop = (i) => TOP + i * (LH + GAPY)
+  const stripTop = laneTop(S.length) + 10, SH = 30
+  const H = stripTop + SH + 26
+  let s = `<svg width="${W}" height="${H}" xmlns="${SVGNS}">${defs}`
+  // axis: wall clock every 1 s, label every 2 s
+  for (let t = Math.ceil((D.wall0 / 1e6)) * 1e6 - D.wall0; t <= D.span; t += 1e6) {
+    const lx = x(t), whole = Math.round((D.wall0 + t) / 1e6)
+    s += `<line x1="${lx}" x2="${lx}" y1="${TOP - 4}" y2="${stripTop + SH}" stroke="var(--ruling)"/>`
+    if (whole % 2 === 0) s += `<text x="${lx}" y="${TOP - 12}" text-anchor="middle" font-size="10.5" class="m" fill="var(--ink-3)">${wall(t).slice(0, 8)}</text>`
+  }
+  S.forEach((ss, i) => { s += `<rect x="${G}" y="${laneTop(i)}" width="${PW}" height="${LH}" fill="var(--surface-sunken)"/>` })
+  s += `<rect x="${G}" y="${stripTop}" width="${PW}" height="${SH}" fill="var(--surface-sunken)"/>`
+  // co-stall bands over the lane backgrounds, under the bars
+  F.forEach((f, k) => {
+    const cx = (x(f.from) + x(f.to)) / 2, w = Math.max(9, x(f.to) - x(f.from))
+    s += `<rect x="${cx - w / 2}" y="${TOP - 4}" width="${w}" height="${stripTop + SH - TOP + 4}" fill="color-mix(in oklch, var(--s-critical) 11%, transparent)" stroke="color-mix(in oklch, var(--s-critical) 55%, transparent)" stroke-width="1"/>`
+    s += `<circle cx="${cx}" cy="${TOP - 40}" r="8" fill="var(--s-critical)"/><text x="${cx}" y="${TOP - 36.5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="#fff">${k + 1}</text>`
+  })
+  S.forEach((ss, i) => {
+    const y0 = laneTop(i), by = D.overview.by[ss.ctx]
+    s += `<text x="0" y="${y0 + 16}" font-size="13" font-weight="600" fill="var(--ink)">${esc(ss.label)}</text>`
+    s += `<text x="34" y="${y0 + 16}" font-size="11.5" class="m" fill="var(--ink-2)">${esc(ss.sid)}</text>`
+    s += `<text x="0" y="${y0 + 33}" font-size="11.5" fill="var(--ink-3)">stall ${sec(ss.stallUs, 2)} s · pid ${esc(ss.pid)}</text>`
+    for (let j = 0; j < n; j++) {
+      let acc = 0
+      for (const k of ROLE_ORDER) {
+        const v = by[k]?.[j] ?? 0
+        if (!v) continue
+        const h = Math.min(LH - acc, (v / bucket) * LH)
+        if (h <= 0) continue
+        const bw = k === 'cpu' ? PW / n + 0.35 : Math.max(2, PW / n), bx = G + (j / n) * PW - (k === 'cpu' ? 0 : (bw - PW / n) / 2)
+        s += `<rect x="${bx}" y="${y0 + LH - acc - h}" width="${bw}" height="${h}" fill="${fillOf(k)}"/>`
+        acc += h
+      }
+    }
+  })
+  // stalling-sessions strip: per pixel column the most sessions stalling at once
+  const bins = Math.ceil(D.span / D.bin), cnt = new Uint8Array(bins)
+  S.forEach((ss) => ss.stretches.forEach(([a, b]) => { for (let i = a / D.bin; i < b / D.bin; i++) cnt[i]++ }))
+  s += `<text x="0" y="${stripTop + 12}" font-size="11.5" fill="var(--ink-2)">Sessions stalling</text>`
+  s += `<text x="0" y="${stripTop + 26}" font-size="11" fill="var(--ink-3)">≥ ${ms(R.share * R.W)} ms in ${ms(R.W)} ms</text>`
+  const yOf = (c) => stripTop + SH - (c / S.length) * SH
+  for (let px = 0; px < PW; px++) {
+    const a = Math.floor((px / PW) * bins), b = Math.max(a + 1, Math.floor(((px + 1) / PW) * bins))
+    let m = 0
+    for (let i = a; i < b; i++) if (cnt[i] > m) m = cnt[i]
+    if (m) s += `<rect x="${G + px}" y="${yOf(m)}" width="1.2" height="${stripTop + SH - yOf(m)}" fill="${m >= R.K ? 'var(--s-critical)' : 'var(--ink-3)'}"/>`
+  }
+  s += `<line x1="${G}" x2="${G + PW}" y1="${yOf(R.K)}" y2="${yOf(R.K)}" stroke="var(--s-critical)" stroke-dasharray="3 3" stroke-width="1"/>`
+  s += `<text x="${G + PW + 4}" y="${yOf(R.K) + 4}" font-size="10.5" fill="var(--s-critical)">${R.K}</text>`
+  // relative axis under the strip
+  for (let t = 0; t <= D.span; t += 5e6) s += `<text x="${x(t)}" y="${stripTop + SH + 15}" text-anchor="${t === 0 ? 'start' : 'middle'}" font-size="10.5" class="m" fill="var(--ink-3)">+${t / 1e6} s</text>`
+  return s + '</svg>'
+}
+
+// ---------------------------------------------------------------- zoom: the rows of one co-stall
+function uncoveredParts(c, row) {
+  const cover = []
+  for (const w of row.waits) if (w.role !== 'idle' && w.s >= c.s - 1 && w.e <= c.e + 1) cover.push([w.s, w.e])
+  for (const d of row.calls) if (d.dep > c.dep && d.s >= c.s - 1 && d.e <= c.e + 1) cover.push([d.s, d.e])
+  cover.sort((p, q) => p[0] - q[0])
+  const parts = []; let cur = c.s
+  for (const [a, b] of cover) { if (a > cur) parts.push([cur, Math.min(a, c.e)]); cur = Math.max(cur, b); if (cur >= c.e) break }
+  if (c.e > cur) parts.push([cur, c.e])
+  return parts.filter(([a, b]) => b > a)
+}
+
+const EVSHORT = (w) => w.enq ? `${w.enq.name} ${ms(w.ela)} ms` : w.event === 'db file parallel read' ? `parallel read ${ms(w.ela)} ms` : `${w.event} ${ms(w.ela)} ms`
+
+function zoomSvg(f) {
+  const W = 437, G = 40, PW = W - G - 4, LH = 34, TOP = 22, BH = 14
+  const [z0, z1] = f.zoom, x = (us) => G + ((us - z0) / (z1 - z0)) * PW
+  const H = TOP + S.length * LH + 4
+  const inSet = new Set(f.sessions)
+  let s = `<svg width="${W}" height="${H}" xmlns="${SVGNS}">${defs}`
+  // ticks every 10 ms
+  for (let t = Math.ceil(z0 / 1e4) * 1e4; t <= z1; t += 1e4) {
+    s += `<line x1="${x(t)}" x2="${x(t)}" y1="${TOP - 4}" y2="${H}" stroke="var(--ruling)"/>`
+    s += `<text x="${x(t)}" y="${TOP - 8}" text-anchor="middle" font-size="10" class="m" fill="var(--ink-3)">${sec(t, 2)}</text>`
+  }
+  // the detector's window around the co-stall, and the co-stall itself
+  s += `<rect x="${x(f.win[0])}" y="${TOP - 4}" width="${x(f.win[1]) - x(f.win[0])}" height="${H - TOP + 4}" fill="color-mix(in oklch, var(--s-critical) 6%, transparent)"/>`
+  s += `<rect x="${x(f.from)}" y="${TOP - 4}" width="${Math.max(1.5, x(f.to) - x(f.from))}" height="${H - TOP + 4}" fill="color-mix(in oklch, var(--s-critical) 14%, transparent)"/>`
+  const labels = []
+  const link = holderLink(f)
+  S.forEach((ss, i) => {
+    const row = f.rows[i], y0 = TOP + i * LH, cy = y0 + LH / 2 + 3
+    s += `<text x="0" y="${cy + 4}" font-size="12" font-weight="${inSet.has(i) ? 600 : 400}" fill="${inSet.has(i) ? 'var(--ink)' : 'var(--ink-3)'}">${esc(ss.label)}</text>`
+    s += `<line x1="${G}" x2="${G + PW}" y1="${y0 + LH}" y2="${y0 + LH}" stroke="var(--ruling)"/>`
+    const clip = (a, b) => [Math.max(G, x(a)), Math.min(G + PW, x(b))]
+    for (const w of row.waits) if (w.role === 'idle') { const [a, b] = clip(w.s, w.e); if (b > a) s += `<rect x="${a}" y="${cy - 1}" width="${b - a}" height="2" fill="var(--c-idle)"/>` }
+    const calls = [...row.calls].sort((p, q) => p.dep - q.dep)
+    for (const c of calls) {
+      const h = BH - (c.dep - 2) * 3.5, top = cy - h / 2
+      const [a, b] = clip(c.s, c.e)
+      if (b <= a - 0.5) continue
+      const parts = uncoveredParts(c, row), free = parts.reduce((t, [p, q]) => t + q - p, 0)
+      const cpuShare = free > 0 ? Math.min(1, c.selfCpu / free) : 0
+      for (const [p, q] of parts) {
+        const mid = p + (q - p) * cpuShare
+        const [pa, pb] = clip(p, mid), [qa, qb] = clip(mid, q)
+        if (pb > pa) s += `<rect x="${pa}" y="${top}" width="${Math.max(0.6, pb - pa)}" height="${h}" fill="var(--c-cpu)"/>`
+        if (qb > qa) s += `<rect x="${qa}" y="${top}" width="${Math.max(0.6, qb - qa)}" height="${h}" fill="url(#off)"/>`
+      }
+      if (b - a > 3) s += `<rect x="${a}" y="${top}" width="${b - a}" height="${h}" fill="none" stroke="var(--ink-3)" stroke-width="0.6"/>`
+      if (inSet.has(i) && c.unacc >= 2000 && c.e - c.s >= 2500) labels.push({ i, x: a, y: y0 + 9, us: c.unacc, text: `${c.kind}${c.dep > 2 ? ` dep ${c.dep}` : ''} ${ms(c.ela)} ms · cpu ${ms(c.selfCpu)}` })
+    }
+    for (const w of row.waits) {
+      if (w.role === 'idle') continue
+      const dep = (row.calls.find((c) => c.s <= w.s && c.e >= w.e && c.dep >= 2) || { dep: 2 }).dep
+      const h = BH - (dep - 2) * 3.5, top = cy - h / 2
+      const [a, b] = clip(w.s, w.e)
+      if (b <= a - 0.5) continue
+      s += `<rect x="${a}" y="${top}" width="${Math.max(1, b - a)}" height="${h}" fill="var(--c-${w.role})"/>`
+      if (w.ela >= 2000) labels.push({ i, x: a, y: y0 + 9, us: w.ela, text: EVSHORT(w) })
+    }
+  })
+  // labels: biggest first, one row per lane, skip overlaps
+  const taken = {}
+  labels.sort((p, q) => q.us - p.us)
+  for (const L of labels) {
+    const w = L.text.length * 6.1, x0 = Math.min(L.x, G + PW - w)
+    const row = (taken[L.i] ||= [])
+    if (row.some(([a, b]) => x0 < b + 4 && x0 + w > a - 4)) continue
+    row.push([x0, x0 + w])
+    s += `<text x="${x0}" y="${L.y}" font-size="10" class="m" fill="var(--ink-2)">${esc(L.text)}</text>`
+  }
+  if (link) {
+    const lx = x(link.end), y0 = TOP + link.holder * LH
+    s += `<line x1="${lx}" x2="${lx}" y1="${y0 + 4}" y2="${H}" stroke="var(--ink)" stroke-width="1" stroke-dasharray="2 2"/>`
+    s += `<path d="M${x(link.start)},${y0 + 27} v3 H${lx} v-3" fill="none" stroke="var(--ink)" stroke-width="1"/>`
+  }
+  return s + '</svg>'
+}
+
+// An enqueue waited on in two or more sessions (same name, p2, p3): the deepest call of another session in the co-stall
+// that spans every one of the waits' starts, widened to the calls of its statement around it. Facts only: spans.
+function holderLink(f) {
+  const groups = {}
+  f.rows.forEach((row, i) => row.waits.forEach((w) => { if (w.enq) (groups[`${w.enq.name}|${w.p2}|${w.p3}`] ||= []).push({ i, w }) }))
+  for (const g of Object.values(groups)) {
+    const sess = new Set(g.map((e) => e.i))
+    if (sess.size < 2) continue
+    const lo = Math.min(...g.map((e) => e.w.s)), hi = Math.max(...g.map((e) => e.w.s))
+    let best = null
+    f.rows.forEach((row, i) => {
+      if (sess.has(i)) return
+      for (const c of row.calls) if (c.s <= lo && c.e >= hi && (!best || c.dep > best.c.dep)) best = { i, c }
+    })
+    const ends = g.map((e) => e.w.e)
+    if (!best) { g.none = true; continue }
+    const same = f.rows[best.i].calls.filter((c) => c.stmt === best.c.stmt && c.e >= best.c.s - 50 && c.s <= best.c.e + 2000).sort((p, q) => p.s - q.s)
+    return { holder: best.i, stmt: best.c.stmt, dep: best.c.dep, start: same[0].s, end: same[same.length - 1].e, kinds: same.map((c) => c.kind), group: g, ends }
+  }
+  return null
+}
+
+// ---------------------------------------------------------------- captions: facts from the rows
+function caption(f) {
+  const waits = {}, sessOf = {}
+  f.rows.forEach((row, i) => { if (!f.sessions.includes(i)) return; row.waits.forEach((w) => {
+    if (w.role === 'idle' || w.ela < 300) return
+    const key = w.enq ? `enq: ${w.enq.name} · ${w.enq.name === 'SQ' ? `seq obj ${w.p2}` : w.enq.name === 'TX' ? `TX ${w.p2 >> 16}.${w.p2 & 0xffff}.${w.p3}` : `file ${Math.floor(+w.p3 / 4194304)} block ${+w.p3 % 4194304}`}` : w.event
+    ;(waits[key] ||= []).push(w.ela); (sessOf[key] ||= new Set()).add(lab(i))
+  }) })
+  const parts = Object.entries(waits).sort((a, b) => b[1].reduce((x, y) => x + y) - a[1].reduce((x, y) => x + y))
+    .map(([k, v]) => `<b>${esc(k)}</b> ×${v.length} (${[...sessOf[k]].join(', ')}, ${v.map((e) => ms(e)).join(' + ')} ms)`)
+  const unacc = f.detail.map((d) => [d.session, (d.by.find(([k]) => k === 'unaccounted') || [0, 0])[1]]).filter(([, u]) => u >= 1000)
+  const sqlsOf = (i) => [...new Set(f.rows[i].calls.filter((c) => c.unacc >= 500 && c.e >= f.win[0] && c.s <= f.win[1]).map((c) => c.sql))].join(' + ')
+  if (unacc.length) parts.push(`<b>no wait, elapsed beyond CPU</b> (${unacc.map(([i, u]) => `${lab(i)} ${ms(u)} ms: <span class="mono">${sqlsOf(i)}</span>`).join('; ')})`)
+  return parts.join('; ')
+}
+
+function linkText(f) {
+  const L = holderLink(f)
+  if (L) {
+    const st = stmtOf(L.stmt)
+    const after = L.ends.map((e) => e - L.end), lo = Math.min(...after), hi = Math.max(...after)
+    return `Bracket: ${lab(L.holder)}'s <span class="mono">${esc(shortSql(L.stmt))}</span> (dep ${L.dep}, ${L.kinds.join(' + ')}, ${sec(L.start, 4)}–${sec(L.end, 4)} s) spans the start of every ${L.group[0].w.enq.name} wait; the waits end ${ms(lo)}–${ms(hi)} ms after it.`
+  }
+  const T = f.txOpen
+  if (T && T.sessions.every((x) => x.dml === 0)) return `At the first TX wait (+${sec(T.at, 4)} s) no other traced session had run DML since its last commit (${T.sessions.map((x) => `${lab(x.session)} +${sec(x.lastCommit, 4)} s`).join(', ')}).`
+  return ''
+}
+
+const NOTES = [
+  'Reading: 24 job workers on one VM, 5 traced; they lose time off the CPU at once, mostly in the hot query. The weakest of the three: gone at a 20 % share or a 50 ms window.',
+  'Reading: W1 hard-parses UPDATE seq$ to refill the sequence cache; three INSERTs queue behind it.',
+  'Reading: INSERTs into T while the segment grows (TX, HW, FB enqueues, block reads); the TX holder is likely one of the 19 untraced workers.',
+]
+
+function zooms() {
+  return `<div class="zooms">${F.map((f, k) => `<div class="zoom">
+    <h3><span class="num">${k + 1}</span>${wall(f.from)} <span class="dim">+${sec(f.from)} s</span> · ${f.sessions.length} of ${S.length} sessions · ${ms(f.stallUs)} ms stalled</h3>
+    ${zoomSvg(f)}
+    <p class="cap">${caption(f)}</p>
+    ${linkText(f) ? `<p class="cap" style="min-height:0">${linkText(f)}</p>` : ''}
+    <p class="note">${NOTES[k] ?? ''}</p></div>`).join('')}</div>`
+}
+
+// ---------------------------------------------------------------- the finding
+function finding() {
+  const total = F.reduce((t, f) => t + f.stallUs, 0), share = total / D.responseUs * 100
+  const rows = F.map((f, k) => `<tr>
+    <td><span class="num">${k + 1}</span></td>
+    <td class="mono">${wall(f.from)}</td><td class="r mono">+${sec(f.from)} s</td>
+    <td class="r">${ms(f.to - f.from, 0)} ms</td>
+    <td>${f.sessions.map(lab).join(', ')}</td>
+    <td class="r">${ms(f.stallUs)} ms</td>
+    <td class="r">${f.widerAtRandom} / ${int(R.shuffles)}</td>
+    <td>${f.detail.map((d) => `<b>${lab(d.session)}</b> ${d.by.filter(([, v]) => v >= 500).slice(0, 2).map(([k, v]) => `${k === 'unaccounted' ? 'no wait, elapsed beyond CPU' : k} ${ms(v)} ms`).join(', ')}`).join('<br>')}</td></tr>`).join('')
+  return `<ul class="findings"><li class="finding">
+    <div><span class="sev">info</span><span class="ftitle">Sessions stalled together</span>
+    <span class="muted"> · ≥ ${R.K} of ${S.length} sessions stalled in the same ${ms(R.W)} ms, ${F.length} times; ${ms(total)} ms in all (${share.toFixed(1)} % of response time); ${R.anyAtRandom} of ${int(R.shuffles)} random offsets of the sessions give such a moment</span></div>
+    <table class="ev"><thead><tr><th></th><th>Start</th><th class="r">Offset</th><th class="r">Width</th><th>Sessions</th><th class="r">Stall</th><th class="r">As wide at random</th><th>By session</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="rule">Stall = non-idle waits + a call's unaccounted time (self elapsed − self CPU − its waits), in 1 ms bins. A session is stalling where the ${ms(R.W)} ms around it hold ≥ ${ms(R.share * R.W)} ms of stall; a co-stall is where ≥ ${R.K} sessions stall at once. Chance: each session's stalls rotated by an independent random offset, ${int(R.shuffles)} times. Thresholds as findings config: <code>costall_window_us</code> ${R.W}, <code>costall_share</code> ${R.share}, <code>costall_min_sessions</code> ${R.K}.</p>
+  </li></ul>`
+}
+
+const legend = `<span class="legend">
+  <span><i style="background:var(--c-cpu)"></i>CPU</span>
+  <span><svg width="10" height="10" style="margin-right:5px;vertical-align:-1px">${defs}<rect width="10" height="10" fill="url(#off)" rx="2"/></svg>No wait, elapsed beyond CPU</span>
+  <span><i style="background:var(--c-userio)"></i>User I/O</span>
+  <span><i style="background:var(--c-concurrency)"></i>Concurrency</span>
+  <span><i style="background:var(--c-other)"></i>Other (enq: SQ, TX, FB, HW)</span>
+  <span><i style="background:var(--c-idle);height:3px;vertical-align:3px"></i>Idle (sleep)</span></span>`
+
+document.getElementById('app').innerHTML = `
+  <h1>Session lanes and the co-stall finding</h1>
+  <p class="sub">Mock-up on real data: <span class="mono">pinx_worker_w01, _w06, _w11, _w16, _w21</span> (testdata/traces/19c), five job workers traced at the same time, 2026-11-06, ${sec(D.span, 1)} s. Each loop: hot query, INSERT with a sequence, COMMIT, 20 ms sleep.</p>
+  <section>
+    <div class="head"><h2>Timeline</h2><span class="seg"><span>Statements</span><span class="on">Sessions</span></span>
+      <span class="muted">${S.length} sessions on one clock · stall ${sec(S.reduce((t, s) => t + s.stallUs, 0), 2)} s of ${sec(D.responseUs, 1)} s response time · ${F.length} co-stalls</span>${legend}</div>
+    ${overview()}
+  </section>
+  <section>
+    <div class="head"><h2>The co-stalls</h2><span class="muted">${(F[0].zoom[1] - F[0].zoom[0]) / 1000} ms around each; shaded: the co-stall and the ${ms(R.W)} ms window around it. Bars: calls (deeper calls thinner), split into CPU and the rest; coloured: waits.</span></div>
+    ${zooms()}
+  </section>
+  <section>
+    <div class="head"><h2>Findings</h2><span class="muted">the new rule as it would read in the list</span></div>
+    ${finding()}
+  </section>`
+</script>
+</body>
+</html>
