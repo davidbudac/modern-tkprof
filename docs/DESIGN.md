@@ -67,8 +67,11 @@ Comparison of two traces or two executions is v2.
   `docs/viz-concepts/session-lanes`) fires on pinx and not on workload, but
   on the 300-session pool set it finds 75 co-stalls where rotating each
   session within its lifetime finds 88 on average (1000 of 1000 rotations
-  had one): the rule mostly counts sessions that are busy at once. A finding
-  needs a chance test and an out-of-sample set of real lock contention.
+  had one): the rule mostly counts sessions that are busy at once. With a
+  chance gate (a co-stall wider than the widest of 99 % of rotations) it
+  passed a pre-registered out-of-sample run (`testdata/sets/lock_episodes`:
+  both planted episodes with 3+ waiters reported, nothing else, nothing in
+  the control; two episodes, so low power). The finding is still not built.
 - Size targets: a 1 GB trace produces the interactive HTML in under 15 s and
   under 4 GB RAM; a 10 GB trace produces the text report and HTML in
   minutes (`-aggregate` keeps no calls or waits: a 10 GB trace in ~0.5 GB;

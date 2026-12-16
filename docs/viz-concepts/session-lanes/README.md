@@ -59,9 +59,9 @@ often than they did in fact: 88 co-stalls per rotation against 75 observed. Only
 +0.116 s, 180 ms, 7 sessions, in `library cache load lock` and `cursor: pin S wait on X` while the pool's
 sessions start and parse at once (beaten in 14 of 1000 rotations).
 
-Decision: the session lanes are built, and the co-stall finding is not. A finding would have to report only the
-co-stalls that beat the chance test, for example those beaten in fewer than 1 % of rotations. That test was chosen
-after seeing the pool set, so it needs its own out-of-sample set: a lab run of real lock contention.
+Decision at the time: the session lanes are built, and the co-stall finding is not. A finding would have to
+report only the co-stalls that beat the chance test, for example those beaten in fewer than 1 % of rotations. That
+test was chosen after seeing the pool set, so it needed its own out-of-sample set, which the next section is.
 
 ## Out-of-sample run: planted lock episodes (pre-registered 2026-12-16)
 
@@ -129,20 +129,25 @@ co-stalls had already been printed when the fix was made.
 - Hot run: recall 2 / 2, no reported co-stall outside an episode. **PASS.**
 - Control: 1 co-stall (2 ms, log file sync, 587 / 1000), none reported. **PASS.**
 - Without the gate the rule finds 12 co-stalls in the hot run, with a co-stall in 997 of 1000 rotations (7 per rotation
-  on average). Ten of the 12 are two lock waiters plus one session in a log file sync, as on pool. The gate is what
-  makes the rule usable.
-- The power is low. The shared row was hit less often than the plan assumed (about 4 a second, not 7), so only two
-  episodes reached 3 waiters, and the 400 and 500 ms holds stayed at 2.
+  on average). The other 10 are 4 to 9 ms wide: one or two lock waiters and, at the same moment, one or two sessions
+  in a log file sync. The gate is what makes the rule usable.
+- The power is low: two counted episodes. The workers updated the shared row 6.4 times a second (184 of 550 updates
+  in 28.8 s), so a 400 or 500 ms hold expected 2.6 to 3.2 arrivals, at the threshold; both got 2. Four real lock
+  episodes (150 to 500 ms, 1 or 2 waiters) are not reported, as K = 3 says. The gate compares widths, so the
+  narrowest co-stall it would report on this set is not known: somewhere between 9 ms (the widest unreported) and
+  308 ms (the narrowest reported).
+- The common-cause exception was not needed: no reported co-stall fell outside an episode.
 - The other sets under the gate: pinx reports its 3 co-stalls (0 / 1000; #2 has a common cause, `enq: SQ`), workload
-  none, pool none (its best, #2, is beaten in 14 / 1000).
+  none, pool none (rerun with the committed script: 75 co-stalls, 0 reported).
 
 A finding built on this rule needs the gate, a bound on the cost of the chance test (1000 rotations), and a TypeScript
 twin. It is not built yet.
 
 ## Open before building
 
-- K, W and the share are tuned on one set. They need a second set: the `workload` set with PX, `multisession_a/_b`,
-  and a lab run of real lock contention (`run_gen.sh`).
+- K, W and the share were tuned on pinx; with the gate they passed the planted-episode run above (two counted
+  episodes). A larger run (more episodes at 3+ waiters) would raise the power; a pool-shaped standing queue is
+  still not reported by design.
 - The chance test costs 1,000 sweeps over the stretches. That is cheap here (5 sessions, 25 s); it needs a bound for
   hundreds of sessions.
 - Unaccounted time inside a call has no position, so spreading it evenly is an assumption. In a long call it can
