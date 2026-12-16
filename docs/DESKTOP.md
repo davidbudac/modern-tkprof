@@ -224,6 +224,7 @@ Lines or report exports.
 | Alt+← / Alt+→; ⌘[ / ⌘] on macOS; the mouse's back and forward buttons | Back / Forward in the tab's views |
 | ⌘J | The assistant's chat panel |
 | ⌘, | Settings |
+| ⌘+, ⌘−, ⌘0 (macOS) | Zoom in, zoom out, and return to actual size via the View menu |
 
 Holding ⌘ (Ctrl) or ⌃ (Alt) for a moment shows each view's or tab's digit. The tab shortcuts do
 nothing while the cursor is in a text field, except ⌘W on macOS, which is the app menu's *File →
