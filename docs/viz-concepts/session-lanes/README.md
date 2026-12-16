@@ -40,6 +40,29 @@ seeing it, so the 0 / 1,000 is not an out-of-sample test. `extract.py <dir> <out
 The *Reading* lines under the zoom panels are interpretation for this page. They are not app text, since the app
 states facts only.
 
+## Validation (2026-12-16): the finding is held
+
+The rule was run on two more sets with its thresholds frozen (25 ms, 10 %, K 3), by `validate.py`. That script
+corrects two things in `extract.py`. A session is a process of the set (`analyze.SessionsOf`), and attached PX
+slaves are left out. The chance test also rotates each session's stretches within that session's own lifetime,
+so a short session is never moved to a time when it did not exist.
+
+| set | sessions | alive at once | stall | co-stalls | rotations with any co-stall | co-stalls beating chance |
+| --- | --- | --- | --- | --- | --- | --- |
+| pinx_worker (tuning set) | 5 | 5 | 0.87 s of 125 s | 3 | 0 / 1000 | 3 (0 / 1000 each) |
+| `testdata/sets/workload` | 6 (+8 PX) | mean 1.4, max 5 | 0.17 s | 0 | 0 / 1000 | – |
+| `testdata/big/demo/pool` | 300 | mean 1.5, max 6 | 23.1 s of 55 s | 75 | 1000 / 1000, mean 88 | 1: #2, 14 / 1000 |
+
+On the pool set the rule fails as a finding. About 42 % of the sessions' time there is stall, mostly
+`enq: TX - row lock contention`, log file sync and unaccounted time. Three sessions stall at once by chance more
+often than they did in fact: 88 co-stalls per rotation against 75 observed. Only one co-stall is rarer than chance:
++0.116 s, 180 ms, 7 sessions, in `library cache load lock` and `cursor: pin S wait on X` while the pool's
+sessions start and parse at once (beaten in 14 of 1000 rotations).
+
+Decision: the session lanes are built, and the co-stall finding is not. A finding would have to report only the
+co-stalls that beat the chance test, for example those beaten in fewer than 1 % of rotations. That test was chosen
+after seeing the pool set, so it needs its own out-of-sample set: a lab run of real lock contention.
+
 ## Open before building
 
 - K, W and the share are tuned on one set. They need a second set: the `workload` set with PX, `multisession_a/_b`,
@@ -59,6 +82,8 @@ states facts only.
 mtkprof export -o /tmp/pinx testdata/traces/19c/pinx_worker_w{01,06,11,16,21}.trc
 python3 -I docs/viz-concepts/session-lanes/extract.py /tmp/pinx docs/viz-concepts/session-lanes/data.json
 python3 -I docs/viz-concepts/session-lanes/build.py        # -> session-lanes.html (open in a browser)
+mtkprof json -facts=false -o /tmp/pool.json testdata/big/demo/pool && mtkprof export -o /tmp/pool testdata/big/demo/pool
+python3 -I docs/viz-concepts/session-lanes/validate.py /tmp/pool /tmp/pool.json   # the validation above
 cd /tmp && node <repo>/docs/viz-concepts/session-lanes/shoot.mjs <repo>/docs/viz-concepts/session-lanes/session-lanes.html /tmp/shot
 ```
 
