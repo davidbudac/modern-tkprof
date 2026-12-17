@@ -18,8 +18,10 @@ import { shadeCss } from '../data/eventshades'
  * starts `gutter` px in (the Overview lanes' label column, where the y axis sits); events take the Overview's `shades`; the
  * legend above lists the series in the ledger's `order` (else biggest first), a click hides or shows one. `highlight` (the
  * Overview's highlighted wait event): its series (by class: its class's) is drawn out and the others dimmed; by event it has a
- * series of its own even outside the top ten.
+ * series of its own even outside the top ten, a bar of at least 3 px and an ink marker over every bucket where it has time (an
+ * event of a few µs is thinner than a pixel).
  */
+const HL_MARK = '\u2063highlight' // the marker series' name, left out of the tooltip
 export function TimelineChart({ doc, by = 'event', shades, order, gutter, highlight = null }: { doc: TraceDoc; by?: 'event' | 'class'; shades?: Map<number, number>; order?: Map<string, number>; gutter?: number; highlight?: number | null }) {
   const actions = useActions()
   const state = useStore((s) => s)
@@ -74,6 +76,7 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter, highli
   const option = useMemo<EChartsOption>(() => {
     const series = shown.filter((s) => !hidden.has(s.key) || s.key === hlKey) // a highlighted series shows even when the legend hid it
     const colors = series.map((s) => roleShade(s.role, s.shade))
+    const hl = hlKey === null ? null : series.find((s) => s.key === hlKey) ?? null
     const labels = data.starts.map((t) => (doc.wallOffsetUs ? fmtWall(doc.wallOf(t), doc.tzOffsetMin) : fmtDur(t - doc.span.firstTim)))
     const bucketSec = bucketUs / 1e6
     const lo = data.starts[0] ?? 0, all = data.starts.length * bucketUs
@@ -89,18 +92,25 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter, highli
         trigger: 'axis',
         formatter: (params: unknown) => {
           const ps = params as { seriesName: string; value: number; axisValue: string; marker: string }[]
-          const lines = ps.filter((p) => p.value > 0).map((p) => `${p.marker} ${escHtml(p.seriesName)} <b style="float:right;margin-left:1em">${(100 * p.value / bucketSec).toFixed(0)}%</b>`)
+          const lines = ps.filter((p) => p.value > 0 && p.seriesName !== HL_MARK).map((p) => `${p.marker} ${escHtml(p.seriesName)} <b style="float:right;margin-left:1em">${(100 * p.value / bucketSec).toFixed(0)}%</b>`)
           return `<div>${escHtml(ps[0]?.axisValue)}</div>` + lines.join('<br>')
         },
       },
       xAxis: { type: 'category', data: labels, axisLabel: { hideOverlap: true } },
       yAxis: { type: 'value', name: '% of time busy', nameLocation: 'end', nameTextStyle: { align: 'right', padding: [0, 8, 0, 0] }, axisLabel: { formatter: (v: number) => `${Math.round((100 * v) / bucketSec)}%` }, max: bucketSec },
       dataZoom: [{ type: 'slider', height: 20, bottom: 6, ...(gutter !== undefined ? { left: g, right: 0 } : {}), ...range, brushSelect: true, borderColor: 'transparent', fillerColor: 'rgba(120,120,120,0.15)' }, { type: 'inside', ...range }],
-      series: series.map((s, i) => ({
-        name: s.label, type: 'bar', stack: 'time', barCategoryGap: '20%',
-        itemStyle: { color: colors[i], borderColor: resolveVar('--surface-raised'), borderWidth: 1, opacity: hlKey !== null && s.key !== hlKey ? 0.22 : 1 },
-        data: Array.from(s.values, (v) => Math.round(v) / 1e6),
-      })),
+      series: [
+        ...series.map((s, i) => ({
+          name: s.label, type: 'bar' as const, stack: 'time', barCategoryGap: '20%',
+          itemStyle: { color: colors[i], borderColor: resolveVar('--surface-raised'), borderWidth: 1, opacity: hlKey !== null && s.key !== hlKey ? 0.22 : 1 },
+          // the highlighted series: empty buckets left out, so its minimum height marks only where it has time
+          ...(s.key === hlKey ? { barMinHeight: 3, data: Array.from(s.values, (v) => (v > 0 ? Math.round(v) / 1e6 : '-')) } : { data: Array.from(s.values, (v) => Math.round(v) / 1e6) }),
+        })),
+        ...(hl ? [{
+          name: HL_MARK, type: 'scatter' as const, silent: true, clip: false, z: 5, symbol: 'triangle', symbolRotate: 180, symbolSize: 8, symbolOffset: [0, -8],
+          itemStyle: { color: resolveVar('--ink') }, data: Array.from(hl.values, (v) => (v > 0 ? bucketSec : '-')),
+        }] : []),
+      ],
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, hidden, data.starts, doc, bucketUs, gutter, outer, hlKey])

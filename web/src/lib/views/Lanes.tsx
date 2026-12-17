@@ -359,7 +359,10 @@ function WaitStats({ stats, waitUs, zoomed, pending, hl }: { stats: WaitStat[]; 
   )
 }
 
-/** The wait events' strip and the CPU strip; `hlKey`: the series drawn out (a faint full-height band where it has time, so a thin one shows), the others dimmed. */
+/**
+ * The wait events' strip and the CPU strip; `hlKey`: the series drawn out, the others dimmed, and an ink tick along the top (with
+ * a faint band under it) on every bucket where it has time, so an event of a few µs, thinner than a pixel, still shows where it is.
+ */
 function StripsView({ strips, span, base, label, hlKey }: { strips: Strips; span: number; base: number; label: (tim: number) => string; hlKey: string | null }) {
   const n = strips.starts.length
   const w = (100 * strips.bucketUs) / span // a bucket's share of the axis (the buckets run from the trace start, past the axis)
@@ -380,13 +383,14 @@ function StripsView({ strips, span, base, label, hlKey }: { strips: Strips; span
           const bx = (100 * (strips.starts[b] - base)) / span
           return (
             <g key={b}><title>{tip}</title>
-              {hlSeries && hlSeries.values[b] > 0 && <rect className="hl-band" x={bx} y={0} width={w} height={STRIP_H} fill={hlSeries.color} />}
+              {hlSeries && hlSeries.values[b] > 0 && <rect className="hl-band" x={bx} y={0} width={w} height={STRIP_H} />}
               {busy.map((s) => {
                 const on = hlSeries !== null && s === hlSeries
                 const h = Math.min(STRIP_H - 4, Math.max(on ? 2 : 0, Math.min(1, s.values[b] / strips.bucketUs) * (STRIP_H - 4)))
                 y -= h
                 return <rect key={s.key} x={bx} y={y} width={w} height={h} fill={s.color} opacity={hlSeries && !on ? 0.22 : undefined} />
               })}
+              {hlSeries && hlSeries.values[b] > 0 && <rect className="hl-tick" x={bx} y={0} width={Math.max(w, 0.4)} height={3} />}
             </g>
           )
         })}
