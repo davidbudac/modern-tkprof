@@ -39,7 +39,8 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
   const base = doc.span.firstTim
   const axis = useAxis(doc) // the selected files' / sessions' range, else the whole trace
   // lanes per statement, or per session (a set's processes, SessionLanes)
-  const [by, setBy] = useState<'statement' | 'session'>('statement')
+  const by = useStore((s) => s.timelineBy)
+  const setBy = useActions().setTimelineBy
   const manySessions = sessionsOf(doc).n > 1
 
   // Lanes: top statements by response time, ordered by first call; the rest folded into one lane.

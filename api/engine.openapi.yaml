@@ -10025,3 +10025,20 @@ components:
                     type: array
                     items:
                       type: integer
+            stalls:
+              type: object
+              description: >-
+                The co-stall rule's result (analyze.CoStalls): per tim clock, the number of sessions in a stalling
+                stretch over time (`at`, `n`) and every co-stall with its chance test (`found`). Absent without calls
+                or waits to compute it from.
+              properties:
+                windowMs:
+                  type: integer
+                share:
+                  type: number
+                minSessions:
+                  type: integer
+                clocks:
+                  type: array
+                  items:
+                    type: object

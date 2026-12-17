@@ -5542,6 +5542,13 @@ export interface components {
                         [key: string]: number[];
                     };
                 };
+                /** @description The co-stall rule's result (analyze.CoStalls): per tim clock, the number of sessions in a stalling stretch over time (`at`, `n`) and every co-stall with its chance test (`found`). Absent without calls or waits to compute it from. */
+                stalls?: {
+                    windowMs?: number;
+                    share?: number;
+                    minSessions?: number;
+                    clocks?: Record<string, never>[];
+                };
             };
         };
     };

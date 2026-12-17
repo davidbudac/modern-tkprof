@@ -389,15 +389,17 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   land on a clock of its own. RAC: two nodes have two tim origins and become two clocks; aligning them (offsets
   of seconds from NTP) is deferred.
 
-### Session lanes and the co-stall finding (2026-12-16; DESIGN § Session lanes)
+### Session lanes and the co-stall finding (2026-12-16, built 2026-12-17; DESIGN § Session lanes)
 
-- **Built:** the Timeline's "by session" lanes. **Held:** the co-stall finding. On `testdata/big/demo/pool` the
-  rule finds 75 co-stalls against 88 by chance (each session rotated within its lifetime, 1000 rotations, all with
-  a co-stall); only #2 (+0.116 s, 180 ms, 7 sessions, library cache load lock / cursor: pin S wait on X) is rarer
-  than chance (14 / 1000). The out-of-sample run (`testdata/sets/lock_episodes` and `_ctl`, pre-registered in the
-  concept's README) passes with the gate: both episodes with 3+ waiters reported (0 / 1000), nothing else, nothing in
-  the control. Only 2 episodes counted, so the power is low. Building the finding means the gate, a bound on the
-  1000 rotations and a TS twin; that has not been asked for yet.
+- **Built:** the Timeline's "by session" lanes; the co-stall finding `sessions-stalled-together` with the frozen gate
+  (`internal/analyze/costall.go`, ARCHITECTURE § Findings), the strip of sessions stalling under the lanes and a band
+  per reported co-stall; a finding row opens the lanes around it (`timelineBy` in the store). The browser never runs the
+  chance test: `stats.stalls` and the finding come from Go, and `findings.ts` passes the finding through (tagged
+  "whole set" when the scope narrows). Cache format 14 (the aggregates hold the result).
+- Validated against `validate.py` on every set (concept README § The Go rule). Pool's library-cache co-stall sits at
+  the gate (5 / 1000 in Go, 14 / 1000 in the script) and is reported now. The lock-episode run counted only two
+  episodes, so the power is low: a larger pre-registered run is the next check.
+- Evidence causes are per 1 ms bin by its largest contribution, not every event in the bin.
 - The filter chip of a session selection counts contexts ("2 of 600 sessions" on the pool set of 300 sessions, two
   contexts each); the lanes count sessions.
 - Lanes of a set on several tim clocks show one clock on its own range, but the bucket stays coarse: `api/timeline`

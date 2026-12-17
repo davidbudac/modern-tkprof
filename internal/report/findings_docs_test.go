@@ -59,6 +59,7 @@ func TestFindingsDocsCurrent(t *testing.T) {
 		"plsql_recursive": {tr + "plsql_recursive.trc"},
 		"two_boots":       {tr + "basic_binds.trc", tr + "bind_types.trc"}, // tim 12.27 h apart: two instance starts
 		"workload":        {"../../testdata/sets/workload"},
+		"lock_episodes":   {"../../testdata/sets/lock_episodes"}, // sessions stalled together (whole set in a narrowed scope)
 	}
 	for name, paths := range sets {
 		t.Run(name, func(t *testing.T) {

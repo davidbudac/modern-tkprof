@@ -60,6 +60,9 @@ type Accumulator struct {
 	refObjs, refFiles []int64
 
 	exp *expSink // WithExperiences: the user experiences at one threshold (not persisted)
+
+	stall   *stallTrack // the stall of every context while building (costall.go; nil after Finish, not persisted)
+	costall *CoStalls   // the co-stall rule's result (Finish)
 }
 
 // NewAccumulator returns the sink for model.Options.NewSink. th are the
@@ -69,6 +72,7 @@ func NewAccumulator(m *model.Model, th Thresholds) *Accumulator {
 	a := &Accumulator{m: m, th: th, main: newFacts(), px: map[model.ID]*facts{}, open: map[model.ID]*openExec{}}
 	a.think, a.inCall = newIdleAcc(), newIdleAcc()
 	a.objSet, a.fileSet = map[int64]struct{}{}, map[int64]struct{}{}
+	a.stall = newStallTrack()
 	return a
 }
 
@@ -395,6 +399,9 @@ func (a *Accumulator) ctxStat(ctx model.ID) *ContextStats {
 // Call folds a complete call (model.Sink).
 func (a *Accumulator) Call(c *model.Call) {
 	a.seq++
+	if a.stall != nil {
+		a.stall.call(c)
+	}
 	f := a.factsFor(c.Context)
 	f.any = true
 	sl := a.slot(c.Cursor)
@@ -500,6 +507,9 @@ func (a *Accumulator) topLevel(f *facts, s *aggStmt, ctx model.ID, tim, e, c, r 
 
 // Child resolves a recursive call whose parent is known (model.Sink).
 func (a *Accumulator) Child(ch *model.ChildRec, parent *model.Call) {
+	if a.stall != nil && parent != nil {
+		a.stall.child(parent.ID, ch.Tim, ch.E, ch.Kind)
+	}
 	f := a.factsFor(ch.Context)
 	cs := a.slot(ch.Cursor)
 	s := f.acc(cs)
@@ -522,6 +532,13 @@ func (a *Accumulator) Child(ch *model.ChildRec, parent *model.Call) {
 
 // Wait folds a settled wait (model.Sink).
 func (a *Accumulator) Wait(w *model.Wait, call *model.Call) {
+	if a.stall != nil {
+		id := model.None
+		if call != nil {
+			id = call.ID
+		}
+		a.stall.wait(w, id, call != nil && !w.Between)
+	}
 	f := a.factsFor(w.Context)
 	f.any = true
 	idle := w.Between // think time; an idle-class wait inside a call is a wait of the call
@@ -703,6 +720,10 @@ func (a *Accumulator) Finish() {
 	a.mm.finish(m)
 	a.refObjs, a.refFiles = sortedSet(a.objSet), sortedSet(a.fileSet)
 	a.objSet, a.fileSet = nil, nil
+	if a.stall != nil {
+		a.costall = computeCoStalls(m, a.stall, a.th)
+		a.stall = nil
+	}
 	a.fin = true
 }
 

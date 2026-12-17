@@ -95,8 +95,9 @@ import (
 // line (model.PersistVersion 5). 13: a file of a set keeps its header's
 // version, node, database name and id and its tim clock, a stale time stamp
 // takes the next stamp's offset, and the set check adds its notes
-// (model.PersistVersion 6).
-const CacheIndexFormat = 13
+// (model.PersistVersion 6). 14: the aggregates hold the co-stall result
+// (analyze.AccumPersistVersion 5).
+const CacheIndexFormat = 14
 
 // cacheParts are the versions of the files of an entry at CacheIndexFormat.
 var cacheParts = map[string]int{

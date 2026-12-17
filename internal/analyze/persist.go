@@ -17,7 +17,7 @@ import (
 // counts the fields).
 
 // AccumPersistVersion is the format version of (*Accumulator).Encode.
-const AccumPersistVersion = 4 // 3: IdleUs / idle totals are between-call waits only (in-call idle waits count as waits); 4: the waits' obj# and file# (RefIDs)
+const AccumPersistVersion = 5 // 3: IdleUs / idle totals are between-call waits only (in-call idle waits count as waits); 4: the waits' obj# and file# (RefIDs); 5: the co-stall result
 
 const accumMagic = "MTKPAGG1"
 
@@ -63,11 +63,12 @@ func DecodeAccumulator(r io.Reader, m *model.Model) (*Accumulator, error) {
 
 // accumFields is the number of fields of every struct the format covers
 // (Accumulator.exp, the experiences of WithExperiences, is not persisted: a
-// decoded accumulator has none).
+// decoded accumulator has none; nor is Accumulator.stall, nil after Finish).
 var accumFields = map[string]int{
-	"Accumulator": 22, "mmAcc": 5, "Minimap": 3, "facts": 8, "aggStmt": 9, "StmtStats": 33, "CallStats": 15, "Link": 3,
+	"Accumulator": 24, "mmAcc": 5, "Minimap": 3, "facts": 8, "aggStmt": 9, "StmtStats": 33, "CallStats": 15, "Link": 3,
 	"ContextStats": 9, "evAgg": 4, "idleAcc": 4, "timeline": 6, "Bucket": 9, "PXTotals": 4,
 	"execAgg": 14, "execRec": 11, "planRec": 4, "keyAgg": 2, "objKey": 2,
+	"CoStalls": 4, "CoStallClock": 10, "CoStall": 7, "CoStallCause": 2,
 }
 
 func mid(c *binfmt.Codec, p *model.ID) { c.I32((*int32)(p)) }
@@ -105,6 +106,33 @@ func codeAccum(c *binfmt.Codec, a *Accumulator) {
 	// objSet, fileSet: nil after Finish
 	binfmt.Slice(c, &a.refObjs, c.I64)
 	binfmt.Slice(c, &a.refFiles, c.I64)
+	binfmt.Ptr(c, &a.costall, func(cs *CoStalls) { codeCoStalls(c, cs) })
+}
+
+func codeCoStalls(c *binfmt.Codec, cs *CoStalls) {
+	c.I64(&cs.WindowMs)
+	c.F64(&cs.Share)
+	c.Int(&cs.MinSessions)
+	binfmt.Slice(c, &cs.Clocks, func(k *CoStallClock) {
+		c.Int(&k.Clock)
+		c.I64(&k.FirstTim)
+		c.Int(&k.Sessions)
+		c.Int(&k.Stalling)
+		c.Int(&k.Rotations)
+		c.Int(&k.Gate)
+		c.Int(&k.Ran)
+		binfmt.Slice(c, &k.At, c.I64)
+		binfmt.Slice(c, &k.N, c.I32)
+		binfmt.Slice(c, &k.Found, func(x *CoStall) {
+			c.I64(&x.From)
+			c.I64(&x.To)
+			c.Int(&x.Sessions)
+			c.Int(&x.Beaten)
+			c.Bool(&x.Reported)
+			c.I64(&x.StallUs)
+			binfmt.Slice(c, &x.Causes, func(k *CoStallCause) { mid(c, &k.Event); c.I64(&k.Us) })
+		})
+	})
 }
 
 func codeFacts(c *binfmt.Codec, f *facts) {

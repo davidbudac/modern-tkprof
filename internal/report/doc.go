@@ -184,6 +184,9 @@ type Stats struct {
 	BucketUs   int64                  `json:"bucketUs"`
 	Findings   []analyze.Finding      `json:"findings"`
 	Contexts   []analyze.ContextStats `json:"contexts"` // per session context, in id order (Sessions view)
+	// Stalls: the co-stall rule's result (the Timeline's session lanes draw its count of sessions stalling); nil
+	// when the model has no calls or waits to compute it from
+	Stalls *analyze.CoStalls `json:"stalls,omitempty"`
 
 	FindingsConfig analyze.Thresholds `json:"findingsConfig"` // effective finding thresholds
 }
@@ -240,6 +243,7 @@ func buildDocument(m *model.Model, o DocOptions, withFacts bool) *Document {
 	}
 	d.Stats.FindingsConfig = th
 	d.Stats.Findings = analyze.FindingsWith(m, d.Stats.Statements, th)
+	d.Stats.Stalls = analyze.CoStallsOf(m, th)
 	for i := range d.Statements {
 		if d.Statements[i].Cursors == nil {
 			d.Statements[i].Cursors = []model.ID{}

@@ -118,6 +118,8 @@ export interface State {
   block: LaneBlock | null
   /** the Overview lanes' zoom stack: the last entry is the range they show (padded, see `zoomedAxis`), `[]` the whole axis; visual only, not a filter */
   lanesZoom: TimeWindow[]
+  /** the Timeline's lanes: a lane per statement or per session (a set with more than one session) */
+  timelineBy: 'statement' | 'session'
   contexts: Set<ID> | null // explicit context selection (Sessions view); null = all
   /** input files whose traces the views show (Files panel); null = all. The server filter is `scopeOf(state).contexts`. */
   files: Set<number> | null
@@ -174,7 +176,7 @@ export interface State {
 const initial: State = {
   doc: null, compare: null, side: 'a', loading: true, error: null, view: 'overview',
   selection: { stmt: null, event: null, call: null, exec: null },
-  window: null, block: null, lanesZoom: [], contexts: null, files: null, filesOpen: null, includeIdle: true, thinkUs: DEFAULT_THINK_US, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
+  window: null, block: null, lanesZoom: [], timelineBy: 'statement', contexts: null, files: null, filesOpen: null, includeIdle: true, thinkUs: DEFAULT_THINK_US, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
   statementCallTypes: null,
   linesAvailable: false, lineViewer: null,
   linesApi: false, lineRefTarget: 'drawer', linesView: { file: 0, line: 1, seq: 0 }, bookmarks: [], optGo: null, optDump: 0, dumpGo: null,
@@ -279,6 +281,8 @@ function makeActions(setState: Store['setState']) {
   return {
     /** Show a view; one the document cannot have (`opt` on a 10046 trace, a 10046 view on a 10053 file) is ignored, so it is never the remembered view of the other kind. */
     setView(view: View) { setState((s) => (viewFits(s.doc, view) ? { view } : {})) },
+    /** The Timeline's lanes: per statement or per session. */
+    setTimelineBy(by: State['timelineBy']) { setState({ timelineBy: by }) },
     /** Open the 10053 view at a dump (and a line of the file); the view takes the request when it is on screen. */
     openOpt(dump: number, line?: number) { setState((s) => ({ view: 'opt', optGo: { dump, ...(line ? { line } : null), seq: (s.optGo?.seq ?? 0) + 1 }, optDump: dump })) },
     /** Open the dump reader at a node and/or a line of the file; the view takes the request when it is on screen. */

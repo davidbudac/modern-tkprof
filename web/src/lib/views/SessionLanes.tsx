@@ -12,6 +12,7 @@ import { useAxisFit } from '../components/useAxisFit'
 import { roleLabel, roleOrder, type Role } from '../components/colors'
 import { Shimmer } from '../components/motion'
 import { clockOffsetUs, sessionLanes, type SessionLane } from '../data/sessionlanes'
+import type { CoStallClock } from '../data/types'
 import '../styles/timeline.css'
 
 const MAX_LANES = 24
@@ -21,6 +22,7 @@ const LABEL_W = 260
 const BUCKETS = 480
 const MAX_BUCKETS = 20000 // the engine refuses a timeline of more than 100000 buckets
 const PARALLEL = 3 // lanes asked of a server at once
+const STALL_H = 40
 
 /** One lane's buckets folded by colour role: CPU, then the wait classes. */
 interface LaneSeries { starts: number[]; series: TimelineSeries[] }
@@ -75,6 +77,10 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
     for (const s of series ?? []) for (const x of s?.series ?? []) if (x.values.some((v) => v > 0)) seen.add(x.role)
     return roleOrder.filter((r) => seen.has(r))
   }, [series])
+
+  // the co-stall rule's count of sessions stalling on the lanes' clock (doc.stats.stalls), with its reported co-stalls
+  const stalls = useMemo(() => doc.stats.stalls?.clocks.find((c) => c.clock === sl.clock) ?? null, [doc, sl.clock])
+  const rule = doc.stats.stalls
 
   const offUs = clockOffsetUs(doc, sl.clock) // the lanes' clock, not the span's
   const tk = useMemo(() => ticks(span, 8), [span])
@@ -131,6 +137,7 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
       <div className="lane-legend" role="list" aria-label="Classes">
         {roles.map((r) => <span className="k" role="listitem" key={r}><i className="swatch" style={{ background: `var(--c-${r})` }} />{roleLabel[r]}</span>)}
         <span className="dim">{`height: share of each ${fmtDur(bucketUs)} bucket`}{sl.rest ? ` · ${sl.lanes.length} longest sessions, the rest in one lane` : ''}</span>
+        {stalls && stalls.found.some((x) => x.reported) && <span className="k" role="listitem"><i className="swatch costall-swatch" />sessions stalled together</span>}
       </div>
       {sl.otherClocks > 0 && (
         <p className="callout">{`${sl.otherClocks} session${sl.otherClocks === 1 ? '' : 's'} on another tim clock left out: their tim values do not compare with these. Select their files to see them.`}</p>
@@ -145,8 +152,14 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
                 : <span className="t dim" title={l.title}>{l.label}</span>}
             </div>
           ))}
+          {stalls && rule && (
+            <div className="lane-label strip stall-label" style={{ height: STALL_H }}
+              title={`sessions in a stalling stretch: at least ${Math.round(rule.share * 100)} % of the ${rule.windowMs} ms around them in non-idle waits or unaccounted call time; the line: ${rule.minSessions} sessions`}>
+              <span className="t">{`sessions stalling (of ${stalls.sessions}; line: ${rule.minSessions})`}</span>
+            </div>
+          )}
         </div>
-        <div className={'lanes-plot' + (q.loading ? ' stale' : '')} ref={ref} style={{ height: AXIS_H + rows.length * LANE_H }}
+        <div className={'lanes-plot' + (q.loading ? ' stale' : '')} ref={ref} style={{ height: AXIS_H + rows.length * LANE_H + (stalls && rule ? STALL_H : 0) }}
           onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => setDrag(null)}>
           <div className="lanes-axis" ref={axisFit.ref} style={{ height: AXIS_H }}>
             {tickLabels.map((t) => <span key={t.t} style={{ left: `${x(base + t.t)}%` }} className={t.t === 0 ? 'first' : undefined}>{t.text}</span>)}
@@ -159,6 +172,11 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
                 : !series && i === 0 ? <span className="muted small"><Shimmer>Loading…</Shimmer></span> : null}
             </div>
           ))}
+          {stalls && rule && <StallStrip c={stalls} k={rule.minSessions} base={base} span={span} label={wall} />}
+          {stalls?.found.filter((c) => c.reported && c.to > base && c.from < base + span).map((c) => (
+            <div key={c.from} className="costall-band" style={{ top: AXIS_H, left: `${x(Math.max(base, c.from))}%`, width: `max(2px, ${x(Math.min(base + span, c.to)) - x(Math.max(base, c.from))}%)` }}
+              title={`${wall(c.from)}: ${fmtDur(c.to - c.from)}, ${c.sessions} sessions stalled together; ${c.causes.map((k) => `${k.event < 0 ? 'unaccounted time' : doc.events[k.event]?.name ?? k.event} ${fmtDur(k.us)}`).join(', ')}; as wide in ${c.beaten} of ${stalls.rotations} rotations`} />
+          ))}
           {win && !drag && win.endTim > base && win.startTim < base + span && (win.startTim > base || win.endTim < base + span) && (
             <div className="brush" style={{ left: `${x(Math.max(base, win.startTim))}%`, width: `${x(Math.min(base + span, win.endTim)) - x(Math.max(base, win.startTim))}%` }}>
               <b>window {fmtDur(win.endTim - win.startTim)}</b>
@@ -168,6 +186,45 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
         </div>
       </div>
     </>
+  )
+}
+
+const STALL_COLS = 600
+
+/**
+ * The co-stall rule's count of sessions in a stalling stretch over the axis, with the K line: per column (1/600 of the
+ * axis) the most sessions stalling at any moment of it, as high as the most on screen or K, whichever is higher.
+ */
+function StallStrip({ c, k, base, span, label }: { c: CoStallClock; k: number; base: number; span: number; label: (tim: number) => string }) {
+  const H = STALL_H - 1
+  const { d, top } = useMemo(() => {
+    const col = new Int32Array(STALL_COLS)
+    let i = 0
+    while (i < c.at.length && c.at[i] <= base) i++
+    let n = i > 0 ? c.n[i - 1] : 0 // the count at base
+    let from = 0 // the column the count n holds from
+    const fill = (to: number) => { for (let x = from; x <= Math.min(to, STALL_COLS - 1); x++) col[x] = Math.max(col[x], n) }
+    for (; i < c.at.length && c.at[i] < base + span; i++) {
+      const x = Math.floor(((c.at[i] - base) / span) * STALL_COLS)
+      fill(x)
+      n = c.n[i]
+      from = x
+    }
+    fill(STALL_COLS - 1)
+    const top = Math.max(k, 1, ...col)
+    const y = (v: number) => (H - 1 - (v / top) * (H - 5)).toFixed(2)
+    const w = 100 / STALL_COLS
+    let d = `M0,${H}`
+    for (let x = 0; x < STALL_COLS; x++) d += `L${(x * w).toFixed(3)},${y(col[x])}L${((x + 1) * w).toFixed(3)},${y(col[x])}`
+    return { d: d + `L100,${H}Z`, top }
+  }, [c, base, span, k, H])
+  const ky = H - 1 - (k / top) * (H - 5)
+  return (
+    <svg className="strip stall-strip" style={{ height: H }} viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" aria-label={`sessions stalling, from ${label(base)}`}>
+      <title>{`sessions in a stalling stretch, at most ${top} on this axis; the line: ${k}`}</title>
+      <path d={d} className="stall-area" vectorEffect="non-scaling-stroke" />
+      <line x1={0} x2={100} y1={ky} y2={ky} className="stall-k" vectorEffect="non-scaling-stroke" />
+    </svg>
   )
 }
 

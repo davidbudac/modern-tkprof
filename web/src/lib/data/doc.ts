@@ -1,6 +1,6 @@
 import type {
   RawDocument, Statement, Cursor, Context, Event, Plan, PlanLine, Transaction, ErrorEvent,
-  StmtStats, Profile, EventAgg, Bucket, FileInfo, Span, Diagnostics, Marker, ID, Finding, ContextStats, RefObject, RefFile, Minimap, RawOpt,
+  StmtStats, Profile, EventAgg, Bucket, FileInfo, Span, Diagnostics, Marker, ID, Finding, ContextStats, CoStalls, RefObject, RefFile, Minimap, RawOpt,
 } from './types'
 import type { RawDump } from './diag'
 import { NONE } from './types'
@@ -56,7 +56,7 @@ export class TraceDoc {
   readonly markers: Marker[]
   readonly diag: Diagnostics
   readonly unknown: { line: number; text: string }[]
-  readonly stats: { statements: StmtStats[]; profile: Profile; events: EventAgg[]; timeline: Bucket[]; bucketUs: number; findings: Finding[]; findingsConfig: Record<string, number>; contexts: ContextStats[]; minimap?: Minimap }
+  readonly stats: { statements: StmtStats[]; profile: Profile; events: EventAgg[]; timeline: Bucket[]; bucketUs: number; findings: Finding[]; findingsConfig: Record<string, number>; contexts: ContextStats[]; minimap?: Minimap; stalls?: CoStalls | null }
 
   /** a 10053 file (the optimizer trace): the file summary and, in a standalone report, the digest; absent for every 10046 trace */
   readonly opt?: RawOpt

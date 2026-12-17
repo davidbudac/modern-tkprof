@@ -34,6 +34,7 @@ const (
 	RuleSmallFetches = "small-fetches"
 	RuleCommitPerRow = "commit-per-row"
 	RuleRoundTrips   = "round-trips"
+	// RuleCoStall (costall.go)
 )
 
 // ---- thresholds -------------------------------------------------------------
@@ -104,6 +105,16 @@ type Thresholds struct {
 	SeriousCount int64 `json:"serious_count"`
 	// NotableCount: notable from this many occurrences.
 	NotableCount int64 `json:"notable_count"`
+	// CoStallWindowMs: sessions stalled together: a session's stalling stretch is where the window of this many ms around a 1 ms bin with stall ....
+	CoStallWindowMs int64 `json:"costall_window_ms"`
+	// CoStallShare: ... holds at least this share of the window in stall (non-idle waits, unaccounted call time).
+	CoStallShare float64 `json:"costall_share"`
+	// CoStallMinSessions: a co-stall: at least this many sessions in a stalling stretch at once.
+	CoStallMinSessions int `json:"costall_min_sessions"`
+	// CoStallRotations: the chance test rotates each session's stretches within its lifetime this often ....
+	CoStallRotations int `json:"costall_rotations"`
+	// CoStallGate: ... and a co-stall is reported when fewer rotations than this give a co-stall at least as wide.
+	CoStallGate int `json:"costall_gate"`
 }
 
 // DefaultThresholds returns the built-in thresholds.
@@ -138,12 +149,17 @@ func DefaultThresholds() Thresholds {
 		NotableMinUs:                100_000,
 		SeriousCount:                10_000,
 		NotableCount:                1_000,
+		CoStallWindowMs:             25,
+		CoStallShare:                0.10,
+		CoStallMinSessions:          3,
+		CoStallRotations:            1000,
+		CoStallGate:                 10,
 	}
 }
 
 // ThresholdKeys lists the valid JSON keys in struct order.
 func ThresholdKeys() []string {
-	return []string{"outlier_factor", "outlier_min_us", "outlier_min_execs", "hard_parse_ratio", "hard_parse_min_execs", "hard_parse_min_total", "parse_exec_ratio", "parse_exec_min_execs", "hard_close_share", "hard_close_min_parses", "hard_close_min_count", "think_time_share", "in_call_idle_share", "small_fetch_rows", "small_fetch_min_fetches_per_exec", "small_fetch_min_fetches", "small_fetch_min_rows", "commit_per_dml_ratio", "commit_min_count", "round_trips_per_row", "round_trips_min", "max_evidence_rows", "bind_preview_max", "serious_share", "serious_min_us", "notable_share", "notable_min_us", "serious_count", "notable_count"}
+	return []string{"outlier_factor", "outlier_min_us", "outlier_min_execs", "hard_parse_ratio", "hard_parse_min_execs", "hard_parse_min_total", "parse_exec_ratio", "parse_exec_min_execs", "hard_close_share", "hard_close_min_parses", "hard_close_min_count", "think_time_share", "in_call_idle_share", "small_fetch_rows", "small_fetch_min_fetches_per_exec", "small_fetch_min_fetches", "small_fetch_min_rows", "commit_per_dml_ratio", "commit_min_count", "round_trips_per_row", "round_trips_min", "max_evidence_rows", "bind_preview_max", "serious_share", "serious_min_us", "notable_share", "notable_min_us", "serious_count", "notable_count", "costall_window_ms", "costall_share", "costall_min_sessions", "costall_rotations", "costall_gate"}
 }
 
 // ParseThresholds overlays a JSON object onto the defaults. Keys that are not
@@ -199,6 +215,9 @@ type EvidenceRow struct {
 	Call      model.ID `json:"call"`
 	Line      int      `json:"line,omitempty"` // trace file line
 	Us        int64    `json:"us,omitempty"`   // the row's time
+	// FromTim, ToTim: the stretch of time the row is about (a co-stall), 0 when none
+	FromTim int64 `json:"fromTim,omitempty"`
+	ToTim   int64 `json:"toTim,omitempty"`
 }
 
 func row(label, value string) EvidenceRow {
@@ -292,6 +311,7 @@ func (f *finder) run() []Finding {
 	f.smallFetches()
 	f.commitPerRow()
 	f.roundTrips()
+	f.coStalls()
 	out := f.out
 	if out == nil {
 		out = []Finding{}

@@ -61,7 +61,7 @@ def main():
 
     own_waits, children = collections.defaultdict(list), collections.defaultdict(list)
     for w in ws:
-        if w['call_id']:
+        if w['call_id'] and w['between_calls'] != '1':  # in-call waits only (fixed 2026-12-17: a between-call wait is outside the call)
             e = int(w['ela_us'])
             own_waits[w['call_id']].append((rel(w['tim']) - e, rel(w['tim'])))
     for c in cs:

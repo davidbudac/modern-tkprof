@@ -345,6 +345,9 @@ export interface EvidenceRow {
   call: ID
   line?: number
   us?: number
+  /** the stretch of time the row is about (a co-stall), absent when none */
+  fromTim?: number
+  toTim?: number
 }
 
 export interface Finding {
@@ -430,7 +433,42 @@ export interface RawDocument {
     /** effective finding thresholds (analyze.Thresholds JSON keys); absent in older documents */
     findingsConfig?: Record<string, number> | null
     contexts?: ContextStats[] | null
+    /** the co-stall rule's result (analyze.CoStalls; absent in older documents and without calls or waits) */
+    stalls?: CoStalls | null
   }
+}
+
+/** analyze.CoStalls: sessions stalled together, per tim clock (the session lanes' strip, the co-stall finding). */
+export interface CoStalls {
+  windowMs: number
+  share: number
+  minSessions: number
+  clocks: CoStallClock[]
+}
+
+export interface CoStallClock {
+  clock: number
+  /** tim of the first row of its sessions */
+  firstTim: number
+  sessions: number
+  stalling: number
+  rotations: number
+  gate: number
+  ran: number
+  /** tims at which the number of sessions in a stalling stretch changes, and that number from there on */
+  at: number[]
+  n: number[]
+  found: CoStall[]
+}
+
+export interface CoStall {
+  from: number
+  to: number
+  sessions: number
+  beaten: number
+  reported: boolean
+  stallUs: number
+  causes: { event: ID; us: number }[]
 }
 
 /** analyze.ContextStats: activity of one session context (the SESSIONS numbers). */

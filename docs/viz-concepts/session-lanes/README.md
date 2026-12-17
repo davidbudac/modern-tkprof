@@ -178,3 +178,23 @@ Chromium 1248.
 `lock_episodes` (the lanes around it, the count of sessions stalling with the K line, the chance test's survival
 curve with the gate). Rebuilt from the export of the set, in `explainer/`:
 `python3 -I dump_costall.py /tmp/lk && python3 -I build_costall.py` (window and co-stall numbers are fixed in the scripts).
+
+## The Go rule (2026-12-17)
+
+`internal/analyze/costall.go`, the finding `sessions-stalled-together`, the strip and bands under the session lanes.
+While porting it, `validate.py` turned out to subtract a call's between-call waits (attributed to it but outside its
+window) from its unaccounted time; fixed (in-call waits only). That moves pool from 75 to 74 co-stalls and changes
+nothing else on the sets here.
+
+| set | co-stalls (Go / validate.py) | reported, Go | validate.py |
+|---|---|---|---|
+| lock_episodes | 12 / 12 | 350 ms (0 / 1000), 309 ms (2 / 1000) | 349 ms (0), 308 ms (0) |
+| lock_episodes_ctl | 1 / 1 (3 ms, not reported; the test stops after 14 rotations) | none | none |
+| workload | 0 / 0 | none | none |
+| pinx_worker | 3 / 3 | all three (0 / 1000) | all three |
+| pool | 75 / 74 | **#2: +0.115 s, 181 ms, 7 sessions (5 / 1000)** | none (#2 at 14 / 1000) |
+
+Bins are absolute 1 ms of tim in Go (validate.py counts them from the set's first row), so widths differ by a bin. The
+chance test draws other numbers (splitmix64, seed 7): pool's #2 is beaten in 5 of 1000 rotations there against 14 in
+validate.py, on either side of the gate of 10. Its stall is unaccounted time 232 ms, library cache load lock 175 ms,
+cursor: pin S wait on X 41 ms: sessions parsing at once at the start of the pool. The seed is not tuned to either answer.
