@@ -144,6 +144,18 @@ in the UI is reachable from the CLI.
   event alike: its class's colour, the second, third ... event of a class a lighter shade (`data/eventshades.ts`),
   ranked over the scope without the window, so a window or a zoom never recolours an event. The chart's legend
   (a click hides or shows a series) lists the series in the ledger's order; its slider follows the time window.
+  **Event actions (decided 2026-12-17).** A wait event's row in the ledger, the console's response profile and the
+  lanes' wait-event table shows two small buttons on hover or focus (always on touch screens): *highlight* draws the
+  event out on the page's timeline and *open* goes to Waits with the event selected. Until then a click on a row
+  selected the event without visible effect, because the details pane opens only in Waits and Timeline
+  (`showsInspector`). The highlight is page state (`eventHighlight.tsx`), not the store's selected event, so it never
+  opens that pane elsewhere. It is one event at a time, toggled by its button, by a click on its segment of the
+  response-time bar (segments are too narrow for buttons) or by the chip in the Timeline's head, which also clears it.
+  Drawn out: its segment outlined and the others dimmed, its row marked, and on the timeline its series in the lanes'
+  strip (with a faint full-height band where it has time, so a thin one shows), the lanes' wait strips and the
+  by-event chart, the other series dimmed. By class, its class's series is drawn out. A highlighted event always has a
+  series of its own, even past the strip's top 8 or the chart's top 10 (`foldTimeline`'s `keep`), and a series the
+  chart's legend hid shows while highlighted.
   **Labels on fills (decided 2026-12-07).** A label on a segment (the response-time bar, a statement's profile bar) is
   white or dark (oklch 20%), whichever has the higher WCAG 2 contrast with the fill as the theme draws it: the role's
   colour or its lighter shade, resolved in the browser (`labelInk`, `data/ink.ts`); a theme change re-renders. It

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { pickBucket, selectionBucket, statementPhases, statementWaitSpans } from './derive'
+import { foldTimeline, pickBucket, selectionBucket, statementPhases, statementWaitSpans, type TimelineRaw } from './derive'
+import type { TraceDoc } from './doc'
 import { makeDoc } from './testdoc'
 import phasesCase from './testdata/phases-case.json'
 import waitSpansCase from './testdata/waitspans-case.json'
@@ -62,5 +63,33 @@ describe('statementWaitSpans', () => {
     ] })
     expect(statementWaitSpans(doc, 0, 0).map((s) => s.event)).toEqual([1, 4])
     expect(statementWaitSpans(doc, 0, 0, (i) => !(doc.waits.flags[i] & 2)).map((s) => s.event)).toEqual([1])
+  })
+})
+
+describe('foldTimeline', () => {
+  // four events of one class, event 3 the smallest; two buckets
+  const doc = { events: [0, 1, 2, 3].map((id) => ({ id, name: `e${id}`, class: 'User I/O', idle: false })) } as unknown as TraceDoc
+  const raw: TimelineRaw = {
+    bucketUs: 1000, starts: [0, 1000], cpu: new Float64Array([10, 20]),
+    perEvent: [new Float64Array([400, 0]), new Float64Array([0, 300]), new Float64Array([100, 100]), new Float64Array([5, 0])],
+    totals: new Float64Array([400, 300, 200, 5]),
+  }
+  const keys = (r: ReturnType<typeof foldTimeline>) => r.series.map((s) => s.key)
+  it('folds the events past the top ones into the rest', () => {
+    const r = foldTimeline(doc, raw, 'event', 2)
+    expect(keys(r)).toEqual(['cpu', 'ev0', 'ev1', 'rest'])
+    expect([...r.series[3].values]).toEqual([105, 100])
+    expect(r.series[3].label).toBe('Other events (2)')
+  })
+  it('gives a kept event its own series, out of the rest', () => {
+    const r = foldTimeline(doc, raw, 'event', 2, 3)
+    expect(keys(r)).toEqual(['cpu', 'ev0', 'ev1', 'ev3', 'rest'])
+    expect([...r.series[4].values]).toEqual([100, 100])
+    expect(r.series[4].label).toBe('Other events (1)')
+  })
+  it('changes nothing for a kept event already on top, or one without time', () => {
+    expect(keys(foldTimeline(doc, raw, 'event', 2, 0))).toEqual(['cpu', 'ev0', 'ev1', 'rest'])
+    const none = { ...raw, totals: new Float64Array([400, 300, 200, 0]), perEvent: raw.perEvent.slice(0, 3) }
+    expect(keys(foldTimeline(doc, none, 'event', 2, 3))).toEqual(['cpu', 'ev0', 'ev1', 'rest'])
   })
 })

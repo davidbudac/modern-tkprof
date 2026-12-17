@@ -8,7 +8,7 @@ import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { foldTimeline, selectionBucket } from '../data/derive'
 import { useAxis } from '../data/scopedstmts'
-import { resolveVar, roleShade, type Role } from '../components/colors'
+import { resolveVar, roleOfClass, roleShade, type Role } from '../components/colors'
 import { fmtDur, fmtWall, escHtml } from '../data/format'
 import { Shimmer } from '../components/motion'
 import { shadeCss } from '../data/eventshades'
@@ -16,9 +16,11 @@ import { shadeCss } from '../data/eventshades'
 /**
  * Stacked activity per time bucket (CPU + waits by event or by class) with a zoom slider that sets the global window. The plot
  * starts `gutter` px in (the Overview lanes' label column, where the y axis sits); events take the Overview's `shades`; the
- * legend above lists the series in the ledger's `order` (else biggest first), a click hides or shows one.
+ * legend above lists the series in the ledger's `order` (else biggest first), a click hides or shows one. `highlight` (the
+ * Overview's highlighted wait event): its series (by class: its class's) is drawn out and the others dimmed; by event it has a
+ * series of its own even outside the top ten.
  */
-export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { doc: TraceDoc; by?: 'event' | 'class'; shades?: Map<number, number>; order?: Map<string, number>; gutter?: number }) {
+export function TimelineChart({ doc, by = 'event', shades, order, gutter, highlight = null }: { doc: TraceDoc; by?: 'event' | 'class'; shades?: Map<number, number>; order?: Map<string, number>; gutter?: number; highlight?: number | null }) {
   const actions = useActions()
   const state = useStore((s) => s)
   const win = state.window
@@ -26,11 +28,14 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { do
   const bucketUs = useMemo(() => selectionBucket(doc.spanUs(), axis.span), [doc, axis.span])
   const source = sourceOf(doc)
   const scope = { ...scopeOf(state), window: null }
+  const hlEvent = highlight === null ? null : doc.events[highlight] ?? null
+  const hlKey = hlEvent === null ? null : by === 'event' ? `ev${highlight}` : roleOfClass(hlEvent.class, hlEvent.idle)
+  const keep = by === 'event' ? highlight : null
   const raw = useSourceQuery(source, `chart:${bucketUs}:${ctxKey(scope.contexts)}:${scope.includeIdle ? 1 : 0}`,
     (signal) => (source.ready ? source.timeline(bucketUs, scope, signal) : null), 'chart')
   const data = useMemo(() => {
     if (!raw.data) return { starts: [] as number[], series: [] as { key: string; label: string; role: Role; values: Float64Array }[] }
-    const all = foldTimeline(doc, raw.data, by)
+    const all = foldTimeline(doc, raw.data, by, 10, keep)
     if (!axis.narrowed) return all
     // only the buckets of the axis (the others are empty: the scope has no rows there)
     let lo = all.starts.findIndex((t) => t + bucketUs > axis.base)
@@ -38,7 +43,7 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { do
     let hi = all.starts.length
     while (hi > lo + 1 && all.starts[hi - 1] >= axis.base + axis.span) hi--
     return { starts: all.starts.slice(lo, hi), series: all.series.map((s) => ({ ...s, values: s.values.subarray(lo, hi) })) }
-  }, [doc, raw.data, by, axis, bucketUs])
+  }, [doc, raw.data, by, axis, bucketUs, keep])
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set())
   // the slider shows the time window set elsewhere (the lanes, the whole-trace strip; Esc clears it); a window the slider set
   // itself leaves the option alone, or each step of a drag would reset the chart under the pointer
@@ -67,7 +72,7 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { do
     return [...shown].sort((a, b) => at(a.key) - at(b.key) || b.total - a.total)
   }, [shown, order])
   const option = useMemo<EChartsOption>(() => {
-    const series = shown.filter((s) => !hidden.has(s.key))
+    const series = shown.filter((s) => !hidden.has(s.key) || s.key === hlKey) // a highlighted series shows even when the legend hid it
     const colors = series.map((s) => roleShade(s.role, s.shade))
     const labels = data.starts.map((t) => (doc.wallOffsetUs ? fmtWall(doc.wallOf(t), doc.tzOffsetMin) : fmtDur(t - doc.span.firstTim)))
     const bucketSec = bucketUs / 1e6
@@ -93,12 +98,12 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { do
       dataZoom: [{ type: 'slider', height: 20, bottom: 6, ...(gutter !== undefined ? { left: g, right: 0 } : {}), ...range, brushSelect: true, borderColor: 'transparent', fillerColor: 'rgba(120,120,120,0.15)' }, { type: 'inside', ...range }],
       series: series.map((s, i) => ({
         name: s.label, type: 'bar', stack: 'time', barCategoryGap: '20%',
-        itemStyle: { color: colors[i], borderColor: resolveVar('--surface-raised'), borderWidth: 1 },
+        itemStyle: { color: colors[i], borderColor: resolveVar('--surface-raised'), borderWidth: 1, opacity: hlKey !== null && s.key !== hlKey ? 0.22 : 1 },
         data: Array.from(s.values, (v) => Math.round(v) / 1e6),
       })),
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, hidden, data.starts, doc, bucketUs, gutter, outer])
+  }, [shown, hidden, data.starts, doc, bucketUs, gutter, outer, hlKey])
   const events = useMemo(() => ({
     datazoom: (p: unknown) => {
       const z = p as { start?: number; end?: number; batch?: { start: number; end: number }[] }
@@ -119,7 +124,7 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter }: { do
     <>
       <div className="lane-legend chart-legend" role="group" aria-label={by === 'event' ? 'Series by event: click to hide or show' : 'Series by class: click to hide or show'}>
         {legend.map((s) => (
-          <button key={s.key} type="button" className="k" aria-pressed={!hidden.has(s.key)} onClick={() => toggle(s.key)} title={hidden.has(s.key) ? 'show' : 'hide'}>
+          <button key={s.key} type="button" className={'k' + (s.key === hlKey ? ' hl' : '')} aria-pressed={!hidden.has(s.key) || s.key === hlKey} onClick={() => toggle(s.key)} title={hidden.has(s.key) ? 'show' : 'hide'}>
             <i className="swatch" style={{ background: shadeCss(s.role, s.shade) }} />{s.label}
           </button>
         ))}

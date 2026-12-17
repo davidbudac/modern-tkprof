@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { fmtCompact, fmtDur, fmtInt, fmtPct } from '../data/format'
-import { useActions } from '../state/session'
 import type { ComponentRow, StmtWait } from '../data/derive'
 import type { TraceDoc } from '../data/doc'
 import { responseUs } from '../data/response'
@@ -10,6 +9,7 @@ import { labelInk } from '../components/colors'
 import { useThemeTick } from '../components/useThemeTick'
 import { NONE, type StmtStats } from '../data/types'
 import { shadeCss } from '../data/eventshades'
+import type { EventHighlight } from './eventHighlight'
 
 /* The Overview's response-time figure (axis and bar), shared by the page's two layouts (Overview.tsx, OverviewConsole.tsx). */
 
@@ -47,9 +47,8 @@ const MIN_SEG = 0.004
 /** A component's colour: a wait event in its shade (eventshades.ts), CPU in its own. */
 export const rowColor = (r: ComponentRow, shades: Map<number, number>) => (r.kind === 'wait' ? shadeCss(r.role, shades.get(r.event) ?? 0) : `var(--c-${r.role})`)
 
-/** The response-time bar: one segment per component, on the axis above it. */
-export function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
-  const actions = useActions()
+/** The response-time bar: one segment per component, on the axis above it; a click on a wait event's segment highlights it (`hl`). */
+export function Track({ rows, totalUs, shades, hl }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number>; hl?: EventHighlight }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   useThemeTick() // the labels' ink is read from the fills as the theme draws them
   const shown = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
@@ -63,15 +62,17 @@ export function Track({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs
         const fits = px >= r.label.length * 6.6 + 14
         // white or dark, whichever reads better on the fill as drawn (a role's colour or a lighter shade of it, either theme)
         const fill = rowColor(r, shades)
+        const pick = hl && r.event !== NONE ? () => hl.toggle(r.event) : undefined
+        const mark = hl?.event == null ? '' : hl.event === r.event ? ' hl' : ' dim'
         return (
-          <div key={r.label} className={'seg' + (fits && labelInk(fill) === 'dark' ? ' ink-dark' : '')} style={{ width: `${(100 * r.us) / scale}%`, background: fill, cursor: r.event !== NONE ? 'pointer' : undefined }}
-            title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}`}
-            onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
+          <div key={r.label} className={'seg' + (fits && labelInk(fill) === 'dark' ? ' ink-dark' : '') + (pick ? ' pick' : '') + mark} style={{ width: `${(100 * r.us) / scale}%`, background: fill }}
+            title={`${r.label}: ${fmtDur(r.us)} (${fmtPct(r.us, totalUs)})${r.count ? `, ${fmtInt(r.count)} waits` : ''}${pick ? (hl?.event === r.event ? ' · click: stop highlighting' : ' · click: highlight on the timeline') : ''}`}
+            onClick={pick}>
             {fits ? r.label : ''}
           </div>
         )
       })}
-      {rest > 0 && <div className="seg rest" style={{ width: `${(100 * rest) / scale}%` }} title={`other: ${fmtDur(rest)}`} />}
+      {rest > 0 && <div className={'seg rest' + (hl?.event != null ? ' dim' : '')} style={{ width: `${(100 * rest) / scale}%` }} title={`other: ${fmtDur(rest)}`} />}
     </div>
   )
 }

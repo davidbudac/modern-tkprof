@@ -14,6 +14,7 @@ import { barParts, responseShare, responseUs, shareNote } from '../data/response
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
 import { Axis, Note, Track, rowColor } from './overviewParts'
 import { responseLedger, topShare } from './consoleLayout'
+import { EventActions, type EventHighlight } from './eventHighlight'
 
 /*
  * The Overview's Expert Console layout (the desktop's): a compact metadata strip, the response ledger and the top SQL side by side,
@@ -83,8 +84,11 @@ export function ConsoleSummary({ doc, scope, totalUs, notes, counts }: { doc: Tr
   )
 }
 
-/** The response profile: the bar on its axis, the largest components in a table, the rest folded, the residual apart. */
-export function ResponsePanel({ rows, totalUs, shades, loading, ok }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number>; loading: boolean; ok: boolean }) {
+/**
+ * The response profile: the bar on its axis, the largest components in a table, the rest folded, the residual apart. A wait
+ * event's row has the highlight and Waits actions (`hl`).
+ */
+export function ResponsePanel({ rows, totalUs, shades, loading, ok, hl }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number>; loading: boolean; ok: boolean; hl: EventHighlight }) {
   const actions = useActions()
   const led = responseLedger(rows, RESPONSE_ROWS)
   const waits = () => actions.setView('waits')
@@ -97,18 +101,18 @@ export function ResponsePanel({ rows, totalUs, shades, loading, ok }: { rows: Co
       {loading ? <p className="ovc-pad muted small"><Shimmer>Loading selection profile…</Shimmer></p>
         : !ok ? <p className="ovc-pad muted small">Profile of the selection unavailable.</p>
         : <>
-          <div className="ovc-lead ovc-bar"><Axis totalUs={totalUs} /><Track rows={rows} totalUs={totalUs} shades={shades} /></div>
+          <div className="ovc-lead ovc-bar"><Axis totalUs={totalUs} /><Track rows={rows} totalUs={totalUs} shades={shades} hl={hl} /></div>
           <div className="ovc-scroll">
             <table className="ovc-table">
               <thead><tr><th scope="col">Resource</th><th scope="col">Time</th><th scope="col">% trace</th><th scope="col">Count</th><th scope="col" title="the longest single wait">Max</th></tr></thead>
               <tbody>
                 {led.top.map((r) => {
-                  const click = r.event !== NONE ? () => actions.selectEvent(r.event) : undefined
+                  const isEvent = r.event !== NONE
                   const avg = r.count > 0 ? `avg ${fmtDur(r.us / r.count)}` : ''
                   return (
-                    <tr key={r.label} className={click ? 'ovc-pick' : undefined} onClick={click} tabIndex={click ? 0 : undefined} onKeyDown={click ? keyClick(click) : undefined}
+                    <tr key={r.label} className={isEvent ? 'ev-row' + (hl.event === r.event ? ' hl' : '') : undefined}
                       title={[`${r.label}: ${fmtDur(r.us)}`, r.count ? `${fmtInt(r.count)} ${r.role === 'idle' && /message from client/.test(r.label) ? 'round trips' : 'waits'}` : '', avg].filter(Boolean).join(', ')}>
-                      <td><span className="ovc-name"><i className="swatch" style={{ background: rowColor(r, shades) }} />{r.label}</span></td>
+                      <td><span className="ev-cell"><span className="ovc-name"><i className="swatch" style={{ background: rowColor(r, shades) }} />{r.label}</span>{isEvent && <EventActions event={r.event} name={r.label} hl={hl} />}</span></td>
                       <td><SoftText text={fmtDur(r.us)} align="end" /></td>
                       <td><SoftText text={fmtPct(r.us, totalUs)} align="end" /></td>
                       <td><SoftText text={r.kind === 'cpu' || !r.count ? '—' : fmtInt(r.count)} align="end" /></td>

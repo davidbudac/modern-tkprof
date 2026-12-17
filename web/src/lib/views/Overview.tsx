@@ -27,6 +27,9 @@ import { ledgerOrder, shadeRanks } from '../data/eventshades'
 import { Axis, Note, Track, rowColor } from './overviewParts'
 import { useConsoleLayout } from './consoleLayout'
 import { ConsoleSummary, ResponsePanel, TopSqlPanel } from './OverviewConsole'
+import { EventActions, type EventHighlight } from './eventHighlight'
+import { CloseIcon } from '../components/icons'
+import { roleLabel, roleOfClass } from '../components/colors'
 
 const TOP_STATEMENTS = 8
 const LEDGER_ROWS = 5
@@ -55,6 +58,10 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
   const [laneColor, setLaneColor] = useState<LaneColor>('phase')
   const [laneWaits, setLaneWaits] = useState(false)
   const [showOpen, setShowOpen] = useState(false)
+  // the wait event highlighted on the timeline (a row's highlight button, a click on the bar's segment); page state only
+  const [hlEvent, setHlEvent] = useState<number | null>(null)
+  const hl = useMemo<EventHighlight>(() => ({ event: hlEvent, toggle: (e) => setHlEvent((c) => (c === e ? null : e)) }), [hlEvent])
+  const hlInfo = hlEvent === null ? null : doc.events[hlEvent] ?? null
   // the shade of each wait event (eventshades.ts), ranked over the scope without the window: the bar, its ledger, the lanes'
   // wait strip and the by-event chart draw an event alike, and a window never recolours one
   const baseQ = useSourceQuery(source, scope.window ? `profile:|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}` : 'profile:-',
@@ -80,6 +87,12 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
       <header><h2>Timeline</h2>
         <span className="hint">{timeView === 'lanes' ? 'lane per statement, by first call · drag: set window · click a block: window it · double-click: open · Esc: clear' : 'busy time per bucket · slider: set window · Esc: clear'}</span>
         <span className="tools">
+          {hlInfo && (
+            <span className="ev-hl-chip" title={timeView === 'class' ? `the class of ${hlInfo.name} is drawn out` : undefined}>
+              <span>highlighted <b>{hlInfo.name}</b>{timeView === 'class' ? ` (its class, ${roleLabel[roleOfClass(hlInfo.class, hlInfo.idle)]})` : ''}</span>
+              <button type="button" className="quiet icon-btn" onClick={() => setHlEvent(null)} aria-label="Stop highlighting" title="stop highlighting"><CloseIcon /></button>
+            </span>
+          )}
           <ToolbarMenu label="Show" badge={laneWaits ? 'waits' : undefined} disabled={timeView !== 'lanes'} title={timeView === 'lanes' ? 'how the lanes are coloured, and the wait strips under them' : 'the lane options apply to the lanes view'} className="tbmenu-sm" open={showOpen} onOpenChange={setShowOpen}>
             <div className="tb-items">
               <MenuItem on={laneColor === 'phase'} onClick={() => setLaneColor('phase')} title="PARSE / EXEC / FETCH / CLOSE / other">Colour by phase</MenuItem>
@@ -101,7 +114,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
         </div>
       )}
       {timeView === 'lanes' && <ExperienceStrip doc={doc} axis={zoom ?? axis} gutter />}
-      {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} />}
+      {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} hl={hl} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} highlight={hlEvent} />}
     </section>
   )
   const notes = [sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '']
@@ -113,7 +126,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
         <SetCheck doc={doc} />
         {totalUs <= 0 && lede && <p className="lede ovc-lede">{lede}</p>}
         <div className="ovc-grid">
-          <ResponsePanel rows={rows} totalUs={totalUs} shades={shades} loading={profile.loading && !profile.data} ok={profileOk} />
+          <ResponsePanel rows={rows} totalUs={totalUs} shades={shades} loading={profile.loading && !profile.data} ok={profileOk} hl={hl} />
           <TopSqlPanel doc={doc} ss={ss} stmts={stmts} totalUs={stmtBaseUs} windowed={!!scope.window} loading={ss.pending || ss.loading || profile.loading} />
         </div>
         {timeline}
@@ -135,7 +148,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
           {/* a newer snapshot of the same scope (live follow) keeps the last profile until its own arrives: the values swap in place */}
           {profile.loading && !profile.data ? <p className="muted small"><Shimmer>Loading selection profile…</Shimmer></p>
             : !profileOk ? <p className="muted small">Profile of the selection unavailable.</p>
-            : <><Axis totalUs={totalUs} /><Track rows={rows} totalUs={totalUs} shades={shades} /><Ledger rows={rows} totalUs={totalUs} shades={shades} /></>}
+            : <><Axis totalUs={totalUs} /><Track rows={rows} totalUs={totalUs} shades={shades} hl={hl} /><Ledger rows={rows} totalUs={totalUs} shades={shades} hl={hl} /></>}
         </div>
       </section>
 
@@ -229,7 +242,7 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
   )
 }
 
-function Ledger({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number> }) {
+function Ledger({ rows, totalUs, shades, hl }: { rows: ComponentRow[]; totalUs: number; shades: Map<number, number>; hl: EventHighlight }) {
   const actions = useActions()
   const main = rows.filter((r) => r.kind !== 'unaccounted' && r.us > 0)
   const top = main.slice(0, LEDGER_ROWS)
@@ -244,8 +257,8 @@ function Ledger({ rows, totalUs, shades }: { rows: ComponentRow[]; totalUs: numb
   return (
     <dl className="ledger">
       {top.map((r) => (
-        <div key={r.label} className={r.event !== NONE ? 'row-click' : undefined} onClick={r.event !== NONE ? () => actions.selectEvent(r.event) : undefined}>
-          <dt><i className="swatch" style={{ background: rowColor(r, shades) }} />{r.label}</dt>
+        <div key={r.label} className={r.event !== NONE ? 'ev-row' + (hl.event === r.event ? ' hl' : '') : undefined}>
+          <dt><i className="swatch" style={{ background: rowColor(r, shades) }} />{r.label}{r.event !== NONE && <EventActions event={r.event} name={r.label} hl={hl} />}</dt>
           <dd><span><SoftText text={fmtDur(r.us)} align="end" /></span><span><SoftText text={fmtPct(r.us, totalUs)} align="end" /></span><span className="n"><SoftText text={note(r)} /></span></dd>
         </div>
       ))}

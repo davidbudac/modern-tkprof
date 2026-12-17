@@ -241,8 +241,11 @@ export function timelineRaw(doc: TraceDoc, bucketUs: number, callFilter: RowFilt
   return { bucketUs, starts, cpu, perEvent, totals }
 }
 
-/** Folds the raw buckets into series: waits by class, or the top events and the rest. */
-export function foldTimeline(doc: TraceDoc, raw: TimelineRaw, by: 'class' | 'event' = 'class', topEvents = 10) {
+/**
+ * Folds the raw buckets into series: waits by class, or the top events and the rest. `keep` (event mode): an event that gets
+ * its own series even when it is not among the top ones (the Overview's highlighted event), so it is never lost in the rest.
+ */
+export function foldTimeline(doc: TraceDoc, raw: TimelineRaw, by: 'class' | 'event' = 'class', topEvents = 10, keep: number | null = null) {
   const { starts, cpu, perEvent, totals } = raw
   const n = cpu.length
   const series: TimelineSeries[] = [{ key: 'cpu', label: roleLabel.cpu, role: 'cpu', values: cpu }]
@@ -260,12 +263,15 @@ export function foldTimeline(doc: TraceDoc, raw: TimelineRaw, by: 'class' | 'eve
     return { starts, series }
   }
   const ranked = [...used].sort((x, y) => totals[y] - totals[x])
-  const top = ranked.slice(0, topEvents).sort((x, y) => roleOrder.indexOf(roleOf[x]) - roleOrder.indexOf(roleOf[y]) || totals[y] - totals[x])
+  const own = ranked.slice(0, topEvents)
+  if (keep !== null && totals[keep] > 0 && !own.includes(keep)) own.push(keep)
+  const others = ranked.filter((e) => !own.includes(e))
+  const top = own.sort((x, y) => roleOrder.indexOf(roleOf[x]) - roleOrder.indexOf(roleOf[y]) || totals[y] - totals[x])
   for (const e of top) series.push({ key: `ev${e}`, label: doc.events[e].name, role: roleOf[e], values: perEvent[e]! })
-  if (ranked.length > topEvents) {
+  if (others.length > 0) {
     const rest = new Float64Array(n)
-    for (const e of ranked.slice(topEvents)) { const src = perEvent[e]!; for (let b = 0; b < n; b++) rest[b] += src[b] }
-    series.push({ key: 'rest', label: `Other events (${ranked.length - topEvents})`, role: 'unaccounted', values: rest })
+    for (const e of others) { const src = perEvent[e]!; for (let b = 0; b < n; b++) rest[b] += src[b] }
+    series.push({ key: 'rest', label: `Other events (${others.length})`, role: 'unaccounted', values: rest })
   }
   return { starts, series }
 }

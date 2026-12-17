@@ -230,6 +230,35 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 @media (hover: hover) and (pointer: fine) { .ledger .row-click:hover dt, .ledger .row-click:hover dd { background: var(--wash); } }
 .ledger .rest dt { color: var(--ink-3); }
 
+/* A wait event's row on the Overview (ledger, response profile, the lanes' wait stats; eventHighlight.tsx): its two actions,
+   highlight on the timeline and open in Waits, show while the row is hovered or holds the focus, always on touch screens; a
+   highlighted event keeps its pressed button. Their room is kept, so the row never shifts. */
+.ev-cell { display: flex; align-items: center; min-inline-size: 0; }
+.ev-acts { display: inline-flex; gap: 2px; margin-inline-start: auto; padding-inline-start: var(--sp-3); opacity: 0; }
+.ev-acts button.icon-btn { font-size: var(--text-xs); padding: 0 0.25rem; }
+.ev-row:focus-within .ev-acts, .ev-acts.on { opacity: 1; }
+.ev-acts.on > button:not([aria-pressed]) { opacity: 0; }
+.ev-row:focus-within .ev-acts.on > button { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .ev-row:hover .ev-acts, .ev-row:hover .ev-acts.on > button { opacity: 1; }
+  .ledger .ev-row:hover :is(dt, dd), tr.ev-row:hover td { background: var(--wash); }
+}
+@media not ((hover: hover) and (pointer: fine)) { .ev-acts, .ev-acts.on > button { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .ev-acts, .ev-acts > button { transition: opacity 120ms var(--ease-out); } }
+.ledger .ev-row.hl :is(dt, dd), tr.ev-row.hl td { background: var(--wash); }
+.ledger .ev-row.hl dt, tr.ev-row.hl td:first-child { color: var(--ink); }
+/* the highlight drawn out: the bar's segment, the lanes' strips, the chart's legend; the chip in the timeline's head clears it */
+.track .seg.pick { cursor: pointer; }
+.track .seg.dim { opacity: 0.35; }
+.track .seg.hl { box-shadow: inset 0 0 0 2px var(--ink); }
+.lane .wspan.dim { opacity: 0.18; }
+.strip .hl-band { opacity: 0.16; pointer-events: none; }
+.chart-legend button.k.hl { color: var(--ink); font-weight: 600; }
+.ev-hl-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding-inline-start: var(--sp-3); border: 1px solid var(--hairline-strong); border-radius: 999px; font-size: var(--text-sm); color: var(--ink-2); max-inline-size: 28rem; }
+.ev-hl-chip > span { overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.ev-hl-chip b { color: var(--ink); font-weight: 600; }
+.ev-hl-chip button.icon-btn { border: 0; border-radius: 999px; padding: 0.1rem 0.35rem; }
+
 /* ---- statements on the shared axis -------------------------------------- */
 .stmt-ledger { display: flex; flex-direction: column; border-block-start: 1px solid var(--hairline); }
 .srow { display: grid; grid-template-columns: var(--ov-gutter, 8.5rem) minmax(0, 1fr); align-items: baseline; padding-block: 0.6rem; border-block-end: 1px solid var(--hairline); cursor: pointer; }
