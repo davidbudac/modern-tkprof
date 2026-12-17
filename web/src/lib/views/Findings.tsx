@@ -5,8 +5,6 @@ import { StmtLink, LinkText } from '../components/StmtLink'
 import { LineRef } from '../components/LineRef'
 import { fileCount, selectedCount } from '../data/fileset'
 import { useScopedFindings } from '../data/scopedfindings'
-import { clockOffsetUs } from '../data/sessionlanes'
-import { fmtWall } from '../data/format'
 
 /** What the selection is, for a heading: "3 of 6 files", "2 sessions", "the window", joined. */
 function selectionLabel(doc: TraceDoc, s: { files: ReadonlySet<number> | null; contexts: ReadonlySet<number> | null; window: unknown }): string {
@@ -85,33 +83,8 @@ function FindingItem({ doc, f, narrowed }: { doc: TraceDoc; f: Finding; narrowed
   )
 }
 
-/** The wall clock of a co-stall row (its clock's offset), null without one. */
-function costallWall(doc: TraceDoc, r: EvidenceRow): string | null {
-  if (!r.fromTim) return null
-  const c = doc.stats.stalls?.clocks.find((k) => k.found.some((x) => x.from === r.fromTim))
-  const off = c ? clockOffsetUs(doc, c.clock) : 0
-  return off ? fmtWall(r.fromTim + off, doc.tzOffsetMin) : null
-}
-
 function Evidence({ doc, f, r }: { doc: TraceDoc; f: Finding; r: EvidenceRow }) {
   const actions = useActions()
-  if (r.fromTim && r.toTim) {
-    // a stretch of time (a co-stall): the session lanes around it
-    const from = r.fromTim, to = r.toTim
-    const pad = Math.max(1_000_000, 2 * (to - from))
-    const open = () => {
-      actions.setWindow({ startTim: from - pad, endTim: to + pad })
-      actions.setTimelineBy('session')
-      actions.setView('timeline')
-    }
-    return (
-      <tr className="row-click" onClick={open} title="the session lanes around it">
-        <td className="ev-label tabular">{costallWall(doc, r) ?? r.label}</td>
-        <td className="text">{r.value}</td>
-        <td />
-      </tr>
-    )
-  }
   const own = r.statement >= 0 && r.statement !== f.statement
   const exec = r.statement >= 0 && r.cursor >= 0 && r.execNo
   const open = () => {

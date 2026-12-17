@@ -345,9 +345,6 @@ export interface EvidenceRow {
   call: ID
   line?: number
   us?: number
-  /** the stretch of time the row is about (a co-stall), absent when none */
-  fromTim?: number
-  toTim?: number
 }
 
 export interface Finding {
@@ -438,7 +435,7 @@ export interface RawDocument {
   }
 }
 
-/** analyze.CoStalls: sessions stalled together, per tim clock (the session lanes' strip, the co-stall finding). */
+/** analyze.CoStalls: sessions stalled together, per tim clock (the session lanes' strip; not a finding, see DESIGN § Session lanes). */
 export interface CoStalls {
   windowMs: number
   share: number

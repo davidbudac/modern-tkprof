@@ -8,9 +8,10 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 )
 
-// The pre-registered lock-episode run (docs/viz-concepts/session-lanes/README.md): the two episodes with three or
-// more waiters at once are reported, nothing else; the control set (each worker its own row) reports nothing. The
-// in-memory model and the aggregation-only build give the same result.
+// The pre-registered lock-episode runs (docs/viz-concepts/session-lanes/README.md): in the first, the two episodes
+// with three or more waiters at once pass the chance test, nothing else; in the second only the two widest of its
+// fifteen; the control sets (each worker its own row) have none.
+// The in-memory model and the aggregation-only build give the same result.
 func TestCoStallLockEpisodes(t *testing.T) {
 	for _, tc := range []struct {
 		set   string
@@ -19,6 +20,9 @@ func TestCoStallLockEpisodes(t *testing.T) {
 		{"../../testdata/sets/lock_episodes", []int64{350_000, 309_000}},
 		{"../../testdata/sets/lock_episodes_ctl", nil},
 		{"../../testdata/sets/workload", nil},
+		// the second run (README § Second out-of-sample run): 15 counted episodes, only the two widest pass (it failed)
+		{"../../testdata/sets/lock_episodes_big", []int64{1_063_000, 895_000}},
+		{"../../testdata/sets/lock_episodes_big_ctl", nil},
 	} {
 		t.Run(tc.set, func(t *testing.T) {
 			th := DefaultThresholds()
@@ -44,18 +48,6 @@ func TestCoStallLockEpisodes(t *testing.T) {
 			}
 			if !slices.Equal(got, tc.wants) {
 				t.Errorf("reported widths %v, want %v", got, tc.wants)
-			}
-			n := 0
-			for _, f := range Findings(full, Statements(full)) {
-				if f.Rule == RuleCoStall {
-					n++
-					if len(f.Evidence) != len(tc.wants) || f.Evidence[0].FromTim == 0 || f.Evidence[0].ToTim <= f.Evidence[0].FromTim {
-						t.Errorf("evidence %+v", f.Evidence)
-					}
-				}
-			}
-			if want := min(1, len(tc.wants)); n != want {
-				t.Errorf("%d co-stall findings, want %d", n, want)
 			}
 		})
 	}

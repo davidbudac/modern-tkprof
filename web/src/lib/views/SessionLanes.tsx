@@ -78,7 +78,7 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
     return roleOrder.filter((r) => seen.has(r))
   }, [series])
 
-  // the co-stall rule's count of sessions stalling on the lanes' clock (doc.stats.stalls), with its reported co-stalls
+  // the co-stall rule's count of sessions stalling on the lanes' clock (doc.stats.stalls)
   const stalls = useMemo(() => doc.stats.stalls?.clocks.find((c) => c.clock === sl.clock) ?? null, [doc, sl.clock])
   const rule = doc.stats.stalls
 
@@ -137,7 +137,6 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
       <div className="lane-legend" role="list" aria-label="Classes">
         {roles.map((r) => <span className="k" role="listitem" key={r}><i className="swatch" style={{ background: `var(--c-${r})` }} />{roleLabel[r]}</span>)}
         <span className="dim">{`height: share of each ${fmtDur(bucketUs)} bucket`}{sl.rest ? ` · ${sl.lanes.length} longest sessions, the rest in one lane` : ''}</span>
-        {stalls && stalls.found.some((x) => x.reported) && <span className="k" role="listitem"><i className="swatch costall-swatch" />sessions stalled together</span>}
       </div>
       {sl.otherClocks > 0 && (
         <p className="callout">{`${sl.otherClocks} session${sl.otherClocks === 1 ? '' : 's'} on another tim clock left out: their tim values do not compare with these. Select their files to see them.`}</p>
@@ -173,10 +172,6 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
             </div>
           ))}
           {stalls && rule && <StallStrip c={stalls} k={rule.minSessions} base={base} span={span} label={wall} />}
-          {stalls?.found.filter((c) => c.reported && c.to > base && c.from < base + span).map((c) => (
-            <div key={c.from} className="costall-band" style={{ top: AXIS_H, left: `${x(Math.max(base, c.from))}%`, width: `max(2px, ${x(Math.min(base + span, c.to)) - x(Math.max(base, c.from))}%)` }}
-              title={`${wall(c.from)}: ${fmtDur(c.to - c.from)}, ${c.sessions} sessions stalled together; ${c.causes.map((k) => `${k.event < 0 ? 'unaccounted time' : doc.events[k.event]?.name ?? k.event} ${fmtDur(k.us)}`).join(', ')}; as wide in ${c.beaten} of ${stalls.rotations} rotations`} />
-          ))}
           {win && !drag && win.endTim > base && win.startTim < base + span && (win.startTim > base || win.endTim < base + span) && (
             <div className="brush" style={{ left: `${x(Math.max(base, win.startTim))}%`, width: `${x(Math.min(base + span, win.endTim)) - x(Math.max(base, win.startTim))}%` }}>
               <b>window {fmtDur(win.endTim - win.startTim)}</b>

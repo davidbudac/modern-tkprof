@@ -34,7 +34,6 @@ const (
 	RuleSmallFetches = "small-fetches"
 	RuleCommitPerRow = "commit-per-row"
 	RuleRoundTrips   = "round-trips"
-	// RuleCoStall (costall.go)
 )
 
 // ---- thresholds -------------------------------------------------------------
@@ -105,7 +104,7 @@ type Thresholds struct {
 	SeriousCount int64 `json:"serious_count"`
 	// NotableCount: notable from this many occurrences.
 	NotableCount int64 `json:"notable_count"`
-	// CoStallWindowMs: sessions stalled together: a session's stalling stretch is where the window of this many ms around a 1 ms bin with stall ....
+	// CoStallWindowMs: sessions stalled together (no finding: the strip under the session lanes): a session's stalling stretch is where the window of this many ms around a 1 ms bin with stall ....
 	CoStallWindowMs int64 `json:"costall_window_ms"`
 	// CoStallShare: ... holds at least this share of the window in stall (non-idle waits, unaccounted call time).
 	CoStallShare float64 `json:"costall_share"`
@@ -215,9 +214,6 @@ type EvidenceRow struct {
 	Call      model.ID `json:"call"`
 	Line      int      `json:"line,omitempty"` // trace file line
 	Us        int64    `json:"us,omitempty"`   // the row's time
-	// FromTim, ToTim: the stretch of time the row is about (a co-stall), 0 when none
-	FromTim int64 `json:"fromTim,omitempty"`
-	ToTim   int64 `json:"toTim,omitempty"`
 }
 
 func row(label, value string) EvidenceRow {
@@ -311,7 +307,6 @@ func (f *finder) run() []Finding {
 	f.smallFetches()
 	f.commitPerRow()
 	f.roundTrips()
-	f.coStalls()
 	out := f.out
 	if out == nil {
 		out = []Finding{}

@@ -181,7 +181,7 @@ curve with the gate). Rebuilt from the export of the set, in `explainer/`:
 
 ## The Go rule (2026-12-17)
 
-`internal/analyze/costall.go`, the finding `sessions-stalled-together`, the strip and bands under the session lanes.
+`internal/analyze/costall.go` (built as the finding `sessions-stalled-together` with bands across the lanes, both taken out after the second run below; the strip under the session lanes stays).
 While porting it, `validate.py` turned out to subtract a call's between-call waits (attributed to it but outside its
 window) from its unaccounted time; fixed (in-call waits only). That moves pool from 75 to 74 co-stalls and changes
 nothing else on the sets here.
@@ -224,3 +224,27 @@ rotations, gate 10), read from `mtkprof json -facts=false` (`stats.stalls`), wit
 `validate.py` without `--go` is reported beside it, not judged.
 
 **If it fails:** the finding is taken out of the release (the strip stays) and the result is written here.
+
+### Result (2026-12-17): FAIL, the finding is taken out
+
+`testdata/sets/lock_episodes_big` (11 files, 1.7 MB) and `_ctl`; 123 `enq: TX - row lock contention` waits in the
+hot run, none in the control, 24 commits of the holder. 15 of the 24 episodes count (3 to 10 waiters at once).
+
+- **Hot run: FAIL.** The rule finds 38 co-stalls and reports 2: 1063 ms, 11 sessions (beaten in 1 of 1000
+  rotations) in the 1.2 s episode and 895 ms, 10 sessions (2 of 1000) in the 1.0 s episode. Recall 2 / 15 against
+  80 %. Nothing is reported outside an episode. `validate.py` without `--go` reports the same two (0 and 5 of 1000).
+- **Control: PASS.** 18 co-stalls, none reported; the test stops after 111 rotations.
+- **Why:** the chance test rotates the set's own stalling stretches, and here most of them are the planted lock
+  waits. Rotated, they still overlap: 116 co-stalls per rotation on average against 38 observed, and the widest of
+  a rotation is often several hundred ms. Co-stalls of 735, 714, 562 and 432 ms with all 11 sessions in them were
+  each beaten in 10 or more rotations. The more episodes a set has, the wider chance looks and the less is reported:
+  the first run passed because it had two countable episodes. The narrowest reportable width here lies between
+  735 and 895 ms.
+- **Done, as pre-registered:** no finding and no bands across the lanes. The strip of sessions stalling (the count
+  and the K line) stays under the session lanes; it states the count, not a verdict. `stats.stalls` still carries
+  every co-stall with its rotation count, so a later round can be judged with `--go` without a new cache format.
+
+A next round would need another null (one that does not grow with the episodes it is meant to find, such as
+rotating each session's stalls only against sessions outside the co-stall, or a baseline from stretches of the set
+with no co-stall) and a new pre-registered run; the gate and K stay frozen until then.
+

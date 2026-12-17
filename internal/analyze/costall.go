@@ -2,13 +2,11 @@ package analyze
 
 import (
 	"cmp"
-	"fmt"
 	"math"
 	"math/bits"
 	"runtime"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"weak"
 
@@ -17,7 +15,9 @@ import (
 )
 
 // Sessions stalled together: the co-stall rule (docs/DESIGN.md § Session lanes; the concept, its validation and the
-// pre-registered lock-episode run in docs/viz-concepts/session-lanes, whose validate.py is the reference).
+// pre-registered lock-episode runs in docs/viz-concepts/session-lanes, whose validate.py is the reference). Not a
+// finding: the second pre-registered run failed (recall 2 of 15). Its count of sessions stalling is the strip under
+// the session lanes (report.Stats.Stalls); the chance test's verdicts stay in the result for a later round.
 //
 //   - Stall: a session's non-idle waits, and its calls' unaccounted time (self elapsed minus self CPU minus the call's
 //     in-call waits) spread over the parts of the call's window that neither its waits nor its children cover. Kept per
@@ -33,9 +33,6 @@ import (
 // A session is a process of the set (SessionsOf); PX slaves attached to a coordinator are its work and left out. Each
 // tim clock of a set is tested on its own (tims of two clocks do not compare). An aggregation-only build computes the
 // result while it streams (Accumulator); a model holding its facts computes it on first use (CoStallsOf).
-
-// RuleCoStall is the rule id of the co-stall finding.
-const RuleCoStall = "sessions-stalled-together"
 
 const (
 	stallBin   = 1000 // µs
@@ -593,76 +590,4 @@ func CoStallsOf(m *model.Model, th Thresholds) *CoStalls {
 		runtime.AddCleanup(m, func(k costallKey) { costallMemo.Delete(k) }, key)
 	}
 	return cs
-}
-
-// ---- the finding -----------------------------------------------------------------
-
-func (f *finder) coStalls() {
-	cs := CoStallsOf(f.m, f.th)
-	if cs == nil {
-		return
-	}
-	for _, cc := range cs.Clocks {
-		var rep []CoStall
-		for _, x := range cc.Found {
-			if x.Reported {
-				rep = append(rep, x)
-			}
-		}
-		if len(rep) == 0 {
-			continue
-		}
-		base := cc.FirstTim
-		widest := rep[0]
-		var impact int64
-		for _, x := range rep {
-			impact += x.StallUs
-			if x.To-x.From > widest.To-widest.From {
-				widest = x
-			}
-		}
-		times := "1 stretch"
-		if len(rep) > 1 {
-			times = fmt.Sprintf("%d stretches", len(rep))
-		}
-		clock := ""
-		if len(cs.Clocks) > 1 {
-			clock = fmt.Sprintf(" (tim clock %d)", cc.Clock)
-		}
-		x := Finding{Rule: RuleCoStall, Title: "Sessions stalled together", Statement: model.None, ImpactUs: impact,
-			Severity: SeverityNotable,
-			Summary: fmt.Sprintf("%s in which %d or more of %d sessions%s stalled at once lasted longer than the widest such stretch in at least %d of %d rotations of each session's stalls within its lifetime; the widest: %s, %d sessions, mostly %s",
-				times, cs.MinSessions, cc.Sessions, clock, cc.Rotations-cc.Gate+1, cc.Rotations, fmtUs(widest.To-widest.From), widest.Sessions, f.causeName(widest))}
-		for i, c := range rep {
-			if i >= f.th.MaxEvidenceRows {
-				break
-			}
-			parts := make([]string, 0, len(c.Causes))
-			for _, k := range c.Causes {
-				parts = append(parts, f.evName(k.Event)+" "+fmtUs(k.Us))
-			}
-			r := row(fmt.Sprintf("+%.3f s", float64(c.From-base)/1e6), // from the first row of the clock's sessions
-				fmt.Sprintf("%s, %d sessions: %s; as wide in %d of %d rotations", fmtUs(c.To-c.From), c.Sessions, strings.Join(parts, ", "), c.Beaten, cc.Rotations))
-			r.Us, r.FromTim, r.ToTim = c.To-c.From, c.From, c.To
-			x.Evidence = append(x.Evidence, r)
-		}
-		f.add(x)
-	}
-}
-
-func (f *finder) evName(ev model.ID) string {
-	if ev == unaccountedEv {
-		return "unaccounted time"
-	}
-	if ev >= 0 && int(ev) < len(f.m.Events) {
-		return f.m.Events[ev].Name
-	}
-	return fmt.Sprintf("event %d", ev)
-}
-
-func (f *finder) causeName(c CoStall) string {
-	if len(c.Causes) == 0 {
-		return "no stall"
-	}
-	return f.evName(c.Causes[0].Event)
 }

@@ -1683,8 +1683,8 @@ contexts in the window. The response time severities and shares are measured aga
 session spans; the ledger's sum when larger, as `Findings`). With an empty filter it
 equals `FindingsWith` field for field, from the model and from a spill (`internal/slice/findings_test.go`, every fixture and
 the multi-file sets, default thresholds and thresholds that make every rule fire); a file of a set gives the findings of the
-file alone. `Finding.Scope` is `"set"` for a finding that is about the whole set and not narrowed (only `sessions-stalled-together`, whose
-chance test needs every session's whole lifetime; the UI tags such a finding "whole set"; an empty selection has none). The UI twin is `web/src/lib/data/findings.ts` (`scopedFindings`), checked against
+file alone. `Finding.Scope` is `"set"` for a finding that is about the whole set and not narrowed (none of the ten rules is;
+the UI tags such a finding "whole set"). The UI twin is `web/src/lib/data/findings.ts` (`scopedFindings`), checked against
 documents and engine answers written by `internal/report` `TestFindingsDocsCurrent` (`-update-findings-docs` rewrites
 `web/src/lib/data/testdata/findings-*.json.gz`; a rule change makes that test fail until they are rewritten and the TS rules
 follow). JSON key per constant:
@@ -1701,7 +1701,6 @@ follow). JSON key per constant:
 | `small-fetches` (per statement) | executions with >= 3 fetches at < 20 rows per fetch, together > 100 fetches and > 1000 rows | `SmallFetchRows` (`small_fetch_rows`), `SmallFetchMinFetchesPerExec` (`small_fetch_min_fetches_per_exec`), `SmallFetchMinFetches` (`small_fetch_min_fetches`), `SmallFetchMinRows` (`small_fetch_min_rows`) |
 | `commit-per-row` | > 10 read-write commits at > 0.5 commits per INSERT/UPDATE/DELETE/MERGE execution | `CommitPerDMLRatio` (`commit_per_dml_ratio`), `CommitMinCount` (`commit_min_count`) |
 | `round-trips` | > 100 `SQL*Net message to client` at > 0.5 per row of top-level calls | `RoundTripsPerRow` (`round_trips_per_row`), `RoundTripsMin` (`round_trips_min`) |
-| `sessions-stalled-together` (always notable; about the whole set) | a co-stall: >= 3 sessions at once in a stalling stretch (a 1 ms bin with stall whose 25 ms window is >= 10 % stall: non-idle waits, and unaccounted call time spread over the parts of the call no wait or child covers), wider than the widest co-stall of more than 990 of 1000 rotations of each session's stretches within its lifetime | `CoStallWindowMs` (`costall_window_ms`), `CoStallShare` (`costall_share`), `CoStallMinSessions` (`costall_min_sessions`), `CoStallRotations` (`costall_rotations`), `CoStallGate` (`costall_gate`) |
 
 Severity: time-based rules map their impact against the response time
 (Σ session spans, `TraceProfile.TotalUs`; the ledger's sum when larger): serious >= 25 %
@@ -1712,7 +1711,11 @@ Floors: `commit-per-row` and single-statement `hard-parses` are at least
 notable; `plan-change` is notable or serious as above.
 
 **Sessions stalled together** (`internal/analyze/costall.go`; the reference is
-`docs/viz-concepts/session-lanes/validate.py`). Sessions are `SessionsOf` (attached PX slaves left out), each tim
+`docs/viz-concepts/session-lanes/validate.py`; not a finding: it failed its second pre-registered run, DESIGN
+§ Session lanes). A session is stalling where a 1 ms bin with stall (non-idle waits, and unaccounted call time spread
+over the parts of the call no wait or child covers) has at least `costall_share` of the `costall_window_ms` around
+it in stall; a co-stall is `costall_min_sessions` sessions stalling at once, tested against `costall_rotations`
+rotations of each session's stretches within its lifetime (`costall_gate`). Sessions are `SessionsOf` (attached PX slaves left out), each tim
 clock on its own. Stall is kept per session in 1 ms bins of tim (integer µs, chunks of 4096 bins allocated where
 there is stall), with the event of each bin's largest contribution for the evidence (a tie: the lower event id).
 An aggregation-only build computes it from the sink as the facts settle (a call's waits and children arrive
@@ -1721,10 +1724,11 @@ aggregates); a model holding its facts computes it on first use (`CoStallsOf`, k
 until the model is collected). The chance test uses its own splitmix64 with a fixed seed, so a set always gives
 the same answer; it stops once every co-stall has been beaten `costall_gate` times (exact: none of them can be
 reported any more), and above 4·10⁸ stretch boundaries × rotations it runs fewer rotations (at least 100) with
-the gate scaled down with them. The result is also `stats.stalls` of the document: per clock the number of
-sessions in a stretch over time (`at`, `n`), drawn under the Timeline's session lanes, and every co-stall
-(`found`) with its `beaten` count; the reported ones are bands across the lanes. An evidence row of the finding
-carries `fromTim` / `toTim`; the UI opens the session lanes around it.
+the gate scaled down with them. The result is `stats.stalls` of the document: per clock the number of
+sessions in a stretch over time (`at`, `n`), drawn under the Timeline's session lanes with the K line, and every
+co-stall (`found`) with its `beaten` count and verdict, which nothing shows (kept for `validate.py --go`). The
+chance test still runs on every parse; it stops early when nothing can pass (the control sets: 14 and 111
+rotations).
 
 ## Repository layout
 

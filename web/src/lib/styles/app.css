@@ -264,12 +264,11 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 .lane-label.on { color: var(--ink); font-weight: 500; }
 .session-lanes .lane-label .t { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
 .lane-label.strip { color: var(--ink-3); }
-/* the session lanes: the co-stall rule's count of sessions stalling, and the co-stalls it reports across the lanes */
+/* the session lanes: the co-stall rule's count of sessions stalling (doc.stats.stalls) */
 .stall-strip { border-block-end: 0; overflow: visible; }
 .stall-strip .stall-area { fill: color-mix(in oklch, var(--ink-2) 22%, transparent); stroke: var(--ink-2); stroke-width: 1; }
 .stall-strip .stall-k { stroke: var(--s-warning); stroke-width: 1; stroke-dasharray: 3 3; }
-.costall-band { position: absolute; inset-block-end: 0; background: color-mix(in oklch, var(--s-warning) 7%, transparent); border-inline: 1px solid color-mix(in oklch, var(--s-warning) 75%, transparent); pointer-events: auto; cursor: help; }
-.costall-swatch { background: color-mix(in oklch, var(--s-warning) 40%, transparent); }
+
 .lanes-plot { position: relative; cursor: crosshair; }
 .lanes-axis { position: relative; font-size: var(--text-xs); color: var(--ink-3); }
 .lanes-axis span { position: absolute; inset-block-start: 0.15rem; transform: translateX(-50%); white-space: nowrap; font-variant-numeric: tabular-nums; }

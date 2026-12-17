@@ -71,13 +71,14 @@ Comparison of two traces or two executions is v2.
   chance gate (a co-stall wider than the widest of 99 % of rotations) it
   passed a pre-registered out-of-sample run (`testdata/sets/lock_episodes`:
   both planted episodes with 3+ waiters reported, nothing else, nothing in
-  the control; two episodes, so low power). **Built 2026-12-17** with that
-  gate (`sessions-stalled-together`, always notable, about the whole set):
-  the lanes get a strip of the number of sessions stalling with the K line
-  and a band per reported co-stall; a finding's row opens the lanes around
-  it. The Go chance test draws its own numbers: pool's library-cache
-  co-stall (181 ms, 7 sessions), 14 / 1000 in the reference script, is
-  5 / 1000 there and reported. It sits at the gate, the seed was not chosen.
+  the control; two episodes, so low power). Ported to Go on
+  2026-12-17 (`internal/analyze/costall.go`), it **failed a second
+  pre-registered run** (`testdata/sets/lock_episodes_big`: 15 counted
+  episodes, 2 reported; the null, built by rotating the set's own stalls,
+  widens with every episode). So there is still no finding and no band
+  across the lanes; what stays is a strip under the session lanes with the
+  number of sessions in a stalling stretch at each moment and the K line
+  (`stats.stalls`), which states a count and no verdict.
 - Size targets: a 1 GB trace produces the interactive HTML in under 15 s and
   under 4 GB RAM; a 10 GB trace produces the text report and HTML in
   minutes (`-aggregate` keeps no calls or waits: a 10 GB trace in ~0.5 GB;
@@ -311,10 +312,8 @@ scope's response time); a finding about the whole set is tagged "whole set".
 - Client-side time: think time dominating (default above 30% of response
   time), small fetch sizes (rows per fetch), commit per row, SQL*Net round
   trips per row.
-- Sessions stalled together (a set; decided 2026-12-17, § Session lanes):
-  moments when 3 or more sessions stalled at once for longer than chance
-  arranges them. Facts only: when, how long, how many sessions, the stall
-  by event; it names no cause and no blocker.
+- Not a finding: sessions stalled together (§ Session lanes; failed its
+  second pre-registered run on 2026-12-17).
 
 ## Enrichment (offline only)
 

@@ -1,0 +1,2255 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_201155_mtk_lbc_w5.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 71
+Unix process pid: 201155, image: oracle@ol9-19-dg1.localdomain
+
+
+*** 2026-12-17T15:28:27.807695+00:00 (PDB1(3))
+*** SESSION ID:(308.35601) 2026-12-17T15:28:27.807717+00:00
+*** CLIENT ID:(mtk_client_lbc_w5) 2026-12-17T15:28:27.807720+00:00
+*** SERVICE NAME:(pdb1) 2026-12-17T15:28:27.807723+00:00
+*** MODULE NAME:(mtk_lbc_w5) 2026-12-17T15:28:27.807726+00:00
+*** ACTION NAME:(start) 2026-12-17T15:28:27.807728+00:00
+*** CLIENT DRIVER:(SQL*PLUS) 2026-12-17T15:28:27.807731+00:00
+*** CONTAINER ID:(3) 2026-12-17T15:28:27.807733+00:00
+ 
+WAIT #140457391668344: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79274133623
+WAIT #140457391668344: nam='SQL*Net message from client' ela= 125 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79274134078
+CLOSE #140457391668344:c=2,e=2,dep=0,type=1,tim=79274134099
+=====================
+PARSING IN CURSOR #140457391652568 len=53 dep=0 uid=165 oct=47 lid=165 tim=79274134144 hv=3480293660 ad='8c204908' sqlid='97yggc77r248w'
+BEGIN dbms_application_info.set_action('work'); END;
+
+END OF STMT
+PARSE #140457391652568:c=34,e=34,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=0,tim=79274134144
+*** ACTION NAME:(work) 2026-12-17T15:28:27.808046+00:00
+ 
+EXEC #140457391652568:c=0,e=41,p=0,cr=0,cu=0,mis=0,r=1,dep=0,og=1,plh=0,tim=79274134215
+WAIT #140457391652568: nam='SQL*Net message to client' ela= 0 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79274134238
+WAIT #140457391652568: nam='SQL*Net message from client' ela= 200 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79274134447
+CLOSE #140457391652568:c=4,e=4,dep=0,type=1,tim=79274134465
+=====================
+PARSING IN CURSOR #140457391650896 len=1331 dep=0 uid=165 oct=47 lid=165 tim=79274139540 hv=3712252475 ad='94f8ef58' sqlid='1k2nyv3fn8yjv'
+declare
+  t0        constant number := 1797521311;
+  w         constant number := 5;
+  shared_id constant number := case 'ctl' when 'ctl' then 200 + w else 1 end;
+  p_shared  constant number := case 'big' when 'big' then 0.50 else 0.35 end;
+  t_end     constant number := case 'big' when 'big' then 69 else 33 end;
+  v_name    mtk_cust.name%type;
+  i         number := 0;
+  function now_s return number is
+    d interval day(9) to second(6) := sys_extract_utc(systimestamp) - timestamp '1970-01-01 00:00:00';
+  begin
+    return extract(day from d) * 86400 + extract(hour from d) * 3600 + extract(minute from d) * 60 + extract(second from d);
+  end;
+begin
+  dbms_random.seed(7919 * w);
+  if now_s < t0 + 4 + 0.15 * w then
+    dbms_session.sleep(t0 + 4 + 0.15 * w - now_s); -- staggered, so the loops do not start (and parse) at once
+  end if;
+  while now_s < t0 + t_end loop
+    i := i + 1;
+    select /* mtk_lock_lookup */ name into v_name from mtk_cust where id = mod(i * 37 + w * 1000, 20000) + 1;
+    if dbms_random.value < p_shared then
+      update /* mtk_lock_shared */ mtk_hot set n = n + 1 where id = shared_id;
+    else
+      update /* mtk_lock_own */ mtk_hot set n = n + 1 where id = 100 + w;
+    end if;
+    commit write immediate wait;
+    dbms_session.sleep(0.1 + 0.02 * w + dbms_random.value * 0.25);
+  end loop;
+end;
+END OF STMT
+PARSE #140457391650896:c=4367,e=5065,p=0,cr=0,cu=0,mis=1,r=0,dep=0,og=1,plh=0,tim=79274139540
+
+*** 2026-12-17T15:28:35.753824+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 7940091 duration=0 p2=0 p3=0 obj#=-1 tim=79282079973
+=====================
+PARSING IN CURSOR #140457390620464 len=74 dep=1 uid=165 oct=3 lid=165 tim=79282080101 hv=426230818 ad='8ca431f8' sqlid='b4n2a98cqgj12'
+SELECT NAME FROM MTK_CUST WHERE ID = MOD(:B2 * 37 + :B1 * 1000, 20000) + 1
+END OF STMT
+PARSE #140457390620464:c=33,e=33,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79282080101
+EXEC #140457390620464:c=26,e=26,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79282080167
+FETCH #140457390620464:c=30,e=30,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79282080209
+STAT #140457390620464 id=1 cnt=1 pid=0 pos=1 obj=108609 op='TABLE ACCESS BY INDEX ROWID MTK_CUST (cr=3 pr=0 pw=0 str=1 time=31 us cost=2 size=41 card=1)'
+STAT #140457390620464 id=2 cnt=1 pid=1 pos=1 obj=108610 op='INDEX UNIQUE SCAN MTK_CUST_PK (cr=2 pr=0 pw=0 str=1 time=19 us cost=1 size=0 card=1)'
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79282080279
+=====================
+PARSING IN CURSOR #140457390615064 len=44 dep=1 uid=165 oct=6 lid=165 tim=79282080351 hv=2673875386 ad='8c9d3f30' sqlid='d9hwy62gq06du'
+UPDATE MTK_HOT SET N = N + 1 WHERE ID = :B1 
+END OF STMT
+PARSE #140457390615064:c=28,e=28,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=3341566316,tim=79282080351
+EXEC #140457390615064:c=107,e=107,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79282080486
+STAT #140457390615064 id=1 cnt=0 pid=0 pos=1 obj=184928 op='UPDATE  MTK_HOT (cr=1 pr=0 pw=0 str=1 time=63 us)'
+STAT #140457390615064 id=2 cnt=1 pid=1 pos=1 obj=184929 op='INDEX UNIQUE SCAN MTK_HOT_PK (cr=1 pr=0 pw=0 str=1 time=8 us cost=0 size=7 card=1)'
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79282080548
+=====================
+PARSING IN CURSOR #140457390612528 len=27 dep=1 uid=165 oct=44 lid=165 tim=79282080562 hv=991469245 ad='0' sqlid='bj3vuf8xjj7px'
+COMMIT WRITE IMMEDIATE WAIT
+END OF STMT
+PARSE #140457390612528:c=4,e=5,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=0,plh=0,tim=79282080562
+XCTEND rlbk=0, rd_only=0, tim=79282080600
+WAIT #140457390612528: nam='log file sync' ela= 3585 buffer#=5616 sync scn=67506280 p3=0 obj#=-1 tim=79282084204
+EXEC #140457390612528:c=66,e=3651,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79282084237
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79282084252
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380064 duration=0 p2=0 p3=0 obj#=-1 tim=79282464326
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79282464421
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79282464454
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79282464476
+EXEC #140457390615064:c=72,e=72,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79282464560
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79282464577
+XCTEND rlbk=0, rd_only=0, tim=79282464591
+WAIT #140457390612528: nam='log file sync' ela= 2547 buffer#=5634 sync scn=67506307 p3=0 obj#=-1 tim=79282467159
+EXEC #140457390612528:c=111,e=2610,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79282467195
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79282467208
+
+*** 2026-12-17T15:28:36.431117+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290062 duration=0 p2=0 p3=0 obj#=-1 tim=79282757281
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79282757352
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79282757378
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79282757395
+EXEC #140457390615064:c=50,e=50,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79282757455
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79282757470
+XCTEND rlbk=0, rd_only=0, tim=79282757487
+WAIT #140457390612528: nam='log file sync' ela= 3133 buffer#=5650 sync scn=67506331 p3=0 obj#=-1 tim=79282760638
+EXEC #140457390612528:c=93,e=3188,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79282760666
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79282760682
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400068 duration=0 p2=0 p3=0 obj#=-1 tim=79283160764
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79283160842
+FETCH #140457390620464:c=24,e=24,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79283160881
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79283160907
+=====================
+PARSING IN CURSOR #140457390611040 len=50 dep=1 uid=165 oct=6 lid=165 tim=79283160977 hv=2305952935 ad='85ad0940' sqlid='a9gftaq4r4357'
+UPDATE MTK_HOT SET N = N + 1 WHERE ID = 100 + :B1 
+END OF STMT
+PARSE #140457390611040:c=53,e=53,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=3341566316,tim=79283160977
+EXEC #140457390611040:c=81,e=81,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79283161101
+STAT #140457390611040 id=1 cnt=0 pid=0 pos=1 obj=184928 op='UPDATE  MTK_HOT (cr=1 pr=0 pw=0 str=1 time=51 us)'
+STAT #140457390611040 id=2 cnt=1 pid=1 pos=1 obj=184929 op='INDEX UNIQUE SCAN MTK_HOT_PK (cr=1 pr=0 pw=0 str=1 time=3 us cost=0 size=7 card=1)'
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79283161191
+XCTEND rlbk=0, rd_only=0, tim=79283161206
+WAIT #140457390612528: nam='log file sync' ela= 3204 buffer#=5676 sync scn=67506370 p3=0 obj#=-1 tim=79283164431
+EXEC #140457390612528:c=99,e=3262,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79283164463
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79283164476
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390066 duration=0 p2=0 p3=0 obj#=-1 tim=79283554552
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79283554628
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79283554660
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79283554677
+EXEC #140457390611040:c=52,e=52,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79283554740
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79283554756
+XCTEND rlbk=0, rd_only=0, tim=79283554768
+WAIT #140457390612528: nam='log file sync' ela= 2301 buffer#=5698 sync scn=67506403 p3=0 obj#=-1 tim=79283557088
+EXEC #140457390612528:c=94,e=2355,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79283557119
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79283557134
+
+*** 2026-12-17T15:28:37.491057+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260071 duration=0 p2=0 p3=0 obj#=-1 tim=79283817216
+EXEC #140457390620464:c=12,e=12,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79283817282
+FETCH #140457390620464:c=31,e=31,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79283817325
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79283817343
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79283817391
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79283817406
+XCTEND rlbk=0, rd_only=0, tim=79283817417
+WAIT #140457390612528: nam='log file sync' ela= 2151 buffer#=5714 sync scn=67506427 p3=0 obj#=-1 tim=79283819588
+EXEC #140457390612528:c=33,e=2206,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79283819619
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79283819632
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400068 duration=0 p2=0 p3=0 obj#=-1 tim=79284219709
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79284219784
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79284219815
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79284219853
+EXEC #140457390611040:c=70,e=70,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79284219939
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79284219964
+XCTEND rlbk=0, rd_only=0, tim=79284219978
+WAIT #140457390612528: nam='log file sync' ela= 2529 buffer#=5750 sync scn=67506475 p3=0 obj#=-1 tim=79284222526
+EXEC #140457390612528:c=96,e=2590,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79284222563
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79284222578
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280066 duration=0 p2=0 p3=0 obj#=-1 tim=79284502655
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79284502724
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79284502751
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79284502766
+EXEC #140457390615064:c=52,e=52,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79284502829
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79284502852
+XCTEND rlbk=0, rd_only=0, tim=79284502865
+WAIT #140457390612528: nam='log file sync' ela= 3742 buffer#=5765 sync scn=67506496 p3=0 obj#=-1 tim=79284506623
+EXEC #140457390612528:c=85,e=3795,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79284506656
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79284506669
+
+*** 2026-12-17T15:28:38.580588+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400068 duration=0 p2=0 p3=0 obj#=-1 tim=79284906747
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79284906832
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79284906861
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79284906879
+EXEC #140457390611040:c=55,e=55,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79284906965
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79284906985
+XCTEND rlbk=0, rd_only=0, tim=79284906997
+WAIT #140457390612528: nam='log file sync' ela= 3218 buffer#=5792 sync scn=67506534 p3=0 obj#=-1 tim=79284910241
+EXEC #140457390612528:c=103,e=3280,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79284910273
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79284910287
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240065 duration=0 p2=0 p3=0 obj#=-1 tim=79285150362
+EXEC #140457390620464:c=29,e=29,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79285150480
+FETCH #140457390620464:c=23,e=23,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79285150525
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79285150547
+EXEC #140457390615064:c=61,e=61,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79285150623
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79285150642
+XCTEND rlbk=0, rd_only=0, tim=79285150659
+WAIT #140457390612528: nam='log file sync' ela= 4745 buffer#=5802 sync scn=67506549 p3=0 obj#=-1 tim=79285155429
+EXEC #140457390612528:c=130,e=4825,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79285155476
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79285155492
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 420064 duration=0 p2=0 p3=0 obj#=-1 tim=79285575570
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79285575648
+FETCH #140457390620464:c=34,e=34,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79285575697
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79285575719
+EXEC #140457390611040:c=62,e=61,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79285575794
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79285575816
+XCTEND rlbk=0, rd_only=0, tim=79285575829
+WAIT #140457390612528: nam='log file sync' ela= 4276 buffer#=5832 sync scn=67506594 p3=0 obj#=-1 tim=79285580122
+EXEC #140457390612528:c=85,e=4330,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79285580155
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79285580169
+
+*** 2026-12-17T15:28:39.644094+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390068 duration=0 p2=0 p3=0 obj#=-1 tim=79285970247
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79285970339
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79285970370
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79285970406
+EXEC #140457390611040:c=50,e=50,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79285970471
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79285970487
+XCTEND rlbk=0, rd_only=0, tim=79285970499
+WAIT #140457390612528: nam='log file sync' ela= 3478 buffer#=5853 sync scn=67506624 p3=0 obj#=-1 tim=79285973993
+EXEC #140457390612528:c=43,e=3541,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79285974035
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79285974049
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320063 duration=0 p2=0 p3=0 obj#=-1 tim=79286294122
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79286294216
+FETCH #140457390620464:c=19,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79286294252
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79286294272
+WAIT #140457390611040: nam='asynch descriptor resize' ela= 5 outstanding #aio=0 current aio limit=0 new aio limit=128 obj#=-1 tim=79286294451
+WAIT #140457390611040: nam='Disk file operations I/O' ela= 61 FileOperation=2 fileno=11 filetype=2 obj#=-1 tim=79286294508
+WAIT #140457390611040: nam='db file parallel read' ela= 14 files=1 blocks=1 requests=1 obj#=-1 tim=79286294547
+EXEC #140457390611040:c=329,e=329,p=1,cr=1,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79286294619
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79286294640
+XCTEND rlbk=0, rd_only=0, tim=79286294656
+WAIT #140457390612528: nam='log file sync' ela= 2581 buffer#=5875 sync scn=67506659 p3=0 obj#=-1 tim=79286297261
+EXEC #140457390612528:c=106,e=2650,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79286297300
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79286297316
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270030 duration=0 p2=0 p3=0 obj#=-1 tim=79286567361
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79286567433
+FETCH #140457390620464:c=21,e=21,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79286567473
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79286567498
+EXEC #140457390611040:c=51,e=51,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79286567566
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79286567584
+XCTEND rlbk=0, rd_only=0, tim=79286567596
+WAIT #140457390612528: nam='log file sync' ela= 4500 buffer#=5891 sync scn=67506683 p3=0 obj#=-1 tim=79286572121
+EXEC #140457390612528:c=99,e=4563,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79286572155
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79286572168
+
+*** 2026-12-17T15:28:40.536082+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290068 duration=0 p2=0 p3=0 obj#=-1 tim=79286862245
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79286862318
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79286862344
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79286862359
+EXEC #140457390611040:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79286862419
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79286862440
+XCTEND rlbk=0, rd_only=0, tim=79286862453
+WAIT #140457390612528: nam='log file sync' ela= 3337 buffer#=5903 sync scn=67506701 p3=0 obj#=-1 tim=79286865809
+EXEC #140457390612528:c=98,e=3401,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79286865849
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79286865868
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200062 duration=0 p2=0 p3=0 obj#=-1 tim=79287065942
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79287066010
+FETCH #140457390620464:c=11,e=11,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79287066037
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79287066052
+EXEC #140457390611040:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79287066100
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79287066114
+XCTEND rlbk=0, rd_only=0, tim=79287066125
+WAIT #140457390612528: nam='log file sync' ela= 3269 buffer#=5919 sync scn=67506725 p3=0 obj#=-1 tim=79287069411
+EXEC #140457390612528:c=74,e=3320,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79287069442
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79287069455
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 310070 duration=0 p2=0 p3=0 obj#=-1 tim=79287379535
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79287379628
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79287379659
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79287379678
+EXEC #140457390615064:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79287379730
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79287379746
+XCTEND rlbk=0, rd_only=0, tim=79287379759
+WAIT #140457390612528: nam='log file sync' ela= 4278 buffer#=5937 sync scn=67506752 p3=0 obj#=-1 tim=79287384055
+EXEC #140457390612528:c=119,e=4340,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79287384094
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79287384113
+
+*** 2026-12-17T15:28:41.448033+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390065 duration=0 p2=0 p3=0 obj#=-1 tim=79287774188
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79287774280
+FETCH #140457390620464:c=14,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79287774308
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79287774324
+EXEC #140457390611040:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79287774371
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79287774386
+XCTEND rlbk=0, rd_only=0, tim=79287774397
+WAIT #140457390612528: nam='log file sync' ela= 2440 buffer#=5964 sync scn=67506791 p3=0 obj#=-1 tim=79287776859
+EXEC #140457390612528:c=86,e=2524,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79287776917
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79287776934
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440069 duration=0 p2=0 p3=0 obj#=-1 tim=79288217013
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79288217110
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79288217141
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79288217158
+EXEC #140457390615064:c=48,e=48,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79288217218
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79288217234
+XCTEND rlbk=0, rd_only=0, tim=79288217247
+WAIT #140457390612528: nam='log file sync' ela= 2451 buffer#=5987 sync scn=67506824 p3=0 obj#=-1 tim=79288219715
+EXEC #140457390612528:c=70,e=2527,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79288219769
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79288219784
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 420067 duration=0 p2=0 p3=0 obj#=-1 tim=79288639861
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79288639934
+FETCH #140457390620464:c=29,e=29,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79288639977
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79288639995
+EXEC #140457390615064:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79288640059
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79288640075
+XCTEND rlbk=0, rd_only=0, tim=79288640088
+WAIT #140457390612528: nam='log file sync' ela= 3160 buffer#=6014 sync scn=67506866 p3=0 obj#=-1 tim=79288643265
+EXEC #140457390612528:c=91,e=3218,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79288643301
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79288643315
+
+*** 2026-12-17T15:28:42.667229+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350065 duration=0 p2=0 p3=0 obj#=-1 tim=79288993390
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79288993469
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79288993498
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79288993514
+EXEC #140457390615064:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79288993570
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79288993587
+XCTEND rlbk=0, rd_only=0, tim=79288993599
+WAIT #140457390612528: nam='log file sync' ela= 3397 buffer#=6035 sync scn=67506896 p3=0 obj#=-1 tim=79288997015
+EXEC #140457390612528:c=98,e=3460,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79288997055
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79288997068
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220066 duration=0 p2=0 p3=0 obj#=-1 tim=79289217144
+EXEC #140457390620464:c=31,e=31,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79289217276
+FETCH #140457390620464:c=25,e=25,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79289217322
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79289217346
+EXEC #140457390611040:c=78,e=78,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79289217458
+CLOSE #140457390611040:c=0,e=1,dep=1,type=3,tim=79289217478
+XCTEND rlbk=0, rd_only=0, tim=79289217493
+WAIT #140457390612528: nam='log file sync' ela= 4465 buffer#=6047 sync scn=67506914 p3=0 obj#=-1 tim=79289221993
+EXEC #140457390612528:c=161,e=4564,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79289222050
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79289222068
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250064 duration=0 p2=0 p3=0 obj#=-1 tim=79289472147
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79289472208
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79289472236
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79289472252
+EXEC #140457390615064:c=40,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79289472301
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79289472316
+XCTEND rlbk=0, rd_only=0, tim=79289472328
+WAIT #140457390612528: nam='log file sync' ela= 4277 buffer#=6068 sync scn=67506944 p3=0 obj#=-1 tim=79289476622
+EXEC #140457390612528:c=76,e=4330,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79289476654
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79289476666
+
+*** 2026-12-17T15:28:43.540590+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390069 duration=0 p2=0 p3=0 obj#=-1 tim=79289866744
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79289866847
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79289866881
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79289866900
+EXEC #140457390611040:c=82,e=82,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79289866994
+CLOSE #140457390611040:c=0,e=1,dep=1,type=3,tim=79289867031
+XCTEND rlbk=0, rd_only=0, tim=79289867047
+WAIT #140457390612528: nam='log file sync' ela= 2456 buffer#=7072 sync scn=67507768 p3=0 obj#=-1 tim=79289869522
+EXEC #140457390612528:c=30,e=2521,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79289869562
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79289869581
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260068 duration=0 p2=0 p3=0 obj#=-1 tim=79290129662
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79290129741
+FETCH #140457390620464:c=40,e=40,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79290129799
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79290129823
+EXEC #140457390615064:c=52,e=52,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79290129887
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79290129905
+XCTEND rlbk=0, rd_only=0, tim=79290129917
+WAIT #140457390612528: nam='log file sync' ela= 2628 buffer#=7082 sync scn=67507783 p3=0 obj#=-1 tim=79290132564
+EXEC #140457390612528:c=87,e=2688,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79290132600
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79290132614
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210066 duration=0 p2=0 p3=0 obj#=-1 tim=79290342691
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79290342768
+FETCH #140457390620464:c=14,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79290342803
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79290342821
+EXEC #140457390615064:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79290342875
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79290342890
+XCTEND rlbk=0, rd_only=0, tim=79290342902
+WAIT #140457390612528: nam='log file sync' ela= 3579 buffer#=2 sync scn=67507807 p3=0 obj#=-1 tim=79290346501
+EXEC #140457390612528:c=95,e=3634,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79290346532
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79290346545
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350065 duration=0 p2=0 p3=0 obj#=-1 tim=79290696619
+EXEC #140457390620464:c=16,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79290696708
+FETCH #140457390620464:c=21,e=21,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79290696744
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79290696760
+EXEC #140457390615064:c=44,e=44,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79290696815
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79290696832
+XCTEND rlbk=0, rd_only=0, tim=79290696849
+WAIT #140457390612528: nam='log file sync' ela= 3870 buffer#=22 sync scn=67507837 p3=0 obj#=-1 tim=79290700738
+EXEC #140457390612528:c=107,e=3935,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79290700779
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79290700793
+
+*** 2026-12-17T15:28:44.824710+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450065 duration=0 p2=0 p3=0 obj#=-1 tim=79291150868
+EXEC #140457390620464:c=30,e=30,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79291150977
+FETCH #140457390620464:c=28,e=28,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79291151022
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79291151041
+EXEC #140457390611040:c=52,e=52,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79291151111
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79291151127
+XCTEND rlbk=0, rd_only=0, tim=79291151140
+WAIT #140457390612528: nam='log file sync' ela= 2566 buffer#=50 sync scn=67507879 p3=0 obj#=-1 tim=79291153725
+EXEC #140457390612528:c=112,e=2624,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79291153759
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79291153774
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370067 duration=0 p2=0 p3=0 obj#=-1 tim=79291523851
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79291523944
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79291523979
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79291523997
+EXEC #140457390611040:c=54,e=54,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79291524073
+CLOSE #140457390611040:c=10,e=9,dep=1,type=3,tim=79291524099
+XCTEND rlbk=0, rd_only=0, tim=79291524113
+WAIT #140457390612528: nam='log file sync' ela= 3667 buffer#=71 sync scn=67507909 p3=0 obj#=-1 tim=79291527800
+EXEC #140457390612528:c=138,e=3753,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79291527862
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79291527878
+
+*** 2026-12-17T15:28:45.611816+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410080 duration=0 p2=0 p3=0 obj#=-1 tim=79291937972
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79291938059
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79291938089
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79291938105
+EXEC #140457390611040:c=41,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79291938155
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79291938171
+XCTEND rlbk=0, rd_only=0, tim=79291938183
+WAIT #140457390612528: nam='log file sync' ela= 3604 buffer#=98 sync scn=67507948 p3=0 obj#=-1 tim=79291941804
+EXEC #140457390612528:c=40,e=3656,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79291941835
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79291941849
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220064 duration=0 p2=0 p3=0 obj#=-1 tim=79292161923
+EXEC #140457390620464:c=13,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79292161993
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79292162031
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79292162047
+EXEC #140457390611040:c=45,e=45,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79292162102
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79292162117
+XCTEND rlbk=0, rd_only=0, tim=79292162129
+WAIT #140457390612528: nam='log file sync' ela= 4550 buffer#=116 sync scn=67507975 p3=0 obj#=-1 tim=79292166694
+EXEC #140457390612528:c=85,e=4600,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79292166725
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79292166738
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340074 duration=0 p2=0 p3=0 obj#=-1 tim=79292506821
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79292506893
+FETCH #140457390620464:c=15,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79292506921
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79292506938
+EXEC #140457390615064:c=56,e=56,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79292507013
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79292507038
+XCTEND rlbk=0, rd_only=0, tim=79292507052
+WAIT #140457390612528: nam='log file sync' ela= 4512 buffer#=130 sync scn=67507996 p3=0 obj#=-1 tim=79292511583
+EXEC #140457390612528:c=92,e=4568,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79292511616
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79292511629
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210063 duration=0 p2=0 p3=0 obj#=-1 tim=79292721702
+EXEC #140457390620464:c=14,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79292721766
+FETCH #140457390620464:c=20,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79292721799
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79292721815
+EXEC #140457390611040:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79292721863
+CLOSE #140457390611040:c=0,e=1,dep=1,type=3,tim=79292721879
+XCTEND rlbk=0, rd_only=0, tim=79292721890
+WAIT #140457390612528: nam='log file sync' ela= 3513 buffer#=144 sync scn=67508017 p3=0 obj#=-1 tim=79292725418
+EXEC #140457390612528:c=76,e=3571,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79292725457
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79292725470
+
+*** 2026-12-17T15:28:46.769384+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370066 duration=0 p2=0 p3=0 obj#=-1 tim=79293095545
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79293095622
+FETCH #140457390620464:c=11,e=11,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79293095648
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79293095664
+EXEC #140457390611040:c=36,e=36,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79293095711
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79293095727
+XCTEND rlbk=0, rd_only=0, tim=79293095738
+WAIT #140457390612528: nam='log file sync' ela= 2431 buffer#=169 sync scn=67508053 p3=0 obj#=-1 tim=79293098184
+EXEC #140457390612528:c=93,e=2482,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79293098216
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79293098229
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440065 duration=0 p2=0 p3=0 obj#=-1 tim=79293538303
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79293538376
+FETCH #140457390620464:c=20,e=19,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79293538409
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79293538426
+EXEC #140457390615064:c=53,e=53,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79293538490
+CLOSE #140457390615064:c=1,e=0,dep=1,type=3,tim=79293538505
+XCTEND rlbk=0, rd_only=0, tim=79293538517
+WAIT #140457390612528: nam='log file sync' ela= 3317 buffer#=191 sync scn=67508086 p3=0 obj#=-1 tim=79293541849
+EXEC #140457390612528:c=85,e=3378,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79293541891
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79293541904
+
+*** 2026-12-17T15:28:47.615851+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400094 duration=0 p2=0 p3=0 obj#=-1 tim=79293942008
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79293942085
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79293942111
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79293942126
+EXEC #140457390615064:c=41,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79293942178
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79293942192
+XCTEND rlbk=0, rd_only=0, tim=79293942204
+WAIT #140457390612528: nam='log file sync' ela= 2176 buffer#=218 sync scn=67508128 p3=0 obj#=-1 tim=79293944395
+EXEC #140457390612528:c=29,e=2226,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79293944426
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79293944439
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210067 duration=0 p2=0 p3=0 obj#=-1 tim=79294154515
+EXEC #140457390620464:c=31,e=31,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79294154648
+FETCH #140457390620464:c=24,e=24,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79294154693
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79294154726
+EXEC #140457390615064:c=68,e=69,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79294154810
+CLOSE #140457390615064:c=1,e=0,dep=1,type=3,tim=79294154827
+XCTEND rlbk=0, rd_only=0, tim=79294154844
+WAIT #140457390612528: nam='log file sync' ela= 4440 buffer#=232 sync scn=67508149 p3=0 obj#=-1 tim=79294159305
+EXEC #140457390612528:c=141,e=4507,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79294159343
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79294159358
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 300067 duration=0 p2=0 p3=0 obj#=-1 tim=79294459438
+EXEC #140457390620464:c=21,e=21,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79294459529
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79294459560
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79294459579
+EXEC #140457390615064:c=51,e=51,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79294459654
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79294459671
+XCTEND rlbk=0, rd_only=0, tim=79294459685
+WAIT #140457390612528: nam='log file sync' ela= 2508 buffer#=252 sync scn=67508178 p3=0 obj#=-1 tim=79294462211
+EXEC #140457390612528:c=104,e=2565,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79294462244
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79294462258
+
+*** 2026-12-17T15:28:48.556181+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 420072 duration=0 p2=0 p3=0 obj#=-1 tim=79294882341
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79294882423
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79294882451
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79294882468
+EXEC #140457390611040:c=40,e=41,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79294882519
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79294882535
+XCTEND rlbk=0, rd_only=0, tim=79294882547
+WAIT #140457390612528: nam='log file sync' ela= 2339 buffer#=280 sync scn=67508222 p3=0 obj#=-1 tim=79294884904
+EXEC #140457390612528:c=99,e=2393,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79294884936
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79294884959
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240069 duration=0 p2=0 p3=0 obj#=-1 tim=79295125038
+EXEC #140457390620464:c=27,e=26,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79295125142
+FETCH #140457390620464:c=22,e=21,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79295125185
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79295125208
+EXEC #140457390611040:c=73,e=73,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79295125294
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79295125314
+XCTEND rlbk=0, rd_only=0, tim=79295125329
+WAIT #140457390612528: nam='log file sync' ela= 3211 buffer#=296 sync scn=67508246 p3=0 obj#=-1 tim=79295128559
+EXEC #140457390612528:c=114,e=3273,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79295128595
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79295128610
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440069 duration=0 p2=0 p3=0 obj#=-1 tim=79295568691
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79295568761
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79295568792
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79295568809
+EXEC #140457390615064:c=46,e=46,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79295568866
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79295568883
+XCTEND rlbk=0, rd_only=0, tim=79295568895
+WAIT #140457390612528: nam='log file sync' ela= 3349 buffer#=325 sync scn=67508288 p3=0 obj#=-1 tim=79295572260
+EXEC #140457390612528:c=85,e=3415,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79295572306
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79295572323
+
+*** 2026-12-17T15:28:49.656249+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410066 duration=0 p2=0 p3=0 obj#=-1 tim=79295982399
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79295982502
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79295982534
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79295982551
+EXEC #140457390611040:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79295982599
+CLOSE #140457390611040:c=1,e=0,dep=1,type=3,tim=79295982614
+XCTEND rlbk=0, rd_only=0, tim=79295982627
+WAIT #140457390612528: nam='log file sync' ela= 4071 buffer#=352 sync scn=67508330 p3=0 obj#=-1 tim=79295986713
+EXEC #140457390612528:c=30,e=4120,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79295986743
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79295986756
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450066 duration=0 p2=0 p3=0 obj#=-1 tim=79296436831
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79296436908
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79296436938
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79296436962
+EXEC #140457390611040:c=58,e=58,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79296437032
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79296437057
+XCTEND rlbk=0, rd_only=0, tim=79296437070
+WAIT #140457390612528: nam='log file sync' ela= 1525 buffer#=375 sync scn=67508364 p3=0 obj#=-1 tim=79296438611
+EXEC #140457390612528:c=90,e=1574,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79296438640
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79296438653
+
+*** 2026-12-17T15:28:50.522572+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410071 duration=0 p2=0 p3=0 obj#=-1 tim=79296848733
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79296848813
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79296848840
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79296848857
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79296848906
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79296848921
+XCTEND rlbk=0, rd_only=0, tim=79296848933
+WAIT #140457390612528: nam='log file sync' ela= 5009 buffer#=399 sync scn=67508400 p3=0 obj#=-1 tim=79296853968
+EXEC #140457390612528:c=150,e=5088,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79296854017
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79296854039
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290066 duration=0 p2=0 p3=0 obj#=-1 tim=79297144115
+EXEC #140457390620464:c=17,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79297144191
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79297144221
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79297144238
+EXEC #140457390611040:c=47,e=47,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79297144296
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79297144312
+XCTEND rlbk=0, rd_only=0, tim=79297144325
+WAIT #140457390612528: nam='log file sync' ela= 4264 buffer#=418 sync scn=67508427 p3=0 obj#=-1 tim=79297148607
+EXEC #140457390612528:c=94,e=4319,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79297148639
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79297148653
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280067 duration=0 p2=0 p3=0 obj#=-1 tim=79297428730
+EXEC #140457390620464:c=16,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79297428805
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79297428838
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79297428855
+EXEC #140457390615064:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79297428909
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79297428925
+XCTEND rlbk=0, rd_only=0, tim=79297428937
+WAIT #140457390612528: nam='log file sync' ela= 5740 buffer#=434 sync scn=67508451 p3=0 obj#=-1 tim=79297434702
+EXEC #140457390612528:c=101,e=5804,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79297434737
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79297434751
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230068 duration=0 p2=0 p3=0 obj#=-1 tim=79297664829
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79297664925
+FETCH #140457390620464:c=25,e=25,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79297664967
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79297664985
+EXEC #140457390615064:c=60,e=60,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79297665056
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79297665074
+XCTEND rlbk=0, rd_only=0, tim=79297665087
+WAIT #140457390612528: nam='log file sync' ela= 4509 buffer#=449 sync scn=67508472 p3=0 obj#=-1 tim=79297669615
+EXEC #140457390612528:c=56,e=4574,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79297669656
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79297669673
+
+*** 2026-12-17T15:28:51.693596+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350068 duration=0 p2=0 p3=0 obj#=-1 tim=79298019752
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79298019835
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79298019862
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79298019877
+EXEC #140457390611040:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79298019926
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79298019941
+XCTEND rlbk=0, rd_only=0, tim=79298019981
+WAIT #140457390612528: nam='log file sync' ela= 2352 buffer#=477 sync scn=67508510 p3=0 obj#=-1 tim=79298022374
+EXEC #140457390612528:c=76,e=2446,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79298022404
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79298022418
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240068 duration=0 p2=0 p3=0 obj#=-1 tim=79298262495
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79298262571
+FETCH #140457390620464:c=15,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79298262601
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79298262617
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79298262668
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79298262683
+XCTEND rlbk=0, rd_only=0, tim=79298262695
+WAIT #140457390612528: nam='log file sync' ela= 2391 buffer#=485 sync scn=67508522 p3=0 obj#=-1 tim=79298265174
+EXEC #140457390612528:c=109,e=2518,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79298265209
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79298265225
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380069 duration=0 p2=0 p3=0 obj#=-1 tim=79298645304
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79298645382
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79298645414
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79298645431
+EXEC #140457390615064:c=45,e=45,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79298645489
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79298645506
+XCTEND rlbk=0, rd_only=0, tim=79298645519
+WAIT #140457390612528: nam='log file sync' ela= 4682 buffer#=512 sync scn=67508560 p3=0 obj#=-1 tim=79298650225
+EXEC #140457390612528:c=103,e=4747,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79298650261
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79298650276
+
+*** 2026-12-17T15:28:52.654195+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330065 duration=0 p2=0 p3=0 obj#=-1 tim=79298980352
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79298980439
+FETCH #140457390620464:c=26,e=26,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79298980479
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79298980496
+EXEC #140457390611040:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79298980549
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79298980565
+XCTEND rlbk=0, rd_only=0, tim=79298980577
+WAIT #140457390612528: nam='log file sync' ela= 3432 buffer#=530 sync scn=67508587 p3=0 obj#=-1 tim=79298984027
+EXEC #140457390612528:c=105,e=3488,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79298984060
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79298984079
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440065 duration=0 p2=0 p3=0 obj#=-1 tim=79299424155
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79299424243
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79299424272
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79299424289
+EXEC #140457390615064:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79299424344
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79299424359
+XCTEND rlbk=0, rd_only=0, tim=79299424371
+WAIT #140457390612528: nam='log file sync' ela= 3380 buffer#=560 sync scn=67508631 p3=0 obj#=-1 tim=79299427769
+EXEC #140457390612528:c=103,e=3438,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79299427805
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79299427819
+
+*** 2026-12-17T15:28:53.471743+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370070 duration=0 p2=0 p3=0 obj#=-1 tim=79299797899
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79299797988
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79299798026
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79299798044
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79299798092
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79299798107
+XCTEND rlbk=0, rd_only=0, tim=79299798119
+WAIT #140457390612528: nam='log file sync' ela= 3570 buffer#=583 sync scn=67508664 p3=0 obj#=-1 tim=79299801706
+EXEC #140457390612528:c=39,e=3626,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79299801741
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79299801756
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270063 duration=0 p2=0 p3=0 obj#=-1 tim=79300071828
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79300071906
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79300071935
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79300071958
+EXEC #140457390615064:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79300072014
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79300072031
+XCTEND rlbk=0, rd_only=0, tim=79300072043
+WAIT #140457390612528: nam='log file sync' ela= 3286 buffer#=603 sync scn=67508694 p3=0 obj#=-1 tim=79300075346
+EXEC #140457390612528:c=59,e=3341,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79300075380
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79300075393
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330066 duration=0 p2=0 p3=0 obj#=-1 tim=79300405469
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79300405545
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79300405578
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79300405594
+EXEC #140457390615064:c=43,e=43,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79300405648
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79300405664
+XCTEND rlbk=0, rd_only=0, tim=79300405676
+WAIT #140457390612528: nam='log file sync' ela= 3087 buffer#=627 sync scn=67508727 p3=0 obj#=-1 tim=79300408781
+EXEC #140457390612528:c=92,e=3140,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79300408812
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79300408830
+
+*** 2026-12-17T15:28:54.442751+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360066 duration=0 p2=0 p3=0 obj#=-1 tim=79300768911
+EXEC #140457390620464:c=26,e=25,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79300769010
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79300769041
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79300769058
+EXEC #140457390611040:c=41,e=41,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79300769110
+CLOSE #140457390611040:c=1,e=0,dep=1,type=3,tim=79300769126
+XCTEND rlbk=0, rd_only=0, tim=79300769139
+WAIT #140457390612528: nam='log file sync' ela= 3545 buffer#=645 sync scn=67508754 p3=0 obj#=-1 tim=79300772702
+EXEC #140457390612528:c=106,e=3605,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79300772739
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79300772753
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270063 duration=0 p2=0 p3=0 obj#=-1 tim=79301042826
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79301042890
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79301042918
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79301042935
+EXEC #140457390611040:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79301042993
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79301043022
+XCTEND rlbk=0, rd_only=0, tim=79301043037
+WAIT #140457390612528: nam='log file sync' ela= 4714 buffer#=658 sync scn=67508775 p3=0 obj#=-1 tim=79301047769
+EXEC #140457390612528:c=102,e=4788,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79301047821
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79301047836
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370066 duration=0 p2=0 p3=0 obj#=-1 tim=79301417916
+EXEC #140457390620464:c=26,e=26,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79301418013
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79301418045
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79301418062
+EXEC #140457390615064:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79301418115
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79301418131
+XCTEND rlbk=0, rd_only=0, tim=79301418149
+WAIT #140457390612528: nam='log file sync' ela= 4561 buffer#=688 sync scn=67508817 p3=0 obj#=-1 tim=79301422728
+EXEC #140457390612528:c=111,e=4622,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79301422761
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79301422774
+
+*** 2026-12-17T15:28:55.506711+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410072 duration=0 p2=0 p3=0 obj#=-1 tim=79301832856
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79301832955
+FETCH #140457390620464:c=25,e=25,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79301833020
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79301833042
+EXEC #140457390615064:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79301833095
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79301833111
+XCTEND rlbk=0, rd_only=0, tim=79301833124
+WAIT #140457390612528: nam='log file sync' ela= 2451 buffer#=715 sync scn=67508856 p3=0 obj#=-1 tim=79301835593
+EXEC #140457390612528:c=25,e=2507,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79301835626
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79301835639
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270064 duration=0 p2=0 p3=0 obj#=-1 tim=79302105712
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79302105771
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79302105797
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79302105812
+EXEC #140457390615064:c=36,e=35,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79302105858
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79302105874
+XCTEND rlbk=0, rd_only=0, tim=79302105885
+WAIT #140457390612528: nam='log file sync' ela= 3470 buffer#=734 sync scn=67508883 p3=0 obj#=-1 tim=79302109373
+EXEC #140457390612528:c=75,e=3527,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79302109409
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79302109422
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340066 duration=0 p2=0 p3=0 obj#=-1 tim=79302449497
+EXEC #140457390620464:c=16,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79302449587
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79302449616
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79302449632
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79302449683
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79302449698
+XCTEND rlbk=0, rd_only=0, tim=79302449709
+WAIT #140457390612528: nam='log file sync' ela= 3638 buffer#=750 sync scn=67508907 p3=0 obj#=-1 tim=79302453370
+EXEC #140457390612528:c=113,e=3701,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79302453406
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79302453419
+
+*** 2026-12-17T15:28:56.517341+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390072 duration=0 p2=0 p3=0 obj#=-1 tim=79302843501
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79302843579
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79302843607
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79302843622
+EXEC #140457390615064:c=41,e=41,p=0,cr=3,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79302843674
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79302843689
+XCTEND rlbk=0, rd_only=0, tim=79302843701
+WAIT #140457390612528: nam='log file sync' ela= 2517 buffer#=775 sync scn=67508943 p3=0 obj#=-1 tim=79302846229
+EXEC #140457390612528:c=90,e=2568,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79302846265
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79302846280
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360067 duration=0 p2=0 p3=0 obj#=-1 tim=79303206356
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79303206456
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79303206490
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79303206507
+EXEC #140457390615064:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79303206561
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79303206577
+XCTEND rlbk=0, rd_only=0, tim=79303206590
+WAIT #140457390612528: nam='log file sync' ela= 3892 buffer#=797 sync scn=67508976 p3=0 obj#=-1 tim=79303210500
+EXEC #140457390612528:c=72,e=3952,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79303210537
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79303210555
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200065 duration=0 p2=0 p3=0 obj#=-1 tim=79303410631
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79303410721
+FETCH #140457390620464:c=13,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79303410747
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79303410764
+EXEC #140457390615064:c=44,e=44,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79303410819
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79303410834
+XCTEND rlbk=0, rd_only=0, tim=79303410846
+WAIT #140457390612528: nam='log file sync' ela= 1492 buffer#=811 sync scn=67508997 p3=0 obj#=-1 tim=79303412357
+EXEC #140457390612528:c=106,e=1550,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79303412392
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79303412414
+
+*** 2026-12-17T15:28:57.536338+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450068 duration=0 p2=0 p3=0 obj#=-1 tim=79303862492
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79303862597
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79303862627
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79303862645
+EXEC #140457390615064:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79303862695
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79303862711
+XCTEND rlbk=0, rd_only=0, tim=79303862723
+WAIT #140457390612528: nam='log file sync' ela= 3677 buffer#=835 sync scn=67509033 p3=0 obj#=-1 tim=79303866418
+EXEC #140457390612528:c=34,e=3733,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79303866452
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79303866465
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260075 duration=0 p2=0 p3=0 obj#=-1 tim=79304126550
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79304126651
+FETCH #140457390620464:c=26,e=26,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79304126700
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79304126726
+EXEC #140457390615064:c=65,e=65,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79304126809
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79304126843
+XCTEND rlbk=0, rd_only=0, tim=79304126863
+WAIT #140457390612528: nam='log file sync' ela= 1813 buffer#=855 sync scn=67509063 p3=0 obj#=-1 tim=79304128704
+EXEC #140457390612528:c=125,e=1884,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79304128742
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79304128757
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220065 duration=0 p2=0 p3=0 obj#=-1 tim=79304348835
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79304348904
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79304348932
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79304348962
+EXEC #140457390615064:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79304349019
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79304349037
+XCTEND rlbk=0, rd_only=0, tim=79304349049
+WAIT #140457390612528: nam='log file sync' ela= 1851 buffer#=869 sync scn=67509084 p3=0 obj#=-1 tim=79304350922
+EXEC #140457390612528:c=91,e=1921,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79304350966
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79304350980
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210066 duration=0 p2=0 p3=0 obj#=-1 tim=79304561056
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79304561156
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79304561191
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79304561210
+EXEC #140457390611040:c=55,e=56,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79304561278
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79304561295
+XCTEND rlbk=0, rd_only=0, tim=79304561309
+WAIT #140457390612528: nam='log file sync' ela= 3200 buffer#=879 sync scn=67509099 p3=0 obj#=-1 tim=79304564529
+EXEC #140457390612528:c=79,e=3262,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79304564566
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79304564581
+
+*** 2026-12-17T15:28:58.618503+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380067 duration=0 p2=0 p3=0 obj#=-1 tim=79304944665
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79304944744
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79304944771
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79304944787
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79304944836
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79304944851
+XCTEND rlbk=0, rd_only=0, tim=79304944863
+WAIT #140457390612528: nam='log file sync' ela= 2309 buffer#=906 sync scn=67509138 p3=0 obj#=-1 tim=79304947190
+EXEC #140457390612528:c=99,e=2364,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79304947223
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79304947236
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 300067 duration=0 p2=0 p3=0 obj#=-1 tim=79305247313
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79305247405
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79305247436
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79305247453
+EXEC #140457390611040:c=44,e=44,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79305247508
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79305247524
+XCTEND rlbk=0, rd_only=0, tim=79305247536
+WAIT #140457390612528: nam='log file sync' ela= 2296 buffer#=928 sync scn=67509171 p3=0 obj#=-1 tim=79305249850
+EXEC #140457390612528:c=109,e=2353,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79305249885
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79305249908
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240040 duration=0 p2=0 p3=0 obj#=-1 tim=79305489959
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79305490035
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79305490066
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79305490082
+EXEC #140457390615064:c=45,e=45,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79305490147
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79305490164
+XCTEND rlbk=0, rd_only=0, tim=79305490176
+WAIT #140457390612528: nam='log file sync' ela= 2354 buffer#=942 sync scn=67509189 p3=0 obj#=-1 tim=79305492548
+EXEC #140457390612528:c=40,e=2412,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79305492584
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79305492598
+
+*** 2026-12-17T15:28:59.556524+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390073 duration=0 p2=0 p3=0 obj#=-1 tim=79305882681
+EXEC #140457390620464:c=15,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79305882778
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79305882807
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79305882824
+EXEC #140457390611040:c=41,e=41,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79305882876
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79305882892
+XCTEND rlbk=0, rd_only=0, tim=79305882904
+WAIT #140457390612528: nam='log file sync' ela= 1508 buffer#=964 sync scn=67509222 p3=0 obj#=-1 tim=79305884435
+EXEC #140457390612528:c=38,e=1569,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79305884468
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79305884481
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270069 duration=0 p2=0 p3=0 obj#=-1 tim=79306154559
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79306154636
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79306154667
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79306154684
+EXEC #140457390611040:c=49,e=49,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79306154745
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79306154761
+XCTEND rlbk=0, rd_only=0, tim=79306154774
+WAIT #140457390612528: nam='log file sync' ela= 1818 buffer#=984 sync scn=67509252 p3=0 obj#=-1 tim=79306156608
+EXEC #140457390612528:c=91,e=1885,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79306156654
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79306156668
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230067 duration=0 p2=0 p3=0 obj#=-1 tim=79306386746
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79306386824
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79306386853
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79306386870
+EXEC #140457390611040:c=57,e=57,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79306386956
+CLOSE #140457390611040:c=1,e=0,dep=1,type=3,tim=79306386975
+XCTEND rlbk=0, rd_only=0, tim=79306386988
+WAIT #140457390612528: nam='log file sync' ela= 5977 buffer#=998 sync scn=67509273 p3=0 obj#=-1 tim=79306392991
+EXEC #140457390612528:c=113,e=6056,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79306393040
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79306393053
+
+*** 2026-12-17T15:29:00.476974+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410071 duration=0 p2=0 p3=0 obj#=-1 tim=79306803134
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79306803233
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79306803263
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79306803280
+EXEC #140457390611040:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79306803336
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79306803352
+XCTEND rlbk=0, rd_only=0, tim=79306803364
+WAIT #140457390612528: nam='log file sync' ela= 1475 buffer#=1022 sync scn=67509309 p3=0 obj#=-1 tim=79306804856
+EXEC #140457390612528:c=119,e=1535,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79306804894
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79306804908
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210065 duration=0 p2=0 p3=0 obj#=-1 tim=79307014983
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79307015072
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79307015101
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79307015121
+EXEC #140457390611040:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79307015168
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79307015184
+XCTEND rlbk=0, rd_only=0, tim=79307015195
+WAIT #140457390612528: nam='log file sync' ela= 1445 buffer#=1036 sync scn=67509330 p3=0 obj#=-1 tim=79307016658
+EXEC #140457390612528:c=77,e=1501,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79307016692
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79307016705
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380068 duration=0 p2=0 p3=0 obj#=-1 tim=79307396783
+EXEC #140457390620464:c=21,e=21,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79307396884
+FETCH #140457390620464:c=19,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79307396925
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79307396952
+EXEC #140457390611040:c=61,e=61,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79307397027
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79307397045
+XCTEND rlbk=0, rd_only=0, tim=79307397061
+WAIT #140457390612528: nam='log file sync' ela= 1824 buffer#=1058 sync scn=67509363 p3=0 obj#=-1 tim=79307398903
+EXEC #140457390612528:c=82,e=1891,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79307398948
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79307398963
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260045 duration=0 p2=0 p3=0 obj#=-1 tim=79307659018
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79307659092
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79307659121
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79307659137
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79307659187
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79307659203
+XCTEND rlbk=0, rd_only=0, tim=79307659216
+WAIT #140457390612528: nam='log file sync' ela= 3014 buffer#=1072 sync scn=67509384 p3=0 obj#=-1 tim=79307662248
+EXEC #140457390612528:c=90,e=3068,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79307662278
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79307662291
+
+*** 2026-12-17T15:29:01.766211+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 430066 duration=0 p2=0 p3=0 obj#=-1 tim=79308092366
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79308092449
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79308092480
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79308092497
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79308092550
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79308092566
+XCTEND rlbk=0, rd_only=0, tim=79308092578
+WAIT #140457390612528: nam='log file sync' ela= 2258 buffer#=1100 sync scn=67509426 p3=0 obj#=-1 tim=79308094853
+EXEC #140457390612528:c=39,e=2311,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79308094884
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79308094897
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330088 duration=0 p2=0 p3=0 obj#=-1 tim=79308424995
+EXEC #140457390620464:c=22,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79308425092
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79308425122
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79308425141
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79308425193
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79308425226
+XCTEND rlbk=0, rd_only=0, tim=79308425243
+WAIT #140457390612528: nam='log file sync' ela= 2405 buffer#=1120 sync scn=67509456 p3=0 obj#=-1 tim=79308427667
+EXEC #140457390612528:c=83,e=2464,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79308427702
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79308427715
+
+*** 2026-12-17T15:29:02.431628+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330066 duration=0 p2=0 p3=0 obj#=-1 tim=79308757791
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79308757859
+FETCH #140457390620464:c=14,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79308757911
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79308757930
+EXEC #140457390611040:c=81,e=81,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79308758031
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79308758064
+XCTEND rlbk=0, rd_only=0, tim=79308758078
+WAIT #140457390612528: nam='log file sync' ela= 1357 buffer#=1146 sync scn=67509495 p3=0 obj#=-1 tim=79308759448
+EXEC #140457390612528:c=61,e=1405,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79308759479
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79308759492
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400017 duration=0 p2=0 p3=0 obj#=-1 tim=79309159518
+EXEC #140457390620464:c=20,e=20,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79309159606
+FETCH #140457390620464:c=20,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79309159643
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79309159662
+EXEC #140457390611040:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79309159722
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79309159738
+XCTEND rlbk=0, rd_only=0, tim=79309159751
+WAIT #140457390612528: nam='log file sync' ela= 2537 buffer#=1166 sync scn=67509525 p3=0 obj#=-1 tim=79309162308
+EXEC #140457390612528:c=103,e=2602,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79309162348
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79309162363
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270063 duration=0 p2=0 p3=0 obj#=-1 tim=79309432436
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79309432503
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79309432529
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79309432545
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79309432602
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79309432617
+XCTEND rlbk=0, rd_only=0, tim=79309432629
+WAIT #140457390612528: nam='log file sync' ela= 1887 buffer#=1184 sync scn=67509552 p3=0 obj#=-1 tim=79309434533
+EXEC #140457390612528:c=81,e=1941,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79309434566
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79309434579
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260062 duration=0 p2=0 p3=0 obj#=-1 tim=79309694651
+EXEC #140457390620464:c=21,e=21,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79309694740
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79309694771
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79309694790
+EXEC #140457390615064:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79309694850
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79309694868
+XCTEND rlbk=0, rd_only=0, tim=79309694887
+WAIT #140457390612528: nam='log file sync' ela= 3529 buffer#=1202 sync scn=67509581 p3=0 obj#=-1 tim=79309698434
+EXEC #140457390612528:c=102,e=3587,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79309698467
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79309698481
+
+*** 2026-12-17T15:29:03.782405+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410068 duration=0 p2=0 p3=0 obj#=-1 tim=79310108560
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79310108644
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79310108673
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79310108689
+EXEC #140457390615064:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79310108736
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79310108752
+XCTEND rlbk=0, rd_only=0, tim=79310108763
+WAIT #140457390612528: nam='log file sync' ela= 4282 buffer#=1225 sync scn=67509614 p3=0 obj#=-1 tim=79310113060
+EXEC #140457390612528:c=37,e=4334,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79310113093
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79310113106
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350062 duration=0 p2=0 p3=0 obj#=-1 tim=79310463177
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79310463254
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79310463284
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79310463300
+EXEC #140457390611040:c=43,e=44,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79310463355
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79310463371
+XCTEND rlbk=0, rd_only=0, tim=79310463383
+WAIT #140457390612528: nam='log file sync' ela= 4288 buffer#=1249 sync scn=67509646 p3=0 obj#=-1 tim=79310467686
+EXEC #140457390612528:c=125,e=4354,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79310467733
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79310467749
+
+*** 2026-12-17T15:29:04.561665+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 420066 duration=0 p2=0 p3=0 obj#=-1 tim=79310887824
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79310887925
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79310887961
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79310887979
+EXEC #140457390615064:c=58,e=58,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79310888048
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79310888069
+XCTEND rlbk=0, rd_only=0, tim=79310888082
+WAIT #140457390612528: nam='log file sync' ela= 3503 buffer#=1274 sync scn=67509685 p3=0 obj#=-1 tim=79310891603
+EXEC #140457390612528:c=117,e=3562,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79310891640
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79310891654
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210391 duration=0 p2=0 p3=0 obj#=-1 tim=79311102054
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79311102136
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79311102170
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79311102198
+EXEC #140457390611040:c=51,e=51,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79311102265
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79311102288
+XCTEND rlbk=0, rd_only=0, tim=79311102305
+WAIT #140457390612528: nam='log file sync' ela= 2494 buffer#=1286 sync scn=67509703 p3=0 obj#=-1 tim=79311104822
+EXEC #140457390612528:c=100,e=2557,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79311104857
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79311104871
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440087 duration=0 p2=0 p3=0 obj#=-1 tim=79311544968
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79311545055
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79311545084
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79311545101
+EXEC #140457390611040:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79311545149
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79311545165
+XCTEND rlbk=0, rd_only=0, tim=79311545177
+WAIT #140457390612528: nam='log file sync' ela= 3298 buffer#=1315 sync scn=67509745 p3=0 obj#=-1 tim=79311548489
+EXEC #140457390612528:c=55,e=3348,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79311548520
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79311548534
+
+*** 2026-12-17T15:29:05.432474+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210089 duration=0 p2=0 p3=0 obj#=-1 tim=79311758632
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79311758709
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79311758734
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79311758754
+EXEC #140457390611040:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79311758802
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79311758818
+XCTEND rlbk=0, rd_only=0, tim=79311758829
+WAIT #140457390612528: nam='log file sync' ela= 3323 buffer#=1327 sync scn=67509763 p3=0 obj#=-1 tim=79311762168
+EXEC #140457390612528:c=38,e=3380,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79311762205
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79311762224
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260074 duration=0 p2=0 p3=0 obj#=-1 tim=79312022309
+EXEC #140457390620464:c=15,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79312022395
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79312022427
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79312022444
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79312022492
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79312022508
+XCTEND rlbk=0, rd_only=0, tim=79312022520
+WAIT #140457390612528: nam='log file sync' ela= 5395 buffer#=1344 sync scn=67509787 p3=0 obj#=-1 tim=79312027930
+EXEC #140457390612528:c=103,e=5451,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79312027967
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79312027986
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 440088 duration=0 p2=0 p3=0 obj#=-1 tim=79312468085
+EXEC #140457390620464:c=27,e=27,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79312468195
+FETCH #140457390620464:c=23,e=23,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79312468235
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79312468257
+EXEC #140457390611040:c=65,e=65,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79312468335
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79312468352
+XCTEND rlbk=0, rd_only=0, tim=79312468369
+WAIT #140457390612528: nam='log file sync' ela= 1991 buffer#=1372 sync scn=67509829 p3=0 obj#=-1 tim=79312470381
+EXEC #140457390612528:c=127,e=2055,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79312470416
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79312470432
+
+*** 2026-12-17T15:29:06.504359+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360074 duration=0 p2=0 p3=0 obj#=-1 tim=79312830518
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79312830603
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79312830630
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79312830646
+EXEC #140457390611040:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79312830694
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79312830710
+XCTEND rlbk=0, rd_only=0, tim=79312830722
+WAIT #140457390612528: nam='log file sync' ela= 2382 buffer#=1394 sync scn=67509862 p3=0 obj#=-1 tim=79312833120
+EXEC #140457390612528:c=104,e=2433,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79312833151
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79312833164
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330075 duration=0 p2=0 p3=0 obj#=-1 tim=79313163249
+EXEC #140457390620464:c=15,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79313163337
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79313163366
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79313163383
+EXEC #140457390615064:c=67,e=67,p=0,cr=1,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79313163460
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79313163476
+XCTEND rlbk=0, rd_only=0, tim=79313163488
+WAIT #140457390612528: nam='log file sync' ela= 4098 buffer#=1414 sync scn=67509892 p3=0 obj#=-1 tim=79313167601
+EXEC #140457390612528:c=104,e=4150,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79313167634
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79313167647
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220074 duration=0 p2=0 p3=0 obj#=-1 tim=79313387731
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79313387816
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79313387849
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79313387866
+EXEC #140457390611040:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79313387927
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79313387953
+XCTEND rlbk=0, rd_only=0, tim=79313387967
+WAIT #140457390612528: nam='log file sync' ela= 1992 buffer#=1429 sync scn=67509913 p3=0 obj#=-1 tim=79313389975
+EXEC #140457390612528:c=136,e=2060,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79313390022
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79313390040
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260067 duration=0 p2=0 p3=0 obj#=-1 tim=79313650117
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79313650191
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79313650220
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79313650237
+EXEC #140457390615064:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79313650291
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79313650307
+XCTEND rlbk=0, rd_only=0, tim=79313650319
+WAIT #140457390612528: nam='log file sync' ela= 1607 buffer#=1449 sync scn=67509943 p3=0 obj#=-1 tim=79313651944
+EXEC #140457390612528:c=91,e=1660,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79313651975
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79313651988
+
+*** 2026-12-17T15:29:07.695935+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370070 duration=0 p2=0 p3=0 obj#=-1 tim=79314022088
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79314022175
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79314022206
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79314022222
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79314022271
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79314022287
+XCTEND rlbk=0, rd_only=0, tim=79314022299
+WAIT #140457390612528: nam='log file sync' ela= 4592 buffer#=1471 sync scn=67509976 p3=0 obj#=-1 tim=79314026906
+EXEC #140457390612528:c=37,e=4657,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79314026952
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79314026994
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240068 duration=0 p2=0 p3=0 obj#=-1 tim=79314267091
+EXEC #140457390620464:c=34,e=33,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79314267200
+FETCH #140457390620464:c=21,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79314267245
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79314267268
+EXEC #140457390615064:c=59,e=59,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79314267340
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79314267358
+XCTEND rlbk=0, rd_only=0, tim=79314267373
+WAIT #140457390612528: nam='log file sync' ela= 4068 buffer#=1491 sync scn=67510005 p3=0 obj#=-1 tim=79314271459
+EXEC #140457390612528:c=111,e=4124,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79314271491
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79314271505
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230063 duration=0 p2=0 p3=0 obj#=-1 tim=79314501578
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79314501648
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79314501675
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79314501690
+EXEC #140457390611040:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79314501747
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79314501764
+XCTEND rlbk=0, rd_only=0, tim=79314501776
+WAIT #140457390612528: nam='log file sync' ela= 5710 buffer#=1497 sync scn=67510014 p3=0 obj#=-1 tim=79314507502
+EXEC #140457390612528:c=83,e=5773,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79314507546
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79314507559
+
+*** 2026-12-17T15:29:08.541468+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360062 duration=0 p2=0 p3=0 obj#=-1 tim=79314867631
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79314867701
+FETCH #140457390620464:c=10,e=10,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79314867724
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79314867739
+EXEC #140457390615064:c=34,e=35,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79314867784
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79314867799
+XCTEND rlbk=0, rd_only=0, tim=79314867814
+WAIT #140457390612528: nam='log file sync' ela= 2292 buffer#=1527 sync scn=67510058 p3=0 obj#=-1 tim=79314870121
+EXEC #140457390612528:c=85,e=2348,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79314870158
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79314870171
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210069 duration=0 p2=0 p3=0 obj#=-1 tim=79315080250
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79315080322
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79315080349
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79315080366
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79315080420
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79315080435
+XCTEND rlbk=0, rd_only=0, tim=79315080447
+WAIT #140457390612528: nam='log file sync' ela= 2418 buffer#=1541 sync scn=67510079 p3=0 obj#=-1 tim=79315082880
+EXEC #140457390612528:c=86,e=2475,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79315082918
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79315082957
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 430076 duration=0 p2=0 p3=0 obj#=-1 tim=79315513053
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79315513132
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79315513162
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79315513178
+EXEC #140457390611040:c=42,e=42,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79315513232
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79315513249
+XCTEND rlbk=0, rd_only=0, tim=79315513261
+WAIT #140457390612528: nam='log file sync' ela= 3198 buffer#=1566 sync scn=67510115 p3=0 obj#=-1 tim=79315516475
+EXEC #140457390612528:c=97,e=3248,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79315516505
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79315516519
+
+*** 2026-12-17T15:29:09.610460+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 420085 duration=0 p2=0 p3=0 obj#=-1 tim=79315936615
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79315936702
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79315936730
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79315936747
+EXEC #140457390615064:c=39,e=38,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79315936796
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79315936812
+XCTEND rlbk=0, rd_only=0, tim=79315936824
+WAIT #140457390612528: nam='log file sync' ela= 3420 buffer#=1594 sync scn=67510157 p3=0 obj#=-1 tim=79315940260
+EXEC #140457390612528:c=40,e=3467,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79315940287
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79315940300
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340074 duration=0 p2=0 p3=0 obj#=-1 tim=79316280383
+EXEC #140457390620464:c=20,e=20,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79316280484
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79316280514
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79316280531
+EXEC #140457390611040:c=44,e=44,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79316280588
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79316280603
+XCTEND rlbk=0, rd_only=0, tim=79316280615
+WAIT #140457390612528: nam='log file sync' ela= 4231 buffer#=1619 sync scn=67510196 p3=0 obj#=-1 tim=79316284865
+EXEC #140457390612528:c=117,e=4289,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79316284900
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79316284914
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 300067 duration=0 p2=0 p3=0 obj#=-1 tim=79316584991
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79316585078
+FETCH #140457390620464:c=14,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79316585105
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79316585121
+EXEC #140457390615064:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79316585169
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79316585189
+XCTEND rlbk=0, rd_only=0, tim=79316585202
+WAIT #140457390612528: nam='log file sync' ela= 6601 buffer#=1633 sync scn=67510217 p3=0 obj#=-1 tim=79316591820
+EXEC #140457390612528:c=84,e=6653,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79316591851
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79316591864
+
+*** 2026-12-17T15:29:10.635803+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370091 duration=0 p2=0 p3=0 obj#=-1 tim=79316961964
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79316962061
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79316962091
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79316962108
+EXEC #140457390615064:c=38,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79316962157
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79316962173
+XCTEND rlbk=0, rd_only=0, tim=79316962185
+WAIT #140457390612528: nam='log file sync' ela= 2379 buffer#=1659 sync scn=67510256 p3=0 obj#=-1 tim=79316964580
+EXEC #140457390612528:c=62,e=2429,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79316964610
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79316964624
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450069 duration=0 p2=0 p3=0 obj#=-1 tim=79317414703
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79317414797
+FETCH #140457390620464:c=14,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79317414825
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79317414843
+EXEC #140457390611040:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79317414897
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79317414914
+XCTEND rlbk=0, rd_only=0, tim=79317414937
+WAIT #140457390612528: nam='log file sync' ela= 2038 buffer#=1685 sync scn=67510295 p3=0 obj#=-1 tim=79317417018
+EXEC #140457390612528:c=144,e=2135,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79317417056
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79317417070
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290083 duration=0 p2=0 p3=0 obj#=-1 tim=79317707163
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79317707225
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79317707251
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79317707267
+EXEC #140457390615064:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79317707316
+CLOSE #140457390615064:c=0,e=1,dep=1,type=3,tim=79317707332
+XCTEND rlbk=0, rd_only=0, tim=79317707343
+WAIT #140457390612528: nam='log file sync' ela= 4027 buffer#=1706 sync scn=67510325 p3=0 obj#=-1 tim=79317711385
+EXEC #140457390612528:c=81,e=4079,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79317711418
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79317711432
+
+*** 2026-12-17T15:29:11.595354+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210073 duration=0 p2=0 p3=0 obj#=-1 tim=79317921515
+EXEC #140457390620464:c=12,e=12,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79317921577
+FETCH #140457390620464:c=11,e=11,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79317921599
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79317921614
+EXEC #140457390615064:c=34,e=34,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79317921657
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79317921673
+XCTEND rlbk=0, rd_only=0, tim=79317921685
+WAIT #140457390612528: nam='log file sync' ela= 4155 buffer#=1719 sync scn=67510343 p3=0 obj#=-1 tim=79317925854
+EXEC #140457390612528:c=41,e=4203,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79317925884
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79317925896
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360072 duration=0 p2=0 p3=0 obj#=-1 tim=79318285977
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79318286067
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79318286097
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79318286114
+EXEC #140457390615064:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79318286171
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79318286188
+XCTEND rlbk=0, rd_only=0, tim=79318286201
+WAIT #140457390612528: nam='log file sync' ela= 4275 buffer#=1738 sync scn=67510373 p3=0 obj#=-1 tim=79318290491
+EXEC #140457390612528:c=101,e=4337,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79318290533
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79318290547
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260070 duration=0 p2=0 p3=0 obj#=-1 tim=79318550632
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79318550713
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79318550743
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79318550762
+EXEC #140457390615064:c=47,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79318550819
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79318550837
+XCTEND rlbk=0, rd_only=0, tim=79318550850
+WAIT #140457390612528: nam='log file sync' ela= 2223 buffer#=1761 sync scn=67510406 p3=0 obj#=-1 tim=79318553089
+EXEC #140457390612528:c=96,e=2279,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79318553124
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79318553137
+
+*** 2026-12-17T15:29:12.497052+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270067 duration=0 p2=0 p3=0 obj#=-1 tim=79318823215
+EXEC #140457390620464:c=12,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79318823285
+FETCH #140457390620464:c=20,e=20,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79318823320
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79318823355
+EXEC #140457390615064:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79318823409
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79318823424
+XCTEND rlbk=0, rd_only=0, tim=79318823436
+WAIT #140457390612528: nam='log file sync' ela= 4359 buffer#=1777 sync scn=67510433 p3=0 obj#=-1 tim=79318827807
+EXEC #140457390612528:c=82,e=4411,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79318827843
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79318827856
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270071 duration=0 p2=0 p3=0 obj#=-1 tim=79319097936
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79319098045
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79319098078
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79319098095
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79319098149
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79319098164
+XCTEND rlbk=0, rd_only=0, tim=79319098176
+WAIT #140457390612528: nam='log file sync' ela= 3158 buffer#=1787 sync scn=67510454 p3=0 obj#=-1 tim=79319101349
+EXEC #140457390612528:c=44,e=3209,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79319101381
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79319101396
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 300069 duration=0 p2=0 p3=0 obj#=-1 tim=79319401474
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79319401564
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79319401593
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79319401610
+EXEC #140457390611040:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79319401666
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79319401692
+XCTEND rlbk=0, rd_only=0, tim=79319401706
+WAIT #140457390612528: nam='log file sync' ela= 3139 buffer#=1803 sync scn=67510478 p3=0 obj#=-1 tim=79319404862
+EXEC #140457390612528:c=106,e=3194,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79319404896
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79319404910
+
+*** 2026-12-17T15:29:13.528846+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450070 duration=0 p2=0 p3=0 obj#=-1 tim=79319854990
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79319855088
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79319855122
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79319855141
+EXEC #140457390611040:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79319855194
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79319855210
+XCTEND rlbk=0, rd_only=0, tim=79319855223
+WAIT #140457390612528: nam='log file sync' ela= 4092 buffer#=1831 sync scn=67510520 p3=0 obj#=-1 tim=79319859330
+EXEC #140457390612528:c=39,e=4143,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79319859361
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79319859374
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 430071 duration=0 p2=0 p3=0 obj#=-1 tim=79320289455
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79320289532
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79320289561
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79320289577
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79320289629
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79320289644
+XCTEND rlbk=0, rd_only=0, tim=79320289656
+WAIT #140457390612528: nam='log file sync' ela= 3650 buffer#=1857 sync scn=67510559 p3=0 obj#=-1 tim=79320293324
+EXEC #140457390612528:c=97,e=3701,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79320293353
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79320293365
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350067 duration=0 p2=0 p3=0 obj#=-1 tim=79320643442
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79320643521
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79320643548
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79320643566
+EXEC #140457390611040:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79320643618
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79320643634
+XCTEND rlbk=0, rd_only=0, tim=79320643646
+WAIT #140457390612528: nam='log file sync' ela= 2510 buffer#=1881 sync scn=67510595 p3=0 obj#=-1 tim=79320646172
+EXEC #140457390612528:c=92,e=2568,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79320646209
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79320646229
+
+*** 2026-12-17T15:29:14.580145+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260065 duration=0 p2=0 p3=0 obj#=-1 tim=79320906307
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79320906380
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79320906405
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79320906421
+EXEC #140457390615064:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79320906468
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79320906484
+XCTEND rlbk=0, rd_only=0, tim=79320906496
+WAIT #140457390612528: nam='log file sync' ela= 3118 buffer#=1903 sync scn=67510628 p3=0 obj#=-1 tim=79320909629
+EXEC #140457390612528:c=86,e=3168,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79320909660
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79320909673
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230068 duration=0 p2=0 p3=0 obj#=-1 tim=79321139751
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79321139833
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79321139866
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79321139884
+EXEC #140457390611040:c=52,e=51,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79321139947
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79321139965
+XCTEND rlbk=0, rd_only=0, tim=79321139979
+WAIT #140457390612528: nam='log file sync' ela= 3328 buffer#=1915 sync scn=67510646 p3=0 obj#=-1 tim=79321143323
+EXEC #140457390612528:c=98,e=3382,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79321143355
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79321143368
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290072 duration=0 p2=0 p3=0 obj#=-1 tim=79321433450
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79321433522
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79321433554
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79321433572
+EXEC #140457390615064:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79321433623
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79321433639
+XCTEND rlbk=0, rd_only=0, tim=79321433651
+WAIT #140457390612528: nam='log file sync' ela= 4246 buffer#=1933 sync scn=67510673 p3=0 obj#=-1 tim=79321437912
+EXEC #140457390612528:c=145,e=4328,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79321437975
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79321437993
+
+*** 2026-12-17T15:29:15.501973+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390090 duration=0 p2=0 p3=0 obj#=-1 tim=79321828110
+EXEC #140457390620464:c=41,e=41,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79321828294
+FETCH #140457390620464:c=27,e=27,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79321828345
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79321828371
+EXEC #140457390615064:c=76,e=77,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79321828462
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79321828480
+XCTEND rlbk=0, rd_only=0, tim=79321828499
+WAIT #140457390612528: nam='log file sync' ela= 6891 buffer#=1956 sync scn=67510706 p3=0 obj#=-1 tim=79321835413
+EXEC #140457390612528:c=69,e=6965,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79321835455
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79321835472
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250063 duration=0 p2=0 p3=0 obj#=-1 tim=79322085549
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79322085629
+FETCH #140457390620464:c=17,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79322085660
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79322085678
+EXEC #140457390615064:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79322085729
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79322085746
+XCTEND rlbk=0, rd_only=0, tim=79322085760
+WAIT #140457390612528: nam='log file sync' ela= 1348 buffer#=1971 sync scn=67510751 p3=0 obj#=-1 tim=79322087133
+EXEC #140457390612528:c=106,e=1418,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79322087173
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79322087187
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220076 duration=0 p2=0 p3=0 obj#=-1 tim=79322307273
+EXEC #140457390620464:c=19,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79322307380
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79322307413
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79322307431
+EXEC #140457390611040:c=76,e=76,p=0,cr=1,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79322307518
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79322307535
+XCTEND rlbk=0, rd_only=0, tim=79322307548
+WAIT #140457390612528: nam='log file sync' ela= 2344 buffer#=1987 sync scn=67510776 p3=0 obj#=-1 tim=79322309911
+EXEC #140457390612528:c=129,e=2403,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79322309946
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79322309959
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 300051 duration=0 p2=0 p3=0 obj#=-1 tim=79322610019
+EXEC #140457390620464:c=26,e=25,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79322610121
+FETCH #140457390620464:c=19,e=19,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79322610158
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79322610177
+EXEC #140457390611040:c=84,e=83,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79322610272
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79322610290
+XCTEND rlbk=0, rd_only=0, tim=79322610304
+WAIT #140457390612528: nam='log file sync' ela= 3166 buffer#=2003 sync scn=67510801 p3=0 obj#=-1 tim=79322613490
+EXEC #140457390612528:c=113,e=3227,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79322613526
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79322613541
+
+*** 2026-12-17T15:29:16.627484+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340086 duration=0 p2=0 p3=0 obj#=-1 tim=79322953639
+EXEC #140457390620464:c=23,e=22,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79322953778
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79322953813
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79322953833
+EXEC #140457390611040:c=60,e=60,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79322953904
+CLOSE #140457390611040:c=1,e=12,dep=1,type=3,tim=79322953932
+XCTEND rlbk=0, rd_only=0, tim=79322953947
+WAIT #140457390612528: nam='log file sync' ela= 4562 buffer#=2026 sync scn=67510834 p3=0 obj#=-1 tim=79322958579
+EXEC #140457390612528:c=200,e=4679,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79322958620
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79322958635
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390068 duration=0 p2=0 p3=0 obj#=-1 tim=79323348714
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79323348806
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79323348840
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79323348859
+EXEC #140457390615064:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79323348911
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79323348960
+XCTEND rlbk=0, rd_only=0, tim=79323348984
+WAIT #140457390612528: nam='log file sync' ela= 4212 buffer#=2051 sync scn=67510873 p3=0 obj#=-1 tim=79323353228
+EXEC #140457390612528:c=119,e=4288,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79323353267
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79323353280
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320065 duration=0 p2=0 p3=0 obj#=-1 tim=79323673355
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79323673415
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79323673450
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79323673465
+EXEC #140457390611040:c=41,e=41,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79323673517
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79323673532
+XCTEND rlbk=0, rd_only=0, tim=79323673544
+WAIT #140457390612528: nam='log file sync' ela= 10148 buffer#=2071 sync scn=67510903 p3=0 obj#=-1 tim=79323683706
+EXEC #140457390612528:c=74,e=10199,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79323683739
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79323683752
+
+*** 2026-12-17T15:29:17.707680+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350076 duration=0 p2=0 p3=0 obj#=-1 tim=79324033838
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79324033918
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79324033955
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79324033971
+EXEC #140457390615064:c=73,e=73,p=0,cr=1,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79324034055
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79324034078
+XCTEND rlbk=0, rd_only=0, tim=79324034090
+WAIT #140457390612528: nam='log file sync' ela= 2334 buffer#=2091 sync scn=67510933 p3=0 obj#=-1 tim=79324036441
+EXEC #140457390612528:c=38,e=2392,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79324036478
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79324036492
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320070 duration=0 p2=0 p3=0 obj#=-1 tim=79324356571
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79324356652
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79324356683
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79324356701
+EXEC #140457390615064:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79324356762
+CLOSE #140457390615064:c=0,e=1,dep=1,type=3,tim=79324356779
+XCTEND rlbk=0, rd_only=0, tim=79324356791
+WAIT #140457390612528: nam='log file sync' ela= 3365 buffer#=2105 sync scn=67510954 p3=0 obj#=-1 tim=79324360176
+EXEC #140457390612528:c=97,e=3425,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79324360212
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79324360230
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380074 duration=0 p2=0 p3=0 obj#=-1 tim=79324740315
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79324740393
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79324740422
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79324740439
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79324740493
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79324740511
+XCTEND rlbk=0, rd_only=0, tim=79324740523
+WAIT #140457390612528: nam='log file sync' ela= 3772 buffer#=2132 sync scn=67510995 p3=0 obj#=-1 tim=79324744310
+EXEC #140457390612528:c=94,e=3822,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79324744341
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79324744354
+
+*** 2026-12-17T15:29:18.818279+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400073 duration=0 p2=0 p3=0 obj#=-1 tim=79325144437
+EXEC #140457390620464:c=21,e=21,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79325144537
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79325144566
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79325144585
+EXEC #140457390611040:c=51,e=51,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79325144647
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79325144663
+XCTEND rlbk=0, rd_only=0, tim=79325144677
+WAIT #140457390612528: nam='log file sync' ela= 4398 buffer#=2159 sync scn=67511034 p3=0 obj#=-1 tim=79325149092
+EXEC #140457390612528:c=116,e=4454,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79325149125
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79325149139
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360063 duration=0 p2=0 p3=0 obj#=-1 tim=79325509212
+EXEC #140457390620464:c=19,e=20,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79325509300
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79325509332
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79325509352
+EXEC #140457390615064:c=56,e=56,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79325509420
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79325509437
+XCTEND rlbk=0, rd_only=0, tim=79325509450
+WAIT #140457390612528: nam='log file sync' ela= 2643 buffer#=2182 sync scn=67511066 p3=0 obj#=-1 tim=79325512115
+EXEC #140457390612528:c=120,e=2721,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79325512166
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79325512182
+
+*** 2026-12-17T15:29:19.446111+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260072 duration=0 p2=0 p3=0 obj#=-1 tim=79325772266
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79325772357
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79325772386
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79325772402
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79325772456
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79325772473
+XCTEND rlbk=0, rd_only=0, tim=79325772485
+WAIT #140457390612528: nam='log file sync' ela= 1780 buffer#=2230 sync scn=67511101 p3=0 obj#=-1 tim=79325774282
+EXEC #140457390612528:c=43,e=1839,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79325774319
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79325774333
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270065 duration=0 p2=0 p3=0 obj#=-1 tim=79326044407
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79326044488
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79326044514
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79326044530
+EXEC #140457390615064:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79326044577
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79326044593
+XCTEND rlbk=0, rd_only=0, tim=79326044604
+WAIT #140457390612528: nam='log file sync' ela= 3301 buffer#=2246 sync scn=67511125 p3=0 obj#=-1 tim=79326047928
+EXEC #140457390612528:c=104,e=3373,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79326047973
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79326047993
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210065 duration=0 p2=0 p3=0 obj#=-1 tim=79326258079
+EXEC #140457390620464:c=18,e=18,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79326258163
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79326258194
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79326258212
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79326258263
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79326258278
+XCTEND rlbk=0, rd_only=0, tim=79326258290
+WAIT #140457390612528: nam='log file sync' ela= 1868 buffer#=2262 sync scn=67511146 p3=0 obj#=-1 tim=79326260177
+EXEC #140457390612528:c=99,e=1926,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79326260212
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79326260226
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240080 duration=0 p2=0 p3=0 obj#=-1 tim=79326500315
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79326500382
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79326500407
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79326500423
+EXEC #140457390611040:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79326500474
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79326500488
+XCTEND rlbk=0, rd_only=0, tim=79326500499
+WAIT #140457390612528: nam='log file sync' ela= 4354 buffer#=2279 sync scn=67511170 p3=0 obj#=-1 tim=79326504870
+EXEC #140457390612528:c=78,e=4410,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79326504906
+CLOSE #140457390612528:c=1,e=0,dep=1,type=3,tim=79326504925
+
+*** 2026-12-17T15:29:20.518867+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340077 duration=0 p2=0 p3=0 obj#=-1 tim=79326845030
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79326845100
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79326845126
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79326845142
+EXEC #140457390611040:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79326845188
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79326845203
+XCTEND rlbk=0, rd_only=0, tim=79326845214
+WAIT #140457390612528: nam='log file sync' ela= 2257 buffer#=2301 sync scn=67511203 p3=0 obj#=-1 tim=79326847494
+EXEC #140457390612528:c=99,e=2318,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79326847528
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79326847542
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 310069 duration=0 p2=0 p3=0 obj#=-1 tim=79327157621
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79327157695
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79327157722
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79327157738
+EXEC #140457390615064:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79327157795
+CLOSE #140457390615064:c=1,e=0,dep=1,type=3,tim=79327157810
+XCTEND rlbk=0, rd_only=0, tim=79327157823
+WAIT #140457390612528: nam='log file sync' ela= 2376 buffer#=2321 sync scn=67511233 p3=0 obj#=-1 tim=79327160218
+EXEC #140457390612528:c=94,e=2436,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79327160254
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79327160270
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230077 duration=0 p2=0 p3=0 obj#=-1 tim=79327390357
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79327390448
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79327390479
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79327390496
+EXEC #140457390611040:c=45,e=45,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79327390552
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79327390569
+XCTEND rlbk=0, rd_only=0, tim=79327390581
+WAIT #140457390612528: nam='log file sync' ela= 3157 buffer#=2337 sync scn=67511257 p3=0 obj#=-1 tim=79327393761
+EXEC #140457390612528:c=49,e=3216,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79327393792
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79327393805
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250073 duration=0 p2=0 p3=0 obj#=-1 tim=79327643892
+EXEC #140457390620464:c=37,e=37,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79327644092
+FETCH #140457390620464:c=25,e=24,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79327644145
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79327644172
+EXEC #140457390611040:c=91,e=91,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79327644278
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79327644300
+XCTEND rlbk=0, rd_only=0, tim=79327644319
+WAIT #140457390612528: nam='log file sync' ela= 3387 buffer#=2349 sync scn=67511275 p3=0 obj#=-1 tim=79327647732
+EXEC #140457390612528:c=82,e=3459,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79327647769
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79327647784
+
+*** 2026-12-17T15:29:21.651718+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330077 duration=0 p2=0 p3=0 obj#=-1 tim=79327977873
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79327977973
+FETCH #140457390620464:c=25,e=25,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79327978012
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79327978034
+EXEC #140457390615064:c=41,e=41,p=0,cr=3,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79327978086
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79327978102
+XCTEND rlbk=0, rd_only=0, tim=79327978115
+WAIT #140457390612528: nam='log file sync' ela= 3771 buffer#=2374 sync scn=67511311 p3=0 obj#=-1 tim=79327981904
+EXEC #140457390612528:c=45,e=3838,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79327981948
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79327981962
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290073 duration=0 p2=0 p3=0 obj#=-1 tim=79328272045
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79328272127
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79328272157
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79328272174
+EXEC #140457390615064:c=42,e=42,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79328272227
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79328272243
+XCTEND rlbk=0, rd_only=0, tim=79328272256
+WAIT #140457390612528: nam='log file sync' ela= 2301 buffer#=2388 sync scn=67511332 p3=0 obj#=-1 tim=79328274574
+EXEC #140457390612528:c=102,e=2356,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79328274607
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79328274620
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360072 duration=0 p2=0 p3=0 obj#=-1 tim=79328634703
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79328634783
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79328634815
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79328634832
+EXEC #140457390611040:c=40,e=40,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79328634884
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79328634900
+XCTEND rlbk=0, rd_only=0, tim=79328634913
+WAIT #140457390612528: nam='log file sync' ela= 7781 buffer#=2410 sync scn=67511365 p3=0 obj#=-1 tim=79328642728
+EXEC #140457390612528:c=117,e=7859,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79328642767
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79328642781
+
+*** 2026-12-17T15:29:22.596714+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280085 duration=0 p2=0 p3=0 obj#=-1 tim=79328922876
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79328922962
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79328922990
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79328923018
+EXEC #140457390615064:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79328923066
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79328923085
+XCTEND rlbk=0, rd_only=0, tim=79328923098
+WAIT #140457390612528: nam='log file sync' ela= 2305 buffer#=2432 sync scn=67511398 p3=0 obj#=-1 tim=79328925418
+EXEC #140457390612528:c=102,e=2357,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79328925451
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79328925465
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270068 duration=0 p2=0 p3=0 obj#=-1 tim=79329195543
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79329195621
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79329195650
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79329195666
+EXEC #140457390611040:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79329195723
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79329195739
+XCTEND rlbk=0, rd_only=0, tim=79329195751
+WAIT #140457390612528: nam='log file sync' ela= 1393 buffer#=2448 sync scn=67511422 p3=0 obj#=-1 tim=79329197159
+EXEC #140457390612528:c=91,e=1444,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79329197191
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79329197205
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200074 duration=0 p2=0 p3=0 obj#=-1 tim=79329397289
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79329397369
+FETCH #140457390620464:c=14,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79329397397
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79329397415
+EXEC #140457390611040:c=44,e=44,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79329397470
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79329397486
+XCTEND rlbk=0, rd_only=0, tim=79329397499
+WAIT #140457390612528: nam='log file sync' ela= 3887 buffer#=2458 sync scn=67511437 p3=0 obj#=-1 tim=79329401402
+EXEC #140457390612528:c=101,e=3949,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79329401443
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79329401463
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220071 duration=0 p2=0 p3=0 obj#=-1 tim=79329621549
+EXEC #140457390620464:c=14,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79329621617
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79329621643
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79329621660
+EXEC #140457390615064:c=39,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79329621708
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79329621724
+XCTEND rlbk=0, rd_only=0, tim=79329621735
+WAIT #140457390612528: nam='log file sync' ela= 3094 buffer#=2487 sync scn=67511468 p3=0 obj#=-1 tim=79329624844
+EXEC #140457390612528:c=83,e=3144,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79329624876
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79329624890
+
+*** 2026-12-17T15:29:23.508805+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210066 duration=0 p2=0 p3=0 obj#=-1 tim=79329834967
+EXEC #140457390620464:c=11,e=11,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79329835034
+FETCH #140457390620464:c=11,e=11,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79329835057
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79329835070
+EXEC #140457390611040:c=30,e=30,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79329835110
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79329835125
+XCTEND rlbk=0, rd_only=0, tim=79329835135
+WAIT #140457390612528: nam='log file sync' ela= 2320 buffer#=2498 sync scn=67511483 p3=0 obj#=-1 tim=79329837470
+EXEC #140457390612528:c=30,e=2368,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79329837500
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79329837513
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230067 duration=0 p2=0 p3=0 obj#=-1 tim=79330067589
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79330067655
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79330067682
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79330067697
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79330067750
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79330067766
+XCTEND rlbk=0, rd_only=0, tim=79330067778
+WAIT #140457390612528: nam='log file sync' ela= 1489 buffer#=2514 sync scn=67511507 p3=0 obj#=-1 tim=79330069282
+EXEC #140457390612528:c=81,e=1539,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79330069313
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79330069326
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240071 duration=0 p2=0 p3=0 obj#=-1 tim=79330309406
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79330309483
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79330309511
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79330309527
+EXEC #140457390615064:c=41,e=41,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79330309579
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79330309594
+XCTEND rlbk=0, rd_only=0, tim=79330309606
+WAIT #140457390612528: nam='log file sync' ela= 5695 buffer#=2532 sync scn=67511534 p3=0 obj#=-1 tim=79330315312
+EXEC #140457390612528:c=91,e=5741,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79330315342
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79330315355
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280086 duration=0 p2=0 p3=0 obj#=-1 tim=79330595450
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79330595530
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79330595560
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79330595577
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79330595632
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79330595650
+XCTEND rlbk=0, rd_only=0, tim=79330595662
+WAIT #140457390612528: nam='log file sync' ela= 3521 buffer#=2550 sync scn=67511561 p3=0 obj#=-1 tim=79330599199
+EXEC #140457390612528:c=99,e=3580,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79330599238
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79330599251
+
+*** 2026-12-17T15:29:24.593164+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320063 duration=0 p2=0 p3=0 obj#=-1 tim=79330919324
+EXEC #140457390620464:c=25,e=24,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79330919414
+FETCH #140457390620464:c=14,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79330919442
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79330919459
+EXEC #140457390615064:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79330919509
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79330919525
+XCTEND rlbk=0, rd_only=0, tim=79330919536
+WAIT #140457390612528: nam='log file sync' ela= 3604 buffer#=2571 sync scn=67511591 p3=0 obj#=-1 tim=79330923155
+EXEC #140457390612528:c=93,e=3653,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79330923185
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79330923198
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350085 duration=0 p2=0 p3=0 obj#=-1 tim=79331273293
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79331273381
+FETCH #140457390620464:c=17,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79331273413
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79331273431
+EXEC #140457390615064:c=47,e=47,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79331273490
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79331273506
+XCTEND rlbk=0, rd_only=0, tim=79331273519
+WAIT #140457390612528: nam='log file sync' ela= 4388 buffer#=2595 sync scn=67511627 p3=0 obj#=-1 tim=79331277923
+EXEC #140457390612528:c=103,e=4441,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79331277955
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79331277968
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380073 duration=0 p2=0 p3=0 obj#=-1 tim=79331658051
+EXEC #140457390620464:c=17,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79331658129
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79331658158
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79331658178
+EXEC #140457390611040:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79331658229
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79331658244
+XCTEND rlbk=0, rd_only=0, tim=79331658257
+WAIT #140457390612528: nam='log file sync' ela= 4439 buffer#=2617 sync scn=67511660 p3=0 obj#=-1 tim=79331662714
+EXEC #140457390612528:c=109,e=4497,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79331662749
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79331662763
+
+*** 2026-12-17T15:29:25.686682+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 350067 duration=0 p2=0 p3=0 obj#=-1 tim=79332012839
+EXEC #140457390620464:c=24,e=24,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79332012928
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79332012955
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79332012971
+EXEC #140457390611040:c=48,e=48,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79332013029
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79332013050
+XCTEND rlbk=0, rd_only=0, tim=79332013064
+WAIT #140457390612528: nam='log file sync' ela= 2515 buffer#=2639 sync scn=67511693 p3=0 obj#=-1 tim=79332015594
+EXEC #140457390612528:c=37,e=2564,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79332015624
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79332015637
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250076 duration=0 p2=0 p3=0 obj#=-1 tim=79332265722
+EXEC #140457390620464:c=36,e=36,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79332265866
+FETCH #140457390620464:c=38,e=39,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79332265926
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79332265958
+EXEC #140457390615064:c=84,e=84,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79332266059
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79332266079
+XCTEND rlbk=0, rd_only=0, tim=79332266095
+WAIT #140457390612528: nam='log file sync' ela= 4025 buffer#=2647 sync scn=67511705 p3=0 obj#=-1 tim=79332270142
+EXEC #140457390612528:c=146,e=4089,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79332270177
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79332270192
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320069 duration=0 p2=0 p3=0 obj#=-1 tim=79332590273
+EXEC #140457390620464:c=13,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79332590334
+FETCH #140457390620464:c=16,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79332590364
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79332590379
+EXEC #140457390615064:c=35,e=35,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79332590424
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79332590439
+XCTEND rlbk=0, rd_only=0, tim=79332590450
+WAIT #140457390612528: nam='log file sync' ela= 3620 buffer#=2671 sync scn=67511741 p3=0 obj#=-1 tim=79332594088
+EXEC #140457390612528:c=87,e=3673,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79332594120
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79332594132
+
+*** 2026-12-17T15:29:26.558070+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290087 duration=0 p2=0 p3=0 obj#=-1 tim=79332884229
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79332884317
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79332884349
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79332884365
+EXEC #140457390615064:c=43,e=43,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79332884420
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79332884436
+XCTEND rlbk=0, rd_only=0, tim=79332884449
+WAIT #140457390612528: nam='log file sync' ela= 3877 buffer#=2688 sync scn=67511765 p3=0 obj#=-1 tim=79332888344
+EXEC #140457390612528:c=122,e=3931,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79332888375
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79332888388
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210069 duration=0 p2=0 p3=0 obj#=-1 tim=79333098467
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79333098546
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79333098580
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79333098598
+EXEC #140457390611040:c=45,e=45,p=0,cr=3,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79333098655
+CLOSE #140457390611040:c=1,e=0,dep=1,type=3,tim=79333098671
+XCTEND rlbk=0, rd_only=0, tim=79333098689
+WAIT #140457390612528: nam='log file sync' ela= 4525 buffer#=2704 sync scn=67511789 p3=0 obj#=-1 tim=79333103239
+EXEC #140457390612528:c=117,e=4595,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79333103278
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79333103291
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 220086 duration=0 p2=0 p3=0 obj#=-1 tim=79333323386
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79333323486
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79333323517
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79333323535
+EXEC #140457390615064:c=41,e=41,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79333323587
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79333323604
+XCTEND rlbk=0, rd_only=0, tim=79333323616
+WAIT #140457390612528: nam='log file sync' ela= 4494 buffer#=2721 sync scn=67511815 p3=0 obj#=-1 tim=79333328128
+EXEC #140457390612528:c=136,e=4549,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79333328160
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79333328173
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 410072 duration=0 p2=0 p3=0 obj#=-1 tim=79333738255
+EXEC #140457390620464:c=20,e=20,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79333738334
+FETCH #140457390620464:c=16,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79333738370
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79333738387
+EXEC #140457390615064:c=42,e=42,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79333738441
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79333738456
+XCTEND rlbk=0, rd_only=0, tim=79333738468
+WAIT #140457390612528: nam='log file sync' ela= 3659 buffer#=2747 sync scn=67511851 p3=0 obj#=-1 tim=79333742139
+EXEC #140457390612528:c=89,e=3706,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79333742170
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79333742183
+
+*** 2026-12-17T15:29:27.866117+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450078 duration=0 p2=0 p3=0 obj#=-1 tim=79334192270
+EXEC #140457390620464:c=16,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79334192385
+FETCH #140457390620464:c=17,e=17,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79334192417
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79334192434
+EXEC #140457390615064:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79334192491
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79334192508
+XCTEND rlbk=0, rd_only=0, tim=79334192520
+WAIT #140457390612528: nam='log file sync' ela= 2730 buffer#=2774 sync scn=67511890 p3=0 obj#=-1 tim=79334195267
+EXEC #140457390612528:c=46,e=2794,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79334195309
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79334195328
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390071 duration=0 p2=0 p3=0 obj#=-1 tim=79334585408
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79334585497
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79334585524
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79334585540
+EXEC #140457390615064:c=42,e=42,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79334585594
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79334585609
+XCTEND rlbk=0, rd_only=0, tim=79334585621
+WAIT #140457390612528: nam='log file sync' ela= 3281 buffer#=2796 sync scn=67511923 p3=0 obj#=-1 tim=79334588919
+EXEC #140457390612528:c=107,e=3337,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79334588954
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79334588973
+
+*** 2026-12-17T15:29:28.662904+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400072 duration=0 p2=0 p3=0 obj#=-1 tim=79334989064
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79334989161
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79334989189
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79334989205
+EXEC #140457390611040:c=36,e=36,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79334989251
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79334989267
+XCTEND rlbk=0, rd_only=0, tim=79334989279
+WAIT #140457390612528: nam='log file sync' ela= 4263 buffer#=2820 sync scn=67511959 p3=0 obj#=-1 tim=79334993557
+EXEC #140457390612528:c=114,e=4315,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79334993589
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79334993602
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270075 duration=0 p2=0 p3=0 obj#=-1 tim=79335263687
+EXEC #140457390620464:c=30,e=30,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79335263798
+FETCH #140457390620464:c=24,e=24,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79335263840
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79335263862
+EXEC #140457390611040:c=71,e=71,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79335263945
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79335263964
+XCTEND rlbk=0, rd_only=0, tim=79335263979
+WAIT #140457390612528: nam='log file sync' ela= 4388 buffer#=2844 sync scn=67511992 p3=0 obj#=-1 tim=79335268401
+EXEC #140457390612528:c=137,e=4470,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79335268442
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79335268459
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320071 duration=0 p2=0 p3=0 obj#=-1 tim=79335588549
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79335588622
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79335588650
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79335588667
+EXEC #140457390615064:c=51,e=50,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79335588728
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79335588749
+XCTEND rlbk=0, rd_only=0, tim=79335588763
+WAIT #140457390612528: nam='log file sync' ela= 2390 buffer#=2871 sync scn=67512031 p3=0 obj#=-1 tim=79335591169
+EXEC #140457390612528:c=91,e=2442,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79335591200
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79335591213
+
+*** 2026-12-17T15:29:29.535145+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270078 duration=0 p2=0 p3=0 obj#=-1 tim=79335861301
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79335861390
+FETCH #140457390620464:c=16,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79335861419
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79335861436
+EXEC #140457390611040:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79335861491
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79335861507
+XCTEND rlbk=0, rd_only=0, tim=79335861520
+WAIT #140457390612528: nam='log file sync' ela= 2946 buffer#=2884 sync scn=67512049 p3=0 obj#=-1 tim=79335864482
+EXEC #140457390612528:c=41,e=3000,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79335864515
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79335864529
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450076 duration=0 p2=0 p3=0 obj#=-1 tim=79336314615
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79336314703
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79336314733
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79336314750
+EXEC #140457390615064:c=49,e=49,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79336314810
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79336314826
+XCTEND rlbk=0, rd_only=0, tim=79336314839
+WAIT #140457390612528: nam='log file sync' ela= 3329 buffer#=2909 sync scn=67512084 p3=0 obj#=-1 tim=79336318185
+EXEC #140457390612528:c=105,e=3381,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79336318215
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79336318232
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 290088 duration=0 p2=0 p3=0 obj#=-1 tim=79336608331
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79336608408
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79336608437
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79336608454
+EXEC #140457390615064:c=39,e=39,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79336608505
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79336608520
+XCTEND rlbk=0, rd_only=0, tim=79336608536
+WAIT #140457390612528: nam='log file sync' ela= 7348 buffer#=2931 sync scn=67512117 p3=0 obj#=-1 tim=79336615896
+EXEC #140457390612528:c=98,e=7408,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79336615936
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79336615955
+
+*** 2026-12-17T15:29:30.499886+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210081 duration=0 p2=0 p3=0 obj#=-1 tim=79336826047
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79336826131
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79336826157
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79336826174
+EXEC #140457390615064:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79336826221
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79336826236
+XCTEND rlbk=0, rd_only=0, tim=79336826248
+WAIT #140457390612528: nam='log file sync' ela= 4326 buffer#=2945 sync scn=67512138 p3=0 obj#=-1 tim=79336830589
+EXEC #140457390612528:c=104,e=4371,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79336830615
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79336830628
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270071 duration=0 p2=0 p3=0 obj#=-1 tim=79337100708
+EXEC #140457390620464:c=32,e=32,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79337100832
+FETCH #140457390620464:c=20,e=21,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79337100874
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79337100897
+EXEC #140457390611040:c=119,e=119,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79337101044
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79337101076
+XCTEND rlbk=0, rd_only=0, tim=79337101094
+WAIT #140457390612528: nam='log file sync' ela= 8380 buffer#=2957 sync scn=67512156 p3=0 obj#=-1 tim=79337109495
+EXEC #140457390612528:c=125,e=8442,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79337109530
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79337109545
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 230068 duration=0 p2=0 p3=0 obj#=-1 tim=79337339625
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79337339702
+FETCH #140457390620464:c=22,e=22,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79337339739
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79337339757
+EXEC #140457390611040:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79337339813
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79337339829
+XCTEND rlbk=0, rd_only=0, tim=79337339841
+WAIT #140457390612528: nam='log file sync' ela= 4704 buffer#=2977 sync scn=67512186 p3=0 obj#=-1 tim=79337344561
+EXEC #140457390612528:c=95,e=4762,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79337344598
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79337344611
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200073 duration=0 p2=0 p3=0 obj#=-1 tim=79337544694
+EXEC #140457390620464:c=17,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79337544771
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79337544800
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79337544817
+EXEC #140457390615064:c=43,e=43,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79337544871
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79337544887
+XCTEND rlbk=0, rd_only=0, tim=79337544900
+WAIT #140457390612528: nam='log file sync' ela= 4699 buffer#=2987 sync scn=67512201 p3=0 obj#=-1 tim=79337549628
+EXEC #140457390612528:c=110,e=4772,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79337549667
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79337549682
+
+*** 2026-12-17T15:29:31.503610+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280071 duration=0 p2=0 p3=0 obj#=-1 tim=79337829764
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79337829854
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79337829881
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79337829897
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79337829958
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79337829975
+XCTEND rlbk=0, rd_only=0, tim=79337829987
+WAIT #140457390612528: nam='log file sync' ela= 2159 buffer#=3014 sync scn=67512236 p3=0 obj#=-1 tim=79337832172
+EXEC #140457390612528:c=49,e=2220,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79337832203
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79337832216
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200065 duration=0 p2=0 p3=0 obj#=-1 tim=79338032291
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79338032366
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79338032393
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79338032410
+EXEC #140457390615064:c=37,e=37,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79338032457
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79338032473
+XCTEND rlbk=0, rd_only=0, tim=79338032485
+WAIT #140457390612528: nam='log file sync' ela= 2346 buffer#=3029 sync scn=67512257 p3=0 obj#=-1 tim=79338034846
+EXEC #140457390612528:c=88,e=2396,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79338034877
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79338034891
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 320070 duration=0 p2=0 p3=0 obj#=-1 tim=79338354970
+EXEC #140457390620464:c=21,e=21,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79338355073
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79338355107
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79338355126
+EXEC #140457390611040:c=82,e=82,p=0,cr=2,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79338355221
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79338355240
+XCTEND rlbk=0, rd_only=0, tim=79338355254
+WAIT #140457390612528: nam='log file sync' ela= 3085 buffer#=3047 sync scn=67512284 p3=0 obj#=-1 tim=79338358358
+EXEC #140457390612528:c=73,e=3146,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79338358394
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79338358408
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390072 duration=0 p2=0 p3=0 obj#=-1 tim=79338748491
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79338748559
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79338748585
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79338748600
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79338748649
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79338748664
+XCTEND rlbk=0, rd_only=0, tim=79338748676
+WAIT #140457390612528: nam='log file sync' ela= 3427 buffer#=3072 sync scn=67512323 p3=0 obj#=-1 tim=79338752120
+EXEC #140457390612528:c=87,e=3487,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79338752159
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79338752173
+
+*** 2026-12-17T15:29:32.686090+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 260069 duration=0 p2=0 p3=0 obj#=-1 tim=79339012252
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79339012327
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79339012352
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79339012367
+EXEC #140457390615064:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79339012414
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79339012429
+XCTEND rlbk=0, rd_only=0, tim=79339012444
+WAIT #140457390612528: nam='log file sync' ela= 4182 buffer#=3088 sync scn=67512347 p3=0 obj#=-1 tim=79339016644
+EXEC #140457390612528:c=99,e=4242,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79339016682
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79339016696
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400069 duration=0 p2=0 p3=0 obj#=-1 tim=79339416778
+EXEC #140457390620464:c=17,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79339416848
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79339416876
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79339416892
+EXEC #140457390615064:c=55,e=55,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79339416957
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79339416973
+XCTEND rlbk=0, rd_only=0, tim=79339416985
+WAIT #140457390612528: nam='log file sync' ela= 2061 buffer#=3117 sync scn=67512389 p3=0 obj#=-1 tim=79339419074
+EXEC #140457390612528:c=98,e=2126,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79339419107
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79339419121
+
+*** 2026-12-17T15:29:33.493043+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400067 duration=0 p2=0 p3=0 obj#=-1 tim=79339819197
+EXEC #140457390620464:c=19,e=19,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79339819293
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79339819322
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79339819339
+EXEC #140457390611040:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79339819396
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79339819413
+XCTEND rlbk=0, rd_only=0, tim=79339819427
+WAIT #140457390612528: nam='log file sync' ela= 2343 buffer#=3140 sync scn=67512424 p3=0 obj#=-1 tim=79339821789
+EXEC #140457390612528:c=46,e=2405,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79339821826
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79339821842
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 400066 duration=0 p2=0 p3=0 obj#=-1 tim=79340221920
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79340221996
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79340222039
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79340222056
+EXEC #140457390615064:c=46,e=46,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79340222114
+CLOSE #140457390615064:c=1,e=0,dep=1,type=3,tim=79340222130
+XCTEND rlbk=0, rd_only=0, tim=79340222143
+WAIT #140457390612528: nam='log file sync' ela= 3893 buffer#=3166 sync scn=67512461 p3=0 obj#=-1 tim=79340226051
+EXEC #140457390612528:c=89,e=3958,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79340226096
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79340226112
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 200061 duration=0 p2=0 p3=0 obj#=-1 tim=79340426185
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79340426257
+FETCH #140457390620464:c=12,e=12,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79340426283
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79340426300
+EXEC #140457390611040:c=44,e=43,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79340426354
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79340426371
+XCTEND rlbk=0, rd_only=0, tim=79340426383
+WAIT #140457390612528: nam='log file sync' ela= 2299 buffer#=3231 sync scn=67512484 p3=0 obj#=-1 tim=79340428697
+EXEC #140457390612528:c=84,e=2350,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79340428729
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79340428743
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 310066 duration=0 p2=0 p3=0 obj#=-1 tim=79340738819
+EXEC #140457390620464:c=29,e=28,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79340738950
+WAIT #140457390620464: nam='Disk file operations I/O' ela= 17 FileOperation=2 fileno=12 filetype=2 obj#=108610 tim=79340739041
+WAIT #140457390620464: nam='db file sequential read' ela= 8 file#=12 block#=169913 blocks=1 obj#=108610 tim=79340739063
+FETCH #140457390620464:c=143,e=142,p=1,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79340739115
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79340739139
+EXEC #140457390615064:c=54,e=54,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79340739209
+CLOSE #140457390615064:c=1,e=1,dep=1,type=3,tim=79340739228
+XCTEND rlbk=0, rd_only=0, tim=79340739249
+WAIT #140457390612528: nam='log file sync' ela= 4971 buffer#=4957 sync scn=67512511 p3=0 obj#=-1 tim=79340744243
+EXEC #140457390612528:c=149,e=5059,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79340744296
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79340744315
+
+*** 2026-12-17T15:29:34.658237+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240067 duration=0 p2=0 p3=0 obj#=-1 tim=79340984396
+EXEC #140457390620464:c=16,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79340984483
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79340984513
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79340984529
+EXEC #140457390611040:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79340984580
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79340984596
+XCTEND rlbk=0, rd_only=0, tim=79340984608
+WAIT #140457390612528: nam='log file sync' ela= 3701 buffer#=4979 sync scn=67512541 p3=0 obj#=-1 tim=79340988325
+EXEC #140457390612528:c=102,e=3758,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79340988361
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79340988375
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240065 duration=0 p2=0 p3=0 obj#=-1 tim=79341228451
+EXEC #140457390620464:c=20,e=20,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79341228550
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79341228583
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79341228602
+WAIT #140457390615064: nam='db file parallel read' ela= 9 files=1 blocks=1 requests=1 obj#=-1 tim=79341228682
+EXEC #140457390615064:c=111,e=111,p=1,cr=1,cu=3,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79341228725
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79341228741
+XCTEND rlbk=0, rd_only=0, tim=79341228754
+WAIT #140457390612528: nam='log file sync' ela= 4951 buffer#=4990 sync scn=67512556 p3=0 obj#=-1 tim=79341233722
+EXEC #140457390612528:c=111,e=5014,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79341233763
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79341233777
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 370066 duration=0 p2=0 p3=0 obj#=-1 tim=79341603855
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79341603931
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79341603964
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79341603980
+EXEC #140457390615064:c=54,e=54,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79341604045
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79341604066
+XCTEND rlbk=0, rd_only=0, tim=79341604079
+WAIT #140457390612528: nam='log file sync' ela= 4568 buffer#=5017 sync scn=67512595 p3=0 obj#=-1 tim=79341608663
+EXEC #140457390612528:c=91,e=4626,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79341608701
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79341608714
+
+*** 2026-12-17T15:29:35.612635+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330068 duration=0 p2=0 p3=0 obj#=-1 tim=79341938792
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79341938872
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79341938900
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79341938926
+EXEC #140457390615064:c=56,e=56,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79341938992
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79341939021
+XCTEND rlbk=0, rd_only=0, tim=79341939034
+WAIT #140457390612528: nam='log file sync' ela= 2279 buffer#=5040 sync scn=67512628 p3=0 obj#=-1 tim=79341941329
+EXEC #140457390612528:c=29,e=2335,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79341941365
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79341941378
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250064 duration=0 p2=0 p3=0 obj#=-1 tim=79342191455
+EXEC #140457390620464:c=14,e=13,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79342191522
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79342191550
+CLOSE #140457390620464:c=0,e=1,dep=1,type=3,tim=79342191567
+EXEC #140457390611040:c=54,e=54,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79342191632
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79342191653
+XCTEND rlbk=0, rd_only=0, tim=79342191666
+WAIT #140457390612528: nam='log file sync' ela= 2435 buffer#=5058 sync scn=67512655 p3=0 obj#=-1 tim=79342194116
+EXEC #140457390612528:c=73,e=2486,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79342194148
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79342194161
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360066 duration=0 p2=0 p3=0 obj#=-1 tim=79342554237
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79342554312
+FETCH #140457390620464:c=23,e=23,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79342554348
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79342554364
+EXEC #140457390615064:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79342554416
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79342554433
+XCTEND rlbk=0, rd_only=0, tim=79342554445
+WAIT #140457390612528: nam='log file sync' ela= 3238 buffer#=5078 sync scn=67512685 p3=0 obj#=-1 tim=79342557700
+EXEC #140457390612528:c=91,e=3297,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79342557737
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79342557751
+
+*** 2026-12-17T15:29:36.481662+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 250063 duration=0 p2=0 p3=0 obj#=-1 tim=79342807825
+EXEC #140457390620464:c=23,e=23,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79342807918
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79342807947
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79342807963
+EXEC #140457390611040:c=45,e=45,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79342808018
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79342808035
+XCTEND rlbk=0, rd_only=0, tim=79342808046
+WAIT #140457390612528: nam='log file sync' ela= 3521 buffer#=5090 sync scn=67512703 p3=0 obj#=-1 tim=79342811584
+EXEC #140457390612528:c=99,e=3574,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79342811617
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79342811631
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 280062 duration=0 p2=0 p3=0 obj#=-1 tim=79343091702
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79343091764
+FETCH #140457390620464:c=13,e=13,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79343091790
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79343091806
+EXEC #140457390615064:c=38,e=38,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79343091854
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79343091870
+XCTEND rlbk=0, rd_only=0, tim=79343091882
+WAIT #140457390612528: nam='log file sync' ela= 5428 buffer#=5108 sync scn=67512727 p3=0 obj#=-1 tim=79343097327
+EXEC #140457390612528:c=77,e=5487,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79343097365
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79343097378
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 360065 duration=0 p2=0 p3=0 obj#=-1 tim=79343457453
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79343457529
+WAIT #140457390620464: nam='db file sequential read' ela= 8 file#=12 block#=170513 blocks=1 obj#=108609 tim=79343457574
+FETCH #140457390620464:c=52,e=51,p=1,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79343457595
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79343457612
+EXEC #140457390615064:c=38,e=38,p=0,cr=2,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79343457662
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79343457678
+XCTEND rlbk=0, rd_only=0, tim=79343457692
+WAIT #140457390612528: nam='log file sync' ela= 5986 buffer#=5134 sync scn=67512770 p3=0 obj#=-1 tim=79343463696
+EXEC #140457390612528:c=93,e=6059,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79343463747
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79343463765
+
+*** 2026-12-17T15:29:37.527690+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390069 duration=0 p2=0 p3=0 obj#=-1 tim=79343853845
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79343853939
+WAIT #140457390620464: nam='db file sequential read' ela= 8 file#=12 block#=170521 blocks=1 obj#=108609 tim=79343853987
+FETCH #140457390620464:c=62,e=62,p=1,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79343854016
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79343854034
+EXEC #140457390611040:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79343854088
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79343854104
+XCTEND rlbk=0, rd_only=0, tim=79343854115
+WAIT #140457390612528: nam='log file sync' ela= 1925 buffer#=5166 sync scn=67512813 p3=0 obj#=-1 tim=79343856060
+EXEC #140457390612528:c=43,e=1996,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79343856107
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79343856127
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 330067 duration=0 p2=0 p3=0 obj#=-1 tim=79344186206
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79344186277
+FETCH #140457390620464:c=14,e=14,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79344186305
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79344186321
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79344186370
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79344186385
+XCTEND rlbk=0, rd_only=0, tim=79344186397
+WAIT #140457390612528: nam='log file sync' ela= 3401 buffer#=5189 sync scn=67512846 p3=0 obj#=-1 tim=79344189816
+EXEC #140457390612528:c=88,e=3457,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79344189850
+CLOSE #140457390612528:c=0,e=1,dep=1,type=3,tim=79344189863
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 450070 duration=0 p2=0 p3=0 obj#=-1 tim=79344639942
+EXEC #140457390620464:c=17,e=17,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79344640030
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79344640061
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79344640078
+EXEC #140457390611040:c=35,e=35,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79344640125
+CLOSE #140457390611040:c=1,e=1,dep=1,type=3,tim=79344640141
+XCTEND rlbk=0, rd_only=0, tim=79344640153
+WAIT #140457390612528: nam='log file sync' ela= 4347 buffer#=5212 sync scn=67512879 p3=0 obj#=-1 tim=79344644515
+EXEC #140457390612528:c=31,e=4396,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79344644544
+CLOSE #140457390612528:c=1,e=1,dep=1,type=3,tim=79344644557
+
+*** 2026-12-17T15:29:38.528464+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 210062 duration=0 p2=0 p3=0 obj#=-1 tim=79344854628
+EXEC #140457390620464:c=12,e=12,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79344854690
+FETCH #140457390620464:c=12,e=11,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79344854713
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79344854728
+EXEC #140457390615064:c=33,e=33,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79344854771
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79344854786
+XCTEND rlbk=0, rd_only=0, tim=79344854798
+WAIT #140457390612528: nam='log file sync' ela= 5594 buffer#=5220 sync scn=67512891 p3=0 obj#=-1 tim=79344860407
+EXEC #140457390612528:c=80,e=5643,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79344860438
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79344860455
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 270065 duration=0 p2=0 p3=0 obj#=-1 tim=79345130530
+EXEC #140457390620464:c=28,e=28,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79345130661
+FETCH #140457390620464:c=24,e=24,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79345130708
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79345130730
+EXEC #140457390615064:c=66,e=66,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79345130816
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79345130836
+XCTEND rlbk=0, rd_only=0, tim=79345130853
+WAIT #140457390612528: nam='log file sync' ela= 3518 buffer#=5239 sync scn=67512917 p3=0 obj#=-1 tim=79345134392
+EXEC #140457390612528:c=98,e=3589,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79345134435
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79345134452
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 240028 duration=0 p2=0 p3=0 obj#=-1 tim=79345374495
+EXEC #140457390620464:c=16,e=16,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79345374569
+FETCH #140457390620464:c=16,e=16,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79345374600
+CLOSE #140457390620464:c=0,e=0,dep=1,type=3,tim=79345374618
+EXEC #140457390611040:c=40,e=40,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79345374669
+CLOSE #140457390611040:c=0,e=0,dep=1,type=3,tim=79345374685
+XCTEND rlbk=0, rd_only=0, tim=79345374697
+WAIT #140457390612528: nam='log file sync' ela= 2611 buffer#=5258 sync scn=67512944 p3=0 obj#=-1 tim=79345377324
+EXEC #140457390612528:c=87,e=2665,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79345377357
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79345377370
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 380016 duration=0 p2=0 p3=0 obj#=-1 tim=79345757396
+EXEC #140457390620464:c=15,e=15,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79345757471
+FETCH #140457390620464:c=15,e=15,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79345757501
+CLOSE #140457390620464:c=1,e=0,dep=1,type=3,tim=79345757517
+EXEC #140457390615064:c=37,e=37,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79345757566
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79345757581
+XCTEND rlbk=0, rd_only=0, tim=79345757594
+WAIT #140457390612528: nam='log file sync' ela= 3235 buffer#=5285 sync scn=67512982 p3=0 obj#=-1 tim=79345760844
+EXEC #140457390612528:c=88,e=3290,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79345760879
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79345760892
+
+*** 2026-12-17T15:29:39.774825+00:00 (PDB1(3))
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 340071 duration=0 p2=0 p3=0 obj#=-1 tim=79346100982
+EXEC #140457390620464:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=1,og=1,plh=1276914333,tim=79346101069
+FETCH #140457390620464:c=18,e=18,p=0,cr=3,cu=0,mis=0,r=1,dep=1,og=1,plh=1276914333,tim=79346101101
+CLOSE #140457390620464:c=1,e=1,dep=1,type=3,tim=79346101117
+EXEC #140457390615064:c=38,e=38,p=0,cr=1,cu=2,mis=0,r=1,dep=1,og=1,plh=3341566316,tim=79346101165
+CLOSE #140457390615064:c=0,e=0,dep=1,type=3,tim=79346101180
+XCTEND rlbk=0, rd_only=0, tim=79346101192
+WAIT #140457390612528: nam='log file sync' ela= 4466 buffer#=5306 sync scn=67513012 p3=0 obj#=-1 tim=79346105673
+EXEC #140457390612528:c=45,e=4517,p=0,cr=0,cu=1,mis=0,r=0,dep=1,og=0,plh=0,tim=79346105705
+CLOSE #140457390612528:c=0,e=0,dep=1,type=3,tim=79346105724
+WAIT #140457391650896: nam='PL/SQL lock timer' ela= 390061 duration=0 p2=0 p3=0 obj#=-1 tim=79346495795
+EXEC #140457391650896:c=67864,e=72356280,p=5,cr=840,cu=606,mis=0,r=1,dep=0,og=1,plh=0,tim=79346495862
+WAIT #140457391650896: nam='SQL*Net message to client' ela= 1 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79346495930
+WAIT #140457391650896: nam='SQL*Net message from client' ela= 278 driver id=1952673792 #bytes=1 p3=0 obj#=-1 tim=79346496220
+CLOSE #140457391650896:c=8,e=8,dep=0,type=0,tim=79346496251
+=====================
+PARSING IN CURSOR #140457391650896 len=55 dep=0 uid=165 oct=42 lid=165 tim=79346496284 hv=2217940283 ad='0' sqlid='06nvwn223659v'
+alter session set events '10046 trace name context off'
+END OF STMT
+PARSE #140457391650896:c=14,e=14,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=79346496284
+EXEC #140457391650896:c=120,e=120,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=0,plh=0,tim=79346496433

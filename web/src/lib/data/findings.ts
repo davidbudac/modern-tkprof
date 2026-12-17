@@ -135,12 +135,9 @@ export function scopedFindings(doc: TraceDoc, scope: Pick<Scope, 'window' | 'con
   let total = scopeResponse(doc, scope).responseUs // Σ session spans (analyze.ResponseOf), never below the ledger's sum
   if (cpu + waitUs + idleUs > total) total = cpu + waitUs + idleUs
 
-  const r = new Rules(doc, stats, th, total, { missUs, closes, byStmt, think, inCall, evUs, evN, topRows, keepTx: txFilter(scope), noRows: scope.contexts?.size === 0 })
-  return r.run(!!(scope.window || scope.contexts))
+  const r = new Rules(doc, stats, th, total, { missUs, closes, byStmt, think, inCall, evUs, evN, topRows, keepTx: txFilter(scope) })
+  return r.run()
 }
-
-/** The rule id of the co-stall finding (analyze.RuleCoStall). */
-export const RULE_COSTALL = 'sessions-stalled-together'
 
 function txFilter(scope: Pick<Scope, 'window' | 'contexts'>) {
   return (ctx: ID, tim: number) => {
@@ -161,8 +158,6 @@ interface Inputs {
   evN: Float64Array
   topRows: number
   keepTx: (ctx: ID, tim: number) => boolean
-  /** an empty context selection */
-  noRows: boolean
 }
 
 // ---- the rules (internal/analyze/findings.go) ----
@@ -201,13 +196,10 @@ class Rules {
   private out: Finding[] = []
   constructor(private doc: TraceDoc, private stats: StmtStats[], private th: Thresholds, private total: number, private in_: Inputs) {}
 
-  run(narrowed: boolean): Finding[] {
+  run(): Finding[] {
     this.outliers(); this.planChanges(); this.hardParses(); this.parsePerExec(); this.hardCloses()
     this.thinkTime(); this.inCallIdle(); this.smallFetches(); this.commitPerRow(); this.roundTrips()
-    // sessions stalled together: about the whole set (the chance test needs every session's whole lifetime), the
-    // document's finding as it is, marked as such when the scope narrows the set (FindingsOn)
-    // (none for an empty selection, which has no rows)
-    if (!this.in_.noRows) for (const f of this.doc.stats.findings ?? []) if (f.rule === RULE_COSTALL) this.out.push(narrowed ? { ...f, scope: 'set' } : f)
+
     return this.out.sort((a, b) =>
       (SEV_RANK[a.severity] - SEV_RANK[b.severity]) || (b.impactUs - a.impactUs) || (a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0) || (a.statement - b.statement))
   }

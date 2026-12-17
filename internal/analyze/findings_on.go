@@ -2,7 +2,6 @@ package analyze
 
 import (
 	"context"
-	"slices"
 	"sort"
 
 	"github.com/davidbudac/modern-tkprof/internal/model"
@@ -64,9 +63,8 @@ func FindingsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]Fin
 // Findings). With an empty filter it
 // returns what Findings / FindingsWith returns for the model with the same
 // thresholds (the thresholds an aggregation-only model was built with for
-// the per-execution rules, as there). Every rule is narrowed but the co-stall
-// rule, which is about the whole set: its finding gets Finding.Scope ScopeSet
-// when f narrows the set.
+// the per-execution rules, as there). Every rule is narrowed; Finding.Scope
+// stays "" (none is about the trace set as such).
 //
 // Memory: the statement table, per statement the elapsed time of each
 // execution in scope (8 bytes, as the aggregation-only build keeps), and for
@@ -92,18 +90,7 @@ func FindingsOnWith(ctx context.Context, m *model.Model, src Facts, f Filter, th
 	if fd.byStmt == nil {
 		fd.byStmt = make([][]Execution, len(m.Statements))
 	}
-	out := fd.run()
-	if f.NoContexts { // an empty selection has no rows: not even the whole set's co-stalls
-		out = slices.DeleteFunc(out, func(x Finding) bool { return x.Rule == RuleCoStall })
-	}
-	if f.StartTim != 0 || f.EndTim != 0 || len(f.Contexts) > 0 || f.NoContexts {
-		for i := range out {
-			if out[i].Rule == RuleCoStall {
-				out[i].Scope = ScopeSet // about the whole set: the chance test needs every session's whole lifetime
-			}
-		}
-	}
-	return out, nil
+	return fd.run(), nil
 }
 
 // scanScope reads the calls and the waits in scope once each. agg: keep the

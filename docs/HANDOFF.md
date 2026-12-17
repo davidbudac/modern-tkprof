@@ -389,17 +389,17 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   land on a clock of its own. RAC: two nodes have two tim origins and become two clocks; aligning them (offsets
   of seconds from NTP) is deferred.
 
-### Session lanes and the co-stall finding (2026-12-16, built 2026-12-17; DESIGN § Session lanes)
+### Session lanes and the co-stall rule (2026-12-16/17; DESIGN § Session lanes)
 
-- **Built:** the Timeline's "by session" lanes; the co-stall finding `sessions-stalled-together` with the frozen gate
-  (`internal/analyze/costall.go`, ARCHITECTURE § Findings), the strip of sessions stalling under the lanes and a band
-  per reported co-stall; a finding row opens the lanes around it (`timelineBy` in the store). The browser never runs the
-  chance test: `stats.stalls` and the finding come from Go, and `findings.ts` passes the finding through (tagged
-  "whole set" when the scope narrows). Cache format 14 (the aggregates hold the result).
-- Validated against `validate.py` on every set (concept README § The Go rule). Pool's library-cache co-stall sits at
-  the gate (5 / 1000 in Go, 14 / 1000 in the script) and is reported now. The lock-episode run counted only two
-  episodes, so the power is low: a larger pre-registered run is the next check.
-- Evidence causes are per 1 ms bin by its largest contribution, not every event in the bin.
+- **Built:** the Timeline's "by session" lanes and, under them, the strip of sessions in a stalling stretch with the
+  K line (`stats.stalls`, `internal/analyze/costall.go`; cache format 14: the aggregates hold the result). The lane
+  mode is `timelineBy` in the store.
+- **No co-stall finding:** ported to Go with the frozen gate, it failed the second pre-registered run
+  (`testdata/sets/lock_episodes_big`: recall 2 / 15; concept README § Second out-of-sample run). The null built by
+  rotating the set's own stalls widens with every episode. The chance test still runs on each parse (its verdicts
+  sit unused in `stats.stalls.found`); drop it if the cost shows on big sets. A next round needs another null and a
+  new pre-registered run: the user's call.
+- Validated against `validate.py` on every set (README § The Go rule; `validate.py --go` judges the Go result).
 - The filter chip of a session selection counts contexts ("2 of 600 sessions" on the pool set of 300 sessions, two
   contexts each); the lanes count sessions.
 - Lanes of a set on several tim clocks show one clock on its own range, but the bucket stays coarse: `api/timeline`

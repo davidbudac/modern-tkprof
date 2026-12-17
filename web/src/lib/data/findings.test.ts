@@ -43,7 +43,7 @@ describe('scopedFindings (the in-browser api/findings)', () => {
   it('every rule is covered by the fixtures', () => {
     const rules = new Set<string>()
     for (const f of fixtures) for (const x of load(f).doc.stats.findings ?? []) rules.add(x.rule)
-    expect([...rules].sort()).toEqual(['commit-per-row', 'hard-closes', 'hard-parses', 'in-call-idle', 'outlier-executions', 'parse-per-exec', 'plan-change', 'round-trips', 'sessions-stalled-together', 'small-fetches', 'think-time'])
+    expect([...rules].sort()).toEqual(['commit-per-row', 'hard-closes', 'hard-parses', 'in-call-idle', 'outlier-executions', 'parse-per-exec', 'plan-change', 'round-trips', 'small-fetches', 'think-time'])
   })
 
   it('an empty context set has no findings', async () => {
