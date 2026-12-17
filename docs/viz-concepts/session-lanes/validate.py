@@ -5,6 +5,11 @@
     mtkprof json -facts=false -o /tmp/pool.json testdata/big/demo/pool
     python3 -I docs/viz-concepts/session-lanes/validate.py /tmp/pool /tmp/pool.json
     validate.py <export dir> <doc.json> --truth lk_holder [--control]     # the planted lock episodes (README)
+    validate.py <export dir> <doc.json> --truth lb_holder --go            # ... judged on the Go rule's co-stalls
+
+--go takes the co-stalls and their verdicts from the document's stats.stalls (the rule as shipped,
+internal/analyze/costall.go; the document must come from `mtkprof json`) instead of this script's, and judges
+them against the same ground truth (the common-cause test still uses this script's stall bins).
 
 Differences from extract.py (the mock-up): a session is a process of the set as in analyze.SessionsOf (the
 contexts of one chain with the same process), not a context; PX slave contexts attached to a coordinator are
@@ -38,6 +43,7 @@ def main():
     args = sys.argv[1:]
     truth = args[args.index('--truth') + 1] if '--truth' in args else None
     control = '--control' in args
+    use_go = '--go' in args
     src, docp = [a for i, a in enumerate(args) if not a.startswith('--') and (i == 0 or args[i - 1] != '--truth')][:2]
     rd = lambda n: list(csv.DictReader(open(os.path.join(src, n))))
     cs, ws = rd('calls.csv'), rd('waits.csv')
@@ -182,6 +188,16 @@ def main():
     print(f"rule W {W} ms, share {SHARE}, K {K}: {len(obs)} co-stall(s); rotations within lifetimes with any co-stall: "
           f"{any_hit}/{SHUFFLES} (mean {sum(counts) / SHUFFLES:.2f} per rotation)")
     gated = [beat[i] < GATE for i in range(len(obs))]
+    if use_go:
+        st = (doc.get('stats') or {}).get('stalls') or {}
+        clk = max(st.get('clocks') or [], key=lambda c: c['sessions'], default=None)
+        if clk is None:
+            sys.exit('--go: the document has no stats.stalls')
+        obs = [((x['from'] - t0) // BIN, (x['to'] - t0) // BIN) for x in clk['found']]
+        gated = [x['reported'] for x in clk['found']]
+        beat = [x['beaten'] for x in clk['found']]
+        print(f"rule as shipped (stats.stalls, clock {clk['clock']}): {len(obs)} co-stall(s), {sum(gated)} reported, "
+              f"{clk['ran']} of {clk['rotations']} rotations run, gate {clk['gate']}")
     for i, (a, b) in enumerate(obs):
         lo, hi = a - W // 2, b + W // 2
         inn = [s for s, ss in enumerate(per) if any(x < hi and y > lo for x, y in ss)]

@@ -19,6 +19,8 @@
 #                                   id into out/demo/pool_merged.trc (+ tkprof). Not in the default run.
 #   ./run_gen.sh lock_episodes   -> a holder and six workers with ten planted row-lock episodes into out/lock_episodes/, then
 #                                   the same with no shared row into out/lock_episodes_ctl/ (about 35 s each). Not in the default run.
+#   ./run_gen.sh lock_episodes_big -> a holder and ten workers with twenty-four planted episodes into out/lock_episodes_big/,
+#                                   then the control into out/lock_episodes_big_ctl/ (about 70 s each). Not in the default run.
 #   ./run_gen.sh demo_batch      -> the demo's huge file: one nightly-batch session, DEMO_ITER iterations (default 4,600,000,
 #                                   about 2.4 GB of trace) into out/demo/batch.trc (+ tkprof, timed). Not in the default run.
 #
@@ -302,25 +304,27 @@ SQL
       tkprof "$OUT/demo/batch.trc" "$OUT/demo/batch.tkprof.txt" sys=yes waits=yes sort=prsela,exeela,fchela > /dev/null 2>&1 || log "WARN: tkprof rc=$?"
       log "demo_batch: tkprof took $(( $(date +%s) - s )) s"
       ;;
-    lock_episodes)
-      # Planted row-lock episodes among independent work (docs/viz-concepts/session-lanes/README.md § Out-of-sample run):
-      # a holder (sc_lock_holder.sql) and six workers (sc_lock_worker.sql) from one start time, then the same with no
-      # shared row (the control, lkc_*), kept under their ADR names in out/lock_episodes/ and out/lock_episodes_ctl/.
-      # The workers update rows of MTK_HOT only (a counter); nothing is deleted.
+    lock_episodes|lock_episodes_big)
+      # Planted row-lock episodes among independent work (docs/viz-concepts/session-lanes/README.md § Out-of-sample run,
+      # § Second out-of-sample run): a holder (sc_lock_holder.sql) and six (small) or ten (big) workers
+      # (sc_lock_worker.sql) from one start time, then the same with no shared row (the control), kept under their ADR
+      # names in out/<scenario>/ and out/<scenario>_ctl/. The workers update rows of MTK_HOT only (a counter); nothing
+      # is deleted.
+      if [ "$t" = lock_episodes_big ]; then sched=big; nw=10; pfx=lb; else sched=small; nw=6; pfx=lk; fi
       for mode in hot ctl; do
-        if [ "$mode" = hot ]; then d=$OUT/lock_episodes; tag=mtk_lk_; else d=$OUT/lock_episodes_ctl; tag=mtk_lkc_; fi
-        log "scenario lock_episodes ($mode -> $d/)"
+        if [ "$mode" = hot ]; then d=$OUT/$t; tag=mtk_${pfx}_; else d=$OUT/${t}_ctl; tag=mtk_${pfx}c_; fi
+        log "scenario $t ($mode -> $d/)"
         mkdir -p "$d"; touch "$OUT/.lk_marker"; sleep 1
         start=$(( $(date +%s) + 6 ))
-        sqlplus -S -L "$CONN" @sc_lock_holder.sql "$start" "$mode" > "$OUT/log/lock_holder_$mode.log" 2>&1 &
-        for w in 1 2 3 4 5 6; do
+        sqlplus -S -L "$CONN" @sc_lock_holder.sql "$start" "$mode" "$sched" > "$OUT/log/${t}_holder_$mode.log" 2>&1 &
+        for w in $(seq 1 $nw); do
           sleep 0.4 # one connection at a time
-          sqlplus -S -L "$CONN" @sc_lock_worker.sql "$w" "$start" "$mode" > "$OUT/log/lock_w${w}_$mode.log" 2>&1 &
+          sqlplus -S -L "$CONN" @sc_lock_worker.sql "$w" "$start" "$mode" "$sched" > "$OUT/log/${t}_w${w}_$mode.log" 2>&1 &
         done
         wait
         find "$TRACE_DIR" -maxdepth 1 -name "*_${tag}*.trc" -newer "$OUT/.lk_marker" | sort | while read -r tf; do
           cp -p "$tf" "$d/"
-          log "lock_episodes: $(basename "$tf") ($(stat -c %s "$tf") bytes)"
+          log "$t: $(basename "$tf") ($(stat -c %s "$tf") bytes)"
         done
       done
       ;;

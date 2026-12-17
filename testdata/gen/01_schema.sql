@@ -349,19 +349,15 @@ end mtk_diag_outer;
 /
 
 -- lock episodes (sc_lock_holder.sql, sc_lock_worker.sql): row 1 is the shared row, 99 the holder's own in the control,
--- 101-106 and 201-206 the workers' own
-declare
-  v_n number;
+-- 101-110 and 201-210 the workers' own (the rows missing are added; none is changed)
 begin
   begin
     execute immediate 'create table mtk_hot (id number constraint mtk_hot_pk primary key, n number)';
   exception when others then if sqlcode != -955 then raise; end if;
   end;
-  execute immediate 'select count(*) from mtk_hot' into v_n;
-  if v_n = 0 then
-    execute immediate 'insert into mtk_hot (id, n) select column_value, 0 from table(sys.odcinumberlist(1, 99, 101, 102, 103, 104, 105, 106, 201, 202, 203, 204, 205, 206))';
-    commit;
-  end if;
+  execute immediate 'insert into mtk_hot (id, n) select column_value, 0 from table(sys.odcinumberlist(1, 99, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210)) t'
+    || ' where not exists (select 1 from mtk_hot h where h.id = t.column_value)';
+  commit;
 end;
 /
 

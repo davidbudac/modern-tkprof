@@ -198,3 +198,29 @@ Bins are absolute 1 ms of tim in Go (validate.py counts them from the set's firs
 chance test draws other numbers (splitmix64, seed 7): pool's #2 is beaten in 5 of 1000 rotations there against 14 in
 validate.py, on either side of the gate of 10. Its stall is unaccounted time 232 ms, library cache load lock 175 ms,
 cursor: pin S wait on X 41 ms: sessions parsing at once at the start of the pool. The seed is not tuned to either answer.
+
+## Second out-of-sample run: more episodes (pre-registered 2026-12-17)
+
+Written and committed before the sets exist. The first run counted two episodes; this one is meant to count
+about ten.
+
+**Scenario** (`./run_gen.sh lock_episodes_big`, `sc_lock_holder.sql` / `sc_lock_worker.sql` with schedule `big`):
+the same holder and workers as the first run, with
+
+- 24 episodes, at 8.0 s and then every 2.5 s to 65.5 s after the common start, held 0.06, 0.40, 0.15, 0.90,
+  0.25, 0.08, 0.60, 0.20, 1.20, 0.10, 0.35, 0.05, 0.75, 0.30, 0.12, 0.50, 0.18, 1.00, 0.07, 0.45, 0.22, 0.80,
+  0.10, 0.65 s;
+- 10 workers (rows 101-110, control rows 201-210), each updating the shared row in 50 % of its turns, from
+  4 + 0.15·w s to 69 s;
+- the control the same with each worker on its own second row and the holder on row 99.
+
+**Ground truth and verdict:** unchanged from the first run (an episode counts when 3 or more other sessions are
+in `enq: TX - row lock contention` at once inside it; recall at least 80 % of the counted episodes; no reported
+co-stall outside every episode but one with a common cause; in the control none without a common cause).
+
+**The rule judged:** the Go rule as shipped in `294c260` at its defaults (W 25 ms, share 10 %, K 3, 1000
+rotations, gate 10), read from `mtkprof json -facts=false` (`stats.stalls`), with
+`validate.py <export> <doc.json> --truth mtk_lb_holder --go` (control: `--truth mtk_lbc_holder --control --go`).
+`validate.py` without `--go` is reported beside it, not judged.
+
+**If it fails:** the finding is taken out of the release (the strip stays) and the result is written here.
