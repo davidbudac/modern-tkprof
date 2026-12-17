@@ -173,3 +173,8 @@ cd /tmp && node <repo>/docs/viz-concepts/session-lanes/shoot.mjs <repo>/docs/viz
 `data.json` and `session-lanes.html` are generated and ignored. The page loads the IBM Plex fonts from
 `web/src/lib/fonts`. `shoot.mjs` uses the Playwright of the `deck-to-pptx` skill with the installed headless
 Chromium 1248.
+
+**Explainer** (`explainer/costall.html`, 2026-12-17): what a co-stall is, drawn on the 1.0 s episode of
+`lock_episodes` (the lanes around it, the count of sessions stalling with the K line, the chance test's survival
+curve with the gate). Rebuilt from the export of the set, in `explainer/`:
+`python3 -I dump_costall.py /tmp/lk && python3 -I build_costall.py` (window and co-stall numbers are fixed in the scripts).

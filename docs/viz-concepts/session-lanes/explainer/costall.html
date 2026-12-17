@@ -1,0 +1,175 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+.cv { --c-lock: #6a4ce2; --c-lfs: #f47230; --c-other: color-mix(in srgb, var(--foreground) 45%, transparent);
+  --tint: color-mix(in srgb, var(--foreground) 7%, transparent); --tint2: color-mix(in srgb, var(--foreground) 16%, transparent);
+  font-size: 13px; line-height: 1.45; }
+@media (prefers-color-scheme: dark) { .cv { --c-lock: #9887ef; --c-lfs: #e76624; } }
+:root[data-theme="dark"] .cv, .dark .cv { --c-lock: #9887ef; --c-lfs: #e76624; }
+.cv p { margin: 0 0 10px; }
+.cv .lead { font-size: 14px; }
+.cv .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 18px; }
+.cv .step { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; }
+.cv .step b { display: block; margin-bottom: 2px; }
+.cv .step span { color: var(--muted-foreground); font-size: 12px; }
+.cv h4 { margin: 16px 0 2px; font-size: 13px; font-weight: 600; }
+.cv .sub { color: var(--muted-foreground); font-size: 12px; margin: 0 0 6px; }
+.cv svg { width: 100%; height: auto; display: block; overflow: visible; }
+.cv .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted-foreground); margin: 2px 0 6px; }
+.cv .legend i { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.cv .name { font: 12px var(--font-mono); fill: var(--foreground); }
+.cv .tick { font-size: 11px; fill: var(--muted-foreground); }
+.cv .lab { font-size: 11px; fill: var(--muted-foreground); }
+.cv .lab.in { fill: var(--foreground); }
+.cv .lab.on { fill: #fff; }
+@media (prefers-color-scheme: dark) { .cv .lab.on { fill: #141414; } }
+:root[data-theme="dark"] .cv .lab.on, .dark .cv .lab.on { fill: #141414; }
+.cv .strong-t { fill: var(--foreground); font-weight: 600; }
+.cv .grid { stroke: var(--border); stroke-width: 1; }
+.cv .axis { stroke: var(--muted-foreground); stroke-width: 1; }
+.cv .stretch { fill: var(--tint2); }
+.cv .hold { fill: none; stroke: var(--foreground); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.cv .band { fill: var(--tint); stroke: var(--muted-foreground); stroke-width: .8; stroke-dasharray: 2 2; }
+.cv .band.strong { fill: var(--tint2); stroke: var(--foreground); stroke-dasharray: none; }
+.cv .area { fill: var(--tint); }
+.cv .cline { fill: none; stroke: var(--foreground); stroke-width: 1.5; }
+.cv .k { stroke: var(--foreground); stroke-width: 1; stroke-dasharray: 5 4; }
+.cv .surv { fill: none; stroke: var(--foreground); stroke-width: 2; }
+.cv .dot { fill: var(--background); stroke: var(--foreground); stroke-width: 2; }
+.cv .dot.strong { fill: var(--foreground); }
+</style></head><body><div class="cv">
+<p class="lead"><b>A co-stall is a moment when at least 3 sessions are stuck at the same time.</b> Many sessions waiting together hints at one shared cause, such as a lock or the log writer. One session waiting alone does not.</p>
+<div class="steps">
+<div class="step"><b>1 · Stall</b><span>time a session spends in a non-idle wait (lock, commit, I/O) or in unaccounted call time</span></div>
+<div class="step"><b>2 · Stalling stretch</b><span>where at least 10 % of the surrounding 25 ms is stall</span></div>
+<div class="step"><b>3 · Co-stall</b><span>at least K = 3 sessions in a stalling stretch at the same moment</span></div>
+<div class="step"><b>4 · Chance test</b><span>slide each session’s stretches to a random point of its own life, 1000 times; report a co-stall only if fewer than 10 shuffles give one as wide</span></div>
+</div>
+<h4>Seven sessions around a one-second row lock</h4>
+<p class="sub">Real trace data: testdata/sets/lock_episodes, the 1.0 s lock. The holder updates a row and keeps it 1 s before committing; workers that touch that row wait for it.</p>
+<div class="legend"><span><i style="background:var(--c-lock)"></i>enq: TX – row lock wait</span><span><i style="background:var(--c-lfs)"></i>log file sync (commit)</span><span><i style="background:var(--tint2)"></i>stalling stretch</span><span><i style="border:1px dashed var(--foreground)"></i>co-stall (dashed: not reported)</span></div>
+<svg viewBox="0 0 720 242" role="img" aria-label="Seven sessions around a one-second row lock">
+<rect x="477.0" y="30" width="174.5" height="186" class="band strong"><title>co-stall #7: 349 ms, reported</title></rect>
+<rect x="361.0" y="30" width="3.0" height="186" class="band"><title>co-stall #5: 6 ms, not reported</title></rect>
+<rect x="437.0" y="30" width="4.5" height="186" class="band"><title>co-stall #6: 9 ms, not reported</title></rect>
+<text x="564.2" y="14" text-anchor="middle" class="lab strong-t">#7 · 349 ms · reported</text>
+<text x="564.2" y="26" text-anchor="middle" class="lab">3 sessions stalled at once, then up to 7</text>
+<text x="361.0" y="26" text-anchor="middle" class="lab">#5</text>
+<text x="437.0" y="26" text-anchor="middle" class="lab">#6</text>
+<line x1="58" x2="708" y1="60.0" y2="60.0" class="grid"/>
+<text x="50" y="51.0" text-anchor="end" class="name">holder</text>
+<rect x="647.5" y="37" width="3.0" height="20" rx="2" class="stretch"><title>holder: stalling stretch, 6 ms</title></rect>
+<rect x="147.5" y="37" width="500.3" height="20" rx="3" class="hold"><title>holder: keeps the row locked from UPDATE to COMMIT, 1001 ms (idle for itself: it sleeps)</title></rect>
+<text x="153.5" y="51.0" class="lab in">holds the row lock: UPDATE … COMMIT (1.0 s)</text>
+<rect x="647.9" y="41" width="2.4" height="12" rx="2" fill="var(--c-lfs)"><title>holder: log file sync, 4.7 ms</title></rect>
+<line x1="58" x2="708" y1="86.0" y2="86.0" class="grid"/>
+<text x="50" y="77.0" text-anchor="end" class="name">w1</text>
+<rect x="104.5" y="63" width="2.5" height="20" rx="2" class="stretch"><title>w1: stalling stretch, 5 ms</title></rect>
+<rect x="211.5" y="63" width="3.5" height="20" rx="2" class="stretch"><title>w1: stalling stretch, 7 ms</title></rect>
+<rect x="309.5" y="63" width="3.0" height="20" rx="2" class="stretch"><title>w1: stalling stretch, 6 ms</title></rect>
+<rect x="497.0" y="63" width="3.0" height="20" rx="2" class="stretch"><title>w1: stalling stretch, 6 ms</title></rect>
+<rect x="644.5" y="63" width="3.5" height="20" rx="2" class="stretch"><title>w1: stalling stretch, 7 ms</title></rect>
+<rect x="105.1" y="67" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w1: log file sync, 3.2 ms</title></rect>
+<rect x="212.3" y="67" width="2.6" height="12" rx="2" fill="var(--c-lfs)"><title>w1: log file sync, 5.2 ms</title></rect>
+<rect x="310.2" y="67" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w1: log file sync, 3.9 ms</title></rect>
+<rect x="497.5" y="67" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w1: log file sync, 3.8 ms</title></rect>
+<rect x="644.8" y="67" width="2.8" height="12" rx="2" fill="var(--c-lfs)"><title>w1: log file sync, 5.5 ms</title></rect>
+<text x="317.1" y="77.0" class="lab">log file sync (a commit), 4 ms</text>
+<line x1="58" x2="708" y1="112.0" y2="112.0" class="grid"/>
+<text x="50" y="103.0" text-anchor="end" class="name">w2</text>
+<rect x="150.5" y="89" width="3.5" height="20" rx="2" class="stretch"><title>w2: stalling stretch, 7 ms</title></rect>
+<rect x="318.5" y="89" width="333.0" height="20" rx="2" class="stretch"><title>w2: stalling stretch, 666 ms</title></rect>
+<rect x="151.0" y="93" width="2.5" height="12" rx="2" fill="var(--c-lfs)"><title>w2: log file sync, 5.0 ms</title></rect>
+<rect x="318.8" y="93" width="329.1" height="12" rx="2" fill="var(--c-lock)"><title>w2: enq: TX - row lock contention, 658.2 ms</title></rect>
+<rect x="648.1" y="93" width="2.0" height="12" rx="2" fill="var(--c-other)"><title>w2: transaction, 0.0 ms</title></rect>
+<rect x="648.4" y="93" width="3.0" height="12" rx="2" fill="var(--c-lfs)"><title>w2: log file sync, 6.0 ms</title></rect>
+<line x1="58" x2="708" y1="138.0" y2="138.0" class="grid"/>
+<text x="50" y="129.0" text-anchor="end" class="name">w3</text>
+<rect x="92.0" y="115" width="2.5" height="20" rx="2" class="stretch"><title>w3: stalling stretch, 5 ms</title></rect>
+<rect x="254.0" y="115" width="3.5" height="20" rx="2" class="stretch"><title>w3: stalling stretch, 7 ms</title></rect>
+<rect x="437.0" y="115" width="4.5" height="20" rx="2" class="stretch"><title>w3: stalling stretch, 9 ms</title></rect>
+<rect x="586.0" y="115" width="65.5" height="20" rx="2" class="stretch"><title>w3: stalling stretch, 131 ms</title></rect>
+<rect x="92.6" y="119" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w3: log file sync, 3.2 ms</title></rect>
+<rect x="254.6" y="119" width="2.7" height="12" rx="2" fill="var(--c-lfs)"><title>w3: log file sync, 5.5 ms</title></rect>
+<rect x="437.9" y="119" width="3.1" height="12" rx="2" fill="var(--c-lfs)"><title>w3: log file sync, 6.2 ms</title></rect>
+<rect x="586.2" y="119" width="62.4" height="12" rx="2" fill="var(--c-lock)"><title>w3: enq: TX - row lock contention, 124.9 ms</title></rect>
+<rect x="648.7" y="119" width="2.5" height="12" rx="2" fill="var(--c-lfs)"><title>w3: log file sync, 4.9 ms</title></rect>
+<line x1="58" x2="708" y1="164.0" y2="164.0" class="grid"/>
+<text x="50" y="155.0" text-anchor="end" class="name">w4</text>
+<rect x="197.5" y="141" width="453.0" height="20" rx="2" class="stretch"><title>w4: stalling stretch, 906 ms</title></rect>
+<rect x="197.7" y="145" width="450.2" height="12" rx="2" fill="var(--c-lock)"><title>w4: enq: TX - row lock contention, 900.3 ms</title></rect>
+<rect x="648.1" y="145" width="2.1" height="12" rx="2" fill="var(--c-lfs)"><title>w4: log file sync, 4.1 ms</title></rect>
+<text x="203.7" y="155.0" class="lab on">enq: TX – waits for the holder’s row</text>
+<line x1="58" x2="708" y1="190.0" y2="190.0" class="grid"/>
+<text x="50" y="181.0" text-anchor="end" class="name">w5</text>
+<rect x="66.5" y="167" width="2.5" height="20" rx="2" class="stretch"><title>w5: stalling stretch, 5 ms</title></rect>
+<rect x="173.5" y="167" width="3.0" height="20" rx="2" class="stretch"><title>w5: stalling stretch, 6 ms</title></rect>
+<rect x="361.0" y="167" width="3.0" height="20" rx="2" class="stretch"><title>w5: stalling stretch, 6 ms</title></rect>
+<rect x="584.0" y="167" width="67.5" height="20" rx="2" class="stretch"><title>w5: stalling stretch, 135 ms</title></rect>
+<rect x="66.9" y="171" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w5: log file sync, 3.4 ms</title></rect>
+<rect x="174.0" y="171" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w5: log file sync, 3.9 ms</title></rect>
+<rect x="361.4" y="171" width="2.5" height="12" rx="2" fill="var(--c-lfs)"><title>w5: log file sync, 5.1 ms</title></rect>
+<rect x="584.4" y="171" width="64.1" height="12" rx="2" fill="var(--c-lock)"><title>w5: enq: TX - row lock contention, 128.2 ms</title></rect>
+<rect x="648.7" y="171" width="2.6" height="12" rx="2" fill="var(--c-lfs)"><title>w5: log file sync, 5.1 ms</title></rect>
+<line x1="58" x2="708" y1="216.0" y2="216.0" class="grid"/>
+<text x="50" y="207.0" text-anchor="end" class="name">w6</text>
+<rect x="131.0" y="193" width="3.0" height="20" rx="2" class="stretch"><title>w6: stalling stretch, 6 ms</title></rect>
+<rect x="288.5" y="193" width="4.0" height="20" rx="2" class="stretch"><title>w6: stalling stretch, 8 ms</title></rect>
+<rect x="477.0" y="193" width="174.5" height="20" rx="2" class="stretch"><title>w6: stalling stretch, 349 ms</title></rect>
+<rect x="131.6" y="197" width="2.0" height="12" rx="2" fill="var(--c-other)"><title>w6: db file sequential read, 0.0 ms</title></rect>
+<rect x="131.8" y="197" width="2.0" height="12" rx="2" fill="var(--c-lfs)"><title>w6: log file sync, 3.8 ms</title></rect>
+<rect x="288.9" y="197" width="2.0" height="12" rx="2" fill="var(--c-other)"><title>w6: db file sequential read, 0.0 ms</title></rect>
+<rect x="289.3" y="197" width="2.9" height="12" rx="2" fill="var(--c-lfs)"><title>w6: log file sync, 5.7 ms</title></rect>
+<rect x="477.4" y="197" width="2.0" height="12" rx="2" fill="var(--c-other)"><title>w6: db file sequential read, 0.0 ms</title></rect>
+<rect x="477.5" y="197" width="170.6" height="12" rx="2" fill="var(--c-lock)"><title>w6: enq: TX - row lock contention, 341.3 ms</title></rect>
+<rect x="648.2" y="197" width="2.0" height="12" rx="2" fill="var(--c-other)"><title>w6: buffer busy waits, 0.3 ms</title></rect>
+<rect x="648.4" y="197" width="3.0" height="12" rx="2" fill="var(--c-lfs)"><title>w6: log file sync, 5.9 ms</title></rect>
+<line x1="147.5" x2="147.5" y1="216" y2="220" class="axis"/><text x="147.5" y="232" text-anchor="middle" class="tick">0 ms</text>
+<line x1="247.5" x2="247.5" y1="216" y2="220" class="axis"/><text x="247.5" y="232" text-anchor="middle" class="tick">200 ms</text>
+<line x1="347.5" x2="347.5" y1="216" y2="220" class="axis"/><text x="347.5" y="232" text-anchor="middle" class="tick">400 ms</text>
+<line x1="447.5" x2="447.5" y1="216" y2="220" class="axis"/><text x="447.5" y="232" text-anchor="middle" class="tick">600 ms</text>
+<line x1="547.5" x2="547.5" y1="216" y2="220" class="axis"/><text x="547.5" y="232" text-anchor="middle" class="tick">800 ms</text>
+<line x1="647.5" x2="647.5" y1="216" y2="220" class="axis"/><text x="647.5" y="232" text-anchor="middle" class="tick">1000 ms</text>
+</svg>
+<h4>Sessions stalled at once</h4>
+<p class="sub">#5 and #6 are coincidences: two lock waiters plus a 5–6 ms commit in a third session make 3 for a few ms. From 660 ms, three sessions wait for the same row: co-stall #7.</p>
+<svg viewBox="0 0 720 112" role="img" aria-label="Sessions stalled at once">
+<text x="50" y="92.0" text-anchor="end" class="tick">0</text>
+<text x="50" y="58.6" text-anchor="end" class="tick">3</text>
+<text x="50" y="14.0" text-anchor="end" class="tick">7</text>
+<line x1="58" x2="708" y1="88.0" y2="88.0" class="axis"/>
+<polygon points="58.0,88.0 58.0,88.0 66.5,88.0 66.5,76.9 69.0,76.9 69.0,88.0 92.0,88.0 92.0,76.9 94.5,76.9 94.5,88.0 104.5,88.0 104.5,76.9 107.0,76.9 107.0,88.0 131.0,88.0 131.0,76.9 134.0,76.9 134.0,88.0 150.5,88.0 150.5,76.9 154.0,76.9 154.0,88.0 173.5,88.0 173.5,76.9 176.5,76.9 176.5,88.0 197.5,88.0 197.5,76.9 211.5,76.9 211.5,65.7 215.0,65.7 215.0,76.9 254.0,76.9 254.0,65.7 257.5,65.7 257.5,76.9 288.5,76.9 288.5,65.7 292.5,65.7 292.5,76.9 309.5,76.9 309.5,65.7 312.5,65.7 312.5,76.9 318.5,76.9 318.5,65.7 361.0,65.7 361.0,54.6 364.0,54.6 364.0,65.7 437.0,65.7 437.0,54.6 441.5,54.6 441.5,65.7 477.0,65.7 477.0,54.6 497.0,54.6 497.0,43.4 500.0,43.4 500.0,54.6 584.0,54.6 584.0,43.4 586.0,43.4 586.0,32.3 644.5,32.3 644.5,21.1 647.5,21.1 647.5,10.0 648.0,10.0 648.0,21.1 650.5,21.1 650.5,43.4 651.5,43.4 651.5,88.0 708.0,88.0 708.0,88.0" class="area"/>
+<polyline points="58.0,88.0 66.5,88.0 66.5,76.9 69.0,76.9 69.0,88.0 92.0,88.0 92.0,76.9 94.5,76.9 94.5,88.0 104.5,88.0 104.5,76.9 107.0,76.9 107.0,88.0 131.0,88.0 131.0,76.9 134.0,76.9 134.0,88.0 150.5,88.0 150.5,76.9 154.0,76.9 154.0,88.0 173.5,88.0 173.5,76.9 176.5,76.9 176.5,88.0 197.5,88.0 197.5,76.9 211.5,76.9 211.5,65.7 215.0,65.7 215.0,76.9 254.0,76.9 254.0,65.7 257.5,65.7 257.5,76.9 288.5,76.9 288.5,65.7 292.5,65.7 292.5,76.9 309.5,76.9 309.5,65.7 312.5,65.7 312.5,76.9 318.5,76.9 318.5,65.7 361.0,65.7 361.0,54.6 364.0,54.6 364.0,65.7 437.0,65.7 437.0,54.6 441.5,54.6 441.5,65.7 477.0,65.7 477.0,54.6 497.0,54.6 497.0,43.4 500.0,43.4 500.0,54.6 584.0,54.6 584.0,43.4 586.0,43.4 586.0,32.3 644.5,32.3 644.5,21.1 647.5,21.1 647.5,10.0 648.0,10.0 648.0,21.1 650.5,21.1 650.5,43.4 651.5,43.4 651.5,88.0 708.0,88.0" class="cline"/>
+<rect x="361.0" y="10.0" width="3.0" height="78.0" class="band"><title>co-stall #5: 6 ms</title></rect>
+<rect x="437.0" y="10.0" width="4.5" height="78.0" class="band"><title>co-stall #6: 9 ms</title></rect>
+<rect x="477.0" y="10.0" width="174.5" height="78.0" class="band strong"><title>co-stall #7: 349 ms</title></rect>
+<line x1="58" x2="708" y1="54.6" y2="54.6" class="k"/>
+<text x="64" y="49.6" class="lab">K = 3: a co-stall while the line is at or above</text>
+</svg>
+<h4>Chance test: could #7 happen by luck?</h4>
+<p class="sub">Rotations (of 1000, log scale) whose widest co-stall is at least this wide. Short co-stalls happen in almost every shuffle. None of the 1000 had one as wide as #7.</p>
+<svg viewBox="0 0 720 176" role="img" aria-label="Chance test: rotations whose widest co-stall is at least this wide">
+<line x1="58" x2="708" y1="30.0" y2="30.0" class="grid"/><text x="50" y="34.0" text-anchor="end" class="tick">1000</text>
+<line x1="58" x2="708" y1="66.0" y2="66.0" class="grid"/><text x="50" y="70.0" text-anchor="end" class="tick">100</text>
+<line x1="58" x2="708" y1="102.0" y2="102.0" class="grid"/><text x="50" y="106.0" text-anchor="end" class="tick">10</text>
+<line x1="58" x2="708" y1="138.0" y2="138.0" class="grid"/><text x="50" y="142.0" text-anchor="end" class="tick">1</text>
+<line x1="58" x2="708" y1="154.0" y2="154.0" class="grid"/><text x="50" y="158.0" text-anchor="end" class="tick">0</text>
+<text x="58.0" y="172" text-anchor="middle" class="tick">0 ms</text>
+<text x="143.5" y="172" text-anchor="middle" class="tick">50 ms</text>
+<text x="229.1" y="172" text-anchor="middle" class="tick">100 ms</text>
+<text x="314.6" y="172" text-anchor="middle" class="tick">150 ms</text>
+<text x="400.1" y="172" text-anchor="middle" class="tick">200 ms</text>
+<text x="485.6" y="172" text-anchor="middle" class="tick">250 ms</text>
+<text x="571.2" y="172" text-anchor="middle" class="tick">300 ms</text>
+<text x="656.7" y="172" text-anchor="middle" class="tick">350 ms</text>
+<polyline points="58.0,30.0 59.7,30.0 59.7,30.0 61.4,30.0 61.4,30.1 63.1,30.1 63.1,30.2 64.8,30.2 64.8,30.4 66.6,30.4 66.6,30.9 68.3,30.9 68.3,32.5 70.0,32.5 70.0,35.4 71.7,35.4 71.7,39.8 73.4,39.8 73.4,44.8 75.1,44.8 75.1,49.4 76.8,49.4 76.8,53.2 78.5,53.2 78.5,56.4 80.2,56.4 80.2,59.1 81.9,59.1 81.9,62.0 83.7,62.0 83.7,64.9 85.4,64.9 85.4,65.8 87.1,65.8 87.1,66.5 88.8,66.5 88.8,68.2 90.5,68.2 90.5,69.1 92.2,69.1 92.2,69.9 93.9,69.9 93.9,71.6 95.6,71.6 95.6,71.8 97.3,71.8 97.3,72.5 99.1,72.5 99.1,73.0 104.2,73.0 104.2,73.2 105.9,73.2 105.9,73.5 107.6,73.5 107.6,73.7 112.7,73.7 112.7,74.0 119.6,74.0 119.6,74.5 124.7,74.5 124.7,75.1 129.8,75.1 129.8,75.6 131.6,75.6 131.6,76.2 135.0,76.2 135.0,76.8 141.8,76.8 141.8,77.8 143.5,77.8 143.5,79.2 145.2,79.2 145.2,79.6 150.4,79.6 150.4,79.9 152.1,79.9 152.1,80.3 155.5,80.3 155.5,81.5 158.9,81.5 158.9,82.0 169.2,82.0 169.2,82.4 179.4,82.4 179.4,83.3 182.9,83.3 182.9,83.8 184.6,83.8 184.6,85.4 188.0,85.4 188.0,86.5 191.4,86.5 191.4,87.1 194.8,87.1 194.8,87.7 208.5,87.7 208.5,88.3 215.4,88.3 215.4,89.0 220.5,89.0 220.5,89.7 227.3,89.7 227.3,90.4 235.9,90.4 235.9,91.2 237.6,91.2 237.6,92.0 242.7,92.0 242.7,93.7 246.2,93.7 246.2,94.7 249.6,94.7 249.6,95.7 275.2,95.7 275.2,96.7 283.8,96.7 283.8,100.5 290.6,100.5 290.6,102.0 295.8,102.0 295.8,105.5 312.9,105.5 312.9,107.6 319.7,107.6 319.7,110.0 341.9,110.0 341.9,112.8 348.8,112.8 348.8,116.3 425.8,116.3 425.8,120.8 487.3,120.8 487.3,127.2 490.8,127.2 490.8,138.0 545.5,138.0 545.5,154.0 708.0,154.0" class="surv"/>
+<line x1="58" x2="708" y1="102.0" y2="102.0" class="k"/>
+<text x="708" y="97.0" text-anchor="end" class="lab">gate: reported only below 10 of 1000</text>
+<circle cx="68.3" cy="32.5" r="5" class="dot"><title>co-stall #5: 6 ms; 850 of 1000 rotations had one at least as wide</title></circle>
+<text x="76.3" y="24.5" text-anchor="start" class="lab">#5: 6 ms, beaten in 850 of 1000</text>
+<circle cx="73.4" cy="44.8" r="5" class="dot"><title>co-stall #6: 9 ms; 388 of 1000 rotations had one at least as wide</title></circle>
+<text x="81.4" y="36.8" text-anchor="start" class="lab">#6: 9 ms, beaten in 388 of 1000</text>
+<circle cx="655.0" cy="154.0" r="5" class="dot strong"><title>co-stall #7: 349 ms; 0 of 1000 rotations had one at least as wide</title></circle>
+<text x="708.0" y="130.0" text-anchor="end" class="lab strong-t">#7: 349 ms</text>
+<text x="708.0" y="144.0" text-anchor="end" class="lab strong-t">0 of 1000 → reported</text>
+<text x="537.8" y="150.0" text-anchor="end" class="lab">widest in all 1000 rotations: 284 ms</text>
+</svg>
+</div></body></html>
