@@ -11,7 +11,7 @@ import { baseViews } from './views'
  * `sql` is the sql_id (`@N` = statement index for statements without one), `ev` the
  * event name, `win` the window as microseconds from the start of the trace, `exec` one execution of the statement
  * (`<cursorLine>:<execNo>`, `execKey`), `contexts` the selected session contexts (`0,2`; absent = all), `files` the
- * shown input files (indexes, `0,2`; absent = all); the Lines view adds `file` (input file index) and `line`; the 10053 view (`view=opt`, the only
+ * shown input files (indexes, `0,2`; absent = all), `only` a wait event of the event filter by name (repeated for several); the Lines view adds `file` (input file index) and `line`; the 10053 view (`view=opt`, the only
  * view of a 10053 file, and of no other) adds `dump` (the open dump, absent = the first); the dump reader is `view=dump`, the only view of a diag session.
  * A view the document cannot have is dropped by `apply`.
  * The assistant's `mtkprof:` links are the same hash (engine/internal/assist/system_prompt.md).
@@ -19,7 +19,7 @@ import { baseViews } from './views'
  */
 const views: View[] = baseViews.map((v) => v.id) // the views a link can name: the view table's (views.tsx)
 
-type Wanted = { view: View; side: Side; sql: string; ev: string; win: [number, number] | null; exec: string; contexts: string; files: string; file: number; line: number; dump: number }
+type Wanted = { view: View; side: Side; sql: string; ev: string; win: [number, number] | null; exec: string; contexts: string; files: string; only: string[]; file: number; line: number; dump: number }
 
 function sqlKey(doc: TraceDoc, id: number | null): string {
   if (id === null) return ''
@@ -47,6 +47,7 @@ function wanted(doc: TraceDoc, s: State): Wanted {
     exec: execOf(doc, s),
     contexts: formatFilesParam(s.contexts),
     files: formatFilesParam(s.files),
+    only: s.events ? doc.events.filter((e) => s.events!.has(e.id)).map((e) => e.name) : [],
     file: s.view === 'lines' ? s.linesView.file : 0,
     line: s.view === 'lines' ? s.linesView.line : 0,
     dump: s.view === 'opt' ? s.optDump : 0,
@@ -63,6 +64,7 @@ function format(w: Wanted): string {
   if (w.exec) p.set('exec', w.exec)
   if (w.contexts) p.set('contexts', w.contexts)
   if (w.files) p.set('files', w.files)
+  for (const name of w.only) p.append('only', name)
   if (w.view === 'lines') {
     if (w.file) p.set('file', String(w.file))
     if (w.line > 1) p.set('line', String(w.line))
@@ -89,6 +91,7 @@ function parse(hash: string): Parsed {
   if (x) out.exec = { cursorLine: Number(x[1]), execNo: Number(x[2]) }
   if (p.has('contexts')) out.contexts = parseFilesParam(p.get('contexts'))
   if (p.has('files')) out.files = parseFilesParam(p.get('files'))
+  if (p.has('only')) out.only = p.getAll('only')
   if (/^\d+$/.test(p.get('file') ?? '')) out.file = Number(p.get('file'))
   if (/^\d+$/.test(p.get('line') ?? '')) out.line = Number(p.get('line'))
   if (/^\d+$/.test(p.get('dump') ?? '')) out.dump = Number(p.get('dump'))
@@ -131,6 +134,7 @@ export function unresolved(doc: TraceDoc, hash: string): string[] {
     exec: execIn(doc, stmt, w.exec) === null,
     contexts: !within(w.contexts, doc.contexts.length),
     files: !within(w.files, nFiles),
+    only: !w.only?.length || !w.only.every((n) => doc.events.some((e) => e.name === n)),
     file: w.file === undefined || w.file >= nFiles,
     line: !w.line || (fileLines > 0 && w.line > fileLines),
     dump: w.dump === undefined || !doc.opt || w.dump >= doc.opt.file.dumps.length,
@@ -160,11 +164,13 @@ export function apply(store: Store, doc: TraceDoc, hash: string): TraceDoc {
   const shown = normalizeFiles(doc, known && known.size > 0 ? known : null)
   const file = w.file !== undefined && w.file < files ? w.file : shown ? Math.min(...shown) : 0 // the Lines view starts on the first shown file
   const ctxs = w.contexts ? new Set([...w.contexts].filter((c) => c < doc.contexts.length)) : null // unknown contexts are ignored; none left = all
+  const only = new Set(w.only ? doc.events.filter((e) => w.only!.includes(e.name)).map((e) => e.id) : []) // names the trace does not have are ignored; none left = no filter
   store.setState({
     doc, side: cmp ? side : 'a',
     view: view ?? (doc.opt || doc.dump ? startView(doc) : stmt !== null ? 'statements' : 'overview'),
     selection: { stmt, event: ev >= 0 ? ev : null, call: null, exec: execIn(doc, stmt, w.exec) },
     files: shown, contexts: contextsWithin(doc, ctxs && ctxs.size > 0 ? ctxs : null, shown),
+    events: only.size ? only : null,
     window: w.win && w.win[1] > w.win[0] ? { startTim: base + w.win[0], endTim: base + w.win[1] } : null,
     ioZoom: [], // the I/O map's zoom is not in the hash; it was inside the window it replaces
     ...(doc.opt ? optPosition(st, doc.opt.file.dumps.length, w.dump) : null),

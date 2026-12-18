@@ -104,7 +104,7 @@ export type { DataSource, QueryState, StmtMarks } from './data/source'
 export { traceSegmentsFrom } from './data/derive'
 export { responseOf, scopeResponse, type ScopeResponse } from './data/response'
 export { ctxKey, fileHeading, selectionInfo, effectiveContexts, contextsWithin, contextsOfFiles, fileTree, normalizeFiles, formatFilesParam, parseFilesParam } from './data/fileset'
-export { useScopedStatements } from './data/scopedstmts'
+export { scopeKey, stmtInScope, useScopedStatements, waitScopeKey } from './data/scopedstmts'
 // the statement picker's rows and filter (the Lines view's picker; the desktop's Cut view filters the whole trace with them)
 export { flatten, filterRows, sqlCut, type PickRow, type SqlCut } from './data/stmtpick'
 export type { ScopedStatements } from './data/scopedstmts'

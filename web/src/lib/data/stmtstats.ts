@@ -4,7 +4,8 @@
 import type { TraceDoc } from './doc'
 import type { CallStats, ID, Link, StmtStats } from './types'
 import { CallKind } from './types'
-import { callFilter, type Scope } from '../state/store'
+import { callFilter, scopeNarrows, waitFilter, type Scope } from '../state/store'
+import { BETWEEN } from './eventkeep'
 
 const zeroCalls = (): CallStats => ({
   count: 0, misses: 0, cpu: 0, elapsed: 0, disk: 0, query: 0, current: 0, rows: 0, waitUs: 0, idleUs: 0,
@@ -24,7 +25,8 @@ const pxProcess = (doc: TraceDoc, ctx: ID): string => { const c = doc.contexts[c
  * StmtStats of every statement over the calls in `scope` (window and effective contexts; the idle toggle is for waits only and
  * does not apply). Needs the fact columns. Cursors and plans are those of the cursors in scope (every cursor of the scope's
  * contexts without a window, else the cursors with a call in the window), as the engine's `StatementsOn`; errors are counted in
- * the scope's contexts.
+ * the scope's contexts. With the event filter each call counts its own time (`elapsed`, `cpu`), `idleUs` is the filtered events'
+ * waits between calls, `executions` those with a kept EXEC or FETCH, and errors are not counted (as the engine).
  */
 export function scopedStatements(doc: TraceDoc, scope: Scope): StmtStats[] {
   const base = doc.stats.statements
@@ -35,18 +37,25 @@ export function scopedStatements(doc: TraceDoc, scope: Scope): StmtStats[] {
     firstWallUs: 0, lastWallUs: 0, firstTim: 0, lastTim: 0, parents: null, children: null, plans: b.plans, planHashes: b.planHashes,
   }))
   const c = doc.calls
-  const keep = callFilter({ doc, window: scope.window, contexts: scope.contexts })
-  const narrows = !!(scope.window || scope.contexts)
+  const keep = callFilter({ doc, window: scope.window, contexts: scope.contexts, events: scope.events })
+  const narrows = scopeNarrows(scope)
+  const own = !!scope.events
+  const lastExec = new Map<ID, number>() // with the event filter: cursor -> its last execution counted
   const cursorIn = new Uint8Array(doc.cursors.length)
-  if (!scope.window) doc.cursors.forEach((cu, i) => { if (!scope.contexts || scope.contexts.has(cu.context)) cursorIn[i] = 1 })
+  if (!scope.window && !own) doc.cursors.forEach((cu, i) => { if (!scope.contexts || scope.contexts.has(cu.context)) cursorIn[i] = 1 })
   const seenDep = new Uint8Array(out.length)
   const edges = new Map<number, Link>() // parent * N + child
   const nStmt = out.length
   const pxProcs = new Map<ID, Set<string>>()
   const add = (cs: CallStats, i: number) => {
     cs.count++; cs.misses += c.mis[i]; cs.cpu += c.c[i]; cs.elapsed += c.e[i]; cs.disk += c.p[i]; cs.query += c.cr[i]; cs.current += c.cu[i]; cs.rows += c.r[i]
-    cs.waitUs += c.waitEla[i]; cs.idleUs += c.idleEla[i]
+    cs.waitUs += c.waitEla[i]; cs.idleUs += own ? 0 : c.idleEla[i]
     cs.selfCpu += c.selfC[i]; cs.selfElapsed += c.selfE[i]; cs.selfDisk += c.selfP[i]; cs.selfQuery += c.selfCR[i]; cs.selfCurrent += c.selfCU[i]
+  }
+  const seeTim = (s: StmtStats, tim: number, dur: number) => {
+    if (tim === 0) return
+    if (s.firstTim === 0 || tim - dur < s.firstTim) { s.firstTim = tim - dur; s.firstWallUs = doc.wallOf(tim) ? doc.wallOf(tim) - dur : 0 }
+    if (tim > s.lastTim) { s.lastTim = tim; s.lastWallUs = doc.wallOf(tim) }
   }
   for (let i = 0; i < c.n; i++) {
     if (keep && !keep(i)) continue
@@ -66,17 +75,19 @@ export function scopedStatements(doc: TraceDoc, scope: Scope): StmtStats[] {
     }
     switch (c.kind[i]) {
       case CallKind.parse: add(s.parse, i); if (c.mis[i] > 0) s.hardParses += c.mis[i]; break
-      case CallKind.exec: add(s.exec, i); s.executions++; break
+      case CallKind.exec: add(s.exec, i); if (!own) s.executions++; break
       case CallKind.fetch: add(s.fetch, i); break
       case CallKind.close: add(s.close, i); break
       default: add(s.other, i)
     }
+    if (own && (c.kind[i] === CallKind.exec || c.kind[i] === CallKind.fetch) && lastExec.get(cur) !== c.execNo[i]) { lastExec.set(cur, c.execNo[i]); s.executions++ }
     add(s.allCalls, i)
     const dep = c.dep[i]
     if (!seenDep[sid]) { seenDep[sid] = 1; s.minDepth = dep; s.maxDepth = dep } else { if (dep < s.minDepth) s.minDepth = dep; if (dep > s.maxDepth) s.maxDepth = dep }
     const parent = c.parent[i]
-    if (parent < 0 || c.stmt[parent] !== sid) { s.elapsed += c.e[i]; s.cpu += c.c[i] }
-    s.selfElapsed += c.selfE[i]; s.selfCpu += c.selfC[i]; s.waitUs += c.waitEla[i]; s.idleUs += c.idleEla[i]
+    if (own) { s.elapsed += c.selfE[i]; s.cpu += c.selfC[i] }
+    else if (parent < 0 || c.stmt[parent] !== sid) { s.elapsed += c.e[i]; s.cpu += c.c[i] }
+    s.selfElapsed += c.selfE[i]; s.selfCpu += c.selfC[i]; s.waitUs += c.waitEla[i]; s.idleUs += own ? 0 : c.idleEla[i]
     if (parent < 0) s.topLevel = true
     else if (c.stmt[parent] !== sid) {
       const ps = c.stmt[parent]
@@ -86,10 +97,19 @@ export function scopedStatements(doc: TraceDoc, scope: Scope): StmtStats[] {
       l.calls++; l.elapsed += c.e[i]
       out[ps].childUs += c.e[i]
     }
-    const tim = c.tim[i]
-    if (tim !== 0) {
-      if (s.firstTim === 0 || tim - c.e[i] < s.firstTim) { s.firstTim = tim - c.e[i]; s.firstWallUs = doc.wallOf(tim) ? doc.wallOf(tim) - c.e[i] : 0 }
-      if (tim > s.lastTim) { s.lastTim = tim; s.lastWallUs = doc.wallOf(tim) }
+    seeTim(s, c.tim[i], c.e[i])
+  }
+  if (own) {
+    const w = doc.waits
+    const wf = waitFilter({ doc, window: scope.window, contexts: scope.contexts, events: scope.events, includeIdle: true })
+    for (let i = 0; i < w.n; i++) {
+      if ((!(w.flags[i] & BETWEEN) && w.call[i] >= 0) || (wf && !wf(i))) continue
+      const s = out[w.stmt[i]], ctx = doc.contexts[w.ctx[i]]
+      if (!s || (ctx?.px && ctx.parent != null && ctx.parent >= 0)) continue
+      s.idleUs += w.ela[i]; s.allCalls.idleUs += w.ela[i]
+      const cur = w.cursor[i]
+      if (cur >= 0 && cur < cursorIn.length) cursorIn[cur] = 1
+      seeTim(s, w.tim[i], w.ela[i])
     }
   }
   for (const [sid, procs] of pxProcs) out[sid].pxSessions = procs.size
@@ -119,7 +139,7 @@ export function scopedStatements(doc: TraceDoc, scope: Scope): StmtStats[] {
       if (!seen.has(p.planHash)) { seen.add(p.planHash); (s.planHashes ??= []).push(p.planHash) }
     }
   }
-  for (const e of doc.errors) {
+  for (const e of own ? [] : doc.errors) {
     if (e.statement < 0 || !out[e.statement]) continue
     if (scope.contexts && !scope.contexts.has(e.context)) continue
     out[e.statement].errors++

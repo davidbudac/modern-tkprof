@@ -1,9 +1,10 @@
+import { eventsKey } from '../data/eventkeep'
 import { useConsoleLayout } from './consoleLayout'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import type { TraceDoc } from '../data/doc'
 import { LINE_KINDS, PageCache, type CachedPage } from '../data/linecache'
 import { blockAt, composeFilterFolds, filterFolds, foldAt, foldHiding, indexFolds, standingFolds, startsBlock, toggleFold, type Fold } from '../data/folds'
-import { ALL_SCOPE, PROFILE_BUCKETS, cursorLine, fetchDelta, fetchHot, fetchStmtBins, fetchStmtRuns, fetchStmtUnion, firstAbove, hotStep, fetchLinesAnnot, fetchRepeats, lineAt, linePermalink, linesBlocks, bindFolds, frameFolds, INLINE_BINDS, mergeFolds, nextLine, objectsAt, parseGoTo, sameSearch, search, SEARCH_PRESETS, statementsOf, stmtLineIn, type AtObjects, type NextWhat, type RecentSearch, type RepeatFold, type SearchEnd, type SearchHit, type SearchScope, type SqlBand, type StmtBins } from '../data/lines'
+import { ALL_SCOPE, PROFILE_BUCKETS, cursorLine, fetchDelta, fetchEventLines, fetchHot, fetchStmtBins, fetchStmtRuns, fetchStmtUnion, firstAbove, hotStep, fetchLinesAnnot, fetchRepeats, lineAt, linePermalink, linesBlocks, bindFolds, frameFolds, INLINE_BINDS, mergeFolds, nextLine, objectsAt, parseGoTo, sameSearch, search, SEARCH_PRESETS, statementsOf, stmtLineIn, type AtObjects, type EventLines, type NextWhat, type RecentSearch, type RepeatFold, type SearchEnd, type SearchHit, type SearchScope, type SqlBand, type StmtBins } from '../data/lines'
 import { fmtCompact, fmtDur, fmtInt, fmtTz, preview } from '../data/format'
 import { copyText } from '../data/clipboard'
 import { describeRange, summarizeLines } from '../data/rangesum'
@@ -25,7 +26,7 @@ import { MARK_COLORS, markColorLabel, markToken } from '../data/marks'
 import { stmtRef } from '../data/annotations'
 import type { Tone } from '../data/blocklayout'
 import { useDocMarks } from '../components/StmtMark'
-import { filterChipParts, filterChipText, hlStops, linesInRuns, runFolds, type HlStops } from '../data/stmtfilter'
+import { filterChipParts, filterChipText, hlStops, intersectRuns, linesInRuns, runFolds, type HlStops } from '../data/stmtfilter'
 import { useFileStmts } from '../data/filestmts'
 import { ChevronDownIcon, ChevronUpIcon, FunnelIcon, LanesIcon, LayersIcon, RepeatIcon } from '../components/icons'
 import { readableRowsOf, type Pin } from './readableRows'
@@ -465,17 +466,41 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
   }, [client, file, filterKey])
   const stmtFilter = filterIds.length > 0 && stmtAns?.key === filterKey ? stmtAns : null
   const stmtLoading = filterIds.length > 0 && !stmtFilter
-  if (ui.openFilter.key !== `${deltaKey}|${filterIds.join(',')}`) ui.openFilter = { key: `${deltaKey}|${filterIds.join(',')}`, lines: new Set() } // a new answer: every fold closed again
+  // ---- the app's event filter: the lines of the calls its wait events happened in (`api/lines/events`) ----
+  const eventSet = useStore((s) => s.events)
+  const eventsFor = eventSet ? `${file}:${rev}:${eventsKey(eventSet)}` : ''
+  const [eventAns, setEventAns] = useState<({ key: string; error?: string } & EventLines) | null>(null)
+  useEffect(() => {
+    if (!eventSet) return
+    const ac = new AbortController()
+    fetchEventLines(client, file, [...eventSet], ac.signal).then(
+      (r) => { if (!ac.signal.aborted) setEventAns({ key: eventsFor, ...r }) },
+      (e: unknown) => { if (!aborted(e)) setEventAns({ key: eventsFor, total: 0, lines: 0, runs: [], truncated: false, matches: 0, calls: 0, error: e instanceof Error ? e.message : String(e) }) },
+    )
+    return () => ac.abort()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [client, file, eventsFor])
+  const eventLines = eventSet && eventAns?.key === eventsFor ? eventAns : null
+  const eventFilter = eventLines && !eventLines.error ? eventLines : null
+  const eventLoading = !!eventSet && !eventLines
+  /** the runs the statement and the event filter keep (a line shown passes both) */
+  const keptRuns = useMemo(() => {
+    if (stmtFilter && eventFilter) return { runs: intersectRuns(stmtFilter.runs, eventFilter.runs), truncated: stmtFilter.truncated || eventFilter.truncated, what: 'line that is both' }
+    if (stmtFilter) return { runs: stmtFilter.runs, truncated: stmtFilter.truncated, what: 'statement' }
+    return eventFilter ? { runs: eventFilter.runs, truncated: eventFilter.truncated, what: 'line of the event filter' } : null
+  }, [stmtFilter, eventFilter])
+  const openKey = `${deltaKey}|${filterIds.join(',')}|${eventsFor}`
+  if (ui.openFilter.key !== openKey) ui.openFilter = { key: openKey, lines: new Set() } // a new answer: every fold closed again
   const deltaFiltering = deltaMode === 'filter' && !!delta && !delta.error
-  const filtering = deltaFiltering || !!stmtFilter
-  // both filters on: a row shown passes both
+  const filtering = deltaFiltering || !!keptRuns
+  // several filters on: a row shown passes all of them
   const filterFoldList = useMemo(() => {
-    if (stmtFilter) {
-      const keep = deltaFiltering && delta ? linesInRuns(stmtFilter.runs, delta.lines.map((x) => x[0])) : stmtFilter.runs
-      return runFolds(keep, total, deltaFiltering ? 'line that is both' : 'statement', stmtFilter.truncated).filter((f) => !ui.openFilter.lines.has(f.from))
+    if (keptRuns) {
+      const keep = deltaFiltering && delta ? linesInRuns(keptRuns.runs, delta.lines.map((x) => x[0])) : keptRuns.runs
+      return runFolds(keep, total, deltaFiltering ? 'line that is both' : keptRuns.what, keptRuns.truncated).filter((f) => !ui.openFilter.lines.has(f.from))
     }
     return deltaFiltering && delta ? filterFolds(delta.lines.map((x) => x[0]), total, deltaWhat).filter((f) => !ui.openFilter.lines.has(f.from)) : null
-  }, [stmtFilter, deltaFiltering, delta, total, deltaWhat, ui.openFilter, ui.openFilter.lines.size]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [keptRuns, deltaFiltering, delta, total, deltaWhat, ui.openFilter, ui.openFilter.lines.size]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /**
    * the user's folds and the view's own (with Fold repeats, the repeats; the framing, the inline binds, the binds' attribute lines, the SQL bands) that the user has not opened (the
@@ -483,7 +508,7 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
    * kept rows are single lines the view's own folds would hide (a wait inside a fold of repeats), so only the quiet ones (the framing, the binds' lines, the SQL bands) are kept
    * with it, for the lines of a fold of the filter that is opened; the repeats and the user's folds give way to it.
    */
-  const composed = !!stmtFilter && !deltaFiltering
+  const composed = !!keptRuns && !deltaFiltering
   const ownFolds = useMemo(() => {
     if (!repeatFolds && !quietFolds) return ui.folds
     const own = [...standingFolds(repeatFolds ?? [], ui.openRepeats, selFold), ...(quietFolds ?? []).filter((f) => !ui.openRepeats.has(f.from))]
@@ -516,7 +541,7 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
     const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setSwitching(null)) })
     return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2) }
   }, [prefs.readable, prefs.foldRepeats])
-  const busy = switching !== null || repeatsLoading || (deltaMode === 'filter' && deltaLoading) || stmtLoading
+  const busy = switching !== null || repeatsLoading || (deltaMode === 'filter' && deltaLoading) || stmtLoading || eventLoading
   const toggleRepeats = () => (readable ? switchPrefs('repeats', { foldRepeats: !prefs.foldRepeats }) : flash('Fold repeats works in the formatted view (v)'))
 
   // ---- folding: the handles of the blocks around the view, and the blocks themselves -----------------------------------
@@ -1258,6 +1283,8 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
   const deltaParts = deltaChipParts(deltaMode === 'off' ? 'highlight' : deltaMode, prefs.deltaMs, delta && !delta.error ? delta.lines.length : undefined, delta?.truncated)
   const deltaChip = deltaParts.what + deltaParts.doing
   const laneName = LANE_COLORS.find((c) => c.id === prefs.laneColor)?.label ?? prefs.laneColor
+  const eventNames = eventSet ? doc.events.filter((e) => eventSet.has(e.id)).map((e) => e.name) : []
+  const eventChip = eventNames.join(', ')
   const filterChip = filterChipParts(filterIds.map(nameOf), stmtFilter ? stmtFilter.lines : undefined, stmtFilter?.truncated)
   const toggleMute = (name: string) => setPrefs({ mute: muteSet.has(name) ? prefs.mute.filter((m) => m !== name) : [...prefs.mute, name] })
 
@@ -1506,6 +1533,15 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
                 <FunnelIcon /><span className="tb-f3">{filterChip.word}</span>{filterChip.name}<span className="tb-f4">{filterChip.unit}</span><span className="tb-f2">{filterChip.doing}</span>
               </button>
               <button type="button" className="lines-state-x" onClick={() => setFilter([])} aria-label="Stop filtering by statement" title="stop filtering by statement">×</button>
+            </span>
+          )}
+          {eventSet && (
+            <span className={'lines-state lines-sstate' + (eventLoading ? ' busy-src' : '')}>
+              <button type="button" className="lines-state-main" onClick={() => actions.setView('waits')} aria-label={`Event filter: ${eventChip}`}
+                title={eventLines?.error ? `The lines cannot be filtered: ${eventLines.error}` : `${eventNames.join('\n')}\nonly the calls ${eventNames.length === 1 ? 'this wait' : 'one of these waits'} happened in are shown, the rest folded (z shows them). Every view has this filter`}>
+                <FunnelIcon />{eventNames.length === 1 ? eventNames[0] : `${fmtInt(eventNames.length)} events`}<span className="tb-f2">{eventFilter ? ` · ${fmtInt(eventFilter.matches)} ${eventFilter.matches === 1 ? 'wait' : 'waits'}` : eventLines?.error ? ' · not filtered' : ''}</span>
+              </button>
+              <button type="button" className="lines-state-x" onClick={() => actions.setEvents(null)} aria-label="Remove the event filter" title="remove the event filter (in every view)">×</button>
             </span>
           )}
           {ui.pin && (

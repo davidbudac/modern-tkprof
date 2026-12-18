@@ -6,6 +6,7 @@
 // never idle), same deterministic every-k-th sampling with total, files and events over all matches. The shared case
 // web/src/lib/data/testdata/iomap-case.json keeps the two identical. The document's ela column is f64 like the engine's int64;
 // its obj column is i32, which holds every "none" since the model reads 23ai's obj#=4294967295 as -1.
+import { eventKeep } from './eventkeep'
 import type { TraceDoc } from './doc'
 import type { Event, ID } from './types'
 import type { Scope } from '../state/store'
@@ -79,19 +80,21 @@ export interface IOScan {
   write(i: number): boolean
 }
 
-/** The `IOScan` of a scope (window and contexts; idle never matters: block I/O is never idle), optionally one statement and event. */
-export function ioScan(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts'>, stmt?: ID, event?: ID): IOScan {
+/** The `IOScan` of a scope (window, contexts and event filter; idle never matters: block I/O is never idle), optionally one statement and event. */
+export function ioScan(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts' | 'events'>, stmt?: ID, event?: ID): IOScan {
   const w = doc.waits
   const isBlock = doc.events.map(isBlockIO)
   const countP3 = doc.events.map(blocksParam)
   const temp = doc.events.map(isTempEvent), write = doc.events.map(isWriteEvent)
   const win = scope.window, ctxs = scope.contexts
+  const keep = scope.events && eventKeep(doc, scope.events)
   return {
     match(i) {
       const ev = w.event[i]
       if (ev < 0 || ev >= isBlock.length || !isBlock[ev] || w.flags[i] & 2) return false
       if (win && (w.tim[i] - w.ela[i] > win.endTim || w.tim[i] < win.startTim)) return false
       if (ctxs && !ctxs.has(w.ctx[i])) return false
+      if (keep && !keep.wait(i)) return false
       if (stmt !== undefined && w.stmt[i] !== stmt) return false
       return event === undefined || ev === event
     },
@@ -109,7 +112,7 @@ export interface IOMapOpts { reads?: boolean; countCap?: number; seenBytes?: num
  * and fills `files` / `events` (and, with `opts.reads`, the reads of every block), the second keeps every k-th match (the 1st, the
  * (k+1)-th, ...), k = ceil(total / limit). `scope.includeIdle` changes nothing; `stmt` and `event` narrow it further.
  */
-export function ioMapOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts'>, limit: number, stmt?: ID, event?: ID, opts: IOMapOpts = {}): IOMap {
+export function ioMapOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts' | 'events'>, limit: number, stmt?: ID, event?: ID, opts: IOMapOpts = {}): IOMap {
   const w = doc.waits
   const sc = ioScan(doc, scope, stmt, event)
   const match = sc.match, blocks = sc.blocks

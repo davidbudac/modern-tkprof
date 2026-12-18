@@ -7,10 +7,10 @@ import { useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { quickSegments, type ComponentRow } from '../data/derive'
 import { NONE, type Severity, type StmtStats } from '../data/types'
-import { scopeKey, useScope, type ScopedStatements } from '../data/scopedstmts'
+import { scopeKey, type ScopedStatements } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
-import { barParts, responseShare, responseUs, shareNote } from '../data/response'
+import { barParts, responseShare, responseUs, shareNote, responseNote, timeHint } from '../data/response'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
 import { Axis, Note, Track, rowColor } from './overviewParts'
 import { responseLedger, topShare } from './consoleLayout'
@@ -26,9 +26,6 @@ const RESPONSE_ROWS = 6
 const TOP_SQL = 8
 const COMPACT_SQL = 5
 const LEAD_SQL = 3
-
-const TIME_NOTE = 'from the start of the first call to the end of the last call or wait, idle time between calls included; '
-  + 'several sessions: the sum of their spans (wall: the clock time they cover)'
 
 /** Enter or Space on a focusable row does what a click does. */
 const keyClick = (run: () => void) => (e: KeyboardEvent) => {
@@ -51,7 +48,7 @@ export function ConsoleSummary({ doc, scope, totalUs, notes, counts }: { doc: Tr
   const sessionSub = [info.sessions.length > 1 ? someOf(info.sessions) : '', client, info.pxSlaves > 0 ? `+ ${info.pxSlaves} PX slave${info.pxSlaves === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ')
   return (
     <div className="ovc-summary" role="group" aria-label="Trace summary">
-      <div className="ovc-metric ovc-time" title={TIME_NOTE}>
+      <div className="ovc-metric ovc-time" title={responseNote(scope)}>
         <h1><span className="ovc-ml">Response time</span><strong><PopText text={fmtDur(totalUs)} /></strong></h1>
         {note && <span className="ovc-ms">{note}</span>}
       </div>
@@ -144,13 +141,13 @@ export function ResponsePanel({ rows, totalUs, shades, loading, ok, hl }: { rows
 const SEV_ORDER: Severity[] = ['serious', 'notable', 'info']
 
 /** The statements with the most response time: a profile bar each, their findings, the rest folded into a link. */
-export function TopSqlPanel({ doc, ss, stmts, totalUs, windowed, loading }: { doc: TraceDoc; ss: ScopedStatements; stmts: StmtStats[]; totalUs: number; windowed: boolean; loading: boolean }) {
+export function TopSqlPanel({ doc, ss, stmts, totalUs, scope, loading }: { doc: TraceDoc; ss: ScopedStatements; stmts: StmtStats[]; totalUs: number; scope: Scope; loading: boolean }) {
+  const windowed = !!scope.window
   const actions = useActions()
   const source = sourceOf(doc)
   const [expanded, setExpanded] = useState(false)
   const limit = expanded ? TOP_SQL : COMPACT_SQL
   const top = stmts.slice(0, limit)
-  const scope = useScope(doc)
   const roles = useSourceQuery(source, `roles:${scopeKey(scope)}`, (signal) => source.stmtRoles(scope, signal), 'roles').data
   const topIds = top.map((s) => s.id)
   const waits = useSourceQuery(source, `waits:${topIds.join(',')}:${scopeKey(scope)}`, (signal) => (source.ready && topIds.length ? source.stmtWaits(topIds, 3, scope, signal) : null)).data
@@ -164,7 +161,7 @@ export function TopSqlPanel({ doc, ss, stmts, totalUs, windowed, loading }: { do
   return (
     <section className="ovc-panel ovc-sql" aria-labelledby="ovc-sql-h">
       <header className="ovc-head"><h2 id="ovc-sql-h">Top SQL</h2>
-        <span className="ovc-dim">incl. recursive children and idle between calls{ss.narrowed ? ` · ${ss.inScope} of ${ss.total} in scope` : ''}</span>
+        <span className="ovc-dim">{timeHint(scope, false)}{ss.narrowed ? ` · ${ss.inScope} of ${ss.total} in scope` : ''}</span>
         <span className="tools"><button className="link" onClick={all}>all {stmts.length} statements</button></span></header>
       {ss.notice && <p className="ovc-pad callout">{ss.notice}</p>}
       {ss.narrowed && windowed && <p className="ovc-pad small muted">Calls overlapping the window count whole; percentages use the response time inside the window and can exceed 100%.</p>}

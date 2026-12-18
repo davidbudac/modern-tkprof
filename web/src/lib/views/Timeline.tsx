@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { ctxKey } from '../data/fileset'
 import * as echarts from 'echarts/core'
 import { CustomChart } from 'echarts/charts'
 import type { EChartsOption, CustomSeriesRenderItemParams, CustomSeriesRenderItemAPI, CustomSeriesRenderItemReturn } from 'echarts'
@@ -11,7 +10,7 @@ import { groupIndex, groupOf, kindGroups, phaseBackground } from '../data/callki
 import { phasePattern } from '../components/phaseBrush'
 import { fmtDur, fmtInt, fmtWall, fmtCompact, preview, escHtml } from '../data/format'
 import { scopeOf } from '../state/store'
-import { useAxis, useScopedStatements } from '../data/scopedstmts'
+import { useAxis, useScopedStatements, scopeKey, stmtInScope } from '../data/scopedstmts'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery, type Bar } from '../data/source'
 import { Chart } from '../components/Chart'
@@ -35,7 +34,7 @@ interface Lane { label: string; stmts: Set<ID> | null } // null = fold-everythin
 export function Timeline({ doc }: { doc: TraceDoc }) {
   const actions = useActions()
   const state = useStore((s) => s)
-  const win = state.window
+  const win = state.window, eventSet = state.events
   const base = doc.span.firstTim
   const axis = useAxis(doc) // the selected files' / sessions' range, else the whole trace
   // lanes per statement, or per session (a set's processes, SessionLanes)
@@ -46,7 +45,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
   // Lanes: top statements by response time, ordered by first call; the rest folded into one lane.
   const ss = useScopedStatements(doc, { withWindow: false })
   const lanes = useMemo<{ list: Lane[]; byStmt: Int32Array }>(() => {
-    const inScope = ss.pending ? [] : ss.stats.filter((s) => s.allCalls.count > 0)
+    const inScope = ss.pending ? [] : ss.stats.filter((s) => stmtInScope(s, { events: eventSet }))
     const top = [...inScope]
       .sort((a, b) => b.elapsed + b.idleUs - (a.elapsed + a.idleUs))
       .slice(0, MAX_LANES)
@@ -63,11 +62,11 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
       for (let i = 0; i < byStmt.length; i++) if (byStmt[i] < 0) byStmt[i] = list.length - 1
     }
     return { list, byStmt }
-  }, [doc, ss.stats, ss.pending])
+  }, [doc, ss.stats, ss.pending, eventSet])
 
   const source = sourceOf(doc)
   const scope = scopeOf(state)
-  const query = useSourceQuery(source, `${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}`,
+  const query = useSourceQuery(source, scopeKey(scope),
     (signal) => (source.ready ? source.calls(scope, signal) : null), 'calls')
   const picked = useMemo(() => {
     const p = query.data
@@ -210,7 +209,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
       </section>
       {picked.longest.length > 0 && (
         <section className="section">
-          <header><h2>Longest calls</h2><span className="hint">{win ? 'window' : 'whole trace'}</span></header>
+          <header><h2>Longest calls</h2><span className="hint">{[win && 'window', eventSet && 'event filter'].filter(Boolean).join(' · ') || 'whole trace'}</span></header>
           <DataTable label="Longest calls" columns={longestCols} rows={picked.longest} rowKey={(b) => b.id} maxHeight="24rem" rowHeight={28}
             onRowClick={(b) => { if (b.stmt !== NONE) actions.selectStmt(b.stmt) }} />
         </section>

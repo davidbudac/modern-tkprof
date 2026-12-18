@@ -48,10 +48,14 @@ export function segmentsOfProfile(doc: TraceDoc, p: ScopeProfile, totalUs: numbe
   return segs
 }
 
-/** CPU of top-level calls (children are included in their parents). */
-export function topLevelCpu(doc: TraceDoc, filter: RowFilter): number {
+/** CPU of top-level calls (children are included in their parents); `own`: the own CPU of every call instead (the event filter, `eventkeep.ts`). */
+export function topLevelCpu(doc: TraceDoc, filter: RowFilter, own = false): number {
   const c = doc.calls
   let s = 0
+  if (own) {
+    for (let i = 0; i < c.n; i++) if (!filter || filter(i)) s += c.selfC[i]
+    return s
+  }
   for (let i = 0; i < c.n; i++) if (c.parent[i] === NONE && (!filter || filter(i))) s += c.c[i]
   return s
 }
@@ -114,32 +118,37 @@ export interface Execution {
 /**
  * EXEC + following FETCH calls of a statement, in file order. With `keep` (a call-row predicate: the scope's `callFilter`)
  * only the calls it lets through count: an execution exists when its EXEC call is kept and sums the kept FETCH calls
- * (the server's `EachExecutionIn`).
+ * (the server's `EachExecutionIn`). `kept` is the event filter's calls: an execution then exists when its EXEC or one of its
+ * FETCHes is kept, and sums those only.
  */
-export function executions(doc: TraceDoc, sid: ID, keep?: (call: number) => boolean): Execution[] {
+export function executions(doc: TraceDoc, sid: ID, keep?: (call: number) => boolean, kept?: (call: number) => boolean): Execution[] {
   const c = doc.calls
   const ids = doc.callsByStmt.get(sid)
   const out: Execution[] = []
   const idx = new Map<string, number>()
+  const some = new Set<number>() // with `kept`: the executions something of which is
   for (let k = 0; k < ids.length; k++) {
     const i = ids[k]
     if (keep && !keep(i)) continue
     const kind = c.kind[i]
     if (kind === CallKind.exec) {
       const ex: Execution = { line: c.line[i], cursor: c.cursor[i], execNo: c.execNo[i], exec: i, fetches: 0, startTim: c.tim[i] - c.e[i], endTim: c.tim[i],
-        e: c.e[i], c: c.c[i], p: c.p[i], cr: c.cr[i], cu: c.cu[i], r: c.r[i], waitEla: c.waitEla[i], idleEla: c.idleEla[i], bindSet: c.bindSet[i], ctx: c.ctx[i] }
+        e: c.e[i], c: c.c[i], p: c.p[i], cr: c.cr[i], cu: c.cu[i], r: c.r[i], waitEla: c.waitEla[i], idleEla: kept ? 0 : c.idleEla[i], bindSet: c.bindSet[i], ctx: c.ctx[i] }
+      if (kept?.(i)) some.add(out.length)
+      else if (kept) ex.e = ex.c = ex.p = ex.cr = ex.cu = ex.r = ex.waitEla = 0
       idx.set(`${ex.cursor}:${ex.execNo}`, out.length)
       out.push(ex)
     } else if (kind === CallKind.fetch) {
       const j = idx.get(`${c.cursor[i]}:${c.execNo[i]}`)
-      if (j === undefined) continue
+      if (j === undefined || (kept && !kept(i))) continue
+      some.add(j)
       const ex = out[j]
       ex.fetches++; ex.e += c.e[i]; ex.c += c.c[i]; ex.p += c.p[i]; ex.cr += c.cr[i]; ex.cu += c.cu[i]; ex.r += c.r[i]
-      ex.waitEla += c.waitEla[i]; ex.idleEla += c.idleEla[i]
+      ex.waitEla += c.waitEla[i]; ex.idleEla += kept ? 0 : c.idleEla[i]
       if (c.tim[i] > ex.endTim) ex.endTim = c.tim[i]
     }
   }
-  return out
+  return kept ? out.filter((_, j) => some.has(j)) : out
 }
 
 /** The kind column of the bind table (model.BindKind). */
@@ -194,7 +203,7 @@ export interface TimelineRaw {
 }
 
 /** The buckets of `timeline()` before folding; null when the span or the bucket is unknown. */
-export function timelineRaw(doc: TraceDoc, bucketUs: number, callFilter: RowFilter, waitFilter: RowFilter): TimelineRaw | null {
+export function timelineRaw(doc: TraceDoc, bucketUs: number, callFilter: RowFilter, waitFilter: RowFilter, own = false): TimelineRaw | null {
   const base = doc.span.firstTim
   const span = doc.spanUs()
   if (bucketUs <= 0 || span <= 0) return null
@@ -208,9 +217,9 @@ export function timelineRaw(doc: TraceDoc, bucketUs: number, callFilter: RowFilt
   const c = doc.calls
   const cpu = new Float64Array(n)
   for (let i = 0; i < c.n; i++) {
-    if (c.parent[i] !== NONE || !c.tim[i]) continue
+    if ((c.parent[i] !== NONE && !own) || !c.tim[i]) continue
     if (callFilter && !callFilter(i)) continue
-    add(cpu, c.tim[i], c.e[i], c.c[i])
+    add(cpu, c.tim[i], c.e[i], own ? c.selfC[i] : c.c[i])
   }
   const w = doc.waits
   const perEvent: (Float64Array | undefined)[] = new Array(doc.events.length)

@@ -1,5 +1,5 @@
+import { scopeKey } from '../data/scopedstmts'
 import { useMemo, useState, useSyncExternalStore } from 'react'
-import { ctxKey } from '../data/fileset'
 import type { TraceDoc } from '../data/doc'
 import { StmtLink } from '../components/StmtLink'
 import { fmtInt, preview } from '../data/format'
@@ -69,10 +69,10 @@ export function Pivot({ doc }: { doc: TraceDoc }) {
   const sortM = measures.find((m) => m.id === sortId[fact]) ?? measures[1]
 
   const scope = scopeOf(state)
-  const scopeKey = `${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}|${fact === 'waits' && scope.includeIdle ? 1 : 0}`
+  const inScope = `${scopeKey(scope)}|${fact === 'waits' && scope.includeIdle ? 1 : 0}`
   const shape = `${fact}:${d1.id}:${d2?.id ?? ''}`
   const only = { stmt: fStmt, event: fEvent }
-  const query = useSourceQuery(source, `${shape}:${sortM.id}:${scopeKey}:${pv.limit}:${fStmt ?? ''}:${fEvent ?? ''}`,
+  const query = useSourceQuery(source, `${shape}:${sortM.id}:${inScope}:${pv.limit}:${fStmt ?? ''}:${fEvent ?? ''}`,
     (signal) => (source.ready ? source.pivot({ fact, by: d2 ? [d1.id, d2.id] : [d1.id], scope, sort: sortM.id, limit: pv.limit, ...only }, signal) : null),
     shape)
   const result = query.data

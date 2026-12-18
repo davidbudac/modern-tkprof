@@ -56,6 +56,7 @@ function BriefCard({ onClose }: { onClose: () => void }) {
   const client = useClient()
   const tab = useCurrentTab()
   const doc = useStore((s) => s.doc)
+  const events = useStore((s) => !!s.events)
   const noteCount = useStore((s) => briefNotes(s).length)
   const [caseText, setCaseText] = useState(() => cases.get(store) ?? '')
   const [notes, setNotes] = useState(true)
@@ -97,7 +98,7 @@ function BriefCard({ onClose }: { onClose: () => void }) {
   return (
     <section className="brief-card">
       <h2 id="brief-title">Copy brief</h2>
-      <p className="muted small">What mtkprof sees in this trace, as Markdown for an LLM: the statements that make up the response time, their waits, plans and findings, and your notes. Facts only; nothing is sent anywhere.</p>
+      <p className="muted small">What mtkprof sees in this trace, as Markdown for an LLM: the statements that make up the response time, their waits, plans and findings, and your notes. Facts only; nothing is sent anywhere.{events && ' The event filter is not applied: the brief covers the whole calls of the window, files and sessions selected.'}</p>
       <label className="brief-case">
         What is the problem?
         <textarea

@@ -12,7 +12,7 @@ import {
 } from './replay'
 
 const { exec, fetch } = CallKind
-const scope = { window: null, files: null, contexts: null, includeIdle: true }
+const scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 const dir = fileURLToPath(new URL('./testdata/', import.meta.url))
 const fixtures = readdirSync(dir).filter((f) => f.startsWith('findings-') && f.endsWith('.json.gz'))
 const loadDoc = (f: string) => TraceDoc.fromRaw((JSON.parse(gunzipSync(readFileSync(dir + f)).toString('utf8')) as { doc: RawDocument }).doc)

@@ -47,6 +47,7 @@ type Filter struct {
 	IncludeIdle      bool       // waits only: keep events of the Idle class
 	Statement        *model.ID  // only rows of this statement (nil = all)
 	Event            *model.ID  // waits only: only this event (nil = all)
+	Keep             *EventKeep // the event filter: only its calls and waits (nil = all)
 }
 
 // Matcher is a compiled Filter: the context set is built once.
@@ -81,6 +82,11 @@ func (mt *Matcher) inWindow(tim, ela int64) bool {
 
 // Call reports whether the call is in scope (Event is ignored: calls have none).
 func (mt *Matcher) Call(c *model.Call) bool {
+	return (mt.f.Keep == nil || mt.f.Keep.Call(c.ID)) && mt.callScope(c)
+}
+
+// callScope is Call without the event filter.
+func (mt *Matcher) callScope(c *model.Call) bool {
 	if !mt.inWindow(c.Tim, c.E) || (mt.ctxs != nil && !mt.ctxs[c.Context]) {
 		return false
 	}
@@ -93,6 +99,9 @@ func (mt *Matcher) Wait(w *model.Wait) bool {
 		return false
 	}
 	if mt.f.Statement != nil && w.Statement != *mt.f.Statement {
+		return false
+	}
+	if mt.f.Keep != nil && !mt.f.Keep.Wait(w) {
 		return false
 	}
 	return mt.f.Event == nil || w.Event == *mt.f.Event
@@ -773,6 +782,11 @@ func PivotOn(ctx context.Context, m *model.Model, src Facts, fact Fact, by []str
 	if fact == FactCalls {
 		err = src.EachCall(ctx, f.Scan(), func(c *model.Call) bool {
 			if mt.Call(c) {
+				if f.Keep != nil { // the think time around a kept call is not kept with it
+					own := *c
+					own.IdleEla = 0
+					c = &own
+				}
 				add(factRow{c: c})
 			}
 			return true

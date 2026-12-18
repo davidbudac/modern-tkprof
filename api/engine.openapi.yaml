@@ -2248,6 +2248,51 @@ paths:
           description: no such session (envelope) or no such file (plain text)
         "409":
           $ref: "#/components/responses/Conflict"
+  /s/{id}/api/lines/events:
+    get:
+      operationId: sessionLinesEvents
+      summary: The lines of a file that the event filter keeps
+      description: |
+        The lines of the rows the scope parameter `events` keeps, for the Trace
+        pane: for a call one of the events happened in, its own line, the WAIT
+        lines inside it and its BINDS block; for a wait of the events between
+        calls, its line and the lines before and after it. They are those of the
+        whole file (window and contexts are not read), as `runs` (1-based,
+        inclusive, in line order, adjacent lines joined). `limit` bounds the runs
+        listed: the earliest are kept and `truncated` says some were left out;
+        `lines`, `matches` and `calls` stay the whole file's.
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - $ref: "#/components/parameters/File"
+        - name: ids
+          in: query
+          required: true
+          description: event ids (document `events` indexes), comma separated, at most 1000
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: most runs listed, 1..500000; default 100000
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500000
+            default: 100000
+      responses:
+        "200":
+          description: LinesEvents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinesEvents"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          description: no such session (envelope) or no such file (plain text)
+        "409":
+          $ref: "#/components/responses/Conflict"
   /s/{id}/api/at:
     get:
       operationId: sessionAt
@@ -2564,6 +2609,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -2587,6 +2633,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
       responses:
@@ -2636,6 +2683,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
       responses:
         "200":
@@ -2674,6 +2722,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - name: stmt
           in: query
           required: true
@@ -2868,6 +2917,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -2899,6 +2949,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -2941,6 +2992,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -2991,6 +3043,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -3019,6 +3072,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Idle"
         - $ref: "#/components/parameters/Event"
@@ -3107,6 +3161,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Idle"
       responses:
         "200":
@@ -3192,6 +3247,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Idle"
       responses:
         "200":
@@ -3221,6 +3277,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Idle"
         - name: max
           in: query
@@ -3255,6 +3312,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - name: gap
           in: query
           description: merge intervals closer than this many µs
@@ -3321,6 +3379,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Idle"
         - name: gap
           in: query
@@ -3401,6 +3460,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Event"
         - $ref: "#/components/parameters/Idle"
@@ -3446,6 +3506,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Event"
         - $ref: "#/components/parameters/Idle"
@@ -3512,6 +3573,7 @@ paths:
         - $ref: "#/components/parameters/From"
         - $ref: "#/components/parameters/To"
         - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
         - $ref: "#/components/parameters/Stmt"
         - $ref: "#/components/parameters/Event"
         - $ref: "#/components/parameters/Idle"
@@ -3770,6 +3832,16 @@ components:
       description: >-
         comma-separated context ids (at most 10000); empty or absent = every context;
         `-` = no context at all (an explicit empty set: no row is in scope)
+      schema:
+        type: string
+    Events:
+      name: events
+      in: query
+      description: >-
+        the event filter: comma-separated event ids (at most 1000); empty or absent
+        = no filter. Only the calls one of these events happened in (whole: their
+        own time, CPU and other waits) and the waits of the events between calls
+        are in scope
       schema:
         type: string
     Stmt:
@@ -7427,6 +7499,32 @@ components:
         truncated:
           type: boolean
           description: more lines than `limit` qualified; the smaller Δ are left out
+    LinesEvents:
+      type: object
+      required: [total, lines, matches, calls, runs, truncated]
+      properties:
+        total:
+          type: integer
+          description: the line count of the file
+        lines:
+          type: integer
+          description: lines kept
+        matches:
+          type: integer
+          description: WAIT lines of the events
+        calls:
+          type: integer
+          description: calls kept
+        runs:
+          type: array
+          items:
+            type: array
+            items:
+              type: integer
+            minItems: 2
+            maxItems: 2
+        truncated:
+          type: boolean
     LinesStmts:
       type: object
       description: |

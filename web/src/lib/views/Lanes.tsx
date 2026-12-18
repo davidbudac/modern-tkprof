@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
-import { ctxKey } from '../data/fileset'
 import type { TraceDoc } from '../data/doc'
 import type { StmtStats } from '../data/types'
 import { fmtDur, fmtInt, fmtPct, fmtWall, preview } from '../data/format'
 import { activeBlock, scopeOf } from '../state/store'
-import { scopeKey, useAxis, useScope, useScopedStatements } from '../data/scopedstmts'
+import { scopeKey, useAxis, useScope, useScopedStatements, waitScopeKey, stmtInScope } from '../data/scopedstmts'
 import { responseUs } from '../data/response'
 import { useStore, useActions, useStoreApi } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
@@ -94,10 +93,10 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades, hl }:
   const lastTop = useRef<StmtStats[]>([])
   const top = useMemo(() => {
     if (ss.pending) return zoom ? lastTop.current : []
-    return (lastTop.current = ss.stats.filter((s) => s.allCalls.count > 0 && s.firstTim > 0)
+    return (lastTop.current = ss.stats.filter((s) => stmtInScope(s, laneScope) && s.firstTim > 0)
       .sort((a, b) => responseUs(b) - responseUs(a)).slice(0, MAX_LANES)
       .sort((a, b) => a.firstTim - b.firstTim))
-  }, [ss.stats, ss.pending, zoom])
+  }, [ss.stats, ss.pending, zoom, laneScope])
   const topIds = top.map((s) => s.id)
   const gap = span / 600
   const spansQ = useSourceQuery(source, `spans:${topIds.join(',')}:${gap}:${scopeKey(laneScope)}`, (signal) => (source.ready ? source.stmtSpans(topIds, gap, laneScope, signal) : null), 'spans')
@@ -136,11 +135,11 @@ export function Lanes({ doc, colorBy = 'phase', showWaits = false, shades, hl }:
   const scope = scopeOf(state)
   // buckets are counted from the trace's start, so a short selection of a long trace needs a coarser bucket than span / BUCKETS
   const bucketUs = Math.max(1, Math.ceil(span / BUCKETS), Math.ceil(doc.spanUs() / MAX_BUCKETS))
-  const stripsQ = useSourceQuery(source, `strips:${bucketUs}:${ctxKey(scope.contexts)}:${scope.includeIdle ? 1 : 0}`,
+  const stripsQ = useSourceQuery(source, `strips:${bucketUs}:${waitScopeKey({ ...scope, window: null })}`,
     (signal) => (source.ready && span > 0 ? source.timeline(bucketUs, { ...scope, window: null }, signal) : null), 'strips')
   // the wait events' counts and times over the axis (the zoomed range, else the whole scope): the stats under the strips
   const axisScope = useMemo(() => ({ ...scope, window: zoomWin }), [scope, zoomWin])
-  const profQ = useSourceQuery(source, `lanesprofile:${zoomWin ? `${zoomWin.startTim}:${zoomWin.endTim}` : ''}|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}`,
+  const profQ = useSourceQuery(source, `lanesprofile:${waitScopeKey({ ...scope, window: zoomWin })}`,
     (signal) => source.profile(axisScope, signal), 'lanesprofile')
   const prof = profQ.data ?? null
   const strips = useMemo<Strips | null>(() => {

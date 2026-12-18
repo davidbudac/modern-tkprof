@@ -24,6 +24,8 @@ export const stmtSorts: { id: StmtSortKey; label: string; of: (s: StmtStats, inc
 export interface StmtFilterOpts {
   /** the statistics are a scope's (a statement with no call in scope is left out even if it has errors) */
   narrowed: boolean
+  /** the scope has an event filter: a statement with only waits between its calls is listed too (`stmtInScope`) */
+  byEvent?: boolean
   hideSys: boolean
   /** the filter text as typed */
   q: string
@@ -59,7 +61,7 @@ export function filterStatements(doc: TraceDoc, ranked: StmtStats[], o: StmtFilt
   const needle = o.q.trim().toLowerCase()
   const ix = needle ? searchIndex(doc) : null
   return ranked.filter((s) => {
-    if (s.allCalls.count === 0 && (o.narrowed || s.errors === 0)) return false
+    if (s.allCalls.count === 0 && (o.narrowed ? !(o.byEvent && s.idleUs > 0) : s.errors === 0)) return false
     if (o.hideSys) {
       const st = doc.statements[s.id]
       if (st.parsingUserId === 0 && s.minDepth > 0) return false

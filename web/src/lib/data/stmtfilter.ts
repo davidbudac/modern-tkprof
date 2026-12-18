@@ -32,6 +32,17 @@ export function linesInRuns(runs: readonly Run[], lines: readonly number[]): Run
   return mergeRuns(out)
 }
 
+/** The lines in both lists of runs (each sorted and apart): what shows when the statement filter and the event filter are both on. */
+export function intersectRuns(a: readonly Run[], b: readonly Run[]): Run[] {
+  const out: Run[] = []
+  for (let i = 0, j = 0; i < a.length && j < b.length;) {
+    const from = Math.max(a[i][0], b[j][0]), to = Math.min(a[i][1], b[j][1])
+    if (from <= to) out.push([from, to])
+    if (a[i][1] < b[j][1]) i++; else j++
+  }
+  return out
+}
+
 /** How many lines the runs hold. */
 export const runLines = (runs: readonly Run[]) => runs.reduce((n, [a, b]) => n + b - a + 1, 0)
 

@@ -730,7 +730,7 @@ button.quiet.tb-item[aria-pressed="true"]:hover { background: var(--wash); }
 .lv-rd.lv-sel .lv-tbl { background: linear-gradient(color-mix(in oklch, var(--c-commit) 20%, transparent), color-mix(in oklch, var(--c-commit) 20%, transparent)), var(--surface-sunken); }
 .lv-hit .lv-tbl { background: linear-gradient(color-mix(in oklch, var(--c-commit) 22%, transparent), color-mix(in oklch, var(--c-commit) 22%, transparent)), var(--surface-sunken); } /* a search hit in a table row */
 .tc-handle { flex: none; box-sizing: border-box; inline-size: calc(var(--w-kind, var(--d-kind)) - var(--chw) - 1px); padding-inline-start: 7px; overflow: hidden; font-size: var(--text-xs); font-weight: 500; color: var(--ink-2); }
-.lv-plan { display: flex; align-items: stretch; text-overflow: clip; } /* (a plan line before its table is known: its cells in the Detail column) */
+.lv-plan { --chw: var(--lv-chw, 0.6rem); display: flex; align-items: stretch; text-overflow: clip; } /* (a plan line before its table is known, or whose table a filter cut apart: its cells in the Detail column) */
 :is(.lv-tbl, .lv-plan) .pc { flex: none; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .pc-id { inline-size: calc(4.5 * var(--chw)); text-align: end; color: var(--ink-3); padding-inline-end: calc(1.5 * var(--chw)); }
 :is(.lv-tbl, .lv-plan) .pc-op { flex: 0 1 calc(44 * var(--chw)); min-inline-size: calc(12 * var(--chw)); padding-inline-start: calc(var(--dep, 0) * 2 * var(--chw)); color: var(--ink); }

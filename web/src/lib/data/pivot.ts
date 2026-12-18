@@ -208,7 +208,7 @@ function fmtIntKey(v: number): string { return Number.isInteger(v) ? String(v) :
 
 export interface LocalPivot { groups: Group[]; total: Float64Array; rows: number }
 
-export function runPivot(doc: TraceDoc, fact: Fact, filter: RowFilter, d1: Dim, d2: Dim | null): LocalPivot {
+export function runPivot(doc: TraceDoc, fact: Fact, filter: RowFilter, d1: Dim, d2: Dim | null, own = false): LocalPivot {
   const nAcc = fact === 'calls' ? CM.n : WM.n
   const init = (a: Float64Array) => { if (fact === 'waits') a[WM.min] = Infinity }
   const total = new Float64Array(nAcc)
@@ -240,7 +240,7 @@ export function runPivot(doc: TraceDoc, fact: Fact, filter: RowFilter, d1: Dim, 
       a[CM.r] += c.r[i]; total[CM.r] += c.r[i]
       a[CM.mis] += c.mis[i]; total[CM.mis] += c.mis[i]
       a[CM.wait] += c.waitEla[i]; total[CM.wait] += c.waitEla[i]
-      a[CM.idle] += c.idleEla[i]; total[CM.idle] += c.idleEla[i]
+      if (!own) { a[CM.idle] += c.idleEla[i]; total[CM.idle] += c.idleEla[i] } // (`own`: the event filter does not keep the think time around a call)
       if (e > a[CM.maxE]) a[CM.maxE] = e
       if (e > total[CM.maxE]) total[CM.maxE] = e
     } else {

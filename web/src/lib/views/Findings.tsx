@@ -5,6 +5,7 @@ import { StmtLink, LinkText } from '../components/StmtLink'
 import { LineRef } from '../components/LineRef'
 import { fileCount, selectedCount } from '../data/fileset'
 import { useScopedFindings } from '../data/scopedfindings'
+import { stmtInScope, useScopedStatements } from '../data/scopedstmts'
 
 /** What the selection is, for a heading: "3 of 6 files", "2 sessions", "the window", joined. */
 function selectionLabel(doc: TraceDoc, s: { files: ReadonlySet<number> | null; contexts: ReadonlySet<number> | null; window: unknown }): string {
@@ -18,8 +19,11 @@ function selectionLabel(doc: TraceDoc, s: { files: ReadonlySet<number> | null; c
 /** Rule hits from the Go analyzer (configurable thresholds), most severe first, over the file / session / window selection. */
 export function Findings({ doc }: { doc: TraceDoc }) {
   const sel = { files: useStore((s) => s.files), contexts: useStore((s) => s.contexts), window: useStore((s) => s.window) }
+  const events = useStore((s) => s.events)
   const sf = useScopedFindings(doc)
-  const findings = sf.findings
+  const ss = useScopedStatements(doc)
+  // the event filter: a rule looks at whole executions, so its findings keep their numbers; only those of statements the filter leaves out go
+  const findings = events && ss.narrowed ? sf.findings.filter((f) => f.statement < 0 || stmtInScope(ss.stats[f.statement], { events })) : sf.findings
   const cfg = Object.entries(doc.stats.findingsConfig)
   if (!doc.stats.findings.length && !findings.length && !cfg.length) return null
   const counts = { serious: 0, notable: 0, info: 0 }
@@ -29,10 +33,11 @@ export function Findings({ doc }: { doc: TraceDoc }) {
   const narrowing = !!(sel.files || sel.contexts || sel.window)
   const hint = sf.narrowed ? `${n} for ${selectionLabel(doc, sel)}${bySev ? ` · ${bySev}` : ''}`
     : narrowing ? `${bySev || n} · whole set${sf.loading ? ' (the selection\'s are on their way)' : ''}`
-    : `${bySev || n} · whole trace`
+    : `${bySev || n} · ${events ? 'statements the event filter keeps' : 'whole trace'}`
   return (
     <section className="section">
       <header><h2>Findings</h2><span className="hint">{hint}</span></header>
+      {events && <p className="small muted">The event filter only picks the statements listed here: a finding's numbers are of whole executions, not of the calls the filter keeps.</p>}
       {sf.notice && <p className="callout">{sf.notice}</p>}
       <ul className="findings">
         {findings.map((f, i) => <FindingItem key={`${f.rule}-${f.statement}-${i}`} doc={doc} f={f} narrowed={sf.narrowed} />)}

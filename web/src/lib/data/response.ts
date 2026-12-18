@@ -25,6 +25,8 @@ export interface ResponseScope {
   window: { startTim: number; endTim: number } | null
   /** effective context filter; null = all, empty = none */
   contexts: ReadonlySet<ID> | null
+  /** the event filter; null = none */
+  events: ReadonlySet<ID> | null
 }
 
 const sessionCache = new WeakMap<object, { of: Int32Array; n: number }>()
@@ -57,7 +59,7 @@ export function sessionsOf(doc: Pick<TraceDoc, 'contexts' | 'file'>): { of: Int3
  * The wall-clock span of a scope (`analyze.scopeSpan`): the window, else the span of the files of the contexts, else the trace span;
  * files on more than one tim clock span the wall clock from the earliest to the latest line of any of them.
  */
-export function wallSpanUs(doc: Pick<TraceDoc, 'contexts' | 'file' | 'spanUs'>, scope: ResponseScope): number {
+export function wallSpanUs(doc: Pick<TraceDoc, 'contexts' | 'file' | 'spanUs'>, scope: Pick<ResponseScope, 'window' | 'contexts'>): number {
   if (scope.window) return Math.max(0, scope.window.endTim - scope.window.startTim)
   const files = doc.file.files ?? []
   if (!scope.contexts) return clocksOf(files) > 1 ? wallRangeUs(files) : doc.spanUs()
@@ -101,9 +103,10 @@ export function wallRangeUs(files: readonly FileEntry[]): number {
  * of its file (a call that started before the file counts from the file's first line), the session to the window. A
  * single-session trace's response time is its span. PX slave contexts attached to a coordinator in scope are left out (their
  * work is the coordinator's: `pxEla`); a slave without its coordinator in scope is a session. With a context subset each run of
- * consecutive selected contexts of a session counts from its first to its last row.
+ * consecutive selected contexts of a session counts from its first to its last row. The event filter is not applied: with one the
+ * response time is that of the rows it keeps, which only a profile answer has (`responseOf`).
  */
-export function scopeResponse(doc: TraceDoc, scope: ResponseScope): ScopeResponse {
+export function scopeResponse(doc: TraceDoc, scope: Pick<ResponseScope, 'window' | 'contexts'>): ScopeResponse {
   const out: ScopeResponse = { responseUs: 0, wallUs: wallSpanUs(doc, scope), sessions: 0 }
   const sel = scope.contexts
   if (sel && sel.size === 0) return out
@@ -153,19 +156,23 @@ export function pxOut(doc: Pick<TraceDoc, 'contexts'>, scope: Pick<ResponseScope
   }
 }
 
-/** The scope's response time from a profile answer (`api/profile` carries it), else computed here. */
+/**
+ * The scope's response time from a profile answer (`api/profile` carries it), else computed here. With an event filter there is
+ * nothing to compute it from but the profile: 0 until it is there.
+ */
 export function responseOf(doc: TraceDoc, scope: ResponseScope, p?: Partial<ScopeResponse> | null): ScopeResponse {
   if (p && p.responseUs !== undefined && p.wallUs !== undefined && p.sessions !== undefined) return { responseUs: p.responseUs, wallUs: p.wallUs, sessions: p.sessions }
+  if (scope.events) return { responseUs: 0, wallUs: wallSpanUs(doc, scope), sessions: 0 }
   return scopeResponse(doc, scope)
 }
 
 /**
  * What a statement's share is measured against: the scope's response time as the Overview heading and ledger have it.
  * `narrowed` false means the numbers are the whole trace's (no scope, or an engine that cannot answer statistics of one), so
- * the base is the whole trace's too.
+ * the base is the whole trace's too. `p` is the scope's profile, needed with an event filter (`useResponseBase` asks for it).
  */
-export function responseBaseUs(doc: TraceDoc, scope: ResponseScope, narrowed: boolean): number {
-  return scopeResponse(doc, narrowed ? scope : { window: null, contexts: null }).responseUs
+export function responseBaseUs(doc: TraceDoc, scope: ResponseScope, narrowed: boolean, p?: Partial<ScopeResponse> | null): number {
+  return narrowed ? responseOf(doc, scope, scope.events ? p : null).responseUs : scopeResponse(doc, { window: null, contexts: null }).responseUs
 }
 
 /**
@@ -215,3 +222,13 @@ export function concentrationLede(totalUs: number, stmts: readonly Pick<StmtStat
   if (windowed) return `${label} of window response time (overlapping calls counted whole)`
   return acc > totalUs ? `${label} of response time (recursive call totals can overlap)` : label
 }
+
+/** What the statement times of a scope count (the hint over a statement list). */
+export const timeHint = (scope: Pick<ResponseScope, 'events'>, overlap = true): string => scope.events
+  ? 'own time of the calls the event filter keeps'
+  : 'incl. recursive children and idle between calls' + (overlap ? ' · statement totals can overlap' : '')
+
+/** What the response time of a scope is (the tooltip of the Overview's head). */
+export const responseNote = (scope: Pick<ResponseScope, 'events'>): string => scope.events
+  ? 'event filter: the own time of the calls one of its waits happened in, and its waits between calls'
+  : 'from the start of the first call to the end of the last call or wait, idle time between calls included; several sessions: the sum of their spans (wall: the clock time they cover)'

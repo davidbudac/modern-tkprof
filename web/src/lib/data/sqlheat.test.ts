@@ -122,7 +122,7 @@ describe('sqlHeat on plsql_recursive.trc (a function that runs SQL)', async () =
 
   it('finds the same numbers in the execution\'s trace, which a document without call facts asks its source for', async () => {
     const src = new LocalSource(doc)
-    const page = await src.executions(st.id, { window: null, files: null, contexts: null, includeIdle: true })
+    const page = await src.executions(st.id, { window: null, files: null, contexts: null, events: null, includeIdle: true })
     const trace = await src.executionTrace(st.id, page.rows[0])
     expect(heatCoverOfTrace(trace!, [child.id])).toEqual({ executions: 1, execNo: 1, elapsedUs: 624, recursiveUs: 253, exact: true })
   })

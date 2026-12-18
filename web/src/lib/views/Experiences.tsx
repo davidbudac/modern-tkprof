@@ -175,10 +175,11 @@ export function ExperienceStrip({ doc, axis, gutter }: { doc: TraceDoc; axis: { 
   }
 
   const count = x ? `${fmtInt(x.count)} in ${fmtInt(x.sessions.length)} session${x.sessions.length === 1 ? '' : 's'}` : ''
+  const events = useStore((s) => !!s.events)
   const label = (
     <>
       <span className="ov-gl">User experiences</span>
-      <span className="ov-gs exp-gs"><ThinkSelect compact />{count && <span>{count}</span>}</span>
+      <span className="ov-gs exp-gs"><ThinkSelect compact />{count && <span title={events ? 'the event filter does not narrow the experiences' : undefined}>{count}{events ? ' · unfiltered' : ''}</span>}</span>
     </>
   )
   const body = !ready ? <p className="muted small">Experiences need the trace's calls and waits (a document with facts, or a server).</p>
@@ -206,6 +207,7 @@ export function ExperienceList({ doc }: { doc: TraceDoc }) {
   const { x, loading, error, ready } = useExperiences(doc)
   const active = useActiveExperience(x)
   const wall = useWall(doc)
+  const events = useStore((s) => !!s.events)
   const resp = x?.responseUs ?? 0
   const cols: Column<Experience>[] = useMemo(() => [
     { key: 'id', header: '#', align: 'end', render: (e) => e.id, sort: (e) => e.id, width: '4rem' },
@@ -222,7 +224,7 @@ export function ExperienceList({ doc }: { doc: TraceDoc }) {
   return (
     <section className="section">
       <header><h2>User experiences</h2>
-        <span className="hint">{x ? `${fmtInt(x.count)} in ${fmtInt(x.sessions.length)} session${x.sessions.length === 1 ? '' : 's'} · Σ ${fmtDur(x.responseUs)}${x.list.length < x.count ? ` · the ${fmtInt(x.list.length)} longest listed` : ''} · ` : ''}each session cut at its think time · click: scope to one</span>
+        <span className="hint">{x ? `${fmtInt(x.count)} in ${fmtInt(x.sessions.length)} session${x.sessions.length === 1 ? '' : 's'} · Σ ${fmtDur(x.responseUs)}${x.list.length < x.count ? ` · the ${fmtInt(x.list.length)} longest listed` : ''} · ` : ''}each session cut at its think time · click: scope to one{events ? ' · not narrowed by the event filter' : ''}</span>
         <span className="tools"><ThinkSelect /></span>
       </header>
       {!ready ? <p className="muted small">Experiences need the trace's calls and waits (a document with facts, or a server).</p>

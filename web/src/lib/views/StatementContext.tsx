@@ -15,7 +15,7 @@ import { findingText } from './Findings'
 import { ImportNames } from './RefImport'
 import { useScopedFindings } from '../data/scopedfindings'
 
-const WHOLE: Scope = { window: null, files: null, contexts: null, includeIdle: true }
+const WHOLE: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 
 /**
  * The context sections of the statement detail: where the statement ran and its relatives (placed last in the detail). `stats` are the numbers

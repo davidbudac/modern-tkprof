@@ -24,7 +24,8 @@ import { pivotDims, pivotMeasures, runPivot, type Fact } from './pivot'
 import { roleOfClass, roleOrder } from '../components/colors'
 import { scopedStatements } from './stmtstats'
 import { scopedFindings } from './findings'
-import { pxOut, responseOf, scopeResponse } from './response'
+import { pxOut, responseOf, scopeResponse, sessionsOf, wallSpanUs, type ScopeResponse } from './response'
+import { BETWEEN, eventKeep, eventsKey } from './eventkeep'
 import { ioMapOf, normalizeIOMap, type IOMap, type IOMapOpts } from './iomap'
 import { ioHotOf, type IOHot, type IOHotOpts } from './iohot'
 import { densityParams, ioDensityOf, type DensityReq, type IODensity } from './iodensity'
@@ -259,7 +260,7 @@ export class LocalSource implements DataSource {
       const stmtCol = q.fact === 'calls' ? doc.calls.stmt : doc.waits.stmt
       filter = (i) => (stmt === undefined || stmtCol[i] === stmt) && (event === undefined || q.fact !== 'waits' || doc.waits.event[i] === event) && (!base || base(i))
     }
-    const res = runPivot(doc, q.fact, filter, d1, d2)
+    const res = runPivot(doc, q.fact, filter, d1, d2, !!q.scope.events)
     const measures = pivotMeasures(q.fact)
     const sortM = measures.find((m) => m.id === q.sort) ?? measures[1]
     const t = res.total
@@ -281,12 +282,30 @@ export class LocalSource implements DataSource {
     const cf = this.cf(scope), wf = this.wf(scope)
     const calls = (i: number) => (!cf || cf(i)) && !out(doc.calls.ctx[i])
     const waits = (i: number) => (!wf || wf(i)) && !out(doc.waits.ctx[i])
-    return { cpuUs: topLevelCpu(doc, calls), events: waitsByEvent(doc, waits), ...scopeResponse(doc, scope) }
+    const p = { cpuUs: topLevelCpu(doc, calls, !!scope.events), events: waitsByEvent(doc, waits) }
+    return { ...p, ...(scope.events ? this.keptResponse(scope, p, calls, (i) => !out(doc.waits.ctx[i])) : scopeResponse(doc, scope)) }
+  }
+
+  /** The response time with an event filter (`analyze.ProfileOfOn`): the own time of the kept calls and the kept waits between calls, or the ledger's sum when larger. */
+  private keptResponse(scope: Scope, p: Pick<ScopeProfile, 'cpuUs' | 'events'>, calls: (i: number) => boolean, ours: (i: number) => boolean): ScopeResponse {
+    const doc = this.doc, c = doc.calls, w = doc.waits
+    const { of } = sessionsOf(doc)
+    const seen = new Set<number>()
+    const wf = this.wf({ ...scope, includeIdle: true })
+    let us = 0
+    for (let i = 0; i < c.n; i++) if (calls(i)) { us += c.selfE[i]; seen.add(of[c.ctx[i]]) }
+    for (let i = 0; i < w.n; i++) {
+      if (!ours(i) || (wf && !wf(i))) continue
+      if (w.flags[i] & BETWEEN || w.call[i] < 0) us += w.ela[i]
+      seen.add(of[w.ctx[i]])
+    }
+    const ledger = p.events.reduce((a, e) => a + e.sum, p.cpuUs)
+    return { responseUs: Math.max(us, ledger), wallUs: wallSpanUs(doc, scope), sessions: seen.size }
   }
 
   // CPU and waits follow the scope's window and contexts, as the server's `api/timeline` (the session lanes draw one session each)
   timeline(bucketUs: number, scope: Scope): TimelineRaw | null {
-    return this.doc.hasFacts ? timelineRaw(this.doc, bucketUs, this.cf(scope), this.wf(scope)) : null
+    return this.doc.hasFacts ? timelineRaw(this.doc, bucketUs, this.cf(scope), this.wf(scope), !!scope.events) : null
   }
 
   calls(scope: Scope): CallsPicked {
@@ -330,7 +349,7 @@ export class LocalSource implements DataSource {
   }
 
   executions(stmt: ID, scope: Scope): ExecPage {
-    const rows = localExecutions(this.doc, stmt, this.cf(scope))
+    const rows = localExecutions(this.doc, stmt, this.cf({ ...scope, events: null }), scope.events ? eventKeep(this.doc, scope.events).call : undefined)
     let sum = 0, slow: Execution | null = null
     for (const e of rows) { sum += e.e; if (!slow || e.e > slow.e) slow = e }
     return { total: rows.length, avgE: rows.length ? sum / rows.length : 0, slowest: slow ? { execNo: slow.execNo, e: slow.e } : null, rows, partial: false }
@@ -509,6 +528,7 @@ function scopeParams(scope: Scope, waits: boolean): Params {
   if (scope.window) { p.from = Math.floor(scope.window.startTim); p.to = Math.ceil(scope.window.endTim) }
   if (scope.contexts && scope.contexts.size === 0) p.contexts = '-' // no context selected: an empty `contexts=` means "all" to the server, `-` is the empty set
   else if (scope.contexts) p.contexts = [...scope.contexts].sort((a, b) => a - b).join(',')
+  if (scope.events) p.events = eventsKey(scope.events)
   if (waits) p.idle = scope.includeIdle ? 1 : 0
   return p
 }

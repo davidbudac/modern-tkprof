@@ -1522,6 +1522,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/lines/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lines of a file that the event filter keeps
+         * @description The lines of the rows the scope parameter `events` keeps, for the Trace
+         *     pane: for a call one of the events happened in, its own line, the WAIT
+         *     lines inside it and its BINDS block; for a wait of the events between
+         *     calls, its line and the lines before and after it. They are those of the
+         *     whole file (window and contexts are not read), as `runs` (1-based,
+         *     inclusive, in line order, adjacent lines joined). `limit` bounds the runs
+         *     listed: the earliest are kept and `truncated` says some were left out;
+         *     `lines`, `matches` and `calls` stay the whole file's.
+         */
+        get: operations["sessionLinesEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{id}/api/at": {
         parameters: {
             query?: never;
@@ -4102,6 +4129,18 @@ export interface components {
             /** @description more lines than `limit` qualified; the smaller Δ are left out */
             truncated: boolean;
         };
+        LinesEvents: {
+            /** @description the line count of the file */
+            total: number;
+            /** @description lines kept */
+            lines: number;
+            /** @description WAIT lines of the events */
+            matches: number;
+            /** @description calls kept */
+            calls: number;
+            runs: number[][];
+            truncated: boolean;
+        };
         /**
          * @description The lines of a set of statements in one file. The fields present depend
          *     on the request: `stmts` (with `runs` per statement, or with `counts` per
@@ -5648,6 +5687,8 @@ export interface components {
         To: number;
         /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
         Contexts: string;
+        /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+        Events: string;
         /** @description one statement id */
         Stmt: number;
         /** @description comma-separated statement ids (at most 200) */
@@ -7468,6 +7509,46 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    sessionLinesEvents: {
+        parameters: {
+            query: {
+                /** @description index of the input file (document file.files order) */
+                file?: components["parameters"]["File"];
+                /** @description event ids (document `events` indexes), comma separated, at most 1000 */
+                ids: string;
+                /** @description most runs listed, 1..500000; default 100000 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description LinesEvents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinesEvents"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description no such session (envelope) or no such file (plain text) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            409: components["responses"]["Conflict"];
+        };
+    };
     sessionAt: {
         parameters: {
             query: {
@@ -7665,6 +7746,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -7696,6 +7779,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -7739,6 +7824,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
             };
@@ -7778,6 +7865,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 stmt: number;
                 /** @description offset+limit at most 100000 */
                 limit?: number;
@@ -7903,6 +7992,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -7946,6 +8037,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -7991,6 +8084,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -8037,6 +8132,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -8077,6 +8174,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description include idle waits */
@@ -8147,6 +8246,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description include idle waits */
                 idle?: components["parameters"]["Idle"];
             };
@@ -8232,6 +8333,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description include idle waits */
                 idle?: components["parameters"]["Idle"];
             };
@@ -8269,6 +8372,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description include idle waits */
                 idle?: components["parameters"]["Idle"];
                 max?: number;
@@ -8309,6 +8414,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description merge intervals closer than this many µs */
                 gap?: number;
                 /** @description segment the calls by phase instead of merging them: each interval then also has kind (the dominant call group by elapsed time) and us (µs per group). Calls join a segment when they start at most gap µs after its end and either continue its dominant group, or the segment is still narrower than gap, or the call is shorter than gap, so segments stay about gap wide. */
@@ -8360,6 +8467,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description include idle waits */
                 idle?: components["parameters"]["Idle"];
                 /** @description segmentation width in µs (see above) */
@@ -8412,6 +8521,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description one event id (waits only) */
@@ -8453,6 +8564,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description one event id (waits only) */
@@ -8499,6 +8612,8 @@ export interface operations {
                 to?: components["parameters"]["To"];
                 /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
                 contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
                 /** @description one statement id */
                 stmt?: components["parameters"]["Stmt"];
                 /** @description one event id (waits only) */

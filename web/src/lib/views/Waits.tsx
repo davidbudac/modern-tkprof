@@ -1,8 +1,7 @@
 import { useConsoleLayout } from './consoleLayout'
 import { StmtLink } from '../components/StmtLink'
-import { scopeKey } from '../data/scopedstmts'
+import { scopeKey, waitScopeKey } from '../data/scopedstmts'
 import { useMemo } from 'react'
-import { ctxKey } from '../data/fileset'
 import type { TraceDoc } from '../data/doc'
 import type { EventAgg } from '../data/types'
 import type { ScopeProfile } from '../data/derive'
@@ -12,6 +11,7 @@ import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery, type QueryState } from '../data/source'
 import { DataTable, type Column } from '../components/DataTable'
 import { roleOfClass } from '../components/colors'
+import { EventFilterAction } from './eventHighlight'
 
 export function Waits({ doc }: { doc: TraceDoc }) {
   const consoleLayout = useConsoleLayout()
@@ -21,7 +21,7 @@ export function Waits({ doc }: { doc: TraceDoc }) {
   const source = sourceOf(doc)
   const scope = scopeOf(state)
   // no `keep`: another selection's numbers are never shown as this one's (a live refresh of the same key still keeps them)
-  const profile = useSourceQuery(source, `profile:${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}`,
+  const profile = useSourceQuery(source, `profile:${waitScopeKey(scope)}`,
     (signal) => source.profile(scope, signal))
   const view = waitsView(scopeNarrows(scope), profile)
   const rows = useMemo<EventAgg[]>(() => {
@@ -30,7 +30,7 @@ export function Waits({ doc }: { doc: TraceDoc }) {
   }, [doc, view.profile, view.loading])
   const total = rows.reduce((a, r) => a + r.us, 0)
   const cols: Column<EventAgg>[] = [
-    { key: 'n', header: 'Event', render: (r) => <span className="evname" title={r.name}><i className="swatch" style={{ background: `var(--c-${roleOfClass(r.class, r.idle)})` }} /><span>{r.name}</span></span>, sort: (r) => r.name, className: 'clip', width: '22rem' },
+    { key: 'n', header: 'Event', render: (r) => <span className="ev-cell"><span className="evname" title={r.name}><i className="swatch" style={{ background: `var(--c-${roleOfClass(r.class, r.idle)})` }} /><span>{r.name}</span></span><EventFilterAction event={r.event} name={r.name} /></span>, sort: (r) => r.name, className: 'clip', width: '22rem' },
     { key: 'cls', header: 'Class', render: (r) => <span className="dim">{r.class || '?'}</span>, sort: (r) => r.class },
     { key: 'us', header: 'Time', align: 'end', render: (r) => fmtDur(r.us), sort: (r) => r.us, bar: true },
     { key: 'pct', header: consoleLayout ? '% waits' : '%', align: 'end', title: 'share of all wait time', render: (r) => fmtPct(r.us, total), sort: (r) => r.us },

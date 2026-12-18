@@ -4,7 +4,7 @@ import type { FileEntry } from './types'
 import { makeDoc } from './testdoc'
 import { activeFilters, type FilterState } from './filters'
 
-const none: FilterState = { files: null, contexts: null, window: null, block: null, includeIdle: true, statementCallTypes: null }
+const none: FilterState = { files: null, contexts: null, window: null, events: null, block: null, includeIdle: true, statementCallTypes: null }
 
 /** A document with a wall clock (tim 0 is 22:13:20 UTC) and two statements, for the window chips. */
 const clocked = {

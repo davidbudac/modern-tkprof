@@ -296,6 +296,7 @@ export function ChatPanel({ tab, focus, onClose }: { tab: Tab; focus: boolean; o
   const backends = useBackends(client)
   const providers = useMemo(() => pickable(settings.assistProviders, backends), [settings.assistProviders, backends])
   const session = chatOf(tab.key, tab.identity)
+  const eventFilter = useStore((s) => !!s.events)
   const { chat, provider: picked, moved, draft } = useSyncExternalStore(session.subscribe, session.getSnapshot)
   const provider = providers.find((p) => p.id === picked) ?? providers[0]
   const experimental = provider && (backends.find((b) => b.kind === provider.kind)?.experimental ?? provider.kind === 'codex')
@@ -426,6 +427,7 @@ export function ChatPanel({ tab, focus, onClose }: { tab: Tab; focus: boolean; o
             disabled={!ready || asking !== null}
             rows={2}
           />
+          {eventFilter && <p className="small muted">The event filter is not applied to answers.</p>}
           <div className="chat-compose-row">
             <span className="chat-total" title="Tokens of every turn in this chat">
               {total.requests > 0 ? `This chat: ${usageText(total)}` : settings.assistBinds === 'mask' ? 'Bind values masked' : 'Bind values sent as traced'}

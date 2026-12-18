@@ -54,8 +54,8 @@ func FindingsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]Fin
 }
 
 // FindingsOnWith is FindingsWith over the rows of src that f accepts (the window and
-// the contexts; f.Statement, f.Event and f.IncludeIdle must be unset / are
-// ignored): the statement table is StatementsOn, the executions are those
+// the contexts; f.Statement, f.Event, f.Keep and f.IncludeIdle must be unset /
+// are ignored: the rules compare whole executions, which an event filter cuts up): the statement table is StatementsOn, the executions are those
 // whose EXEC call is in scope (with their FETCH calls in scope), the waits,
 // the commits and the round trips are those in scope, and the response time
 // the severities are measured against is that of the scope (ResponseOf: Σ
@@ -72,7 +72,7 @@ func FindingsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]Fin
 // the calls in memory anyway). Idle waits are placed by reading their call
 // through CallRows when src has it, else m.Calls.
 func FindingsOnWith(ctx context.Context, m *model.Model, src Facts, f Filter, th Thresholds) ([]Finding, error) {
-	f.Statement, f.Event, f.IncludeIdle = nil, nil, true
+	f.Statement, f.Event, f.Keep, f.IncludeIdle = nil, nil, nil, true
 	stats, err := StatementsOn(ctx, m, src, f)
 	if err != nil {
 		return nil, err

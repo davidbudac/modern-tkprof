@@ -52,7 +52,11 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 		q = append(q, fmt.Sprintf("/api/waits?event=%d", e), fmt.Sprintf("/api/waits/hist?event=%d", e),
 			fmt.Sprintf("/api/waits/scatter?event=%d&max=3", e), fmt.Sprintf("/api/waits/by?event=%d&by=p1", e),
 			fmt.Sprintf("/api/profile?event=%d", e), fmt.Sprintf("/api/io/map?event=%d&limit=7", e), fmt.Sprintf("/api/io/hot?event=%d&limit=3", e),
-			fmt.Sprintf("/api/io/density?event=%d&xbins=20&ybins=8", e))
+			fmt.Sprintf("/api/io/density?event=%d&xbins=20&ybins=8", e),
+			fmt.Sprintf("/api/profile?events=%d", e), fmt.Sprintf("/api/statements?events=%d", e), fmt.Sprintf("/api/timeline?events=%d", e),
+			fmt.Sprintf("/api/calls?events=%d&limit=50", e), fmt.Sprintf("/api/pivot?fact=calls&by=stmt&events=%d", e),
+			fmt.Sprintf("/api/pivot?fact=waits&by=event&events=%d,0&from=%d", e, mid), fmt.Sprintf("/api/executions?stmt=0&events=%d", e),
+			fmt.Sprintf("/api/stmt/roles?events=%d&contexts=0", e), fmt.Sprintf("/api/io/map?events=%d&limit=50", e))
 	}
 	var all []string
 	for s := range m.Statements {

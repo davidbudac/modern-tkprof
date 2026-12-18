@@ -56,7 +56,7 @@ export function useFileShares(doc: TraceDoc): (FileShare | null | undefined)[] {
         let share: FileShare | null = null
         if (ctxs.size > 0) {
           try {
-            const scope = { window: null, files: null, contexts: ctxs, includeIdle: false }
+            const scope = { window: null, files: null, contexts: ctxs, events: null, includeIdle: false }
             const p = await source.profile(scope, ac.signal)
             if (p) share = { responseUs: responseOf(doc, scope, p).responseUs, waitUs: p.events.reduce((a, e) => a + e.sum, 0) }
           } catch { if (ac.signal.aborted) return }

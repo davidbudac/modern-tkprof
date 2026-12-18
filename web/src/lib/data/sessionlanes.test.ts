@@ -13,7 +13,7 @@ const load = async (name: string) => {
   const raw = JSON.parse(gunzipSync(readFileSync(fileURLToPath(new URL(`./testdata/findings-${name}.json.gz`, import.meta.url)))).toString('utf8'))
   return TraceDoc.fromRaw(raw.doc as RawDocument)
 }
-const all = { window: null, files: null, contexts: null, includeIdle: true }
+const all = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 
 // testdata/sets/workload: 4 sessions with time, 8 PX slave processes attached to the report session, a 2-file chain
 describe('the session lanes of a set', () => {

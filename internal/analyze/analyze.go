@@ -623,7 +623,8 @@ func EachExecution(ctx context.Context, m *model.Model, src Facts, sid model.ID,
 
 // EachExecutionIn is EachExecution over the calls in scope (f.Statement is
 // ignored): an execution exists when its EXEC call is in scope, and sums the
-// FETCH calls of it that are.
+// FETCH calls of it that are. With the event filter (f.Keep) it exists when its
+// EXEC or one of its FETCHes is kept, and sums those only.
 func EachExecutionIn(ctx context.Context, m *model.Model, src Facts, f Filter, sid model.ID, fn func(e *ExecInfo)) error {
 	f.Statement = nil
 	mt := f.Matcher()
@@ -631,27 +632,47 @@ func EachExecutionIn(ctx context.Context, m *model.Model, src Facts, f Filter, s
 	sc.Statements = []model.ID{sid}
 	open := map[model.ID]*ExecInfo{} // cursor -> its latest execution; only that one can still get fetches
 	seq := 0
+	kept := func(c *model.Call) bool { return f.Keep == nil || f.Keep.Call(c.ID) }
+	// an execution nothing of which is kept yet has no place in the list (Seq -1)
+	keep := func(e *ExecInfo, c *model.Call) {
+		if e.Seq < 0 {
+			e.Seq = seq
+			seq++
+		}
+		if f.Keep != nil {
+			own := *c
+			own.IdleEla = 0
+			c = &own
+		}
+		e.Stats.add(c)
+	}
+	done := func(e *ExecInfo) {
+		if e.Seq >= 0 {
+			fn(e)
+		}
+	}
 	err := src.EachCall(ctx, sc, func(c *model.Call) bool {
-		if c.Statement != sid || m.PXChild(c.Context) || !mt.Call(c) {
+		if c.Statement != sid || m.PXChild(c.Context) || !mt.callScope(c) {
 			return true
 		}
 		switch c.Kind {
 		case trace.CallExec:
 			e := open[c.Cursor]
 			if e != nil {
-				fn(e)
+				done(e)
 			} else {
 				e = &ExecInfo{}
 				open[c.Cursor] = e
 			}
 			*e = ExecInfo{Execution: Execution{Cursor: c.Cursor, Statement: sid, ExecNo: c.ExecNo, Exec: c.ID, BindSet: c.BindSet, StartTim: c.Tim - c.E,
-				EndTim: c.Tim, WallUs: m.CallWall(c) - c.E, Context: c.Context, Line: c.Line}, Seq: seq}
-			seq++
-			e.Stats.add(c)
+				EndTim: c.Tim, WallUs: m.CallWall(c) - c.E, Context: c.Context, Line: c.Line}, Seq: -1}
+			if kept(c) {
+				keep(e, c)
+			}
 		case trace.CallFetch:
-			if e := open[c.Cursor]; e != nil && e.ExecNo == c.ExecNo {
+			if e := open[c.Cursor]; e != nil && e.ExecNo == c.ExecNo && kept(c) {
 				e.NumFetches++
-				e.Stats.add(c)
+				keep(e, c)
 				if c.Tim > e.EndTim {
 					e.EndTim = c.Tim
 				}
@@ -663,7 +684,7 @@ func EachExecutionIn(ctx context.Context, m *model.Model, src Facts, f Filter, s
 		return err
 	}
 	for _, e := range open { // map order: the consumer must not depend on it
-		fn(e)
+		done(e)
 	}
 	return nil
 }

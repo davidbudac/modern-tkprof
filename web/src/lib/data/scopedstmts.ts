@@ -3,16 +3,21 @@
 // the fact columns).
 import { useMemo } from 'react'
 import { ctxKey, selectionSpan } from './fileset'
+import { eventsKey } from './eventkeep'
+import { responseBaseUs } from './response'
 import type { TraceDoc } from './doc'
-import type { StmtStats } from './types'
+import type { ID, StmtStats } from './types'
 import { scopeNarrows, scopeOf, type Scope, type TimeWindow } from '../state/store'
 import { useStore } from '../state/session'
 import { sourceOf, useSourceQuery } from './source'
 
-/** The window and context filter as a cache key (the idle toggle is not part of it: calls and statement lists ignore it). */
-export function scopeKey(scope: Pick<Scope, 'window' | 'contexts'>): string {
-  return `${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}`
+/** The window, context and event filter as a cache key (the idle toggle is not part of it: calls and statement lists ignore it). Every query of a scope is keyed with it. */
+export function scopeKey(scope: Pick<Scope, 'window' | 'events'> & { contexts: ReadonlySet<ID> | null }): string {
+  return `${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}${scope.events ? `|e${eventsKey(scope.events)}` : ''}`
 }
+
+/** `scopeKey` with the idle toggle, for the queries of waits. */
+export const waitScopeKey = (scope: Scope): string => `${scopeKey(scope)}|${scope.includeIdle ? 1 : 0}`
 
 /** `withWindow: false` leaves the store's window out (the lanes); `window` replaces it (null = none; keep the object stable: it is a memo key). */
 export interface ScopeOpts { withWindow?: boolean; window?: TimeWindow | null }
@@ -26,8 +31,9 @@ export function useScope(doc: TraceDoc, opts: ScopeOpts = {}): Scope {
   const window = opts.window !== undefined ? opts.window : opts.withWindow === false ? null : stateWindow
   const files = useStore((s) => s.files)
   const contexts = useStore((s) => s.contexts)
+  const events = useStore((s) => s.events)
   const includeIdle = useStore((s) => s.includeIdle)
-  return useMemo(() => scopeOf({ doc, window, files, contexts, includeIdle }), [doc, window, files, contexts, includeIdle])
+  return useMemo(() => scopeOf({ doc, window, files, contexts, events, includeIdle }), [doc, window, files, contexts, events, includeIdle])
 }
 
 /**
@@ -60,6 +66,9 @@ export interface ScopedStatements {
   total: number
 }
 
+/** The statement is in the scope: it has a call there, or, with an event filter, only waits between its calls (the filter on SQL*Net message from client keeps no call). */
+export const stmtInScope = (s: Pick<StmtStats, 'allCalls' | 'idleUs'>, scope: Pick<Scope, 'events'>): boolean => s.allCalls.count > 0 || (!!scope.events && s.idleUs > 0)
+
 /** Statements with calls (or errors) in the whole trace. */
 const hasWork = (s: StmtStats) => s.allCalls.count > 0 || s.errors > 0
 
@@ -78,9 +87,17 @@ export function useScopedStatements(doc: TraceDoc, opts: ScopeOpts = {}): Scoped
   const base = doc.stats.statements
   const total = useMemo(() => base.filter(hasWork).length, [base])
   if (!narrows) return { stats: base, narrowed: false, loading: false, pending: false, notice: null, inScope: total, total }
-  if (q.data) return { stats: q.data, narrowed: true, loading: q.loading, pending: false, notice: null, inScope: q.data.filter((s) => s.allCalls.count > 0).length, total }
+  if (q.data) return { stats: q.data, narrowed: true, loading: q.loading, pending: false, notice: null, inScope: q.data.filter((s) => stmtInScope(s, scope)).length, total }
   const notice = q.loading ? null
     : q.error ? `Statistics of the selection unavailable (${q.error}): the numbers are for the whole set.`
     : 'This engine does not answer statistics for a selection: the numbers are for the whole set.'
   return { stats: base, narrowed: false, loading: q.loading, pending: q.loading, notice, inScope: total, total }
+}
+
+/** `responseBaseUs` of a scope: with an event filter its profile is asked for (0, so no percentage, until it is there). */
+export function useResponseBase(doc: TraceDoc, scope: Scope, narrowed: boolean): number {
+  const source = sourceOf(doc)
+  const ask = narrowed && !!scope.events
+  const q = useSourceQuery(source, ask ? `profile:${waitScopeKey(scope)}` : 'profile:-', (signal) => (ask ? source.profile(scope, signal) : null))
+  return useMemo(() => responseBaseUs(doc, scope, narrowed, q.data), [doc, scope, narrowed, q.data])
 }

@@ -17,7 +17,7 @@ const load = async () => {
   const raw = JSON.parse(gunzipSync(readFileSync(fileURLToPath(new URL('../data/testdata/findings-two_boots.json.gz', import.meta.url)))).toString('utf8'))
   return TraceDoc.fromRaw(raw.doc as RawDocument)
 }
-const scopeOfFiles = (doc: TraceDoc, files: Set<number> | null): Scope => ({ window: null, files, contexts: effectiveContexts(doc, files, null), includeIdle: true })
+const scopeOfFiles = (doc: TraceDoc, files: Set<number> | null): Scope => ({ window: null, files, contexts: effectiveContexts(doc, files, null), events: null, includeIdle: true })
 const line = (doc: TraceDoc, scope: Scope) => {
   const s = responseSummary(doc, scope, new LocalSource(doc).profile(scope))
   return `${fmtDur(s.resp.responseUs)} · ${s.top.map((x) => `${fmtPct(x.us, s.resp.responseUs, 0)} ${x.label}`).join(' · ')}`

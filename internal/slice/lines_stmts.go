@@ -64,6 +64,7 @@ func (m *stmtLineMap) end(i int) int {
 type claim struct {
 	from, to int
 	stmt     int32
+	call     model.ID // the call a BINDS block is attached to (the other claims leave it 0)
 }
 
 // stmtMapOf returns the file's line map, building it when it is not there or the
@@ -221,13 +222,13 @@ func (s *Server) stmtClaims(ctx context.Context, fi int, li *trace.LineIndex, f 
 		}
 		if st := &s.m.Statements[cur.Statement]; st.Kind == model.StmtParseError {
 			// a failed parse: the PARSE ERROR line and the SQL text the parser read after it
-			out = append(out, claim{from, min(li.Lines(), c.line+strings.Count(st.Text, "\n")+1), int32(cur.Statement)})
+			out = append(out, claim{from: from, to: min(li.Lines(), c.line+strings.Count(st.Text, "\n")+1), stmt: int32(cur.Statement)})
 			continue
 		}
 		if pic {
-			out = append(out, claim{from, end, int32(cur.Statement)})
+			out = append(out, claim{from: from, to: end, stmt: int32(cur.Statement)})
 		} else if from < c.line {
-			out = append(out, claim{from, from, int32(cur.Statement)}) // (the rule only)
+			out = append(out, claim{from: from, to: from, stmt: int32(cur.Statement)}) // (the rule only)
 		}
 	}
 	// plans: the runs of a dump's STAT lines
@@ -237,7 +238,7 @@ func (s *Server) stmtClaims(ctx context.Context, fi int, li *trace.LineIndex, f 
 		}
 		pl := &s.m.Plans[p.id]
 		for _, r := range statRuns(s.m, pl) {
-			out = append(out, claim{r[0], r[1], int32(pl.Statement)})
+			out = append(out, claim{from: r[0], to: r[1], stmt: int32(pl.Statement)})
 		}
 	}
 	// BINDS blocks: the block belongs to the first call after it whose bind set starts at or before it
@@ -348,7 +349,7 @@ func (s *Server) bindClaims(ctx context.Context, fi int, li *trace.LineIndex, f 
 					return nil, err
 				}
 				if ok {
-					out = append(out, claim{w.hdr, end, int32(c.Statement)})
+					out = append(out, claim{w.hdr, end, int32(c.Statement), c.ID})
 				}
 			case row+1 >= w.row+maxBindOwnerScan:
 				// bindOwner looks at maxBindOwnerScan rows: this block has no owner

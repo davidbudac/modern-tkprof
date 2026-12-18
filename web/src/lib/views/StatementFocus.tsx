@@ -5,15 +5,15 @@ import type { Scope } from '../state/store'
 import { fmtCompact, fmtDur, fmtInt, fmtPct } from '../data/format'
 import { useActions, useStore } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
-import { scopeKey } from '../data/scopedstmts'
-import { responseBaseUs, responseShare, responseUs, shareNote } from '../data/response'
+import { scopeKey, useResponseBase } from '../data/scopedstmts'
+import { responseShare, responseUs, shareNote } from '../data/response'
 import { longestWait } from '../data/longestwait'
 import { LineRef } from '../components/LineRef'
 
 /** The console layout's response figures under the SQL: the same numbers the Response time section and the call table give. */
 export function StmtMetrics({ doc, stats, narrowed, scope }: { doc: TraceDoc; stats: StmtStats; narrowed: boolean; scope: Scope }) {
   const total = responseUs(stats)
-  const base = responseBaseUs(doc, scope, narrowed)
+  const base = useResponseBase(doc, scope, narrowed)
   const cells: [string, string, string?][] = [
     ['Response', fmtDur(total)],
     [narrowed ? 'Selection share' : 'Trace share', fmtPct(total, base), shareNote(responseShare(stats, base))],
@@ -21,7 +21,7 @@ export function StmtMetrics({ doc, stats, narrowed, scope }: { doc: TraceDoc; st
     ['CPU', fmtDur(stats.cpu)],
     ['Waits', fmtDur(stats.waitUs), 'waits inside calls'],
     ['Idle', fmtDur(stats.idleUs), 'idle time between calls'],
-    ['Executions', fmtInt(stats.exec.count)],
+    ['Executions', fmtInt(stats.executions)],
     ['Rows', fmtCompact(stats.allCalls.rows)],
   ]
   return (
@@ -71,9 +71,9 @@ export function StatementBreakdown({ doc, id, stats, scope, onSlowest }: { doc: 
               )}
             </>
           ) : <p className="small muted">{q.error ? 'Wait details unavailable.' : q.loading ? 'Loading…' : 'No non-idle waits with a trace line.'}</p>}
-          {onSlowest && stats.exec.count > 0 && (
+          {onSlowest && stats.executions > 0 && (
             <button type="button" className="quiet stmt-focus-exec" onClick={onSlowest} title="the slowest execution: its Dialogue, in the Executions section">
-              Slowest execution{stats.exec.count > 1 ? ` of ${fmtInt(stats.exec.count)}` : ''} ↓</button>
+              Slowest execution{stats.executions > 1 ? ` of ${fmtInt(stats.executions)}` : ''} ↓</button>
           )}
         </section>
       )}

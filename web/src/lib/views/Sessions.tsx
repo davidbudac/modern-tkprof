@@ -54,6 +54,7 @@ export function Sessions({ doc }: { doc: TraceDoc }) {
   const hasStats = sourceOf(doc).ready
   const checked = useStore((s) => s.contexts)
   const filesSel = useStore((s) => s.files)
+  const eventNote = useStore((s) => !!s.events) ? ' · not narrowed by the event filter' : ''
   const [dim, setDim] = useState<Dim>('module')
   const [selectOpen, setSelectOpen] = useState(false)
   const stats = useMemo(() => contextStats(doc), [doc])
@@ -155,7 +156,7 @@ export function Sessions({ doc }: { doc: TraceDoc }) {
           <h2>Session contexts</h2>
           <span className="hint">
             {doc.contexts.length} context{doc.contexts.length === 1 ? '' : 's'} · row per change of session, module, action, client id, service or process
-            {selectedCount > 0 ? ` · ${selectedCount} selected, all views filtered` : ' · tick to filter all views'}
+            {selectedCount > 0 ? ` · ${selectedCount} selected, all views filtered` : ' · tick to filter all views'}{eventNote}
           </span>
           <span className="tools">
             <ToolbarMenu label="Select" title="tick every context, or none (the views stop being filtered)" className="tbmenu-sm" open={selectOpen} onOpenChange={setSelectOpen}>
@@ -196,7 +197,7 @@ export function Sessions({ doc }: { doc: TraceDoc }) {
       <section className="section">
         <header>
           <h2>By {dimLabel[dim]}</h2>
-          <span className="hint">click: filter all views</span>
+          <span className="hint">click: filter all views{eventNote}</span>
           <span className="tools">
             <select value={dim} onChange={(e) => setDim(e.target.value as Dim)} aria-label="Roll-up dimension">
               {(Object.keys(dimLabel) as Dim[]).map((d) => <option key={d} value={d}>{dimLabel[d]}</option>)}

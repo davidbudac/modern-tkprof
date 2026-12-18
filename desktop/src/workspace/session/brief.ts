@@ -39,9 +39,9 @@ export function briefNotes(s: Pick<State, 'annotations' | 'bookmarks'>): Annotat
   return [...s.annotations, ...s.bookmarks.filter((b) => b.note?.trim()).map(bookmarkToAnnotation)]
 }
 
-/** The scope the views show now: the window and the contexts of `scopeOf`. */
+/** The scope the views show now: the window and the contexts of `scopeOf`. A brief does not take the event filter (its findings and statements are of whole calls); the dialog says so. */
 export function briefScope(s: Omit<BriefState, 'annotations' | 'bookmarks'>): Schemas['BriefScope'] {
-  const { window, contexts } = scopeOf(s)
+  const { window, contexts } = scopeOf({ ...s, events: null })
   return {
     from: window ? Math.floor(window.startTim) : 0,
     to: window ? Math.ceil(window.endTim) : 0,

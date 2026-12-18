@@ -5,17 +5,18 @@ import { fmtDur, fmtWall } from './format'
 import { activeBlock, type State } from '../state/store'
 import { kindGroups } from './callkinds'
 
-export type FilterKind = 'files' | 'sessions' | 'window' | 'idle' | 'statementCalls'
+export type FilterKind = 'files' | 'sessions' | 'window' | 'events' | 'idle' | 'statementCalls'
 
 /** One active filter: the chip's kind label and text, and a longer `title` for its tooltip. */
 export interface ActiveFilter { kind: FilterKind; label: string; text: string; title: string }
 
 /** What `activeFilters` reads of the store. */
-export type FilterState = Pick<State, 'files' | 'contexts' | 'window' | 'block' | 'includeIdle' | 'statementCallTypes'>
+export type FilterState = Pick<State, 'files' | 'contexts' | 'window' | 'events' | 'block' | 'includeIdle' | 'statementCallTypes'>
 
 /** Names listed in a chip before "+N". */
 const MAX_FILES = 3
 const MAX_SESSIONS = 2
+const MAX_EVENTS = 2
 
 /** `a, b, c +2` */
 function nameList(names: string[], max: number): string {
@@ -23,8 +24,8 @@ function nameList(names: string[], max: number): string {
 }
 
 /**
- * The filters in force, in the order files, sessions, window, idle: the Files panel selection, the Sessions selection, the time
- * window (and the lane block it came from), hidden idle waits, and SQL detail's marked call types. `origin` is the tim that `+offset` times count from when the
+ * The filters in force, in the order files, sessions, window, events, idle: the Files panel selection, the Sessions selection, the time
+ * window (and the lane block it came from), the wait events filtered to, hidden idle waits, and SQL detail's marked call types. `origin` is the tim that `+offset` times count from when the
  * trace has no wall clock.
  */
 export function activeFilters(doc: TraceDoc, s: FilterState, origin = doc.span.firstTim): ActiveFilter[] {
@@ -64,6 +65,14 @@ export function activeFilters(doc: TraceDoc, s: FilterState, origin = doc.span.f
     out.push({
       kind: 'window', label: 'Window', text: `${at(w.startTim)} → ${at(w.endTim)} · ${fmtDur(w.endTim - w.startTim)}${blockOf ? ` · block of ${blockOf}` : ''}`,
       title: `Only this time window is counted: ${at(w.startTim, true)} → ${at(w.endTim, true)}${blockOf ? `\nthe block of ${blockOf} that was clicked in the Overview lanes` : ''}`,
+    })
+  }
+
+  if (s.events) {
+    const names = doc.events.filter((e) => s.events!.has(e.id)).map((e) => e.name)
+    out.push({
+      kind: 'events', label: names.length > 1 ? 'Events' : 'Event', text: nameList(names, MAX_EVENTS),
+      title: `Only the calls ${names.length > 1 ? 'one of these waits' : 'this wait'} happened in are counted (their own CPU and all their waits), and the waits themselves:\n${names.join('\n')}`,
     })
   }
 

@@ -1,7 +1,6 @@
 import { useConsoleLayout } from './consoleLayout'
 import { useMemo } from 'react'
 import { isBlockIO } from '../data/iomap'
-import { ctxKey } from '../data/fileset'
 import type { EChartsOption } from 'echarts'
 import type { TraceDoc } from '../data/doc'
 import { StmtLink } from '../components/StmtLink'
@@ -9,13 +8,11 @@ import type { ID } from '../data/types'
 import { fmtDur, fmtInt, fmtPct, preview, fmtCompact, fmtWall, escHtml } from '../data/format'
 import { LineRef } from '../components/LineRef'
 import { scopeOf } from '../state/store'
+import { waitScopeKey } from '../data/scopedstmts'
 import { useStore, useActions, useStoreApi } from '../state/session'
 import { sourceOf, useSourceQuery, KEEP_SLOWEST, type KeyAgg } from '../data/source'
 import { Chart } from '../components/Chart'
 import { cssColor, roleOfClass } from '../components/colors'
-
-const scopeKey = (s: ReturnType<typeof scopeOf>, window = true) =>
-  `${window && s.window ? `${s.window.startTim}:${s.window.endTim}` : ''}|${ctxKey(s.contexts)}|${s.includeIdle ? 1 : 0}`
 
 export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
   const actions = useActions()
@@ -26,9 +23,9 @@ export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
   const agg = doc.stats.events.find((e) => e.event === id)
   const scope = scopeOf(state)
   const noWindow = { ...scope, window: null }
-  const k = `${id}:${scopeKey(scope)}`
+  const k = `${id}:${waitScopeKey(scope)}`
   const histQ = useSourceQuery(source, `hist:${k}`, (signal) => (source.ready ? source.waitHist(id, scope, signal) : null), `hist:${id}`)
-  const scatterQ = useSourceQuery(source, `scatter:${id}:${scopeKey(noWindow, false)}`, (signal) => (source.ready ? source.waitScatter(id, noWindow, signal) : null), `scatter:${id}`)
+  const scatterQ = useSourceQuery(source, `scatter:${id}:${waitScopeKey(noWindow)}`, (signal) => (source.ready ? source.waitScatter(id, noWindow, signal) : null), `scatter:${id}`)
   const slowestQ = useSourceQuery(source, `slowest:${k}`, (signal) => (source.ready ? source.waitTop(id, scope, 12, signal) : null), `slowest:${id}`)
   const separateSql = useConsoleLayout() && state.view === 'waits'
   const byStmtQ = useSourceQuery(source, `bystmt:${k}:${separateSql}`, (signal) => (source.ready && !separateSql ? source.waitsBy(id, scope, 'stmt', 12, signal) : null), `bystmt:${id}`)
@@ -107,7 +104,7 @@ export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
         <dt>Parameters</dt><dd className="mono">{[ev.p1Name, ev.p2Name, ev.p3Name].filter(Boolean).join(' · ') || '–'}</dd>
         {source.ready && isBlockIO(ev) && <><dt>I/O map</dt><dd><button type="button" className="link" onClick={() => actions.showBlocks({ event: id })} title="the I/O map, filtered to this event">the file blocks these waits read or wrote</button></dd></>}
         {agg && <><dt>Whole trace</dt><dd>{fmtInt(agg.count)} waits · {fmtDur(agg.us)} · avg {fmtDur(agg.us / agg.count)} · max {fmtDur(agg.maxUs)}</dd></>}
-        {(state.window || state.contexts || state.files) && <><dt>In filter</dt><dd>{fmtInt(filteredCount)} waits · {fmtDur(total)}</dd></>}
+        {(state.window || state.contexts || state.files || state.events) && <><dt>In filter</dt><dd>{fmtInt(filteredCount)} waits · {fmtDur(total)}</dd></>}
       </dl>
       {filteredCount > 0 && (
         <section className="section">

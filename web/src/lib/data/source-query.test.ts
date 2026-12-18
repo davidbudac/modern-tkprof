@@ -155,7 +155,7 @@ function heldClient() {
   return { client, calls }
 }
 
-const wholeScope: Scope = { window: null, files: null, contexts: null, includeIdle: false }
+const wholeScope: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: false }
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortError'
 
 describe('RemoteSource: concurrent identical requests share one transport call (F05)', () => {

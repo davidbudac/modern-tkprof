@@ -29,7 +29,10 @@
 //
 // Common scope parameters: from, to (tim in µs, a row is in when its
 // [tim-ela, tim] interval overlaps), contexts (comma separated ids), stmt,
-// event (waits only) and idle=0|1 (waits; default 1).
+// event (waits only) and idle=0|1 (waits; default 1). events (comma separated
+// ids) is the app-wide event filter: only the calls one of these events happened
+// in, whole, and the events' own waits (analyze.EventKeep). /api/findings and
+// /api/experiences do not apply it; /api/cut refuses it.
 package slice
 
 import (
@@ -97,6 +100,9 @@ type Server struct {
 	stmtMu   sync.Mutex
 	stmtMaps map[int]*stmtLineMap // file -> the statement of every line (see stmtMapOf)
 
+	keepMu sync.Mutex
+	keeps  []keptEvents // the event filters used last, newest first (see eventKeep)
+
 	ioEvents analyze.IOEvents // per event: block I/O, p3 a block count, temp, write (the /api/io routes)
 
 	// CutSalt salts the hash of the cut's masked bind values (the session's
@@ -163,7 +169,7 @@ func bad(format string, a ...any) error { return badRequest(fmt.Sprintf(format, 
 // Handler returns the mux of the endpoints; CORS is open like /api/doc (the
 // dev server of `pnpm dev` loads the document from this one). With WithLines
 // set it also serves /api/lines (incl. annot=1 and annot=2), /api/lines/at, /api/lines/next, /api/lines/blocks, /api/lines/profile,
-// /api/lines/hot, /api/lines/repeats, /api/lines/delta, /api/lines/stmts, /api/at and /api/search.
+// /api/lines/hot, /api/lines/repeats, /api/lines/delta, /api/lines/stmts, /api/lines/events, /api/at and /api/search.
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	for path, fn := range s.routes() {
@@ -190,7 +196,7 @@ func Endpoints() []string {
 
 // LineEndpoints are the paths Handler serves in addition when WithLines is set.
 func LineEndpoints() []string {
-	return []string{"/api/at", "/api/lines", "/api/lines/at", "/api/lines/next", "/api/lines/blocks", "/api/lines/profile", "/api/lines/hot", "/api/lines/repeats", "/api/lines/delta", "/api/lines/stmts", "/api/search",
+	return []string{"/api/at", "/api/lines", "/api/lines/at", "/api/lines/next", "/api/lines/blocks", "/api/lines/profile", "/api/lines/hot", "/api/lines/repeats", "/api/lines/delta", "/api/lines/stmts", "/api/lines/events", "/api/search",
 		"/api/cut", "/api/cut/check", "/api/cut/file"}
 }
 
@@ -228,6 +234,7 @@ func (s *Server) routes() map[string]func(context.Context, url.Values) (any, err
 		routes["/api/lines/repeats"] = s.linesRepeats
 		routes["/api/lines/delta"] = s.linesDelta
 		routes["/api/lines/stmts"] = s.linesStmts
+		routes["/api/lines/events"] = s.linesEvents
 		routes["/api/at"] = s.at
 		routes["/api/cut"] = s.cutPlan
 		routes["/api/cut/check"] = s.cutCheck
@@ -401,7 +408,7 @@ func (s *Server) stmtParam(q url.Values) (*model.ID, error) {
 // row.
 const NoContexts = "-"
 
-// scope reads the scope parameters from, to, contexts and idle.
+// scope reads the scope parameters from, to, contexts, events and idle.
 func (s *Server) scope(q url.Values) (analyze.Filter, error) {
 	var f analyze.Filter
 	var err error
@@ -418,6 +425,15 @@ func (s *Server) scope(q url.Values) (analyze.Filter, error) {
 		f.NoContexts = true
 	} else if f.Contexts, err = idList(q, "contexts", len(s.m.Contexts), maxContexts); err != nil {
 		return f, err
+	}
+	if q.Get("events") != "" {
+		ids, err := idList(q, "events", len(s.m.Events), maxFilterEvents)
+		if err != nil {
+			return f, err
+		}
+		if f.Keep, err = s.eventKeep(ids); err != nil {
+			return f, err
+		}
 	}
 	f.IncludeIdle = true
 	if v := q.Get("idle"); v != "" {

@@ -12,8 +12,8 @@ import type { Segment } from '../components/ProfileBar'
 import { LineRef } from '../components/LineRef'
 import { ColumnChooser } from '../components/ColumnChooser'
 import { usePersisted } from '../state/persist'
-import { scopeKey, useScope } from '../data/scopedstmts'
-import { responseBaseUs, responseShare, responseUs, shareNote } from '../data/response'
+import { scopeKey, useScope, useResponseBase, stmtInScope } from '../data/scopedstmts'
+import { responseShare, responseUs, shareNote } from '../data/response'
 import type { Scope } from '../state/store'
 import { ExecCompare } from './ExecCompare'
 import { Dialogue } from './Dialogue'
@@ -57,7 +57,7 @@ function useScrollOn(seq: number, el: { current: HTMLElement | null }) {
 }
 
 /** What the lists below are asked for when the statistics are the whole trace's (no scope, or an engine that cannot answer for one). */
-const WHOLE: Scope = { window: null, files: null, contexts: null, includeIdle: true }
+const WHOLE: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 
 /**
  * `stats` are the numbers to show (the scope's when `narrowed`, else the document's); the waits, executions and plans below follow them.
@@ -116,7 +116,7 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
               title={flowOk ? 'SQL heat: the time of the plan lines (and of recursive SQL run outside them) painted on the SQL text, fragment by fragment' : 'SQL heat needs row-source statistics (STAT lines with times), which this plan has none of'}>
               <HeatIcon /> SQL heat</button>
           )}
-          {ready && stats.exec.count > 0 && (
+          {ready && stats.executions > 0 && (
             <button onClick={() => go('dialogue')} title="Dialogue: the slowest execution as a sequence diagram between the client, the server and what it waited on">
               <DialogueIcon /> Dialogue</button>
           )}
@@ -133,10 +133,10 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
           <StmtMetrics doc={doc} stats={stats} narrowed={narrowed} scope={scope} />
         </div>
       ) : <SqlText text={st.text} />}
-      {narrowed && stats.allCalls.count === 0 && <p className="callout">No calls of this statement in the selection.</p>}
+      {narrowed && !stmtInScope(stats, scope) && <p className="callout">No calls of this statement in the selection.</p>}
       <ResponseTime doc={doc} stats={stats} narrowed={narrowed} scope={scope} />
       {consoleLayout && ready ? (
-        <StatementBreakdown doc={doc} id={id} stats={stats} scope={scope} onSlowest={stats.exec.count > 0 ? () => go('dialogue') : undefined} />
+        <StatementBreakdown doc={doc} id={id} stats={stats} scope={scope} onSlowest={stats.executions > 0 ? () => go('dialogue') : undefined} />
       ) : <StatementWaits doc={doc} id={id} narrowed={narrowed} />}
       <Plans doc={doc} id={id} inScope={narrowed ? stats.plans ?? [] : null} jump={jump && jump.to !== 'dialogue' ? jump : null} />
       {st.refPlan && (
@@ -177,7 +177,7 @@ function kindName(k: number): string { return ['SQL', 'unknown statement', 'comm
 /** The response time and its share of the scope's response time: `response.ts` has the one definition the Overview ledger shares. */
 function ResponseTime({ doc, stats, narrowed, scope }: { doc: TraceDoc; stats: StmtStats; narrowed: boolean; scope: Scope }) {
   const total = responseUs(stats)
-  const base = responseBaseUs(doc, scope, narrowed)
+  const base = useResponseBase(doc, scope, narrowed)
   const source = sourceOf(doc)
   const waitsQ = useSourceQuery(source, `waits:${stats.id}:${scopeKey(scope)}`, (signal) => (source.ready ? source.stmtWaits([stats.id], 4, scope, signal) : null), `waits:${stats.id}`)
   const waits = useMemo(() => waitsQ.data?.get(stats.id) ?? [], [waitsQ.data, stats.id])

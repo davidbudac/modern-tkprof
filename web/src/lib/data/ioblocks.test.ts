@@ -27,7 +27,7 @@ function rng(seed: number): (n: number) => number {
   }
 }
 const docOf = () => makeDoc([], { waits, events: blocksCase.events as Event[] })
-const scopeOf = (q: Scoped) => ({ window: q.from || q.to ? { startTim: q.from || -Infinity, endTim: q.to || Infinity } : null, contexts: null })
+const scopeOf = (q: Scoped) => ({ window: q.from || q.to ? { startTim: q.from || -Infinity, endTim: q.to || Infinity } : null, contexts: null, events: null })
 
 describe('the shared case of the I/O routes', () => {
   it.each(blocksCase.hot.map((c, k) => [k, c] as const))('hot %d gives the engine\'s answer', async (_, c) => {
@@ -124,10 +124,10 @@ describe('odd waits', () => {
     const events = [{ id: 0, name: 'direct path read', class: 'User I/O', p1Name: 'file number', p2Name: 'first dba', p3Name: 'block cnt', idle: false }] as Event[]
     const spec = (tim: number, p1: number, p2: number, p3: number): WaitSpec => ({ ctx: 0, stmt: 1, event: 0, ela: 5, tim, line: tim, call: -1, p1, p2, p3, obj: -1, dep: 0, flags: 0 })
     const doc = await makeDoc([], { events, waits: [spec(10, 4, 0, 2 ** 40), spec(20, -1, 7, 1), spec(30, -1, 7, 1), spec(40, 5, 2 ** 32 + 100, 1), spec(50, 5, 100, 1), spec(60, 5, 2 ** 32 + 100, 1), spec(70, 4, 3, 2)] })
-    const h = ioHotOf(doc, { window: null, contexts: null })
+    const h = ioHotOf(doc, { window: null, contexts: null, events: null })
     expect(h.blockReads).toBe(MAX_WAIT_BLOCKS + 7)
     expect(h.runs.map((r) => [r.file, r.lo, r.hi, r.reads, r.first, r.last])).toEqual([[4, 3, 5, 4, 10, 70]])
-    const m = ioMapOf(doc, { window: null, contexts: null }, 100, undefined, undefined, { reads: true })
+    const m = ioMapOf(doc, { window: null, contexts: null, events: null }, 100, undefined, undefined, { reads: true })
     expect(m.rows[0][5]).toBe(MAX_WAIT_BLOCKS)
     expect([m.reads![1], m.reads![3], m.reads![4], m.reads![6]]).toEqual([0, 0, 1, 2])
   })

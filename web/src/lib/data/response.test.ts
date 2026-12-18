@@ -34,7 +34,7 @@ const make = () => makeDoc(calls, {
 })
 const scoped = (doc: Awaited<ReturnType<typeof make>>, files: number[] | null, window: Scope['window'] = null): Scope => {
   const f = files ? new Set(files) : null
-  return { window, files: f, contexts: effectiveContexts(doc, f, null), includeIdle: true }
+  return { window, files: f, contexts: effectiveContexts(doc, f, null), events: null, includeIdle: true }
 }
 
 describe('the response time of a scope', () => {
@@ -170,7 +170,7 @@ describe('the Overview of a set of concurrent sessions', () => {
 
   it('keeps every ledger row, statement and the top-statements lede within 100 %', async () => {
     const doc = await load()
-    const scope: Scope = { window: null, files: null, contexts: null, includeIdle: true }
+    const scope: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
     const p = new LocalSource(doc).profile(scope)!
     const base = responseOf(doc, scope, p).responseUs
     const rows = componentRowsFrom(doc, p, base)

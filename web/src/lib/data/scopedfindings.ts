@@ -1,6 +1,7 @@
 // The findings the views show: `doc.stats.findings` for the whole trace, the findings of the scope when a time window, a
 // context selection or a file selection narrows it (asked from the source: the engine's `api/findings`, or computed from the
 // fact columns by findings.ts).
+import { useMemo } from 'react'
 import type { TraceDoc } from './doc'
 import type { Finding } from './types'
 import { scopeNarrows } from '../state/store'
@@ -17,8 +18,10 @@ export interface ScopedFindings {
   notice: string | null
 }
 
+/** The findings of the window, files and sessions. The event filter does not narrow them: the rules compare whole executions, which it cuts up (the engine ignores it too). */
 export function useScopedFindings(doc: TraceDoc): ScopedFindings {
-  const scope = useScope(doc)
+  const full = useScope(doc)
+  const scope = useMemo(() => ({ ...full, events: null }), [full])
   const narrows = scopeNarrows(scope)
   const source = sourceOf(doc)
   const q = useSourceQuery(source, narrows ? `findings:${scopeKey(scope)}` : 'findings:all', (signal) => (narrows ? source.findings(scope, signal) : null), 'findings')

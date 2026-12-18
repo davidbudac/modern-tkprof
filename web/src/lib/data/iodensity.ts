@@ -61,7 +61,7 @@ export function densityParams(q: DensityReq): [string, string][] {
 interface Cell { waits: number; blocks: number; us: number; ev: number[] }
 
 /** The cells of the block I/O waits in scope (the twin of `analyze.IODensityOn`; the request is the view's, not checked here beyond its shape). */
-export function ioDensityOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts'>, q: DensityReq, stmt?: ID, event?: ID): IODensity {
+export function ioDensityOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts' | 'events'>, q: DensityReq, stmt?: ID, event?: ID): IODensity {
   const w = doc.waits
   const sc = ioScan(doc, scope, stmt, event)
   const mode = q.x ?? 'order'

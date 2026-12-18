@@ -694,6 +694,7 @@ function FileCard({ doc, plan, pending, check, autoCheck, onCheck }: { doc: Trac
 function SelectionCard({ doc, plan, mode, win, contexts }: { doc: TraceDoc; plan: CutPlan; mode: Mode; win: { startTim: number; endTim: number } | null; contexts: Set<ID> | null }) {
   const clock = (t: number) => (doc.wallOf(t) ? fmtWall(doc.wallOf(t), doc.tzOffsetMin) : fmtDur(t - doc.span.firstTim))
   const sessions = contexts ? [...new Set([...contexts].map((c) => doc.contexts[c]?.sessionId).filter(Boolean))] : null
+  const events = useStore((s) => !!s.events)
   const rows = plan.statements.slice(0, 8)
   return (
     <section>
@@ -703,6 +704,7 @@ function SelectionCard({ doc, plan, mode, win, contexts }: { doc: TraceDoc; plan
           <dt>Window</dt><dd>{win ? `${clock(win.startTim)} – ${clock(win.endTim)}` : 'whole trace'}</dd>
           {plan.calls > 0 && <><dt>Kept, calls whole</dt><dd>{clock(plan.keptFrom)} – {clock(plan.keptTo)}</dd></>}
           <dt>Sessions</dt><dd>{sessions ? (sessions.length ? sessions.slice(0, 3).join(', ') + (sessions.length > 3 ? ` +${sessions.length - 3}` : '') : 'none') : 'all'}</dd>
+          {events && <><dt>Event filter</dt><dd>not applied: a cut keeps whole calls</dd></>}
         </dl>
         <table className="cut-stmts">
           <tbody>

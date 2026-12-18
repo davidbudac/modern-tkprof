@@ -14,7 +14,7 @@ import type { FileStmtStats } from './stmtpick'
 export function useFileStmts(doc: TraceDoc, file: number): readonly FileStmtStats[] {
   const source = sourceOf(doc)
   const multi = fileCount(doc) > 1
-  const scope = useMemo<Scope | null>(() => (multi ? { window: null, files: new Set([file]), contexts: contextsOfFiles(doc, new Set([file])), includeIdle: true } : null), [doc, file, multi])
+  const scope = useMemo<Scope | null>(() => (multi ? { window: null, files: new Set([file]), contexts: contextsOfFiles(doc, new Set([file])), events: null, includeIdle: true } : null), [doc, file, multi])
   const q = useSourceQuery(source, `filestmts:${file}`, (signal) => (scope && source.ready ? source.statements(scope, signal) : null), 'filestmts')
   return q.data ?? doc.stats.statements
 }

@@ -173,6 +173,17 @@ export async function fetchStmtUnion(client: ApiClient, file: number, ids: reado
   return { total: r.total ?? 0, lines: r.lines ?? 0, runs: r.runs ?? [], truncated: !!r.truncated }
 }
 
+/** The lines the event filter keeps in a file (`api/lines/events`): `matches` WAIT lines of the events, in `calls` calls. */
+export interface EventLines extends StmtUnion { matches: number; calls: number }
+
+/** The lines of the calls the wait events `ids` happened in (with their waits and binds) and of the events' waits between calls, with the line on either side. */
+export async function fetchEventLines(client: ApiClient, file: number, ids: readonly number[], signal?: AbortSignal, limit = 100_000): Promise<EventLines> {
+  const res = await client.fetch(`/api/lines/events?file=${file}&ids=${idsParam(ids)}&limit=${limit}`, { signal })
+  if (!res.ok) throw await failure(res)
+  const r = (await res.json()) as Partial<EventLines>
+  return { total: r.total ?? 0, lines: r.lines ?? 0, runs: r.runs ?? [], truncated: !!r.truncated, matches: r.matches ?? 0, calls: r.calls ?? 0 }
+}
+
 /** Each statement's lines in a file as runs of its own (`api/lines/stmts`). */
 export interface StmtRuns { total: number; stmts: { id: number; lines: number; runs: [number, number][] }[]; truncated: boolean }
 
@@ -432,7 +443,7 @@ export function parseGoTo(text: string, firstTim: number, clock?: ClockDoc): GoT
 }
 
 /** The scope that leaves nothing out (what a jump looks executions up in, whatever the views are filtered to). */
-export const ALL_SCOPE: Scope = { window: null, files: null, contexts: null, includeIdle: true }
+export const ALL_SCOPE: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 
 /** The PARSING IN CURSOR line of the cursor `number` in `file`: the nearest after `from`, wrapping to the first; undefined when the file has none. */
 export function cursorLine(doc: Pick<TraceDoc, 'cursors' | 'fileOfCursor'>, file: number, number: number, from: number): number | undefined {

@@ -145,8 +145,9 @@ in the UI is reachable from the CLI.
   ranked over the scope without the window, so a window or a zoom never recolours an event. The chart's legend
   (a click hides or shows a series) lists the series in the ledger's order; its slider follows the time window.
   **Event actions (decided 2026-12-17).** A wait event's row in the ledger, the console's response profile and the
-  lanes' wait-event table shows two small buttons on hover or focus (always on touch screens): *highlight* draws the
-  event out on the page's timeline and *open* goes to Waits with the event selected. Until then a click on a row
+  lanes' wait-event table shows three small buttons on hover or focus (always on touch screens): *highlight* draws the
+  event out on the page's timeline, *filter* narrows the whole app to it (the event filter, below; the Waits table has
+  this button too) and *open* goes to Waits with the event selected. Until then a click on a row
   selected the event without visible effect, because the details pane opens only in Waits and Timeline
   (`showsInspector`). The highlight is page state (`eventHighlight.tsx`), not the store's selected event, so it never
   opens that pane elsewhere. It is one event at a time, toggled by its button, by a click on its segment of the
@@ -156,6 +157,27 @@ in the UI is reachable from the CLI.
   by-event chart, the other series dimmed. By class, its class's series is drawn out. A highlighted event always has a
   series of its own, even past the strip's top 8 or the chart's top 10 (`foldTimeline`'s `keep`), and a series the
   chart's legend hid shows while highlighted.
+  **The event filter (decided 2026-12-18 with the user).** A filter of every view, like the window and the sessions
+  (`State.events`, a chip in the filter row, `only=<event name>` in a link). Several events add up: a row matching any
+  of them is kept.
+  - *What is kept.* A call one of the events happened in, **whole**: its line, its own time and all its waits. Of the
+    waits: the events' own and those of kept calls. A wait between calls (SQL\*Net message from client) belongs to no
+    call: it is kept alone, keeps no call, and the Trace view shows the line on either side of it. The kept set depends
+    on the events only; the window, the sessions and *hide idle* narrow it further.
+  - *Numbers follow what stays visible*, so the views agree with each other and with the Trace view. A kept call counts
+    its **own** time (self elapsed, self CPU); a recursive call counts only when it is kept itself, so nothing is
+    counted twice. The response time is the own time of the kept calls plus the events' waits between calls, or CPU
+    plus waits when that is more. Idle of a statement is only the filtered events' waits between its calls, so a
+    statement can have idle time and no calls. An execution counts when any of its EXEC or FETCH calls is kept. Errors
+    and commits belong to no wait and are left out.
+  - *In the Trace view* the other lines are folded (`z` opens them), as with the statement filter; both together, and
+    with the Δ filter, show the lines that pass all.
+  - *Not narrowed, and the page says so:* findings (the rules compare whole executions; only those of statements the
+    filter leaves out are hidden), the Sessions tables, user experiences, the brief, the assistant, and a cut (which
+    keeps whole calls; the engine refuses `events` there). The whole-trace strip stays the whole trace. Also not narrowed, without a
+    note: the module, action and session a statement's context section names (of its cursors in the selected sessions).
+  - *Rejected:* keeping only the matching waits (their time says nothing without the call they held up), and the whole
+    execution around a match (a long execution would bring back most of the trace).
   **Labels on fills (decided 2026-12-07).** A label on a segment (the response-time bar, a statement's profile bar) is
   white or dark (oklch 20%), whichever has the higher WCAG 2 contrast with the fill as the theme draws it: the role's
   colour or its lighter shade, resolved in the browser (`labelInk`, `data/ink.ts`); a theme change re-renders. It

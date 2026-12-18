@@ -9,6 +9,7 @@ import { contextsWithin, effectiveContexts, fileCount, normalizeFiles } from '..
 import type { KindGroup } from '../data/callkinds'
 import { startView, viewFits } from '../data/optdoc'
 import { DEFAULT_THINK_US } from '../data/experiences'
+import { eventKeep } from '../data/eventkeep'
 
 export type View = 'dump' | 'opt' | 'overview' | 'statements' | 'waits' | 'blocks' | 'timeline' | 'sessions' | 'pivot' | 'events' | 'raw' | 'lines' | 'compare'
   | 'annotations' | 'reports' | 'cut' // desktop shell views
@@ -125,6 +126,11 @@ export interface State {
   files: Set<number> | null
   /** the Files panel is open (null = the default: open for a document of several files) */
   filesOpen: boolean | null
+  /**
+   * The event filter: the views count only the calls one of these wait events happened in, whole, and the events' own waits
+   * (`data/eventkeep.ts`); null = no filter (never an empty set).
+   */
+  events: Set<ID> | null
   includeIdle: boolean
   /** the think time that separates two user experiences of a session (data/experiences.ts), µs */
   thinkUs: number
@@ -176,7 +182,7 @@ export interface State {
 const initial: State = {
   doc: null, compare: null, side: 'a', loading: true, error: null, view: 'overview',
   selection: { stmt: null, event: null, call: null, exec: null },
-  window: null, block: null, lanesZoom: [], timelineBy: 'statement', contexts: null, files: null, filesOpen: null, includeIdle: true, thinkUs: DEFAULT_THINK_US, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
+  window: null, block: null, lanesZoom: [], timelineBy: 'statement', contexts: null, files: null, filesOpen: null, events: null, includeIdle: true, thinkUs: DEFAULT_THINK_US, inclusive: false, stmtList: { q: '', hideSys: false, sort: 'resp' }, noteDrafts: {}, theme: 'auto',
   statementCallTypes: null,
   linesAvailable: false, lineViewer: null,
   linesApi: false, lineRefTarget: 'drawer', linesView: { file: 0, line: 1, seq: 0 }, bookmarks: [], optGo: null, optDump: 0, dumpGo: null,
@@ -194,6 +200,14 @@ function counterpart(c: CompareData, from: Side, stmt: ID | null): ID | null {
   const to: Side = from === 'a' ? 'b' : 'a'
   for (const d of c.diff.statements) if (d[from]?.id === stmt) return d[to]?.id ?? null
   return null
+}
+
+/** The event filter carried to another trace: the events of the same names (null when it has none of them). */
+function eventsOn(from: TraceDoc | null, to: TraceDoc, events: ReadonlySet<ID> | null): Set<ID> | null {
+  if (!from || !events) return null
+  const names = new Set([...events].map((e) => from.events[e]?.name))
+  const out = new Set(to.events.filter((e) => names.has(e.name)).map((e) => e.id))
+  return out.size ? out : null
 }
 
 export type Actions = ReturnType<typeof makeActions>
@@ -225,7 +239,7 @@ export function createStore(): Store {
   }
   const subscribe: Store['subscribe'] = (l) => { listeners.add(l); return () => listeners.delete(l) }
   const setLoaded: Store['setLoaded'] = (l) => {
-    setState({ doc: l.doc, compare: l.compare, side: 'a', view: startView(l.doc), optGo: null, optDump: 0, dumpGo: null, files: null, block: null, lanesZoom: [], ioZoom: [], refImport: false, statementCallTypes: null, stmtList: initial.stmtList, noteDrafts: {}, loading: false, error: null, bookmarks: [], annotations: [], marks: [], linesView: { file: 0, line: 1, seq: 0 }, rev: state.rev + 1 })
+    setState({ doc: l.doc, compare: l.compare, side: 'a', view: startView(l.doc), optGo: null, optDump: 0, dumpGo: null, files: null, events: null, block: null, lanesZoom: [], ioZoom: [], refImport: false, statementCallTypes: null, stmtList: initial.stmtList, noteDrafts: {}, loading: false, error: null, bookmarks: [], annotations: [], marks: [], linesView: { file: 0, line: 1, seq: 0 }, rev: state.rev + 1 })
   }
   const swapDoc: Store['swapDoc'] = (l) => {
     setState((s) => ({ ...carryOver(s, l.doc), compare: l.compare, rev: s.rev + 1, loading: false, error: null }))
@@ -245,7 +259,7 @@ export function createStore(): Store {
  * files are stable from one snapshot to the next; a later one only adds): ids the document does not have are dropped,
  * everything else (sets included) keeps its identity, so nothing is recomputed for nothing.
  */
-export function carryOver(s: State, doc: TraceDoc): Pick<State, 'view' | 'optDump' | 'doc' | 'selection' | 'block' | 'contexts' | 'files' | 'pivot' | 'blocks' | 'lineViewer' | 'linesView'> {
+export function carryOver(s: State, doc: TraceDoc): Pick<State, 'view' | 'optDump' | 'doc' | 'selection' | 'block' | 'contexts' | 'files' | 'events' | 'pivot' | 'blocks' | 'lineViewer' | 'linesView'> {
   const nStmts = doc.statements.length, nEvents = doc.events.length, nFiles = fileCount(doc)
   const id = (v: ID | null, n: number): ID | null => (v !== null && v >= 0 && v < n ? v : null)
   const subset = <T extends number>(set: Set<T> | null, n: number): Set<T> | null => {
@@ -270,6 +284,7 @@ export function carryOver(s: State, doc: TraceDoc): Pick<State, 'view' | 'optDum
     block: s.block && id(s.block.stmt, nStmts) !== null ? s.block : null,
     contexts: subset(s.contexts, doc.contexts.length),
     files: subset(s.files, nFiles),
+    events: subset(s.events, nEvents),
     pivot,
     blocks: id(s.blocks.stmt, nStmts) === s.blocks.stmt && id(s.blocks.event, nEvents) === s.blocks.event ? s.blocks : { stmt: id(s.blocks.stmt, nStmts), event: id(s.blocks.event, nEvents) },
     lineViewer: s.lineViewer && s.lineViewer.file < nFiles ? s.lineViewer : null,
@@ -299,14 +314,14 @@ function makeActions(setState: Store['setState']) {
     setSide(side: Side) {
       setState((s) => {
         if (!s.compare || s.side === side) return {}
-        return { side, doc: s.compare[side], window: null, block: null, lanesZoom: [], ioZoom: [], contexts: null, files: null, lineViewer: null, bookmarks: [], blocks: { stmt: null, event: null }, selection: { stmt: counterpart(s.compare, s.side, s.selection.stmt), event: null, call: null, exec: null } }
+        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), window: null, block: null, lanesZoom: [], ioZoom: [], contexts: null, files: null, lineViewer: null, bookmarks: [], blocks: { stmt: null, event: null }, selection: { stmt: counterpart(s.compare, s.side, s.selection.stmt), event: null, call: null, exec: null } }
       })
     },
     /** Open a statement of side `side` in the Statements workbench. */
     openStmtOn(side: Side, stmt: ID) {
       setState((s) => {
         if (!s.compare) return { view: 'statements', block: null, selection: { stmt, event: null, call: null, exec: null } }
-        return { side, doc: s.compare[side], view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null } }
+        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null } }
       })
     },
     /** Open the I/O map (view `blocks`) showing only this statement's and/or event's block I/O (neither: all of it), unzoomed. */
@@ -373,6 +388,16 @@ function makeActions(setState: Store['setState']) {
       setState((s) => {
         const f = normalizeFiles(s.doc, files)
         return { files: f, contexts: contextsWithin(s.doc, s.contexts, f) }
+      })
+    },
+    /** The event filter: only these wait events, with the calls they happened in (null or an empty set: no filter). The I/O map's zoom goes with it. */
+    setEvents(events: ReadonlySet<ID> | null) { setState({ events: events?.size ? new Set(events) : null, ioZoom: [] }) },
+    /** Add a wait event to the event filter, or take it out. */
+    toggleEvent(event: ID) {
+      setState((s) => {
+        const next = new Set(s.events)
+        if (!next.delete(event)) next.add(event)
+        return { events: next.size ? next : null, ioZoom: [] }
       })
     },
     toggleIdle() { setState((s) => ({ includeIdle: !s.includeIdle })) },
@@ -462,15 +487,15 @@ export function activeBlock(s: Pick<State, 'window' | 'block'>): LaneBlock | nul
 }
 
 /**
- * What narrows the fact rows: the time window, the session contexts and (waits) the idle toggle. `contexts` is the effective
+ * What narrows the fact rows: the time window, the session contexts, the event filter and (waits) the idle toggle. `contexts` is the effective
  * context filter (explicit selection and the contexts of the selected `files`, see `effectiveContexts`), so every consumer
  * that filters or queries by contexts follows the file selection; `files` is carried for the views that show it.
  */
-export interface Scope { window: TimeWindow | null; files: Set<number> | null; contexts: Set<ID> | null; includeIdle: boolean }
+export interface Scope { window: TimeWindow | null; files: Set<number> | null; contexts: Set<ID> | null; events: ReadonlySet<ID> | null; includeIdle: boolean }
 
 let lastEffective: { doc: TraceDoc | null; files: Set<number> | null; contexts: Set<ID> | null; out: Set<ID> | null } | null = null
 
-export function scopeOf(s: Pick<State, 'doc' | 'window' | 'files' | 'contexts' | 'includeIdle'>): Scope {
+export function scopeOf(s: Pick<State, 'doc' | 'window' | 'files' | 'contexts' | 'events' | 'includeIdle'>): Scope {
   // memoised on identity: the same state gives the same Set (views key effects on it)
   const m = lastEffective
   let contexts: Set<ID> | null
@@ -479,32 +504,36 @@ export function scopeOf(s: Pick<State, 'doc' | 'window' | 'files' | 'contexts' |
     contexts = effectiveContexts(s.doc, s.files, s.contexts)
     lastEffective = { doc: s.doc, files: s.files, contexts: s.contexts, out: contexts }
   }
-  return { window: s.window, files: s.files, contexts, includeIdle: s.includeIdle }
+  return { window: s.window, files: s.files, contexts, events: s.events, includeIdle: s.includeIdle }
 }
 
-/** The scope narrows the fact rows to less than the whole trace (a time window, or contexts: a selection of sessions or of files). */
-export const scopeNarrows = (sc: Pick<Scope, 'window' | 'contexts'>): boolean => !!(sc.window || sc.contexts)
+/** The scope narrows the fact rows to less than the whole trace (a time window, contexts: a selection of sessions or of files, or the event filter). */
+export const scopeNarrows = (sc: Pick<Scope, 'window' | 'events'> & { contexts: ReadonlySet<ID> | null }): boolean => !!(sc.window || sc.contexts || sc.events)
 
-/** Row predicate for the current filters (time window + context). */
-export function callFilter(s: Pick<State, 'doc' | 'window' | 'contexts'>): ((i: number) => boolean) | undefined {
+/** Row predicate for the current filters (time window, contexts, events). */
+export function callFilter(s: Pick<State, 'doc'> & Pick<Scope, 'window' | 'contexts' | 'events'>): ((i: number) => boolean) | undefined {
   const d = s.doc
-  if (!d || (!s.window && !s.contexts)) return undefined
+  if (!d || !scopeNarrows(s)) return undefined
   const { tim, e, ctx } = d.calls
+  const keep = s.events && eventKeep(d, s.events)
   const w = s.window, c = s.contexts
   return (i) => {
+    if (keep && !keep.call(i)) return false
     if (w && (tim[i] - e[i] > w.endTim || tim[i] < w.startTim)) return false
     if (c && !c.has(ctx[i])) return false
     return true
   }
 }
 
-export function waitFilter(s: Pick<State, 'doc' | 'window' | 'contexts' | 'includeIdle'>): ((i: number) => boolean) | undefined {
+export function waitFilter(s: Pick<State, 'doc'> & Pick<Scope, 'window' | 'contexts' | 'events' | 'includeIdle'>): ((i: number) => boolean) | undefined {
   const d = s.doc
-  if (!d || (!s.window && !s.contexts && s.includeIdle)) return undefined
+  if (!d || (!scopeNarrows(s) && s.includeIdle)) return undefined
   const { tim, ela, ctx, flags } = d.waits
+  const keep = s.events && eventKeep(d, s.events)
   const w = s.window, c = s.contexts, idle = s.includeIdle
   return (i) => {
     if (!idle && flags[i] & 2) return false
+    if (keep && !keep.wait(i)) return false
     if (w && (tim[i] - ela[i] > w.endTim || tim[i] < w.startTim)) return false
     if (c && !c.has(ctx[i])) return false
     return true

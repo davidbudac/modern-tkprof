@@ -33,6 +33,13 @@ type pendChild struct {
 //     own statement (Elapsed, CPU): the parent call is looked up whether or not
 //     it is in scope; a child in scope counts.
 //
+// With the event filter (f.Keep) the table is that of the calls it keeps, each
+// with its own time: Elapsed and CPU are the sums of SelfE and SelfC, so the
+// statements' response times add up to the scope's (ProfileOfOn). IdleUs is
+// then the filtered events' waits between calls, which takes a scan of the
+// waits; a statement can have those and no call. Executions counts the
+// executions with a kept EXEC or FETCH. Errors are not counted.
+//
 // The parent of a recursive call comes after it in the fact table (it is
 // written when it completes), so the children wait in a map keyed by the
 // parent id until it is scanned: its size is that of the open call stack, not
@@ -72,6 +79,15 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 		}
 		delete(pending, parent)
 	}
+	seeTim := func(s *StmtStats, from, to, fromWall, toWall int64) {
+		if s.FirstTim == 0 || from < s.FirstTim {
+			s.FirstTim, s.FirstWallUs = from, fromWall
+		}
+		if to > s.LastTim {
+			s.LastTim, s.LastWallUs = to, toWall
+		}
+	}
+	lastExec := map[model.ID]int32{} // f.Keep: cursor -> its last execution counted
 	err := src.EachCall(ctx, Scan{Contexts: f.Contexts, NoContexts: f.NoContexts}, func(c *model.Call) bool {
 		if len(pending) > 0 {
 			if _, ok := pending[c.ID]; ok {
@@ -85,6 +101,11 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 			cursorIn[c.Cursor] = true
 		}
 		s := &out[c.Statement]
+		if f.Keep != nil {
+			own := *c
+			own.IdleEla = 0 // the waits between calls are added below
+			c = &own
+		}
 		if m.PXChild(c.Context) {
 			s.PXElapsed += c.SelfE
 			s.PXCPU += c.SelfC
@@ -102,13 +123,21 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 			}
 		case trace.CallExec:
 			s.Exec.add(c)
-			s.Executions++
+			if f.Keep == nil {
+				s.Executions++
+			}
 		case trace.CallFetch:
 			s.Fetch.add(c)
 		case trace.CallClose:
 			s.Close.add(c)
 		default:
 			s.Other.add(c)
+		}
+		if f.Keep != nil && (c.Kind == trace.CallExec || c.Kind == trace.CallFetch) {
+			if no, ok := lastExec[c.Cursor]; !ok || no != c.ExecNo {
+				lastExec[c.Cursor] = c.ExecNo
+				s.Executions++
+			}
 		}
 		s.AllCalls.add(c)
 		if dep := int(c.Dep); dep < s.MinDep {
@@ -121,7 +150,11 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 		s.SelfCPU += c.SelfC
 		s.WaitUs += c.WaitEla
 		s.IdleUs += c.IdleEla
-		if c.Parent == model.None {
+		if f.Keep != nil {
+			s.Elapsed += c.SelfE
+			s.CPU += c.SelfC
+			s.TopLevel = s.TopLevel || c.Parent == model.None
+		} else if c.Parent == model.None {
 			s.TopLevel = true
 			s.Elapsed += c.E
 			s.CPU += c.C
@@ -140,14 +173,8 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 			pending[c.Parent] = chs
 		}
 		if c.Tim != 0 {
-			if s.FirstTim == 0 || c.Tim-c.E < s.FirstTim {
-				s.FirstTim = c.Tim - c.E
-				s.FirstWallUs = m.CallWall(c) - c.E
-			}
-			if c.Tim > s.LastTim {
-				s.LastTim = c.Tim
-				s.LastWallUs = m.CallWall(c)
-			}
+			wall := m.CallWall(c)
+			seeTim(s, c.Tim-c.E, c.Tim, wall-c.E, wall)
 		}
 		return true
 	})
@@ -160,6 +187,30 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 				resolve(c.ID, c.Statement)
 			}
 			return len(pending) > 0
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	if f.Keep != nil {
+		wf := f
+		wf.IncludeIdle, wf.Event = true, nil
+		wm := wf.Matcher()
+		err = src.EachWait(ctx, wf.Scan(), func(w *model.Wait) bool {
+			if (!w.Between && w.Call != model.None) || w.Statement < 0 || int(w.Statement) >= len(out) || !wm.Wait(w) || m.PXChild(w.Context) {
+				return true
+			}
+			s := &out[w.Statement]
+			s.IdleUs += w.Ela
+			s.AllCalls.Idle += w.Ela
+			if w.Cursor >= 0 && int(w.Cursor) < len(cursorIn) {
+				cursorIn[w.Cursor] = true
+			}
+			if w.Tim != 0 {
+				wall := m.WaitWall(w)
+				seeTim(s, w.Tim-w.Ela, w.Tim, wall-w.Ela, wall)
+			}
+			return true
 		})
 		if err != nil {
 			return nil, err
@@ -197,7 +248,7 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 	}
 
 	// cursors, plans, errors
-	noWindow := f.StartTim == 0 && f.EndTim == 0
+	noWindow := f.StartTim == 0 && f.EndTim == 0 && f.Keep == nil // (with the event filter: the cursors of the kept rows)
 	ctxIn := func(id model.ID) bool { return mt.ctxs == nil || mt.ctxs[id] }
 	for i := range m.Cursors {
 		cu := &m.Cursors[i]
@@ -214,7 +265,7 @@ func StatementsOn(ctx context.Context, m *model.Model, src Facts, f Filter) ([]S
 	}
 	for i := range m.Errors {
 		e := &m.Errors[i]
-		if e.Statement == model.None || !ctxIn(e.Context) || !mt.inWindow(e.Tim, 0) {
+		if f.Keep != nil || e.Statement == model.None || !ctxIn(e.Context) || !mt.inWindow(e.Tim, 0) {
 			continue
 		}
 		if f.Statement == nil || e.Statement == *f.Statement {

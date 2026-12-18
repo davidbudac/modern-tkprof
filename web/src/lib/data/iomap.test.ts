@@ -21,7 +21,7 @@ describe('ioMapOf on the shared case', () => {
     const doc = await makeDoc([], { waits, events: ioMapCase.events as Event[] })
     const q = c as { limit: number; stmt?: number; from?: number; to?: number }
     const window = q.from || q.to ? { startTim: q.from || -Infinity, endTim: q.to || Infinity } : null
-    expect(ioMapOf(doc, { window, contexts: null }, q.limit, q.stmt)).toEqual(c.expect)
+    expect(ioMapOf(doc, { window, contexts: null, events: null }, q.limit, q.stmt)).toEqual(c.expect)
   })
 })
 
@@ -64,7 +64,7 @@ describe('ioMapOf', () => {
     const waits = Array.from({ length: 10 }, (_, i) => wait(i, {}))
     waits.splice(3, 0, { ctx: 0, stmt: 0, event: 2, ela: 5, tim: 1350, idle: true }) // not block I/O: never counted
     const doc = await makeDoc([], { waits, events })
-    const m = ioMapOf(doc, { window: null, contexts: null }, 3)
+    const m = ioMapOf(doc, { window: null, contexts: null, events: null }, 3)
     expect(m.total).toBe(10)
     expect(m.sampled).toBe(true) // k = ceil(10 / 3) = 4: matches 0, 4, 8
     expect(m.rows.map((r) => r[IO.block])).toEqual([100, 132, 164])
@@ -72,7 +72,7 @@ describe('ioMapOf', () => {
     expect(m.events).toEqual([1])
     expect(m.cols).toEqual([...IOMAP_COLS])
     expect(sampleStep(m)).toBe(4)
-    const all = ioMapOf(doc, { window: null, contexts: null }, 20000)
+    const all = ioMapOf(doc, { window: null, contexts: null, events: null }, 20000)
     expect(all.sampled).toBe(false)
     expect(all.rows).toHaveLength(10)
     expect(sampleStep(all)).toBe(1)
@@ -86,7 +86,7 @@ describe('ioMapOf', () => {
       wait(2, { event: 1, p1: 12, p2: 400, p3: 0 }), // a zero count: one block
       wait(3, { event: 1, p1: 12, p2: 600, p3: 32 }),
     ] })
-    const m = ioMapOf(doc, { window: null, contexts: null }, 100)
+    const m = ioMapOf(doc, { window: null, contexts: null, events: null }, 100)
     expect(m.rows.map((r) => r[IO.blocks])).toEqual([1, 1, 1, 32])
     expect(m.files).toEqual([{ file: 3, lo: 900, hi: 901, n: 1 }, { file: 12, lo: 400, hi: 632, n: 3 }])
     expect(m.events).toEqual([0, 1, 3])
@@ -99,12 +99,12 @@ describe('ioMapOf', () => {
       wait(2, { tim: 3000, ela: 100, event: 0 }),
       wait(3, { tim: 3500, ela: 10, flags: 2 }), // flagged idle: not block I/O whatever its event
     ] })
-    const all = { window: null, contexts: null }
+    const all = { window: null, contexts: null, events: null }
     expect(ioMapOf(doc, all, 100).total).toBe(3)
-    expect(ioMapOf(doc, { window: { startTim: 950, endTim: 1950 }, contexts: null }, 100).rows.map((r) => r[IO.tim])).toEqual([1000, 2000])
-    expect(ioMapOf(doc, { window: { startTim: 1001, endTim: 1899 }, contexts: null }, 100).total).toBe(0)
-    expect(ioMapOf(doc, { window: null, contexts: new Set([1]) }, 100).rows.map((r) => r[IO.tim])).toEqual([2000])
-    const none = ioMapOf(doc, { window: null, contexts: new Set() }, 100)
+    expect(ioMapOf(doc, { window: { startTim: 950, endTim: 1950 }, contexts: null, events: null }, 100).rows.map((r) => r[IO.tim])).toEqual([1000, 2000])
+    expect(ioMapOf(doc, { window: { startTim: 1001, endTim: 1899 }, contexts: null, events: null }, 100).total).toBe(0)
+    expect(ioMapOf(doc, { window: null, contexts: new Set([1]), events: null }, 100).rows.map((r) => r[IO.tim])).toEqual([2000])
+    const none = ioMapOf(doc, { window: null, contexts: new Set(), events: null }, 100)
     expect(none).toEqual({ total: 0, sampled: false, cols: [...IOMAP_COLS], rows: [], files: [], events: [] })
     expect(ioMapOf(doc, all, 100, 1).total).toBe(1)
     expect(ioMapOf(doc, all, 100, undefined, 0).rows.map((r) => r[IO.tim])).toEqual([3000])
@@ -172,7 +172,7 @@ describe('orderToTime', () => {
 describe('ioMapOf on io_waits.trc', async () => {
   const dir = fileURLToPath(new URL('./testdata/', import.meta.url))
   const d = await TraceDoc.fromRaw((JSON.parse(gunzipSync(readFileSync(dir + 'findings-io_waits.json.gz')).toString('utf8')) as { doc: RawDocument }).doc)
-  const all = { window: null, contexts: null }
+  const all = { window: null, contexts: null, events: null }
   const m = ioMapOf(d, all, 20000)
   const stmtOf = (sqlId: string) => d.statements.find((s) => s.sqlId === sqlId)!.id
   const temp = (e: number) => /\btemp\b/.test(d.events[e].name)

@@ -21,7 +21,7 @@ const calls: CallSpec[] = [
 
 const scope = (doc: Awaited<ReturnType<typeof makeDoc>>, files: number[] | null, window: Scope['window'] = null): Scope => {
   const f = files ? new Set(files) : null
-  return { window, files: f, contexts: effectiveContexts(doc, f, null), includeIdle: true }
+  return { window, files: f, contexts: effectiveContexts(doc, f, null), events: null, includeIdle: true }
 }
 
 describe('scopedStatements (the in-browser api/statements)', () => {
@@ -93,7 +93,7 @@ describe('scopedStatements (the in-browser api/statements)', () => {
     expect(src.executions(1, scope(doc, null)).total).toBe(3)
     const one = src.executions(1, scope(doc, [2]))
     expect(one.total).toBe(1); expect(one.rows[0].e).toBe(300); expect(one.slowest?.e).toBe(300)
-    expect(src.executions(1, { window: null, files: new Set(), contexts: new Set(), includeIdle: true }).total).toBe(0)
+    expect(src.executions(1, { window: null, files: new Set(), contexts: new Set(), events: null, includeIdle: true }).total).toBe(0)
     expect(src.stmtSpans([1], 0, scope(doc, null)).get(1)!.length).toBe(3)
     expect(src.stmtSpans([1], 0, scope(doc, [2])).get(1)).toEqual([{ start: 2700, end: 3000 }])
     expect(src.stmtPhases([1], 0, scope(doc, [2])).get(1)).toEqual([{ start: 2700, end: 3000, kind: 'exec', us: [0, 300, 0, 0, 0] }])
@@ -121,7 +121,7 @@ describe('RemoteSource.statements', () => {
     const table = [{ id: 0 }, { id: 1 }]
     const { client, fetch } = fakeClient(() => new Response(JSON.stringify({ statements: table })))
     const src = new RemoteSource(doc, client)
-    const r = await src.statements({ window: { startTim: 5, endTim: 9 }, files: new Set([0]), contexts: new Set([1, 0]), includeIdle: false })
+    const r = await src.statements({ window: { startTim: 5, endTim: 9 }, files: new Set([0]), contexts: new Set([1, 0]), events: null, includeIdle: false })
     expect(r).toEqual(table)
     expect(fetch.mock.calls[0][0]).toBe('/api/statements?from=5&to=9&contexts=0%2C1')
   })
@@ -129,7 +129,7 @@ describe('RemoteSource.statements', () => {
   it('no context at all is `contexts=-`: an empty contexts list means "all" to the server', async () => {
     const doc = await makeDoc(calls)
     const { client, fetch } = fakeClient(() => new Response('{"statements":[]}'))
-    await new RemoteSource(doc, client).statements({ window: null, files: new Set(), contexts: new Set(), includeIdle: true })
+    await new RemoteSource(doc, client).statements({ window: null, files: new Set(), contexts: new Set(), events: null, includeIdle: true })
     expect(fetch.mock.calls[0][0]).toBe('/api/statements?contexts=-')
   })
 
@@ -137,7 +137,7 @@ describe('RemoteSource.statements', () => {
     const doc = await makeDoc(calls)
     const { client, fetch } = fakeClient(() => new Response(JSON.stringify({ total: 0, avgE: 0, slowest: null, rows: [], waits: {}, spans: {}, classes: [], rows2: [] })))
     const src = new RemoteSource(doc, client)
-    const sc: Scope = { window: { startTim: 5, endTim: 9 }, files: new Set([0]), contexts: new Set([1, 0]), includeIdle: false }
+    const sc: Scope = { window: { startTim: 5, endTim: 9 }, files: new Set([0]), contexts: new Set([1, 0]), events: null, includeIdle: false }
     await src.executions(3, sc)
     await src.stmtWaits([3, 4], 6, sc)
     await src.stmtSpans([3], 100, sc)

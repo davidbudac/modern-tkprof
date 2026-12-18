@@ -160,7 +160,7 @@ export function SessionNav() {
         )}
         {!doc.opt && !doc.dump && (
           <span className="scope-label">
-            {state.window || state.files || state.contexts || !state.includeIdle ? 'Filtered trace' : 'Whole trace'}
+            {state.window || state.files || state.contexts || state.events || !state.includeIdle ? 'Filtered trace' : 'Whole trace'}
           </span>
         )}
       </div>

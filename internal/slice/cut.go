@@ -48,6 +48,9 @@ func (s *Server) cutBinds() []cut.Binds {
 }
 
 func (s *Server) cutSelection(q url.Values) (cut.Selection, error) {
+	if q.Get("events") != "" {
+		return cut.Selection{}, bad("events: not supported by cut")
+	}
 	f, err := s.filter(q, false)
 	if err != nil {
 		return cut.Selection{}, err

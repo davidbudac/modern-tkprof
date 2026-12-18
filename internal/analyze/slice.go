@@ -92,10 +92,10 @@ func SpreadTimelineOn(ctx context.Context, m *model.Model, src Facts, bucketUs i
 	}
 	cpu := make([]float64, n)
 	err := src.EachCall(ctx, f.Scan(), func(c *model.Call) bool {
-		if c.Parent != model.None || c.Tim == 0 || !mt.Call(c) {
+		if (c.Parent != model.None && f.Keep == nil) || c.Tim == 0 || !mt.Call(c) {
 			return true
 		}
-		add(cpu, c.Tim, c.E, float64(c.C))
+		add(cpu, c.Tim, c.E, float64(f.cpuOf(c)))
 		return true
 	})
 	if err != nil {
@@ -225,31 +225,58 @@ func ProfileOf(m *model.Model, f Filter) ScopeProfile {
 	return p
 }
 
-// ProfileOfOn is ProfileOf over any Facts.
+// cpuOf is what call c adds to the CPU of a scope: a top-level call its c=,
+// which has its recursive children's in it. With the event filter every kept
+// call its own CPU (EventKeep).
+func (f Filter) cpuOf(c *model.Call) int64 {
+	switch {
+	case f.Keep != nil:
+		return c.SelfC
+	case c.Parent == model.None:
+		return c.C
+	}
+	return 0
+}
+
+// ProfileOfOn is ProfileOf over any Facts. With the event filter (f.Keep) the
+// response time is that of the rows it keeps, not of the sessions' spans: the
+// own elapsed time of the calls plus the waits between calls, or the ledger's
+// sum (CPU + waits) when that is larger.
 func ProfileOfOn(ctx context.Context, m *model.Model, src Facts, f Filter) (ScopeProfile, error) {
 	r := ResponseOf(m, Contexts(m), f)
 	p := ScopeProfile{ResponseUs: r.ResponseUs, WallUs: r.WallUs, Sessions: r.Sessions}
 	mt := f.Matcher()
 	px := PXOut(m, f)
+	kept := newKeptResponse(m, f)
 	err := src.EachCall(ctx, f.Scan(), func(c *model.Call) bool {
 		if !mt.Call(c) || px(c.Context) {
 			return true
 		}
 		p.Calls++
-		if c.Parent == model.None {
-			p.CPUUs += c.C
-		}
+		p.CPUUs += f.cpuOf(c)
+		kept.call(c)
 		return true
 	})
 	if err != nil {
 		return p, err
 	}
-	p.Events, err = WaitsByEventOn(ctx, m, src, f.Scan(), func(w *model.Wait) bool { return mt.Wait(w) && !px(w.Context) })
+	p.Events, err = WaitsByEventOn(ctx, m, src, f.Scan(), func(w *model.Wait) bool {
+		if px(w.Context) {
+			return false
+		}
+		kept.wait(w)
+		return mt.Wait(w)
+	})
 	if err != nil {
 		return p, err
 	}
+	ledger := p.CPUUs
 	for _, e := range p.Events {
 		p.Waits += e.Count
+		ledger += e.Us
+	}
+	if f.Keep != nil {
+		p.ResponseUs, p.Sessions = max(kept.us, ledger), kept.sessions()
 	}
 	return p, nil
 }

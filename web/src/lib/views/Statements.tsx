@@ -13,9 +13,9 @@ import { sourceOf, useSourceQuery } from '../data/source'
 import { StatementDetail } from './StatementDetail'
 import { ResizeHandle } from '../components/ResizeHandle'
 import { usePersisted } from '../state/persist'
-import { scopeKey, useScope, useScopedStatements } from '../data/scopedstmts'
+import { scopeKey, useScope, useScopedStatements, useResponseBase } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
-import { responseBaseUs, responseShare, responseUs, shareNote } from '../data/response'
+import { responseShare, responseUs, shareNote } from '../data/response'
 import type { CSSProperties } from 'react'
 import { enterFrom } from '../components/motion'
 import { filterStatements, rankStatements, stmtSorts } from '../data/stmtsearch'
@@ -44,13 +44,13 @@ export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; cons
   const sort = stmtSorts.find((s) => s.id === sortKey)!
   const ss = useScopedStatements(doc)
   const { stats, narrowed } = ss
-  const totalUs = responseBaseUs(doc, scope, narrowed) // percentages are of the scope's response time only when the numbers are the scope's
+  const totalUs = useResponseBase(doc, scope, narrowed) // percentages are of the scope's response time only when the numbers are the scope's
   // the ranking depends on the sort and the mode only, the filter on the (deferred) text: a keystroke filters a ranked list and keeps typing responsive
   const ranked = useMemo(() => rankStatements(stats, sortKey, inclusive), [stats, sortKey, inclusive])
   const dq = useDeferredValue(q)
   // pinned statements first (each group in the ranking's order); a pin orders, it does not filter: the text, no SYS and the scope hide a pinned statement too
   const marks = useDocMarks(doc)
-  const passed = useMemo(() => filterStatements(doc, ranked, { narrowed, hideSys, q: dq }), [doc, ranked, narrowed, hideSys, dq])
+  const passed = useMemo(() => filterStatements(doc, ranked, { narrowed, byEvent: !!scope.events, hideSys, q: dq }), [doc, ranked, narrowed, scope.events, hideSys, dq])
   const rows = useMemo(() => pinnedFirst(passed, (r) => marks.pinned.has(r.id)), [passed, marks])
   const nPinned = useMemo(() => rows.reduce((n, r) => n + (marks.pinned.has(r.id) ? 1 : 0), 0), [rows, marks])
   const pinnedHidden = marks.pinned.size - nPinned
@@ -59,7 +59,7 @@ export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; cons
   const scopedFindings = useScopedFindings(doc).findings
   const findingsOf = useMemo(() => { const m = new Map<number, number>(); for (const f of scopedFindings) if (f.statement >= 0) m.set(f.statement, (m.get(f.statement) ?? 0) + 1); return m }, [scopedFindings])
 
-  useEffect(() => { if ((sel === null || !stats[sel]) && rows.length) actions.pickStmt(rows[0].id) }, [rows, sel, stats])
+  useEffect(() => { if (!ss.pending && (sel === null || !stats[sel]) && rows.length) actions.pickStmt(rows[0].id) }, [rows, sel, stats, ss.pending]) // (not a row of the whole trace while the scope's list is on its way)
 
   const scrollRef = useRef<HTMLDivElement>(null)
   // another statement in the detail pane: it slides in from the side of the list it came from (j: from below) and cross-blurs

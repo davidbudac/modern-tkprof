@@ -1,4 +1,4 @@
-import { fmtWall, fmtTz, fmtBytes, fmtInt, optFacts, useStore, useActions, scopeOf, ctxKey, FilesToggle, LiveBadge, sourceOf, useSourceQuery, useScopedStatements, fileHeading, selectionInfo, ResponseMini, useScopeResponse, ViewTabs, baseViews, type TraceDoc, type View } from '@lib'
+import { fmtWall, fmtTz, fmtBytes, fmtInt, optFacts, useStore, useActions, scopeOf, scopeNarrows, waitScopeKey, FilesToggle, LiveBadge, sourceOf, useSourceQuery, useScopedStatements, fileHeading, selectionInfo, ResponseMini, useScopeResponse, ViewTabs, baseViews, type TraceDoc, type View } from '@lib'
 
 const themeNext = { auto: 'light', light: 'dark', dark: 'auto' } as const
 const themeGlyph = { auto: '◐', light: '○', dark: '●' } as const
@@ -36,10 +36,10 @@ function TraceTopBar({ doc, onShowInfo }: { doc: TraceDoc; onShowInfo?: () => vo
   // the tab counts follow the scope: statements with calls in it, events with waits in it (the window counts when set), its sessions
   const ss = useScopedStatements(doc)
   const full = scopeOf(state)
-  const waitsQ = useSourceQuery(source, `topw:${full.window ? `${full.window.startTim}:${full.window.endTim}` : ''}|${ctxKey(full.contexts)}|${full.includeIdle ? 1 : 0}`,
+  const waitsQ = useSourceQuery(source, `topw:${waitScopeKey(full)}`,
     (signal) => (full.window ? source.profile(full, signal) : null), 'topw')
   const waitsProfile = full.window ? waitsQ.data : summary.profile
-  const narrowsWaits = !!(full.window || full.contexts)
+  const narrowsWaits = scopeNarrows(full)
   const nStmts = ss.narrowed ? ss.inScope : doc.statements.length
   const nEvents = narrowsWaits && waitsProfile ? waitsProfile.events.filter((e) => e.count > 0).length : doc.events.length
   const nSessions = full.contexts ? full.contexts.size : doc.contexts.length

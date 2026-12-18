@@ -1,3 +1,4 @@
+import { eventsKey } from '../data/eventkeep'
 import { useMemo, useRef, useState, type PointerEvent } from 'react'
 import type { TraceDoc } from '../data/doc'
 import { ctxKey } from '../data/fileset'
@@ -28,8 +29,8 @@ const STALL_H = 40
 interface LaneSeries { starts: number[]; series: TimelineSeries[] }
 
 /** The lanes' timelines: one query of `source.timeline` over each lane's contexts, a few at a time from a server. */
-function laneTimelines(source: DataSource, lanes: SessionLane[], bucketUs: number, includeIdle: boolean, signal: AbortSignal): Maybe<(TimelineRaw | null)[]> {
-  const one = (l: SessionLane) => source.timeline(bucketUs, { window: null, files: null, contexts: l.contexts, includeIdle }, signal)
+function laneTimelines(source: DataSource, lanes: SessionLane[], bucketUs: number, rest: Pick<Scope, 'events' | 'includeIdle'>, signal: AbortSignal): Maybe<(TimelineRaw | null)[]> {
+  const one = (l: SessionLane) => source.timeline(bucketUs, { window: null, files: null, contexts: l.contexts, ...rest }, signal)
   if (!source.remote) return lanes.map((l) => one(l) as TimelineRaw | null)
   return (async () => {
     const out: (TimelineRaw | null)[] = new Array(lanes.length).fill(null)
@@ -68,8 +69,8 @@ export function SessionLanes({ doc }: { doc: TraceDoc }) {
   // buckets are counted from the trace's start, so a short range of a long trace needs a coarser bucket than span / BUCKETS
   const bucketUs = Math.max(1, Math.ceil(span / BUCKETS), Math.ceil(doc.spanUs() / MAX_BUCKETS))
   const source = sourceOf(doc)
-  const q = useSourceQuery(source, `sesslanes:${bucketUs}:${scope.includeIdle ? 1 : 0}:${rows.map((r) => ctxKey(r.contexts)).join('|')}`,
-    (signal) => (source.ready && span > 0 ? laneTimelines(source, rows, bucketUs, scope.includeIdle, signal) : null), 'sesslanes')
+  const q = useSourceQuery(source, `sesslanes:${bucketUs}:${scope.includeIdle ? 1 : 0}:${eventsKey(scope.events)}:${rows.map((r) => ctxKey(r.contexts)).join('|')}`,
+    (signal) => (source.ready && span > 0 ? laneTimelines(source, rows, bucketUs, scope, signal) : null), 'sesslanes')
   const series = useMemo<(LaneSeries | null)[] | null>(() => q.data?.map((raw) => (raw ? foldTimeline(doc, raw, 'class') : null)) ?? null, [doc, q.data])
   // the classes on screen, for the legend
   const roles = useMemo(() => {

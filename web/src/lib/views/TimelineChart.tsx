@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react'
-import { ctxKey } from '../data/fileset'
 import type { EChartsOption } from 'echarts'
 import type { TraceDoc } from '../data/doc'
 import { Chart } from '../components/Chart'
@@ -7,7 +6,7 @@ import { scopeOf } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { foldTimeline, selectionBucket } from '../data/derive'
-import { useAxis } from '../data/scopedstmts'
+import { useAxis, waitScopeKey } from '../data/scopedstmts'
 import { resolveVar, roleOfClass, roleShade, type Role } from '../components/colors'
 import { fmtDur, fmtWall, escHtml } from '../data/format'
 import { Shimmer } from '../components/motion'
@@ -33,7 +32,7 @@ export function TimelineChart({ doc, by = 'event', shades, order, gutter, highli
   const hlEvent = highlight === null ? null : doc.events[highlight] ?? null
   const hlKey = hlEvent === null ? null : by === 'event' ? `ev${highlight}` : roleOfClass(hlEvent.class, hlEvent.idle)
   const keep = by === 'event' ? highlight : null
-  const raw = useSourceQuery(source, `chart:${bucketUs}:${ctxKey(scope.contexts)}:${scope.includeIdle ? 1 : 0}`,
+  const raw = useSourceQuery(source, `chart:${bucketUs}:${waitScopeKey(scope)}`,
     (signal) => (source.ready ? source.timeline(bucketUs, scope, signal) : null), 'chart')
   const data = useMemo(() => {
     if (!raw.data) return { starts: [] as number[], series: [] as { key: string; label: string; role: Role; values: Float64Array }[] }

@@ -13,7 +13,7 @@ import { cellAt, CELL_PX, densityF, densityLayer, densityRequest, xRangeOf, yRan
 describe('the density layer on io_waits.trc', async () => {
   const dir = fileURLToPath(new URL('./testdata/', import.meta.url))
   const d = await TraceDoc.fromRaw((JSON.parse(gunzipSync(readFileSync(dir + 'findings-io_waits.json.gz')).toString('utf8')) as { doc: RawDocument }).doc)
-  const all = { window: null, contexts: null }
+  const all = { window: null, contexts: null, events: null }
 
   for (const [axis, limit, by] of [['order', 20000, 'file'], ['order', 500, 'file'], ['time', 500, 'file'], ['order', 500, 'object']] as const) {
     it(`places every wait's mark on a cell that counts it (${axis}, limit ${limit}, panels per ${by})`, () => {
@@ -119,7 +119,7 @@ describe('the density layer on io_waits.trc', async () => {
 describe('review fixes', async () => {
   const dir = fileURLToPath(new URL('./testdata/', import.meta.url))
   const d = await TraceDoc.fromRaw((JSON.parse(gunzipSync(readFileSync(dir + 'findings-io_waits.json.gz')).toString('utf8')) as { doc: RawDocument }).doc)
-  const map = ioMapOf(d, { window: null, contexts: null }, 20000)
+  const map = ioMapOf(d, { window: null, contexts: null, events: null }, 20000)
   it('an object panel zoomed where the sample has no row shows the zoom\'s blocks, not the whole object', () => {
     const p = panelsOf(map, d.events, { by: 'object' }).find((x) => x.kind === 'object')!
     const zoom = { [p.key]: [{ file: p.file, lo: p.hi + 1000, hi: p.hi + 1100 }] }

@@ -13,7 +13,7 @@ import {
 import { StmtLink } from '../components/StmtLink'
 import '../styles/sqlheat.css'
 
-const WHOLE: Scope = { window: null, files: null, contexts: null, includeIdle: true }
+const WHOLE: Scope = { window: null, files: null, contexts: null, events: null, includeIdle: true }
 
 /**
  * SQL heat of the dump `plan` when `on` (data/sqlheat.ts), compared with the execution the dump covers. A document without

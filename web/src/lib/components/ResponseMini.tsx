@@ -1,14 +1,14 @@
 // The top bar's response time in miniature, shared by the standalone shell and the desktop app so the two cannot drift: the
 // scope's response time (Σ session spans of the selected files, no window) with its class split and the three largest classes.
+import { scopeKey, waitScopeKey } from '../data/scopedstmts'
 import { useMemo, useRef } from 'react'
 import type { TraceDoc } from '../data/doc'
 import type { ScopeProfile } from '../data/derive'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { responseOf, type ResponseScope, type ScopeResponse } from '../data/response'
 import { traceSegmentsFrom } from '../data/derive'
-import { ctxKey } from '../data/fileset'
 import { fmtDur, fmtPct } from '../data/format'
-import { scopeOf } from '../state/store'
+import { scopeOf, scopeNarrows } from '../state/store'
 import { useStore } from '../state/session'
 import type { Segment } from './ProfileBar'
 
@@ -26,7 +26,7 @@ export interface ResponseSummary {
  */
 export function responseSummary(doc: TraceDoc, scope: ResponseScope, profile: ScopeProfile | null | undefined): ResponseSummary {
   const resp = responseOf(doc, scope, profile)
-  const segs = !profile && (scope.window || scope.contexts) ? [] : traceSegmentsFrom(doc, profile ?? null, resp.responseUs).filter((s) => s.us > 0)
+  const segs = !profile && scopeNarrows(scope) ? [] : traceSegmentsFrom(doc, profile ?? null, resp.responseUs).filter((s) => s.us > 0)
   const top = segs.filter((s) => s.role !== 'unaccounted').sort((a, b) => b.us - a.us).slice(0, 3)
   return { resp, segs, top }
 }
@@ -38,8 +38,8 @@ export function useScopeResponse(doc: TraceDoc): ResponseSummary & { profile: Sc
   const scope = { ...scopeOf(state), window: null }
   // no `keep`: these are numbers of the selection, another selection's split is never shown as this one's (a live refresh of
   // the same key still keeps it)
-  const q = useSourceQuery(source, `top:${ctxKey(scope.contexts)}:${scope.includeIdle ? 1 : 0}`, (signal) => source.profile(scope, signal))
-  const key = ctxKey(scope.contexts)
+  const q = useSourceQuery(source, `top:${waitScopeKey(scope)}`, (signal) => source.profile(scope, signal))
+  const key = scopeKey(scope)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const sum = useMemo(() => responseSummary(doc, scope, q.data), [doc, key, q.data])
   return { ...sum, profile: q.data, loading: q.loading }

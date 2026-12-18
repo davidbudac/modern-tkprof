@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ctxKey } from '../data/fileset'
 import { TimelineChart } from './TimelineChart'
 import type { TraceDoc } from '../data/doc'
 import { StmtLink, LinkText } from '../components/StmtLink'
 import { fmtDur, fmtInt, fmtCompact, fmtPct, preview } from '../data/format'
-import { scopeOf, type Scope } from '../state/store'
+import { scopeOf, type Scope, scopeNarrows } from '../state/store'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { componentRowsFrom, quickSegments, type ComponentRow, type ScopeProfile } from '../data/derive'
@@ -16,11 +15,11 @@ import { MenuItem, ToolbarMenu } from '../components/ToolbarMenu'
 import { WindowBar } from '../components/WindowBar'
 import { ExperienceStrip } from './Experiences'
 import { NONE, type StmtStats } from '../data/types'
-import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements } from '../data/scopedstmts'
+import { scopeKey, useAxis, useScope, useScopedStatements, type ScopedStatements, stmtInScope, waitScopeKey } from '../data/scopedstmts'
 import { useScopedFindings } from '../data/scopedfindings'
 import { PopText, Shimmer, SoftText } from '../components/motion'
 import { selectedCount, fileCount, setNotes, SET_NOTE_PREFIX } from '../data/fileset'
-import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote } from '../data/response'
+import { barParts, concentrationLede, responseOf, responseShare, responseUs, sessionsLabel, shareNote, responseNote, timeHint } from '../data/response'
 import { useOptLinks } from '../shell/optlinks'
 import { someOf, traceInfo, whenOf } from '../data/traceinfo'
 import { ledgerOrder, shadeRanks } from '../data/eventshades'
@@ -44,7 +43,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
   const state = useStore((s) => s)
   const source = sourceOf(doc)
   const scope = scopeOf(state)
-  const profile = useSourceQuery(source, `profile:${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}`,
+  const profile = useSourceQuery(source, `profile:${waitScopeKey(scope)}`,
     (signal) => source.profile(scope, signal))
   // the base of every percentage here: Σ session spans of the scope (response.ts), with the wall clock beside it
   const resp = useMemo(() => responseOf(doc, scope, profile.data), [doc, scope, profile.data])
@@ -52,7 +51,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
   const sessions = sessionsLabel(resp, fmtDur)
   const rows = useMemo(() => componentRowsFrom(doc, profile.data ?? null, totalUs), [doc, profile.data, totalUs])
   const ss = useScopedStatements(doc)
-  const stmts = useMemo(() => [...ss.stats].filter((s) => s.allCalls.count > 0).sort((a, b) => responseUs(b) - responseUs(a)), [ss.stats])
+  const stmts = useMemo(() => [...ss.stats].filter((s) => stmtInScope(s, { events: state.events })).sort((a, b) => responseUs(b) - responseUs(a)), [ss.stats, state.events])
   const lede = ss.pending || ss.loading || profile.loading || profile.error || (ss.notice !== null) ? '' : concentrationLede(totalUs, stmts, !!scope.window)
   const [timeView, setTimeView] = useState<'lanes' | 'event' | 'class'>('lanes')
   const [laneColor, setLaneColor] = useState<LaneColor>('phase')
@@ -64,7 +63,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
   const hlInfo = hlEvent === null ? null : doc.events[hlEvent] ?? null
   // the shade of each wait event (eventshades.ts), ranked over the scope without the window: the bar, its ledger, the lanes'
   // wait strip and the by-event chart draw an event alike, and a window never recolours one
-  const baseQ = useSourceQuery(source, scope.window ? `profile:|${ctxKey(scope.contexts)}|${scope.includeIdle ? 1 : 0}` : 'profile:-',
+  const baseQ = useSourceQuery(source, scope.window ? `profile:${waitScopeKey({ ...scope, window: null })}` : 'profile:-',
     (signal) => (scope.window ? source.profile({ ...scope, window: null }, signal) : null), 'shades')
   const lastBase = useRef<ScopeProfile | null>(null) // the scope's profile before the window, until the query above answers
   if (!scope.window && profile.data) lastBase.current = profile.data
@@ -81,7 +80,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
   const zoomTop = state.lanesZoom[state.lanesZoom.length - 1]
   const zoom = useMemo(() => zoomedAxis(axis, zoomTop), [axis, zoomTop])
   const hasMinimap = (doc.stats.minimap?.cpu.length ?? 0) > 0
-  const profileOk = !(profile.loading && !profile.data) && !(profile.error || (!profile.data && (scope.window || scope.contexts)))
+  const profileOk = !(profile.loading && !profile.data) && !(profile.error || (!profile.data && scopeNarrows(scope)))
   const timeline = (
     <section className="section ov-time">
       <header><h2>Timeline</h2>
@@ -117,8 +116,8 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
       {timeView === 'lanes' ? <Lanes doc={doc} colorBy={laneColor} showWaits={laneWaits} shades={shades} hl={hl} /> : <TimelineChart doc={doc} by={timeView} shades={shades} order={order} gutter={LABEL_W} highlight={hlEvent} />}
     </section>
   )
-  const notes = [sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '']
-  const stmtBaseUs = ss.notice ? responseOf(doc, { window: null, contexts: null }).responseUs : totalUs
+  const notes = [sessions, state.window ? 'window' : '', state.files ? `${selectedCount(doc, state.files)} of ${fileCount(doc)} files` : '', state.events ? 'event filter' : '']
+  const stmtBaseUs = ss.notice ? responseOf(doc, { window: null, contexts: null, events: null }).responseUs : totalUs
   if (showConsole) {
     return (
       <div className="ov ov-console" style={{ '--ov-gutter': `${LABEL_W}px` } as CSSProperties}>
@@ -127,7 +126,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
         {totalUs <= 0 && lede && <p className="lede ovc-lede">{lede}</p>}
         <div className="ovc-grid">
           <ResponsePanel rows={rows} totalUs={totalUs} shades={shades} loading={profile.loading && !profile.data} ok={profileOk} hl={hl} />
-          <TopSqlPanel doc={doc} ss={ss} stmts={stmts} totalUs={stmtBaseUs} windowed={!!scope.window} loading={ss.pending || ss.loading || profile.loading} />
+          <TopSqlPanel doc={doc} ss={ss} stmts={stmts} totalUs={stmtBaseUs} scope={scope} loading={ss.pending || ss.loading || profile.loading} />
         </div>
         {timeline}
         <Findings doc={doc} />
@@ -155,7 +154,7 @@ export function Overview({ doc, consoleLayout }: { doc: TraceDoc; consoleLayout?
       {timeline}
 
       <section className="section">
-        <header><h2>Statements</h2><span className="hint">incl. recursive children and idle between calls · statement totals can overlap{ss.narrowed ? ` · ${ss.inScope} of ${ss.total} statements in scope` : ''}</span>
+        <header><h2>Statements</h2><span className="hint">{timeHint(scope)}{ss.narrowed ? ` · ${ss.inScope} of ${ss.total} statements in scope` : ''}</span>
           <span className="tools"><button className="link" onClick={() => actions.setView('statements')}>all {stmts.length} statements</button></span></header>
         {ss.notice && <p className="callout">{ss.notice}</p>}
         {ss.narrowed && scope.window && <p className="small muted">Calls overlapping the window count whole; percentages use the response time inside the window and can exceed 100%.</p>}
@@ -180,9 +179,6 @@ function SetCheck({ doc }: { doc: TraceDoc }) {
   )
 }
 
-const TIME_NOTE = 'from the start of the first call to the end of the last call or wait, idle time between calls included; '
-  + 'several sessions: the sum of their spans (wall: the clock time they cover)'
-
 /**
  * The head of the Overview: the time in the trace (the base of every percentage below), then when, on which database and in
  * which session and module it ran (`traceinfo.ts`). All of it follows the scope: the window's clock, the selected files'
@@ -200,7 +196,7 @@ function Masthead({ doc, scope, totalUs, notes }: { doc: TraceDoc; scope: Scope;
   return (
     // on the page grid (.ov): the time in the label gutter, the facts in four equal columns over the plot column (two below 72rem)
     <div className="masthead" data-facts={facts}>
-      <div className="mh-cell mh-time" title={TIME_NOTE}>
+      <div className="mh-cell mh-time" title={responseNote(scope)}>
         <h1><span className="mh-l">Time in trace</span><span className="mh-v"><PopText text={fmtDur(totalUs)} /></span></h1>
         {note && <span className="mh-s">{note}</span>}
       </div>
@@ -345,8 +341,9 @@ function TraceFacts({ doc, ss, scope, profile }: { doc: TraceDoc; ss: ScopedStat
   const commits = txs.filter((t) => !t.rollback).length, rollbacks = txs.length - commits
   const lines = scope.files ? (doc.file.files ?? []).reduce((a, f, i) => a + (scope.files!.has(i) ? f.lines : 0), 0) : doc.diag.lines
   const facts: string[] = []
-  facts.push(`${fmtInt(errors)} error${errors === 1 ? '' : 's'}`)
-  facts.push(`${fmtInt(commits)} commit${commits === 1 ? '' : 's'}${rollbacks ? `, ${fmtInt(rollbacks)} rollback${rollbacks === 1 ? '' : 's'}` : ''}`)
+  // neither belongs to a wait, so with the event filter they are not counted rather than shown as the whole trace's
+  if (!scope.events) facts.push(`${fmtInt(errors)} error${errors === 1 ? '' : 's'}`)
+  if (!scope.events) facts.push(`${fmtInt(commits)} commit${commits === 1 ? '' : 's'}${rollbacks ? `, ${fmtInt(rollbacks)} rollback${rollbacks === 1 ? '' : 's'}` : ''}`)
   facts.push(`${fmtInt(lines)} lines${doc.diag.unknownLines ? `, ${fmtInt(doc.diag.unknownLines)} unrecognised (first: line ${fmtInt(doc.unknown[0]?.line ?? 0)})` : ''}`)
   if (doc.diag.assumedCursors) facts.push(`${doc.diag.assumedCursors} cursor${doc.diag.assumedCursors === 1 ? '' : 's'} opened before trace start (attributed as tkprof)`)
   if (doc.file.truncated) facts.push('cut by max_dump_file_size')
@@ -354,7 +351,7 @@ function TraceFacts({ doc, ss, scope, profile }: { doc: TraceDoc; ss: ScopedStat
   const acts = (doc.diag.notes ?? []).flatMap((n) => { const a = links.noteAction?.(n); return a ? [a] : [] }) // the desktop: open the 10053 file a note says was left out
   return (
     <section className="section facts-sec">
-      <header><h2>Trace</h2>{narrows && <span className="hint">counts of the selection · notes are for the whole set</span>}</header>
+      <header><h2>Trace</h2>{narrows && <span className="hint">counts of the selection{scope.events ? ' (errors and commits are left out with an event filter)' : ''} · notes are for the whole set</span>}</header>
       <div className="facts">
         <div className="fact"><span className="v">{fmtInt(statements)}</span><span className="l">statements</span></div>
         <div className="fact"><span className="v">{fmtCompact(nExec)}</span><span className="l">executions</span></div>

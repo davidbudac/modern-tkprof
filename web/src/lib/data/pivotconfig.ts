@@ -31,6 +31,8 @@ export interface PivotConfig {
    * Optional: configurations saved before it load unchanged.
    */
   files?: string[]
+  /** the event filter, by event name */
+  events?: string[]
   includeIdle: boolean
   /** only the rows of this statement / event */
   stmt?: StmtRef
@@ -44,7 +46,7 @@ const ctxKey = (c: Context): ContextKey => ({ session: c.sessionId, module: c.mo
 const sameCtx = (a: ContextKey, b: ContextKey) => a.session === b.session && a.module === b.module && a.action === b.action
 
 /** The current Pivot configuration of a store's state, with stable keys. */
-export function pivotConfigOf(s: Pick<State, 'doc' | 'pivot' | 'window' | 'contexts' | 'files' | 'includeIdle'>, opts: { clock?: boolean; files?: boolean } = {}): PivotConfig {
+export function pivotConfigOf(s: Pick<State, 'doc' | 'pivot' | 'window' | 'contexts' | 'files' | 'events' | 'includeIdle'>, opts: { clock?: boolean; files?: boolean } = {}): PivotConfig {
   const p = s.pivot, doc = s.doc
   const cfg: PivotConfig = { fact: p.fact, by: [...p.by], sort: p.sort[p.fact], limit: p.limit, includeIdle: s.includeIdle }
   if (!doc) return cfg
@@ -61,6 +63,7 @@ export function pivotConfigOf(s: Pick<State, 'doc' | 'pivot' | 'window' | 'conte
     }
     cfg.contexts = keys
   }
+  if (s.events) cfg.events = doc.events.filter((e) => s.events!.has(e.id)).map((e) => e.name)
   if (opts.files && s.files && doc.file?.files) {
     const names = [...s.files].sort((a, b) => a - b).map((i) => doc.file.files?.[i]?.name).filter((n): n is string => !!n)
     if (names.length) cfg.files = [...new Set(names)]
@@ -85,7 +88,14 @@ export function resolvePivotConfig(doc: PivotDoc, cfg: PivotConfig, cur: PivotSt
     ...cur, fact, by: cfg.by.length ? cfg.by.slice(0, 2) : [fact === 'calls' ? 'stmt' : 'event'],
     sort: { ...cur.sort, [fact]: sort }, limit: cfg.limit > 0 ? cfg.limit : cur.limit, stmt: null, event: null, notice: null,
   }
-  const patch: Partial<State> = { pivot, view: 'pivot', includeIdle: cfg.includeIdle, window: null, contexts: null }
+  const patch: Partial<State> = { pivot, view: 'pivot', includeIdle: cfg.includeIdle, window: null, contexts: null, events: null }
+
+  if (cfg.events?.length) {
+    const ids = doc.events.filter((e) => cfg.events!.includes(e.name)).map((e) => e.id)
+    if (ids.length) patch.events = new Set(ids)
+    const missing = cfg.events.length - ids.length
+    if (missing > 0) dropped.push(ids.length ? `${missing} of ${cfg.events.length} events of the event filter` : 'event filter')
+  }
 
   if (cfg.windowClock && doc.wallOffsetUs) {
     const from = cfg.windowClock.fromWallUs - doc.wallOffsetUs, to = cfg.windowClock.toWallUs - doc.wallOffsetUs
@@ -182,6 +192,7 @@ export function parseLibraryFile(text: string): { pivots: SavedPivot[]; skipped:
     const config: PivotConfig = { ...p.config, limit: Number(p.config.limit) || 1000, includeIdle: p.config.includeIdle !== false }
     if (!validClock(config.windowClock)) delete config.windowClock
     if (!Array.isArray(config.files) || !config.files.length || !config.files.every((n) => typeof n === 'string')) delete config.files
+    if (!Array.isArray(config.events) || !config.events.length || !config.events.every((n) => typeof n === 'string')) delete config.events
     pivots.push({ ...p, created: typeof p.created === 'number' ? p.created : p.updated, config })
   }
   return { pivots, skipped }
@@ -202,6 +213,7 @@ export function describePivotConfig(c: PivotConfig): string {
   const parts = [`${c.fact} by ${c.by.join(' → ')}`, `sort ${c.sort}`]
   if (c.window) parts.push(c.windowClock ? 'window (clock time)' : 'window')
   if (c.files?.length) parts.push(`${c.files.length} file${c.files.length === 1 ? '' : 's'}`)
+  if (c.events?.length) parts.push(`only ${c.events.join(', ')}`)
   if (c.contexts?.length) parts.push(`${c.contexts.length} context${c.contexts.length === 1 ? '' : 's'}`)
   if (c.stmt) parts.push(`statement ${c.stmt.sqlId || c.stmt.hash}`)
   if (c.event) parts.push(`event ${c.event}`)

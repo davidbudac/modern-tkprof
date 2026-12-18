@@ -108,7 +108,7 @@ const cmp = (a: number, b: number) => (a < b ? -1 : a > b ? 1 : 0)
 const strCmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 /** The block reads of every block I/O wait in scope, the hottest blocks as runs, the exact numbers per object and statement. */
-export function ioHotOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts'>, o: IOHotOpts = {}, stmt?: ID, event?: ID): IOHot {
+export function ioHotOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts' | 'events'>, o: IOHotOpts = {}, stmt?: ID, event?: ID): IOHot {
   const limit = o.limit && o.limit >= 1 ? o.limit : DEFAULT_HOT_RUNS
   const candidates = o.candidates && o.candidates >= 1 ? o.candidates : DEFAULT_HOT_CANDIDATES
   const ownerBytes = o.ownerBytes && o.ownerBytes > 0 ? o.ownerBytes : DEFAULT_OWNER_BYTES

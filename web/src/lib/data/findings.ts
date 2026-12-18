@@ -78,11 +78,11 @@ const SEV_RANK: Record<Severity, number> = { serious: 0, notable: 1, info: 2 }
  */
 export function scopedFindings(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contexts'>): Finding[] {
   const th: Thresholds = { ...DEFAULT_THRESHOLDS, ...(doc.stats.findingsConfig as Partial<Thresholds>) }
-  const stats = scopedStatements(doc, { window: scope.window, contexts: scope.contexts, files: null, includeIdle: true })
+  const stats = scopedStatements(doc, { window: scope.window, contexts: scope.contexts, files: null, events: null, includeIdle: true })
   const nStmt = doc.statements.length
   const c = doc.calls, w = doc.waits
-  const keepCall = callFilter({ doc, window: scope.window, contexts: scope.contexts })
-  const keepWait = waitFilter({ doc, window: scope.window, contexts: scope.contexts, includeIdle: true })
+  const keepCall = callFilter({ doc, window: scope.window, contexts: scope.contexts, events: null })
+  const keepWait = waitFilter({ doc, window: scope.window, contexts: scope.contexts, events: null, includeIdle: true })
   const pxChild = (ctx: ID) => { const x = doc.contexts[ctx]; return !!(x?.px && x.parent != null && x.parent >= 0) }
 
   // calls in scope
