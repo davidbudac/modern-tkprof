@@ -28,121 +28,129 @@
 
 <!-- ============ hero ============ -->
 <section class="hero content-grid">
-  <div class="hero-grid breakout">
-    <div class="hero-copy">
-      <h1>Oracle 10046 trace analyzer</h1>
-      <p class="lede">Response time by statement, execution, session and time window. Call and wait totals match <code>tkprof</code>.</p>
-    </div>
-
+  <div class="hero-grid">
     <div class="hero-row">
-      <section class="dl" id="download" aria-label="Download mtkprof" data-version="0.11.1">
-        <div class="dl-panel" data-os="mac">
-          <h3 class="dl-os-name">macOS</h3>
-          <div class="dl-group">
-            <p class="dl-label">Desktop app</p>
-            <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_arm64.dmg" data-asset="dmg-arm" download>
-              <span class="dl-main-label">Download for macOS</span>
-              <span class="dl-main-meta"><span data-meta>Apple Silicon · .dmg · 127.8 MB</span></span>
-            </a>
-            <p class="dl-more"><span class="dl-alt"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_x64.dmg" data-asset="dmg-x64" download>Intel Mac <span class="dl-size">.dmg · 135.6 MB</span></a></span></p>
-          </div>
-          <div class="dl-group dl-cli">
-            <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
-            <div class="dl-cmd"><pre class="terminal" aria-label="Install command for the command-line tool"><span class="p">$ </span>curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh</pre><button type="button" class="dl-copy" aria-label="Copy install command" title="Copy"><svg class="i-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></svg><svg class="i-done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button></div>
-            <p class="dl-note">Installs <code>mtkprof</code> to <code>/usr/local/bin</code>. Binary: <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-darwin-arm64" data-asset="cli-darwin-arm64" download>Apple Silicon</a> · <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-darwin-amd64" data-asset="cli-darwin-amd64" download>Intel</a></p>
-          </div>
-        </div>
-
-        <div class="dl-panel" data-os="win">
-          <h3 class="dl-os-name">Windows</h3>
-          <div class="dl-group">
-            <p class="dl-label">Desktop app</p>
-            <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_x64-setup.exe" data-asset="win-setup" download>
-              <span class="dl-main-label">Download for Windows</span>
-              <span class="dl-main-meta"><span data-meta>Windows 10/11 x64 · installer · 109.2 MB</span></span>
-            </a>
-          </div>
-          <div class="dl-group dl-cli">
-            <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
-            <p class="dl-note"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-windows-amd64.exe" data-asset="cli-win" download>mtkprof-windows-amd64.exe</a> <span class="dl-size">single file, no installer</span></p>
-          </div>
-        </div>
-
-        <div class="dl-panel" data-os="linux">
-          <h3 class="dl-os-name">Linux</h3>
-          <div class="dl-group">
-            <p class="dl-label">Desktop app</p>
-            <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_amd64.AppImage" data-asset="appimage" download>
-              <span class="dl-main-label">Download for Linux</span>
-              <span class="dl-main-meta"><span data-meta>x64 · AppImage · 134.5 MB</span></span>
-            </a>
-            <p class="dl-more"><span class="dl-alt"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_amd64.deb" data-asset="deb" download>Debian and Ubuntu <span class="dl-size">.deb · 107.0 MB</span></a></span></p>
-          </div>
-          <div class="dl-group dl-cli">
-            <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
-            <div class="dl-cmd"><pre class="terminal" aria-label="Install command for the command-line tool"><span class="p">$ </span>curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh</pre><button type="button" class="dl-copy" aria-label="Copy install command" title="Copy"><svg class="i-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></svg><svg class="i-done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button></div>
-            <p class="dl-note">Installs <code>mtkprof</code> to <code>/usr/local/bin</code>. Binary: <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-linux-amd64" data-asset="cli-linux-amd64" download>x64</a> · <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-linux-arm64" data-asset="cli-linux-arm64" download>arm64</a></p>
-          </div>
-        </div>
-
-        <p class="dl-foot">
-          <span class="dl-tabs" role="group" aria-label="Operating system" hidden><button type="button" data-os-tab="mac" aria-pressed="false">macOS</button><button type="button" data-os-tab="win" aria-pressed="false">Windows</button><button type="button" data-os-tab="linux" aria-pressed="false">Linux</button></span>
-          <span>v<span data-dl-version>0.11.1</span> · <a href="https://github.com/davidbudac/modern-tkprof/releases/latest">all builds, checksums</a> · <a href="docs.html#desktop-install">first start</a> on Windows and Linux</span>
-        </p>
-      </section>
-
-    <figure class="hero-figure">
-      <div class="window">
-        <div class="window-bar">
-          <span class="window-file">cdb1_ora_133382_mtk_io_waits.trc</span>
-          <span class="window-meta">16,428 lines · 1.6 MB</span>
-        </div>
-        <ol class="trace" start="6878" aria-label="Lines 6878 to 6891 of the trace file">
-          <li><span class="t-dim">PARSING IN CURSOR #139745604251096 len=141 dep=0 uid=165 oct=3 lid=165 tim=10807559773 hv=9879169 sqlid='52nzchs09dgn1'</span></li>
-          <li>select /*+ mtk_sort_spill */ o.id, o.cust_id, o.amount, o.order_date, o.status</li>
-          <li>  from mtk_orders o order by o.amount desc, o.order_date, o.id</li>
-          <li><span class="t-dim">END OF STMT</span></li>
-          <li><span class="t-kw">PARSE</span><span class="t-dim"> #139745604251096:c=964,</span><b>e=1348</b><span class="t-dim">,p=1,cr=2,cu=5,mis=1,r=0,dep=0,og=1,plh=2503715236,tim=10807559772</span></li>
-          <li><span class="t-kw">EXEC</span><span class="t-dim"> #139745604251096:c=13,</span><b>e=13</b><span class="t-dim">,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=2503715236,tim=10807559830</span></li>
-          <li class="w" style="--c:var(--c-network)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='SQL*Net message to client' <b>ela= 0</b><span class="t-dim"> driver id=1952673792 #bytes=1 p3=0 obj#=108611</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path read' <b>ela= 12</b><span class="t-dim"> file number=12 first dba=169947 block cnt=5 obj#=108611</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path read' <b>ela= 47</b><span class="t-dim"> file number=12 first dba=169968 block cnt=8 obj#=108611</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='Disk file operations I/O' <b>ela= 23</b><span class="t-dim"> FileOperation=2 fileno=203 filetype=6</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path write temp' <b>ela= 3384</b><span class="t-dim"> file number=203 first dba=756615 block cnt=1</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path write temp' <b>ela= 1852</b><span class="t-dim"> file number=203 first dba=756616 block cnt=1</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path write temp' <b>ela= 1818</b><span class="t-dim"> file number=203 first dba=756617 block cnt=1</span></li>
-          <li class="w" style="--c:var(--c-userio)"><span class="t-kw">WAIT</span><span class="t-dim cur"> #139745604251096:</span> nam='direct path write temp' <b>ela= 1843</b><span class="t-dim"> file number=203 first dba=756618 block cnt=1</span></li>
-        </ol>
-        <div class="window-sum">
-          <span>2,200 calls and 9,615 waits, accounted for</span>
-          <span class="num">−60.8 ms unaccounted</span>
-        </div>
-        <div class="profile" role="img" aria-label="Resource profile of the 6.459 second trace: enq: KO fast object checkpoint 45.8 percent, direct path write temp 44.6 percent, CPU 5.2 percent, SQL*Net message from client 4.9 percent.">
-          <div class="profile-head">
-            <span class="rt num">6.459 s</span>
-            <span class="sub">response time · top 3 statements 90%</span>
-          </div>
-          <div class="stackbar" aria-hidden="true">
-            <span style="--w:45.8; background:var(--c-other)">enq: KO - fast object checkpoint</span>
-            <span style="--w:44.6; background:var(--c-userio)">direct path write temp</span>
-            <span style="--w:5.2; background:var(--c-cpu)">CPU</span>
-            <span style="--w:4.9; background:var(--c-idle)"></span>
-          </div>
-          <dl class="profile-rows">
-            <div><dt><i class="swatch" style="--c:var(--c-other)"></i>enq: KO - fast object checkpoint</dt><dd>2.957 s</dd><dd>45.8%</dd><dd class="note">3 waits, longest 2.323 s</dd></div>
-            <div><dt><i class="swatch" style="--c:var(--c-userio)"></i>direct path write temp</dt><dd>2.881 s</dd><dd>44.6%</dd><dd class="note">1,607 waits, avg 1.79 ms</dd></div>
-            <div><dt><i class="swatch" style="--c:var(--c-cpu)"></i>CPU</dt><dd>337 ms</dd><dd>5.2%</dd><dd class="note"></dd></div>
-            <div><dt><i class="swatch" style="--c:var(--c-idle)"></i>SQL*Net message from client</dt><dd>319 ms</dd><dd>4.9%</dd><dd class="note">328 round trips</dd></div>
-          </dl>
-        </div>
+      <div>
+        <h1>Oracle SQL trace analyzer</h1>
+        <p class="lede">See which statements, calls and waits took the most time in your Oracle 10046 trace.</p>
       </div>
-      <figcaption>io_waits.trc (19c): raw lines and the resource profile</figcaption>
-    </figure>
+      <div class="hero-download">
+        <a class="button primary" href="#download" id="quick-download">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 1v9M4 6l4 4 4-4M2 10v4h12v-4"/></svg>
+          <span>Download mtkprof</span>
+        </a>
+        <a href="#download">All platforms and CLI ↓</a>
+      </div>
     </div>
+
+    <section class="sample" aria-label="Sample Oracle trace">
+      <div class="sample-file"><strong>Sample trace</strong> io_waits.trc <span>16,428 lines · 1.6 MB</span></div>
+      <div class="sample-nav">
+        <div role="group" aria-label="Sample view" hidden>
+          <button type="button" aria-pressed="true" aria-controls="overview">Overview</button>
+          <button type="button" aria-pressed="false" aria-controls="waits">Waits</button>
+          <button type="button" aria-pressed="false" aria-controls="timeline">Timeline</button>
+        </div>
+        <a href="#report">View text report ↓</a>
+      </div>
+      <div id="overview">
+        <h2>Response time 6.459 s <span>Top 3 statements account for 90%</span></h2>
+        <div class="activity" hidden></div>
+        <div class="stackbar" aria-hidden="true">
+          <span style="flex:2.957; background:var(--c-other)"></span>
+          <span style="flex:2.881; background:var(--c-userio)"></span>
+          <span style="flex:0.337; background:var(--c-cpu)"></span>
+          <span style="flex:0.319; background:var(--c-idle)"></span>
+        </div>
+        <dl class="legend">
+          <div><dt style="--c:var(--c-other)">Checkpoint</dt><dd>2.957 s</dd></div>
+          <div><dt style="--c:var(--c-userio)">Temp writes</dt><dd>2.881 s</dd></div>
+          <div><dt style="--c:var(--c-cpu)">CPU</dt><dd>0.337 s</dd></div>
+          <div><dt style="--c:var(--c-idle)">Idle</dt><dd>0.319 s</dd></div>
+        </dl>
+      </div>
+      <div id="waits" hidden>
+        <h2>Top waits <span>9,615 waits in the trace</span></h2>
+        <dl class="wait-list">
+          <div style="--c:var(--c-other); --share:100%"><dt>enq: KO - fast object checkpoint</dt><dd>3 waits</dd><dd>2.957 s</dd></div>
+          <div style="--c:var(--c-userio); --share:97.4%"><dt>direct path write temp</dt><dd>1,607 waits</dd><dd>2.881 s</dd></div>
+          <div style="--c:var(--c-idle); --share:10.8%"><dt>SQL*Net message from client</dt><dd>328 waits</dd><dd>0.319 s</dd></div>
+          <div style="--c:var(--c-userio); --share:0.47%"><dt>direct path read temp</dt><dd>6,943 waits</dd><dd>0.014 s</dd></div>
+        </dl>
+      </div>
+      <div id="timeline" hidden>
+        <h2>Wait timeline <span>Time spent waiting per 40 ms interval</span></h2>
+        <div class="activity"></div>
+      </div>
+    </section>
   </div>
 </section>
 
-<!-- ============ facts ============ -->
+<section class="content-grid downloads" id="download" aria-labelledby="download-title">
+  <div>
+    <div>
+      <h2 id="download-title">Download mtkprof</h2>
+      <p>Open traces in the desktop app or generate reports from the command line.</p>
+      <a href="docs.html#desktop-install">Installation guide ↗</a>
+    </div>
+    <section class="dl" aria-label="Download mtkprof" data-version="0.11.1">
+      <div class="dl-panel" data-os="mac">
+        <h3 class="dl-os-name">macOS</h3>
+        <div class="dl-group">
+          <p class="dl-label">Desktop app</p>
+          <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_arm64.dmg" data-asset="dmg-arm" download>
+            <span class="dl-main-label">Download for macOS</span>
+            <span class="dl-main-meta"><span data-meta>Apple Silicon · .dmg · 127.8 MB</span></span>
+          </a>
+          <p class="dl-more"><span class="dl-alt"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_x64.dmg" data-asset="dmg-x64" download>Intel Mac <span class="dl-size">.dmg · 135.6 MB</span></a></span></p>
+        </div>
+        <div class="dl-group dl-cli">
+          <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
+          <div class="dl-cmd"><pre class="terminal" aria-label="Install command for the command-line tool"><span class="p">$ </span>curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh</pre><button type="button" class="dl-copy" aria-label="Copy install command" title="Copy"><svg class="i-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></svg><svg class="i-done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button></div>
+          <p class="dl-note">Installs <code>mtkprof</code> to <code>/usr/local/bin</code>. Binary: <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-darwin-arm64" data-asset="cli-darwin-arm64" download>Apple Silicon</a> · <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-darwin-amd64" data-asset="cli-darwin-amd64" download>Intel</a></p>
+        </div>
+      </div>
+
+      <div class="dl-panel" data-os="win">
+        <h3 class="dl-os-name">Windows</h3>
+        <div class="dl-group">
+          <p class="dl-label">Desktop app</p>
+          <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_x64-setup.exe" data-asset="win-setup" download>
+            <span class="dl-main-label">Download for Windows</span>
+            <span class="dl-main-meta"><span data-meta>Windows 10/11 x64 · installer · 109.2 MB</span></span>
+          </a>
+        </div>
+        <div class="dl-group dl-cli">
+          <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
+          <p class="dl-note"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-windows-amd64.exe" data-asset="cli-win" download>mtkprof-windows-amd64.exe</a> <span class="dl-size">single file, no installer</span></p>
+        </div>
+      </div>
+
+      <div class="dl-panel" data-os="linux">
+        <h3 class="dl-os-name">Linux</h3>
+        <div class="dl-group">
+          <p class="dl-label">Desktop app</p>
+          <a class="button primary dl-main" href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_amd64.AppImage" data-asset="appimage" download>
+            <span class="dl-main-label">Download for Linux</span>
+            <span class="dl-main-meta"><span data-meta>x64 · AppImage · 134.5 MB</span></span>
+          </a>
+          <p class="dl-more"><span class="dl-alt"><a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof_0.11.1_amd64.deb" data-asset="deb" download>Debian and Ubuntu <span class="dl-size">.deb · 107.0 MB</span></a></span></p>
+        </div>
+        <div class="dl-group dl-cli">
+          <p class="dl-label">Command line only <span class="dl-label-sub">(no desktop app)</span></p>
+          <div class="dl-cmd"><pre class="terminal" aria-label="Install command for the command-line tool"><span class="p">$ </span>curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh</pre><button type="button" class="dl-copy" aria-label="Copy install command" title="Copy"><svg class="i-copy" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5h-.5a1 1 0 0 1-1-1v-6.5a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/></svg><svg class="i-done" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg></button></div>
+          <p class="dl-note">Installs <code>mtkprof</code> to <code>/usr/local/bin</code>. Binary: <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-linux-amd64" data-asset="cli-linux-amd64" download>x64</a> · <a href="https://github.com/davidbudac/modern-tkprof/releases/download/v0.11.1/mtkprof-linux-arm64" data-asset="cli-linux-arm64" download>arm64</a></p>
+        </div>
+      </div>
+
+      <p class="dl-foot">
+        <span class="dl-tabs" role="group" aria-label="Operating system" hidden><button type="button" data-os-tab="mac" aria-pressed="false">macOS</button><button type="button" data-os-tab="win" aria-pressed="false">Windows</button><button type="button" data-os-tab="linux" aria-pressed="false">Linux</button></span>
+        <span>v<span data-dl-version>0.11.1</span> · <a href="https://github.com/davidbudac/modern-tkprof/releases/latest">all builds, checksums</a> · <a href="docs.html#desktop-install">first start</a> on Windows and Linux</span>
+      </p>
+    </section>
+  </div>
+</section>
+
 <section class="content-grid facts-section">
   <dl class="facts">
     <div class="fact"><dt>~350 MB/s</dt><dd>parse speed; 118 MB trace in under 1 s</dd></div>
@@ -515,6 +523,7 @@ alter session set events 'sql_trace off';</pre>
 </footer>
 
 <script src="download.js"></script>
+<script src="sample.js"></script>
 
 </body>
 </html>

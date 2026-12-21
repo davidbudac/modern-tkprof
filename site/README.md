@@ -29,16 +29,16 @@ Opening the files directly (`file://`) also works.
 All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
 from the release's tag (`git archive <tag>`).
 
-Retake them when the UI changes visibly. The hero window on the landing page
-shows lines 6878–6891 of `testdata/traces/19c/io_waits.trc` verbatim (the
-cursor id is hidden on phones) and the resource profile of that trace; the
-numbers there and in the text-report excerpt must stay in step with
-`mtkprof report testdata/traces/19c/io_waits.trc`.
+Retake them when the UI changes visibly. The interactive sample uses
+`testdata/traces/19c/io_waits.trc`. Keep its totals and the text excerpt in
+step with `mtkprof report testdata/traces/19c/io_waits.trc`. The chart in
+`sample.js` bins the three longest wait events by total duration. The
+summary bar compares those totals and CPU, excluding minor events and
+the negative unaccounted time.
 
-Design direction: exact, forensic, unhurried. The product's own ink ramp,
-IBM Plex and the wait-class colors; color appears only in data. The one
-signature is the small wait-class swatch, used only where it marks a wait
-class. Weights 400–500 (600 for the wordmark), spacing on a 4px grid.
+The site follows the system color scheme with the light and dark palettes
+from `desktop/src/console.css`. Green marks actions and selected views.
+Wait classes use the desktop chart colors.
 
 ## Content
 
