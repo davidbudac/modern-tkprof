@@ -26,8 +26,9 @@ Opening the files directly (`file://`) also works.
   /Applications/mtkprof.app/Contents/MacOS/mtkprof`, then quit it), converted the
   same way. Without `MTKPROF_PROFILE` it would show your own tabs.
 
-All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
-from the release's tag (`git archive <tag>`).
+All of them show the **released** version, not `main`: build the CLI from the
+release's tag (`git archive <tag>`). They were taken with v0.11.1 and are not
+retaken for v0.12.0 yet (`desktop-dark.webp` shows v0.11.1 in its status bar).
 
 Retake them when the UI changes visibly.
 
@@ -57,9 +58,13 @@ Wait classes use the desktop chart colors.
 ## Content
 
 The site describes the latest release, which is what the download buttons give.
-What `main` has beyond it stands under *In the next release* (`#next` on both
-pages); at a release, move those items into the text, and update the fallback
-version and sizes in `index.html` and `download.js` and the screenshots.
+What `main` has beyond it goes under *In the next release*: a section `#next` on
+both pages, linked from the home page's tour links and the docs' contents, and
+left out while `main` has nothing beyond the release. At a release, move those
+items into the text, remove the sections and their links, and update the
+version: the fallback version, links and sizes in `index.html` and
+`download.js`, the text report's header line, the docs' "as of" and its
+`MTKPROF_VERSION` example, and the screenshots.
 
 The docs page is a condensed user guide. Its sources of truth are
 `README.md`, `docs/MCP.md`, `docs/DESKTOP.md`, `docs/REMOTE.md`, `docs/REF-BUNDLE.md` and

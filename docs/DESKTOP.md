@@ -15,10 +15,6 @@ code is in `desktop/` (build, dev mode, CI: `desktop/README.md`). Internal team 
 signed with a Developer ID and notarized by Apple (since v0.10.1), the Windows and
 Linux builds are unsigned; the app checks the releases page for updates (see "Updates").
 
-This guide describes `main`. Not in v0.11.1, the latest release: compressed traces, opening from an ssh host, the
-event filter and highlight, the session lanes and the set check, and in the dump reader the SGA memory summary
-(ORA-04031), `pga_aggregate_limit` (ORA-04036) and the parallel execution trace.
-
 ## Install
 
 Download the installer for your system from the

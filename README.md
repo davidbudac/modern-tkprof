@@ -35,10 +35,6 @@ Binaries for every platform, Windows included, are on the [releases page](https:
 
 ## Usage
 
-This describes `main`. Not in v0.11.1, the latest release: compressed traces,
-remote files as arguments, the event filter, session lanes and set check, and
-the ORA-04031, ORA-04036 and `_px_trace` readings.
-
 ```
 mtkprof trace.trc                        # trace.trc.txt (text report) + trace.trc.html (interactive), next to the trace
 mtkprof report trace.trc                 # text report (profile, statements, executions, binds, plans, sessions, time buckets)
