@@ -1160,8 +1160,9 @@ export interface paths {
          *     tables), `callstack` (`DiagCallStack`: a diagnostic dump's error, statement, PL/SQL stack, frames and
          *     cursors), `procstate` (`DiagProcState`: a process, its session, wait, blockers and holds), `sysstate`
          *     (`DiagSysState`: the process table and the blocker tree of a system state), `hang` (`DiagHangReading`:
-         *     the chains of a hang analysis) and `deadlock` (`DiagDeadlock`: the graph, the cycle and the sessions of
-         *     a deadlock). Readings are addressed by node because a heap dump can sit inside
+         *     the chains of a hang analysis), `deadlock` (`DiagDeadlock`: the graph, the cycle and the sessions of
+         *     a deadlock) and `px` (`DiagPX`: a parallel execution trace: how each statement's degree came about and how the
+         *     granules of its scans were spread over the servers). Readings are addressed by node because a heap dump can sit inside
          *     another section (an errorstack, a banner of a PGA summary). A reading is computed on demand by scanning
          *     the node's own lines (a heap of 500,000 lines in well under a second) and kept in a small cache; nothing
          *     is persisted. 404 (envelope) for a node whose kind has no reading ("no reading for this kind of
@@ -2222,7 +2223,7 @@ export interface components {
         };
         DiagSection: {
             /** @enum {string} */
-            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident";
+            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px";
             first: number;
             last: number;
             /** @description a kind that has an end line stopped without reaching it */
@@ -2243,7 +2244,7 @@ export interface components {
         DiagNode: {
             /** @description unique in the file and stable for it ("heap:32-923:1:200"); `root` is the top level */
             id: string;
-            /** @description header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps */
+            /** @description header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps, px-run, px-part, px-blackbox */
             kind: string;
             /** @description plain words: "Heap dump: pga heap", "Diagnostic dump (level 2)", "Process 6: PMON", "Other lines" */
             title: string;
@@ -2266,10 +2267,10 @@ export interface components {
             /** @description a section whose end line was not reached */
             cut?: boolean;
             /**
-             * @description the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections.
+             * @description the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections, px for a parallel execution trace and for each parallelizer in it (px-run).
              * @enum {string}
              */
-            reading?: "heap" | "pga-summary" | "pga-detail" | "callstack" | "procstate";
+            reading?: "heap" | "pga-summary" | "pga-detail" | "callstack" | "procstate" | "sysstate" | "hang" | "deadlock" | "px";
             /** @description a short reason, in plain words, for a part whose text is noise by default ("frame data: registers and memory of each frame"): a client shows it closed. Set on child nodes only (the binary stack dump, the argument and register address dump, the process map dump, the fixed areas dump and its areas, pinned buffer history and block dumps, the compile-time constants, redo transport structures, SGA granule transfers, the diagnostic framework's actions); absent for every other part. Never set on a section */
             fold?: string;
         };
@@ -2285,7 +2286,161 @@ export interface components {
             next?: number;
         };
         /** @description a computed reading of a node; the first field `kind` says which (docs/PLAN-DIAG.md § The readings) */
-        DiagReading: components["schemas"]["DiagHeapReading"] | components["schemas"]["DiagPGASummary"] | components["schemas"]["DiagPGADetail"] | components["schemas"]["DiagCallStack"] | components["schemas"]["DiagProcState"] | components["schemas"]["DiagSysState"] | components["schemas"]["DiagHangReading"] | components["schemas"]["DiagDeadlock"];
+        DiagReading: components["schemas"]["DiagHeapReading"] | components["schemas"]["DiagPGASummary"] | components["schemas"]["DiagPGADetail"] | components["schemas"]["DiagCallStack"] | components["schemas"]["DiagProcState"] | components["schemas"]["DiagSysState"] | components["schemas"]["DiagHangReading"] | components["schemas"]["DiagDeadlock"] | components["schemas"]["DiagPX"];
+        /** @description the reading of a px node (all its runs) or of a px-run node (that one). */
+        DiagPX: {
+            /**
+             * @description "px" (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            kind: "px";
+            node: string;
+            from: number;
+            to: number;
+            lines: number;
+            /** @description Role: whose file it is: "coordinator" (the session that ran the statement), "server" (a parallel execution server, P000 ...), "" when no run says. */
+            role: string;
+            runs: components["schemas"]["DiagPXRun"][];
+            /** @description RunsOmitted counts the runs after the first PXRunCap. */
+            runsOmitted?: number;
+            /** @description Blackbox: the lines of the PX Blackbox dumps, which are not read (they repeat the ones above). */
+            blackboxLines?: number;
+        };
+        /** @description one parallelizer from its start to the release of its servers. */
+        DiagPXRun: {
+            /** @description "start parallelizer pxid:1 rwsrid:1" */
+            line: number;
+            last: number;
+            pxid: number;
+            rwsid: number;
+            /** @description SameStatement: the trace prints no statement for it: a further parallelizer of the statement before it. */
+            sameStatement?: boolean;
+            /** @description as PXReading.Role */
+            role: string;
+            sqlId?: string;
+            planHash?: number;
+            sql?: string;
+            user?: string;
+            module?: string;
+            action?: string;
+            /** @description "2026-12-21 11:03:56.909" */
+            start: string;
+            /** @description ms from Start to its last line with a time */
+            elapsed: number;
+            /** @description Outcome is one of the PX... constants, "" when the trace does not say (a server's file, a cut file). */
+            outcome?: string;
+            /** @description Requested is "threads requested", DOP "actual num slaves alloc'd" (the servers of one set), as printed; absent when the trace has no such line. */
+            requested?: number;
+            dop?: number;
+            /** @description Reason is Oracle's own words for the last reduction ("DOP downgrade due to insufficient number of processes") and ReasonCode its number. */
+            reason?: string;
+            reasonCode?: number;
+            /** @description PlanDOP and PlanDOPReason are the plan's "dop" and "dop_reason" ("table property"). */
+            planDop?: number;
+            planDopReason?: string;
+            /** @description MaxServers and TargetServers are parallel_max_servers and parallel_servers_target as the instance line of the trace gives them (mxslv, tgsl); CPUs its cpus. */
+            cpus?: number;
+            maxServers?: number;
+            targetServers?: number;
+            queue?: components["schemas"]["DiagPXQueue"];
+            reductions: components["schemas"]["DiagPXReduction"][];
+            /** @description Steps are the lines the degree was decided on, as printed, in file order. */
+            steps: components["schemas"]["DiagPXStep"][];
+            /** @description server sets */
+            sets?: number;
+            servers: components["schemas"]["DiagPXServer"][];
+            objects: components["schemas"]["DiagPXObject"][];
+            /** @description Granules and Blocks are what the coordinator made (the sum of its granule generators). */
+            granules?: number;
+            blocks?: number;
+            work: components["schemas"]["DiagPXWork"][];
+            checks: components["schemas"]["DiagHeapCheck"][];
+            /** @description Messages are the non-zero lines of the message statistics printed when the servers are released. */
+            messages?: components["schemas"]["DiagPXCount"][];
+            /** @description of a server's file */
+            qcInst?: number;
+            /** @description the OS process of the coordinator: its trace file has it in its name */
+            qcSpid?: number;
+            /** @description the largest "PGA: InUse", bytes */
+            pgaPeak?: number;
+        };
+        /** @description what the trace says about statement queueing. */
+        DiagPXQueue: {
+            line: number;
+            /** @description "Statement is queuable? YES" */
+            queuable: boolean;
+            /** @description Waited is the time between that line and the start of the parallelizer in ms, for a queuable statement: the time in the queue, when there was one. */
+            waited?: number;
+        };
+        /** @description "threads reduced from 16 to 8 due to not enough slaves". */
+        DiagPXReduction: {
+            line: number;
+            from: number;
+            to: number;
+            /** @description "not enough slaves", "not enough slaves for 2nd set" */
+            cause: string;
+            code?: number;
+            /** @description the words after the code */
+            reason?: string;
+        };
+        /** @description a line of the trace. */
+        DiagPXStep: {
+            line: number;
+            text: string;
+        };
+        /** @description a line of the servers acquired: "P00W set 1 inst 1 spid 809229". */
+        DiagPXServer: {
+            line: number;
+            name: string;
+            set: number;
+            inst: number;
+            spid: number;
+        };
+        /** @description a segment the coordinator divides into granules. */
+        DiagPXObject: {
+            line: number;
+            /** @description MTK.MTK_PX_BIG */
+            name: string;
+            objn: number;
+            blocks: number;
+            extents: number;
+            parts?: number;
+        };
+        /** @description what the servers of one DFO (a data flow operation: the part of the plan one server set runs) did, as far as the coordinator's trace says: the granules it handed them and when they reported. */
+        DiagPXWork: {
+            dfo: number;
+            /** @description the server set that ran it */
+            set?: number;
+            /** @description Granules and Blocks handed out. 0 for a DFO that scans nothing: it works on the rows another DFO sends it, and the trace does not say how many each server got. */
+            granules: number;
+            blocks: number;
+            /** @description the object, when its size names one of PXRun.Objects */
+            object?: string;
+            shares: components["schemas"]["DiagPXShare"][];
+        };
+        /** @description one server's part. The times are ms after PXRun.Start. */
+        DiagPXShare: {
+            /** @description its number in the DFO (slv) */
+            slave: number;
+            /** @description P013 */
+            name?: string;
+            /** @description the first line about it */
+            line: number;
+            granules: number;
+            blocks: number;
+            /** @description the execute message was sent to it */
+            first?: number;
+            /** @description its last granule was sent */
+            last?: number;
+            /** @description it reported that it is done */
+            done?: number;
+        };
+        /** @description a line of the message statistics. */
+        DiagPXCount: {
+            line: number;
+            name: string;
+            value: number;
+        };
         /** @description the reading of a heap dump (diag.HeapReading): where the memory is, by chunk type, comment and sub-heap, and the free lists, checked against the totals the dump prints. Answer of api/diag/reading for a node of kind heap (`reading` "heap"); the first field is `kind`. */
         DiagHeapReading: {
             /**
@@ -4880,10 +5035,10 @@ export interface components {
         };
         PeekSection: {
             /**
-             * @description the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file
+             * @description the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file, the parallel execution trace (_px_trace)
              * @enum {string}
              */
-            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident";
+            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px";
             count: number;
         };
         TracePeek: {

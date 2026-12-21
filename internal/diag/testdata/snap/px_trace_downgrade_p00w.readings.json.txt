@@ -1,0 +1,171 @@
+== px 40-603
+{
+  "blackboxLines": 113,
+  "from": 40,
+  "kind": "px",
+  "lines": 564,
+  "node": "px:40-603:1:800",
+  "role": "server",
+  "runs": [
+    {
+      "action": "px_downgrade",
+      "checks": [],
+      "elapsed": 122,
+      "last": 603,
+      "line": 65,
+      "messages": [
+        {
+          "line": 505,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 507,
+          "name": "Data Messages Sent",
+          "value": 5
+        },
+        {
+          "line": 509,
+          "name": "Dialog Messages Sent",
+          "value": 3
+        },
+        {
+          "line": 510,
+          "name": "Null Messages Sent",
+          "value": 4
+        },
+        "... 10 more"
+      ],
+      "module": "mtk_px_trace_downgrade",
+      "objects": [],
+      "pgaPeak": 1006592,
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "qcInst": 1,
+      "qcSpid": 810649,
+      "reductions": [],
+      "role": "server",
+      "rwsid": 1,
+      "servers": [],
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "f4b8sk0j9stwq",
+      "start": "2026-12-21 11:11:25.086",
+      "steps": [
+        {
+          "line": 124,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 125,
+          "text": "dop            : 16"
+        }
+      ],
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 0,
+          "dfo": 1,
+          "granules": 0,
+          "shares": [
+            {
+              "blocks": 0,
+              "done": 70,
+              "first": 65,
+              "granules": 0,
+              "line": 240,
+              "slave": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 603
+}
+== px-run 65-603
+{
+  "from": 65,
+  "kind": "px",
+  "lines": 539,
+  "node": "px-run:65-603:1:800",
+  "role": "server",
+  "runs": [
+    {
+      "action": "px_downgrade",
+      "checks": [],
+      "elapsed": 122,
+      "last": 603,
+      "line": 65,
+      "messages": [
+        {
+          "line": 505,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 507,
+          "name": "Data Messages Sent",
+          "value": 5
+        },
+        {
+          "line": 509,
+          "name": "Dialog Messages Sent",
+          "value": 3
+        },
+        {
+          "line": 510,
+          "name": "Null Messages Sent",
+          "value": 4
+        },
+        "... 10 more"
+      ],
+      "module": "mtk_px_trace_downgrade",
+      "objects": [],
+      "pgaPeak": 1006592,
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "qcInst": 1,
+      "qcSpid": 810649,
+      "reductions": [],
+      "role": "server",
+      "rwsid": 1,
+      "servers": [],
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "f4b8sk0j9stwq",
+      "start": "2026-12-21 11:11:25.086",
+      "steps": [
+        {
+          "line": 124,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 125,
+          "text": "dop            : 16"
+        }
+      ],
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 0,
+          "dfo": 1,
+          "granules": 0,
+          "shares": [
+            {
+              "blocks": 0,
+              "done": 70,
+              "first": 65,
+              "granules": 0,
+              "line": 240,
+              "slave": 0
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 603
+}

@@ -501,7 +501,7 @@ func TestCacheModes(t *testing.T) {
 // entry changes: bump CacheIndexFormat and update the expectation.
 func TestCacheIndexFormatCoversParts(t *testing.T) {
 	want := map[string]int{"dims": 6, "agg": 5, "spill": 2, "lines": 1}
-	if CacheIndexFormat != 14 {
+	if CacheIndexFormat != 15 {
 		t.Skip("update want for the new CacheIndexFormat")
 	}
 	for k, v := range want {

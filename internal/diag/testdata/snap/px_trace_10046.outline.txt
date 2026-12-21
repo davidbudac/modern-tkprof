@@ -1,0 +1,9 @@
+file px_trace_10046.trc: 17053 lines, version "19.27.0.0.0" tested=true, 1060 10046 record lines, 0 unplaced
+section px 45-17027
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-44 (13) trace10046: SQL trace (10046) lines  [9 10046 record lines]
++ 45-17027 (16983) px: Parallel execution trace reading=px
+    + 448-10398 (9951) px-run: Parallel statement 28kyrx1h13944  [select /*+ parallel(b 4) full(b) mtk_pxt_mix */ count(*), max(pad) from mtk_px_big b] reading=px
+    + 10399-17027 (6629) px-run: Parallel statement 22pa8a0x7dpyh  [select /*+ parallel(b 2) full(b) mtk_pxt_mix2 */ grp, count(*) from mtk_px_big b where amo...] reading=px
+  17028-17053 (26) other: Other lines  [markers and blank lines]

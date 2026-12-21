@@ -67,12 +67,14 @@ type Incident struct {
 //	top level only:  header (the prologue and the "*** " marker group), other (a run of lines between
 //	                 sections), trace10046 (a run between sections that holds 10046 records)
 //	a section (top level or nested in another): heap, pga-summary, pga-detail, diagdump, procstate,
-//	                 sysstate, hang, deadlock, incident (the trace.SectionKind names)
+//	                 sysstate, hang, deadlock, incident, px (the trace.SectionKind names)
 //	inside a section: title ("----- X -----"), banner (a title framed by rules or underlined), frame
 //	                 ("========== FRAME [n] (...) =========="), process ("PROCESS n: name" of a system
 //	                 state), so (a state object "SO: 0x..., type: name (n)"), chain ("Chain N:" of a hang
 //	                 analysis), toc ("[TOCnnnnn]" ... "[TOCnnnnn-END]" of an incident file), extent,
-//	                 freelists, bucket, unpinned, permanent, subheaps (the parts of a heap dump)
+//	                 freelists, bucket, unpinned, permanent, subheaps (the parts of a heap dump),
+//	                 px-run (a parallelizer of a parallel execution trace), px-part (a stage of it), px-blackbox
+//	                 (the PX Blackbox, which repeats the lines before it)
 //
 // The rule behind each kind is in the table in rules.go, with the fixture line that shows it.
 type Node struct {
@@ -97,7 +99,7 @@ type Node struct {
 	Cut     bool   `json:"cut,omitempty"`     // a section whose end line was not reached
 	// Reading is the kind of the computed reading the node has (Reader.Reading, GET api/diag/reading): "heap" for
 	// a heap dump, "pga-summary", "pga-detail"; "callstack" for a diagnostic dump (and an incident file), "procstate" for a process state or a PROCESS n of a system
-	// state; later stages add hang, deadlock, sysstate.
+	// state; "sysstate", "hang", "deadlock"; "px" for a parallel execution trace and a px-run in it.
 	// Absent when the node has none.
 	Reading string `json:"reading,omitempty"`
 	// Fold is a short reason, in plain words, for a part whose text is noise by default ("frame data: registers

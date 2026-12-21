@@ -47,6 +47,17 @@ import "bytes"
 //	hang         HANG ANALYSIS:
 //	deadlock     DEADLOCK DETECTED ( ORA-00060 )   (10.2: without the code)
 //	incident     [TOC00000]   (the first marker of an incident file's contents)
+//	px           2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): ...
+//	             (IsPXLine, not IsSectionStart: every other line of such a trace starts like that, so
+//	             the callers that look for nested starts must not take one for a section)
+//
+// The parallel execution trace ("_px_trace") is not a dump but a stream: the session writes it line by
+// line while the statement runs, so with event 10046 on the records stand between its lines (and in the
+// middle of its messages). It is the one kind of section a record or a 10046 separator does not end: the
+// record keeps its kind and the section goes on with the next line that is not one (traces/19c/
+// px_trace_10046). One file has therefore one px section, from the first PX line to the last line nothing
+// else claims, unless another section or an optimizer dump comes between; the next PX line then starts
+// another. Its end is never marked, so it is never Cut.
 //
 // A section, once open, absorbs every other start: the heap dumps, the
 // process state and the cursor dumps inside an errorstack are parts of that
@@ -55,7 +66,7 @@ import "bytes"
 // below) and so is split at each of its starts.
 //
 // Ends. A kind without an end line (diagdump, pga-summary, deadlock,
-// incident) runs to the first line a primary format owns, as above, or to the
+// incident; px as above) runs to the first line a primary format owns, as above, or to the
 // end of the file; its Last is the last line it holds (the lines after it that
 // are markers or blank lines are not part of it), and it is never Cut. The
 // kinds with an end line:
@@ -103,6 +114,7 @@ const (
 	SectionHang
 	SectionDeadlock
 	SectionIncident
+	SectionPX
 	sectionKindCount
 )
 
@@ -117,6 +129,7 @@ var sectionKindNames = [...]string{
 	SectionHang:       "hang",
 	SectionDeadlock:   "deadlock",
 	SectionIncident:   "incident",
+	SectionPX:         "px",
 }
 
 func (k SectionKind) String() string {
@@ -215,6 +228,23 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		}
 	}
 	return SectionNone, false
+}
+
+// IsPXLine reports whether line is a line of the parallel execution trace with its header:
+// "2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): ..." (the "*" says the time is approximate).
+func IsPXLine(line []byte) bool {
+	const at = len("2026-12-21 11:03:56.906")
+	if len(line) < at+8 || line[4] != '-' || line[0] < '1' || line[0] > '2' || line[10] != ' ' || line[13] != ':' || line[19] != '.' {
+		return false
+	}
+	i := at
+	for i < len(line) && isDigit(line[i]) { // more digits of the fraction
+		i++
+	}
+	if i < len(line) && line[i] == '*' {
+		i++
+	}
+	return hasPrefix(line[i:], ":PX_")
 }
 
 // exactLine: line is s, with at most trailing blanks.
@@ -328,6 +358,9 @@ func (t *sectionTracker) line(n int, line []byte, r rec) secAct {
 	}
 	switch {
 	case isRecordKind(r.kind), r.kind == KindSeparator && isSeparator21(line):
+		if t.kind == SectionPX { // a stream the records stand in
+			return secPass
+		}
 		t.stop()
 		return secPass
 	case r.kind == KindMarker:
@@ -371,6 +404,10 @@ func (t *sectionTracker) outside(n int, line []byte, r rec) secAct {
 		t.st, t.held = secHeld, n
 		return secWait
 	}
+	if IsPXLine(line) {
+		t.begin(SectionPX, n)
+		return secDiag
+	}
 	return secPass
 }
 
@@ -383,6 +420,13 @@ func (t *sectionTracker) begin(k SectionKind, first int) {
 
 // body is a line inside a section before its end line.
 func (t *sectionTracker) body(n int, line []byte) secAct {
+	if t.kind == SectionPX {
+		if k, ok := IsSectionStart(line); ok { // a dump the session writes between
+			t.stop()
+			t.begin(k, n)
+			return secDiag
+		}
+	}
 	prev := t.cur.Last
 	t.cur.Last = n
 	switch t.kind {
@@ -492,14 +536,17 @@ func (t *sectionTracker) endOfInput() {
 // order (Stats.Sections, FileEntry.Sections). Inside a section the lines the
 // stateless classifier did not recognise, its bind lines and its "=" rules
 // become diagnostic lines; "*** " markers, blank lines, and lines of a
-// primary format (records, the 21-"=" separator) keep their kind. The parser
+// primary format (records, the 21-"=" separator) keep their kind; in a px
+// section, which a record does not end, so do the lines that belong to a
+// record (SQL text, END OF STMT, binds). The parser
 // decides all this with a state kept from the start of the file; the sections
 // carry what a page that starts anywhere needs.
 func MarkSections(kinds []Kind, lines [][]byte, lo int, sections []Section) {
 	if len(sections) == 0 || len(kinds) == 0 {
 		return
 	}
-	si := 0 // the first section that has not ended before the line
+	si := 0       // the first section that has not ended before the line
+	binds := true // px: the lines above are those of a BINDS block (or not known: the page starts here)
 	for i := range kinds {
 		n := lo + i
 		for si < len(sections) && sections[si].Last < n {
@@ -514,8 +561,14 @@ func MarkSections(kinds []Kind, lines [][]byte, lo int, sections []Section) {
 		switch k := kinds[i]; {
 		case isRecordKind(k), k == KindBlank, k == KindMarker, k == KindDiag:
 		case k == KindSeparator && isSeparator21(lines[i]):
+		case sections[si].Kind == SectionPX && (k == KindSQLText || k == KindEndOfStmt):
+		case sections[si].Kind == SectionPX && k == KindBindLine && binds && (i > 0 || !hasPrefix(lines[i], "Dump")):
+			// ("Dump of memory from" is a bind line's shape, and one of the trace's own dumps)
 		default:
 			kinds[i] = KindDiag
+		}
+		if kinds[i] != KindBlank {
+			binds = kinds[i] == KindBinds || kinds[i] == KindBindLine
 		}
 	}
 }

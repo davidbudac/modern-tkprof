@@ -146,11 +146,11 @@ func TestHeapTotals(t *testing.T) {
 	tot := tally(t, committed)
 	t.Logf("committed fixtures: %d heaps, %d checks: %d match, %d none %v, %d differ", tot.heaps, tot.checks, tot.match, tot.none, tot.reasons, tot.differ)
 	// the count is pinned: a fixture that gains or loses a heap changes it on purpose
-	if tot.heaps != 100 {
-		t.Errorf("the committed fixtures hold %d heaps, want 100", tot.heaps)
+	if tot.heaps != 101 {
+		t.Errorf("the committed fixtures hold %d heaps, want 101", tot.heaps)
 	}
-	if tot.checks != 300 || tot.match != 288 || tot.none != 12 || tot.differ != 0 {
-		t.Errorf("checks: %d, match %d, none %d, differ %d; want 300, 288, 12, 0", tot.checks, tot.match, tot.none, tot.differ)
+	if tot.checks != 303 || tot.match != 291 || tot.none != 12 || tot.differ != 0 {
+		t.Errorf("checks: %d, match %d, none %d, differ %d; want 303, 291, 12, 0", tot.checks, tot.match, tot.none, tot.differ)
 	}
 	want := map[string]int{"no extents": 6, "pdb": 3, "sampled": 3}
 	for k, v := range want {

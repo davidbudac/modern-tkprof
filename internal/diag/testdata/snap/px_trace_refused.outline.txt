@@ -1,0 +1,13 @@
+file px_trace_refused.trc: 6814 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 1 unplaced
+section px 33-6179
+section heap 6180-6814
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-32 (1) other: Other lines  [total cpu_count:2 #pg:1]
++ 33-6179 (6147) px: Parallel execution trace reading=px
+    + 42-6179 (6138) px-run: Parallel statement 5as679sz347cx  [select /*+ parallel(b 16) full(b) mtk_pxt_refused */ grp, count(*) from mtk_px_big b group...] reading=px
++ 6180-6814 (635) heap: Heap dump: kxfr_heap  [17.1 KB, depth 2] depth=2 size=17488 reading=heap
+    + 6188-6559 (372) extents: Extents  [4 extents]
+    + 6560-6656 (97) freelists: Free lists
+      6657-6657 (1) unpinned: Unpinned recreatable chunks
+      6658-6814 (157) permanent: Permanent chunks

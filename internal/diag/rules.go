@@ -51,6 +51,9 @@ import (
 //	toc              [TOCnnnnn] on a line of its own or at the end of a line   big/diag_oom_incident:35, :79806
 //	                 up to [TOCnnnnn-END]; the title is the table of          (NamespaceDump:  [TOC00026]); the table
 //	                 contents at the end of the file, else the line after     big/diag_oom_incident:114950-115159
+//	px run           ...:qerpxStart(): start parallelizer pxid:1 rwsrid:1     px_trace_join:42
+//	px part          the messages that begin a stage of a run (pxParts)        px_trace_join:43, :139, :338, ...
+//	px blackbox      === Begin of PX Blackbox (sql id: ...) ===, to its End    px_trace_join (after the release)
 //	extent           EXTENT n addr=0x...                                      diag_heap_pga:10
 //	free lists       FREE LISTS:   and its  Bucket n size=...  lines          diag_heap_pga:(the line after the extents)
 //	unpinned         UNPINNED RECREATABLE CHUNKS (lru first):
@@ -89,6 +92,7 @@ const (
 	pHeap
 	pSummary
 	pHeapNest // a heap dump nested in the part (a sampled heap of a PGA summary), and nothing else that starts a section
+	pPX       // a parallel execution trace: its runs, their parts, the PX Blackbox
 )
 
 // ownProfile is the set of rules a node of this kind brings for its own lines. The kinds that are parts of
@@ -106,6 +110,8 @@ func ownProfile(kind string) profile {
 		return pProcess | pSO | pBanner | pTitle | pSummary
 	case "procstate", "process", "so":
 		return pSO | pBanner | pTitle
+	case "px":
+		return pPX
 	case "pga-summary":
 		return pBanner | pTitle | pHeapNest
 	case "diagdump", "deadlock":
@@ -237,6 +243,7 @@ const (
 	endHang
 	endHeap
 	endPGADetail
+	endPXBox
 )
 
 func endOf(k trace.SectionKind) endRule {
@@ -268,6 +275,8 @@ func (e endRule) matchesEnd(line []byte, n, from int) (hit, withRule bool) {
 		return n > from+1 && len(line) == 54 && line[0] == '*' && bytes.Count(line, []byte{'*'}) == 54, false
 	case endPGADetail:
 		return exact(line, "End PGA memory detail dump"), true
+	case endPXBox:
+		return len(line) > 0 && line[0] == '=' && bytes.Contains(line, []byte("End of PX Blackbox")), true
 	}
 	return false, false
 }
@@ -441,6 +450,8 @@ func (f *sectionFacts) title(k trace.SectionKind) string {
 			return "Deadlock (" + f.orano + ")"
 		}
 		return "Deadlock"
+	case trace.SectionPX:
+		return "Parallel execution trace"
 	case trace.SectionIncident:
 		if f.incID != "" {
 			t := "Incident " + f.incID
@@ -594,6 +605,13 @@ var foldTable = []struct{ prefix, reason string }{
 func foldFor(kind, title string) string {
 	switch kind {
 	case "title", "banner", "toc":
+	case "px-blackbox":
+		return "the last lines of the trace, kept in memory and printed a second time"
+	case "px-part":
+		if title == pxParseTitle {
+			return "the statement, the session settings and the parameters sent to each server"
+		}
+		return ""
 	default:
 		return ""
 	}

@@ -1,0 +1,112 @@
+Diagnostic dump file px_trace_repeat.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  16,671 lines, 3 parts at the top level, 1 diagnostic dump section
+  1 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+    1-   31      31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+   32-   32       1  Other lines  [total cpu_count:2 #pg:1]
+   33-16671  16,639  Parallel execution trace
+    trace of the coordinator, 4 parallelizers
+    694 lines of the PX Blackbox left out: they repeat lines printed before
+
+    line 56: statement 0t1423949hmtm, pxid 1, started 2026-12-21 11:12:25.572, 37 ms
+      SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT > :B1
+      ran with the degree requested, 2
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        116: dop_reason     : table property
+        117: dop            : 2
+        170: system default DOP:2 hard affinity:0 testing:0
+        215: DOP trace -- requested thread from best ref obj = 2 (from kxfrIsBestRef())
+        223: threads requested = 2 (from kxfrComputeThread())
+        225: adjusted no. threads = 2 (from kxfrAdjustDOP())
+        227: DOP trace -- call kxfpgsg to get 2 slaves imc-0
+        267: got 2 servers (sync), errors=0x0 returning
+        268: Acquired 2 slaves on 1 instances avg height=2 #set=1 qser=4783105
+        2174: actual num slaves alloc'd = 2 (kxfpqcthr)
+      server set 1: P000 (3104), P001 (3106)
+      object MTK.MTK_ORDERS: 496 blocks in 19 extents (line 178)
+      DFO 0 (server set 1): 31 granules, 496 blocks of MTK.MTK_ORDERS
+        server  granules  blocks  share  execute sent  last granule  done
+        P000          16     256  51.6%         20 ms         32 ms     -
+        P001          15     240  48.4%         21 ms         32 ms     -
+      check: granules handed to the servers against the granules made: 31, matches
+      check: blocks in the granules handed out against the blocks of the objects: 496, matches
+
+    line 4351: statement 0t1423949hmtm, pxid 1, started 2026-12-21 11:12:25.610, 33 ms
+      SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT > :B1
+      ran with the degree requested, 2
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        4411: dop_reason     : table property
+        4412: dop            : 2
+        4465: system default DOP:2 hard affinity:0 testing:0
+        4510: DOP trace -- requested thread from best ref obj = 2 (from kxfrIsBestRef())
+        4518: threads requested = 2 (from kxfrComputeThread())
+        4520: adjusted no. threads = 2 (from kxfrAdjustDOP())
+        4522: DOP trace -- call kxfpgsg to get 2 slaves imc-0
+        4562: got 2 servers (sync), errors=0x0 returning
+        4563: Acquired 2 slaves on 1 instances avg height=2 #set=1 qser=4783617
+        6469: actual num slaves alloc'd = 2 (kxfpqcthr)
+      server set 1: P000 (3104), P001 (3106)
+      object MTK.MTK_ORDERS: 496 blocks in 19 extents (line 4473)
+      DFO 0 (server set 1): 31 granules, 496 blocks of MTK.MTK_ORDERS
+        server  granules  blocks  share  execute sent  last granule  done
+        P000          16     256  51.6%         17 ms         30 ms     -
+        P001          15     240  48.4%         18 ms         29 ms     -
+      check: granules handed to the servers against the granules made: 31, matches
+      check: blocks in the granules handed out against the blocks of the objects: 496, matches
+
+    line 8722: statement 0t1423949hmtm, pxid 1, started 2026-12-21 11:12:25.643, 33 ms
+      SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT > :B1
+      ran with the degree requested, 2
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        8782: dop_reason     : table property
+        8783: dop            : 2
+        8836: system default DOP:2 hard affinity:0 testing:0
+        8881: DOP trace -- requested thread from best ref obj = 2 (from kxfrIsBestRef())
+        8889: threads requested = 2 (from kxfrComputeThread())
+        8891: adjusted no. threads = 2 (from kxfrAdjustDOP())
+        8893: DOP trace -- call kxfpgsg to get 2 slaves imc-0
+        8933: got 2 servers (sync), errors=0x0 returning
+        8934: Acquired 2 slaves on 1 instances avg height=2 #set=1 qser=4784129
+        10842: actual num slaves alloc'd = 2 (kxfpqcthr)
+      server set 1: P000 (3104), P001 (3106)
+      object MTK.MTK_ORDERS: 496 blocks in 19 extents (line 8844)
+      DFO 0 (server set 1): 31 granules, 496 blocks of MTK.MTK_ORDERS
+        server  granules  blocks  share  execute sent  last granule  done
+        P000          16     256  51.6%         17 ms         29 ms     -
+        P001          15     240  48.4%         17 ms         29 ms     -
+      check: granules handed to the servers against the granules made: 31, matches
+      check: blocks in the granules handed out against the blocks of the objects: 496, matches
+
+    line 13099: statement d8j4p0y68kspn, pxid 1, started 2026-12-21 11:12:25.678, 24 ms
+      SELECT /*+ parallel(o 2) full(o) mtk_pxt_abandon */ ID FROM MTK_ORDERS O
+      ran with the degree requested, 2
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        13155: dop_reason     : table property
+        13156: dop            : 2
+        13199: system default DOP:2 hard affinity:0 testing:0
+        13244: DOP trace -- requested thread from best ref obj = 2 (from kxfrIsBestRef())
+        13252: threads requested = 2 (from kxfrComputeThread())
+        13254: adjusted no. threads = 2 (from kxfrAdjustDOP())
+        13256: DOP trace -- call kxfpgsg to get 2 slaves imc-0
+        13296: got 2 servers (sync), errors=0x0 returning
+        13297: Acquired 2 slaves on 1 instances avg height=2 #set=1 qser=4784641
+        15181: actual num slaves alloc'd = 2 (kxfpqcthr)
+      server set 1: P000 (3104), P001 (3106)
+      object MTK.MTK_ORDERS: 496 blocks in 19 extents (line 13207)
+      DFO 0 (server set 1): 2 granules, 32 blocks of MTK.MTK_ORDERS
+        server  granules  blocks  share  execute sent  last granule  done
+        P000           1      16  50.0%         16 ms         16 ms     -
+        P001           1      16  50.0%         16 ms         16 ms     -
+      check: granules handed to the servers against the granules made: 2 of 31; the servers had not reported the end of the scan: the cursor was closed before its last row, or the trace stops first
+      check: blocks in the granules handed out against the blocks of the objects: 32 of 496; the servers had not reported the end of the scan: the cursor was closed before its last row, or the trace stops first
+     56- 4350   4,295  Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...]
+   4351- 8721   4,371  Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...]
+   8722-13098   4,377  Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...]
+  13099-16671   3,573  Parallel statement d8j4p0y68kspn  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_abandon */ ID FROM MTK_ORDERS O]

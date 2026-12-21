@@ -309,6 +309,8 @@ func (b *builder) facts(line []byte) {
 			h.sf.absorb(h.sk, line)
 		} else if h.kind == "so" {
 			soFact(h, line)
+		} else if h.kind == "px-run" {
+			pxFact(h, line)
 		}
 		if h.kind == "so" {
 			return // the innermost state object takes the line
@@ -396,7 +398,7 @@ func (r *Reader) scanChildrenFor(id string, after, capN, want int) (*Outline, er
 		return &Outline{Node: id, Children: []Node{}}, nil
 	}
 	b := &builder{base: base, after: after, cap: capN, last: to, want: want}
-	w := &walker{prof: base, skipTo: from + hl - 1, claimed: from + hl - 1, extents: kind == "extents"}
+	w := &walker{prof: base, skipTo: from + hl - 1, claimed: from + hl - 1, extents: kind == "extents", pxBox: kind == "px-blackbox"}
 	if base&pTOC != 0 {
 		w.titles = r.tocTitles()
 	}

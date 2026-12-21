@@ -1,0 +1,35 @@
+Diagnostic dump file px_trace_serial.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  591 lines, 3 parts at the top level, 1 diagnostic dump section
+  1 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+  1- 31   31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+ 32- 32    1  Other lines  [total cpu_count:2 #pg:1]
+ 33-591  559  Parallel execution trace
+    trace of the coordinator, 1 parallelizer
+    43 lines of the PX Blackbox left out: they repeat lines printed before
+
+    line 42: statement 0x6stcuhy5st7, pxid 1, started 2026-12-21 11:11:32.842, 21 ms
+      select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group by grp order by grp
+      downgraded to serial: 4 requested, no server obtained
+      reason: DOP downgrade due to insufficient number of processes (code 354)
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        101: dop_reason     : table property
+        102: dop            : 4
+        147: system default DOP:2 hard affinity:0 testing:0
+        245: DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())
+        253: threads requested = 4 (from kxfrComputeThread())
+        255: adjusted no. threads = 4 (from kxfrAdjustDOP())
+        257: DOP trace -- call kxfpgsg to get 4 slaves imc-0
+        433: got 0 servers (sync), errors=0x0 returning
+        434: threads reduced from 4 to 0 due to not enough slaves
+        435: reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+        522: serial - no slave alloc'd for 1st server set
+        523: reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+        528: actual num slaves alloc'd = 0 (kxfpqcthr)
+        533: DOP downgraded to 0(reason_code = 354)
+      object MTK.MTK_PX_BIG: 7,059 blocks in 72 extents (line 155)
+   42-591  550  Parallel statement 0x6stcuhy5st7  [select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group b...]

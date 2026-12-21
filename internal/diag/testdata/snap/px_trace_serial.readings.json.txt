@@ -1,0 +1,179 @@
+== px 33-591
+{
+  "blackboxLines": 43,
+  "from": 33,
+  "kind": "px",
+  "lines": 559,
+  "node": "px:33-591:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_serial",
+      "checks": [],
+      "cpus": 2,
+      "dop": 0,
+      "elapsed": 21,
+      "last": 591,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 446,
+          "name": "Query Sessions",
+          "value": 1
+        }
+      ],
+      "module": "mtk_px_trace_serial",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "serial",
+      "planDop": 4,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 4,
+          "line": 434,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 4,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [],
+      "sql": "select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "0x6stcuhy5st7",
+      "start": "2026-12-21 11:11:32.842",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 4"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())"
+        },
+        "... 10 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": []
+    }
+  ],
+  "to": 591
+}
+== px-run 42-591
+{
+  "from": 42,
+  "kind": "px",
+  "lines": 550,
+  "node": "px-run:42-591:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_serial",
+      "checks": [],
+      "cpus": 2,
+      "dop": 0,
+      "elapsed": 21,
+      "last": 591,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 446,
+          "name": "Query Sessions",
+          "value": 1
+        }
+      ],
+      "module": "mtk_px_trace_serial",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "serial",
+      "planDop": 4,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 4,
+          "line": 434,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 4,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [],
+      "sql": "select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "0x6stcuhy5st7",
+      "start": "2026-12-21 11:11:32.842",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 4"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())"
+        },
+        "... 10 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": []
+    }
+  ],
+  "to": 591
+}

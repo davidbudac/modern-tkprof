@@ -182,6 +182,9 @@ func WriteDigestWith(w io.Writer, r *Reader, o TextOptions) error {
 				if c.Kind == "toc" && dn.Reading == rd.ReadingKind() {
 					continue
 				}
+				if c.Kind == "px-run" && dn.Kind == "px" { // likewise: the trace's own reading lists every run
+					continue
+				}
 				writeReading(w, "      ", rd, opts)
 			}
 		}

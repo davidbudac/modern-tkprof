@@ -113,7 +113,10 @@ func checkAll(t *testing.T, name string, m *model.Model, c *cut.Cutter) {
 			t.Errorf("%s %s: check failed: calls %d/%d waits %d/%d (%d/%d µs) wall %v newUnknown %d\n  %s",
 				name, sname, ck.Calls, ck.CallsWant, ck.Waits, ck.WaitsWant, ck.WaitUs, ck.WaitUsWant, ck.WallOK, ck.NewUnknown, strings.Join(ck.Mismatches, "\n  "))
 		}
-		if ck.UnknownLines > m.Diag.UnknownLines {
+		// a parallel execution trace: a cut that starts inside one of its messages keeps the message's detail lines
+		// without their header; they are unknown until the next header opens the section (records do not end it)
+		px := len(m.File.Files) == 1 && len(m.File.Files[0].Sections) == 1 && m.File.Files[0].Sections[0].Kind == "px"
+		if ck.UnknownLines > m.Diag.UnknownLines && !px {
 			t.Errorf("%s %s: %d unknown lines in the cut, %d in the source", name, sname, ck.UnknownLines, m.Diag.UnknownLines)
 		}
 	}

@@ -1,0 +1,21 @@
+Diagnostic dump file px_trace_downgrade_p00w.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  603 lines, 3 parts at the top level, 1 diagnostic dump section
+  5 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+  1- 34   34  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+ 35- 39    5  Other lines  [Receive compilation environment]
+ 40-603  564  Parallel execution trace
+    trace of a parallel execution server, 1 parallelizer
+    113 lines of the PX Blackbox left out: they repeat lines printed before
+
+    line 65: statement f4b8sk0j9stwq, pxid 1, started 2026-12-21 11:11:25.086, 122 ms
+      select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp
+      coordinator: OS process 810649 of instance 1
+      PGA in use, largest seen: 983.0 KB
+      DFO 1: no scan of its own
+
+    The trace counts the work of scans only (granules). It does not say how many rows a server that joins, sorts or groups received: V$PQ_TQSTAT, or event 10046 in the servers' traces, does.
+   65-603  539  Parallel statement f4b8sk0j9stwq  [select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b gro...]

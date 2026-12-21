@@ -191,6 +191,10 @@ func (s *scanner) line(n int, line []byte, k trace.Kind, open trace.Section) {
 			s.capIdx, s.capLeft = len(s.starts)-1, sectionFactsLines
 		}
 	}
+	if open.Kind == trace.SectionPX && open.First == n { // no nested start: every line of the trace looks like one
+		s.starts = append(s.starts, startRec{line: n, kind: open.Kind})
+		s.capLeft = 0
+	}
 	s.header(n, line, k, in, rec)
 	s.gap(n, line, k, in, rec)
 	s.sections(n, line, open)

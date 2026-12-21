@@ -17,6 +17,8 @@ type walker struct {
 	skipTo  int // heads that start at or before this line are the node's own heading
 	claimed int // the last line a banner took (its bottom rule may not be the top rule of the next)
 	tocOpen []int
+	pxBox   bool           // inside a PX Blackbox: its lines repeat the ones above and start nothing
+	pxRun   bool           // the run open has its "Execution" part
 	titles  map[int]string // table of contents of an incident file: marker number -> title
 
 	emit   func(h *head)       // a head was found
@@ -39,6 +41,10 @@ func (w *walker) line(n int, prev, cur, next []byte) {
 	}
 	if w.prof&pTOC != 0 {
 		w.toc(n, cur, next)
+		return
+	}
+	if w.prof&pPX != 0 {
+		w.px(n, prev, cur)
 		return
 	}
 	if w.prof&pHeap != 0 && w.heap(n, cur) {

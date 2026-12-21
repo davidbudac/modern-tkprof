@@ -1,0 +1,56 @@
+Diagnostic dump file px_trace_join.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  14,635 lines, 3 parts at the top level, 1 diagnostic dump section
+  1 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+    1-   31      31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+   32-   32       1  Other lines  [total cpu_count:2 #pg:1]
+   33-14635  14,603  Parallel execution trace
+    trace of the coordinator, 1 parallelizer
+    177 lines of the PX Blackbox left out: they repeat lines printed before
+
+    line 56: statement 1hy0nhdhhc4w7, pxid 1, started 2026-12-21 11:11:22.521, 210 ms
+      select /*+ parallel(b 4) parallel(c 4) full(b) full(c) mtk_pxt_join */ c.id, count(*), sum(b.amount) from mtk_px_big b join mtk_cust c on c.id = b.grp + 1 group...
+      ran with the degree requested, 4 in each of 2 sets
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        133: dop_reason     : table property
+        134: dop            : 4
+        190: system default DOP:2 hard affinity:0 testing:0
+        335: DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())
+        343: threads requested = 4 (from kxfrComputeThread())
+        345: adjusted no. threads = 4 (from kxfrAdjustDOP())
+        347: DOP trace -- call kxfpgsg to get 4 slaves imc-0
+        411: got 4 servers (sync), errors=0x0 returning
+        529: got 4 servers (sync), errors=0x0 returning
+        530: Acquired 8 slaves on 1 instances avg height=4 #set=2 qser=4775425
+        5948: actual num slaves alloc'd = 4 (kxfpqcthr)
+      server set 1: P000 (3104), P001 (3106), P002 (3108), P003 (3110)
+      server set 2: P004 (810525), P005 (810527), P006 (810529), P007 (810531)
+      object MTK.MTK_CUST: 1,204 blocks in 26 extents (line 198)
+      object MTK.MTK_PX_BIG: 7,059 blocks in 72 extents (line 245)
+      DFO 0 (server set 1): 51 granules, 1,204 blocks of MTK.MTK_CUST
+        server  granules  blocks  share  execute sent  last granule    done
+        P000          13     310  25.7%         79 ms        108 ms  116 ms
+        P001          13     312  25.9%         80 ms        109 ms  116 ms
+        P002          13     294  24.4%         80 ms        109 ms  116 ms
+        P003          12     288  23.9%         81 ms        108 ms  116 ms
+      DFO 1 (server set 2): 52 granules, 7,059 blocks of MTK.MTK_PX_BIG
+        server  granules  blocks  share  execute sent  last granule    done
+        P004          14   1,904  27.0%         82 ms        150 ms  164 ms
+        P005          13   1,755  24.9%         82 ms        152 ms  165 ms
+        P006          12   1,632  23.1%         83 ms        148 ms  165 ms
+        P007          13   1,768  25.0%         85 ms        149 ms  165 ms
+      DFO 2 (server set 1): no scan of its own
+        server  execute sent  done
+        P000          158 ms     -
+        P001          158 ms     -
+        P002          158 ms     -
+        P003          159 ms     -
+      check: granules handed to the servers against the granules made: 103, matches
+      check: blocks in the granules handed out against the blocks of the objects: 8,263, matches
+
+    The trace counts the work of scans only (granules). It does not say how many rows a server that joins, sorts or groups received: V$PQ_TQSTAT, or event 10046 in the servers' traces, does.
+     56-14635  14,580  Parallel statement 1hy0nhdhhc4w7  [select /*+ parallel(b 4) parallel(c 4) full(b) full(c) mtk_pxt_join */ c.id, count(*), sum...]

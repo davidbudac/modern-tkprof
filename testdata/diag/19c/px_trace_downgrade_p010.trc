@@ -1,0 +1,1194 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_p010_810662_mtk_px_trace_downgrade.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 113
+Unix process pid: 810662, image: oracle@ol9-19-dg1.localdomain (P010)
+
+
+*** 2026-12-21T11:11:25.107517+00:00 (PDB1(3))
+*** SESSION ID:(311.4053) 2026-12-21T11:11:25.107526+00:00
+*** CLIENT ID:(mtk_client_px_trace_downgrade) 2026-12-21T11:11:25.107529+00:00
+*** SERVICE NAME:(pdb1) 2026-12-21T11:11:25.107532+00:00
+*** MODULE NAME:(mtk_px_trace_downgrade) 2026-12-21T11:11:25.107535+00:00
+*** ACTION NAME:(px_downgrade) 2026-12-21T11:11:25.107538+00:00
+*** CLIENT DRIVER:(SERVER) 2026-12-21T11:11:25.107540+00:00
+*** CONTAINER ID:(3) 2026-12-21T11:11:25.107543+00:00
+ 
+
+*** TRACE CONTINUED FROM FILE /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_p010_810662.trc ***
+
+	Receive compilation environment
+	Now getting metadata for client# Audit Configuration(23)
+	Now getting metadata for client# qcpgx flag settings(26)
+	Now getting metadata for client# Parallel Pushdown Group By Info(27)
+	receiving temp table segment information
+2026-12-21 11:11:25.107*:PX_Control:kxfx.c@5734:kxfxsui(end): 
+2026-12-21 11:11:25.107*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@15121:kxfxsStmtParse(): 
+	stmt: 0x7f05fb196f28
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@15015:kxfxsStmtDump(): 
+	kxfxsSmtExecute stmt:0x7f05fb196f28
+	 UGA: InUse:191KB Alloc:191KB
+	 PGA: InUse:941KB Alloc:950KB
+        
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+kkscscid_pdm_eval
+        pdml_allowed=0, cursorPdmlMode=0,                sessPdmlMode=0
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+        kkfdmpdml oct=3, pdml_allowed=0
+        kkfdmpdml cursor pdml_mode=0
+        kkfdmpdml session txn mode 0
+        kkfdmpdml cursor txn mode 0
+        kkfdmpdml cursor and session envs match
+2026-12-21 11:11:25.108*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+Starting parallelizer rwsid:1 pxid:1
+Starting SQL statement dump
+SQL Information
+user_id=165 user_name=MTK module=mtk_px_trace_downgrade action=px_downgrade
+sql_id=f4b8sk0j9stwq plan_hash_value=28424766(1b1ba3e) problem_type=3 command_type=3
+----- Current SQL Statement for this session (sql_id=f4b8sk0j9stwq) -----
+select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Parser State -----
+Parser state1: len1=0 len2=0 pos1=0 pos2=0
+Parser state2: flg=0x0 xflg=0x0 xxflg=0x400
+Parser state3: tty=0 tlen=0
+Parser string: prx=0x7f05fc931d60 base=(nil) cur=(nil)
+sql_text_length=113
+sql=select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Explain Plan Dump -----
+----- Plan Table -----
+ 
+============
+Plan Table
+============
+----------------------------------------------+-----------------------------------+-------------------------+
+| Id  | Operation                 | Name      | Rows  | Bytes | Cost  | Time      |  TQ  |IN-OUT|PQ Distrib |
+----------------------------------------------+-----------------------------------+-------------------------+
+| 0   | SELECT STATEMENT          |           |       |       |   136 |           |      |      |           |
+| 1   |  PX COORDINATOR           |           |       |       |       |           |      |      |           |
+| 2   |   PX SEND QC (ORDER)      | :TQ10001  |    50 |   150 |   136 |  00:00:02 |:Q1001| P->S |QC (ORDER) |
+| 3   |    SORT GROUP BY          |           |    50 |   150 |   136 |  00:00:02 |:Q1001| PCWP |           |
+| 4   |     PX RECEIVE            |           |    50 |   150 |   136 |  00:00:02 |:Q1001| PCWP |           |
+| 5   |      PX SEND RANGE        | :TQ10000  |    50 |   150 |   136 |  00:00:02 |:Q1000| P->P |RANGE      |
+| 6   |       HASH GROUP BY       |           |    50 |   150 |   136 |  00:00:02 |:Q1000| PCWP |           |
+| 7   |        PX BLOCK ITERATOR  |           |  117K |  352K |   135 |  00:00:02 |:Q1000| PCWC |           |
+| 8   |         TABLE ACCESS FULL | MTK_PX_BIG|  117K |  352K |   135 |  00:00:02 |:Q1000| PCWP |           |
+----------------------------------------------+-----------------------------------+-------------------------+
+Query Block Name / Object Alias (identified by operation id):
+------------------------------------------------------------
+ 1 - SEL$1                
+ 8 - SEL$1                / "B"@"SEL$1"
+------------------------------------------------------------
+Predicate Information:
+----------------------
+8 - access(:Z>=:Z AND :Z<=:Z)
+ 
+Content of other_xml column
+===========================
+  Qkn Diag Info Begin:
+    PARALLELIZER_QKNTYP(1),pxid=1
+    TABLE_QUEUE_OUT_QKNTYP(2)|RwoSig=bdfb|DFO:ntbl=0,tqpty=3,DfoSig=32aa
+    GROUP_BY_QKNTYP(3),type_qkngb=2,flags_qkngb=0x1040|RwoSig=bede
+    TABLE_QUEUE_IN_QKNTYP(4)|RwoSig=3449
+    TABLE_QUEUE_OUT_QKNTYP(5)|RwoSig=78f1|DFO:ntbl=1,tqpty=2,DfoSig=24b2
+    GROUP_BY_QKNTYP(6),type_qkngb=4,flags_qkngb=0x20801010|RwoSig=e854
+    GRANULE_ITERATOR_QKNTYP(7)|RwoSig=370d
+    OBJ:qesmaUpdatePlanSig, SCAN_TABLE_QKNTYP(8),hv=0
+    SCAN_TABLE_QKNTYP(8),type_qknst=2,flags_qknst=0x600,frotin=1|RwoSig=a21a|GD:adaptiveGran=0,gdim=0,gtype=2
+  Qkn Diag Info End
+
+  derived_cpu_dop: 0
+  derived_io_dop : 0
+  dop_reason     : table property
+  dop            : 16
+  px_in_memory_imc: no
+  px_in_memory   : no
+  has_user_tab   : yes
+  db_version     : 19.0.0.0
+  parse_schema   : MTK
+  plan_hash_full : 3939878305
+  plan_hash      : 28424766
+  plan_hash_2    : 3939878305
+-----------------
+Optimizer Metrics
+-----------------
+<stats type="compilation"><stat name="bg">0</stat></stats>
+  Outline Data:
+  /*+
+    BEGIN_OUTLINE_DATA
+      IGNORE_OPTIM_EMBEDDED_HINTS
+      OPTIMIZER_FEATURES_ENABLE('19.1.0')
+      DB_VERSION('19.1.0')
+      ALL_ROWS
+      OUTLINE_LEAF(@"SEL$1")
+      FULL(@"SEL$1" "B"@"SEL$1")
+      GBY_PUSHDOWN(@"SEL$1")
+      USE_HASH_GBY_FOR_PUSHDOWN(@"SEL$1")
+    END_OUTLINE_DATA
+  */
+  Hint Report:
+    Query Block: SEL$1
+      Syntax Error: mtk_pxt_downgrade
+      Table: ("B"@"SEL$1")
+        full(b)
+        parallel(b 16)
+  End Hint Report
+ 
+====================== END SQL Statement Dump ======================
+qerpxSlaveStart                                                [       1/     1]
+        rwsrid:1 pxid:1 err:0
+        START starting px in the slave 
+        parallelism:0
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@14713:kxfxsGetInit(): 
+	Initialization message received
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+qerpxSlaveFetch                                                [       1/     0]
+        rwsrid:1 pxid:1 err:0
+        FETCH 
+----- PX Control Message -----
+	MSG( -->, KXFXORokcurs, DIALOG_HINT, ss#=2 slv=0 ok=yes )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  152
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORokcurs
+	kxfxmo->kxfxmossno: 2
+	kxfxmo->kxfxmosno:  0
+	kxfxmo->kxfxmosxid:  xid: 0x0000.000.00000000
+	kxfxmo->kxfxmoflag:    0x1 [--OK]
+	kxfxmo->kxfxmoerrcode: 0
+
+------------------------
+2026-12-21 11:11:25.109*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=440 st=2
+	mty=6 (DTA) enq#=26(KXFX PARSE OKAY) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=3 mty=26 fmh=1
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@5927:kxfxsur(begin): 
+	reset slave connections fxu:0x7f05fb171588 nqr:1
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@5969:kxfxsur(end): 
+----- PX Control Message -----
+	MSG( <--, KXFXOexecute, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  1184
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOexecute
+	kxfxme->kxfxme1tag: 0
+	kxfxme->kxfxme2tag: 0
+	kxfxme->kxfxmedfo:  0
+	kxfxme->kxfxmeflg:  0x2 [-INI --]
+	kxfxme->kxfxmenbnd: 329839024
+	kxfxme->kxfxmebuf:  0xa515d588
+	Dump of memory from 0x00000000A515D588 to 0x00000000A515D9F8
+0A515D580                   000006E4 00000000          [........]
+0A515D590 00000001 00000000 00000001 00000000  [................]
+0A515D5A0 00000088 352A0200 4E490303 02000000  [......*5..IN....]
+0A515D5B0 0303352A FF7FD749 FFE00002 000000FF  [*5..I...........]
+0A515D5C0 00000001 00000000 0000FFFF 00000000  [................]
+0A515D5D0 0000FFFF 00000000 00022A35 00022A35  [........5*..5*..]
+0A515D5E0 00000005 00000000 FFE00002 000000FF  [................]
+0A515D5F0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D600 00000000 00001B93 00000001 00000000  [................]
+0A515D610 00000021 00000000 00000000 0302DBB2  [!...............]
+0A515D620 00000004 00000004 0302DBB3 00000000  [................]
+0A515D630 00000000 00000000 00000000 03035400  [.............T..]
+0A515D640 0000000D 00000048 00000000 00000000  [....H...........]
+0A515D650 00000000 00000000 00000000 00000000  [................]
+0A515D660 00000000 00000000 00000000 00000048  [............H...]
+0A515D670 00000000 00000000 00000000 00000000  [................]
+        Repeat 36 times
+0A515D8C0 00001C0D 00001C80 00000004 00000000  [................]
+0A515D8D0 0001FC02 4B544D03 00000001 00000000  [.....MTK........]
+0A515D8E0 00000004 00000000 00000103 00000000  [................]
+0A515D8F0 604B0178 00C69F62 2A0CAC04 DA408C0C  [x.K`b......*..@.]
+0A515D900 E55C481C 0BD08907 1A181804 18583030  [.H\.........00X.]
+0A515D910 1999981A 06C9DA61 D370AA15 593101EC  [....a.....p...1Y]
+0A515D920 EEC15419 C5B201B4 7492A123 34EE80A1  [.T......#..t...4]
+0A515D930 04D3BA84 3B9842D3 4DF60E13 32B2C906  [.....B.;...M...2]
+0A515D940 69DD81A8 1BCF0C09 2869CA98 30277402  [...i......i(.t'0]
+0A515D950 69E1C11C CC0D6986 DDD61B9D 1D53BA82  [...i.i........S.]
+0A515D960 A0574EEC 31F345D2 044ED3D5 A8634EE8  [.NW..E.1..N..Nc.]
+0A515D970 6D302D3B A053B981 153E9617 2904EEC0  [;-0m..S...>....)]
+0A515D980 A9875895 0122769E 10E10606 DD029A77  [.X...v".....w...]
+0A515D990 EE600E8B 858348AC 9DD822A7 9F78C0C2  [..`..H..."....x.]
+0A515D9A0 355D1975 7740F92D 69DD4046 CC0F698A  [u.]5-.@wF@.i.i..]
+0A515D9B0 D97C3F9D 095DF9A0 A0174EEC 3053DDD2  [.?|...]..N....S0]
+0A515D9C0 044ED3D5 BE604EE8 534FA505 605B4C73  [..N..N`...OSsL[`]
+0A515D9D0 86E0B4EE EC1953B9 7860034E 54C13F26  [.....S..N.`x&?.T]
+0A515D9E0 A0113B4F EEA0A33B 05B4C4B4 6E004EE6  [O;..;........N.n]
+0A515D9F0 00A72A85 00000000                    [.*......]        
+
+------------------------
+2026-12-21 11:11:25.123*:PX_Control:kxfx.c@7223:kxfxse(begin): 
+	Handling execute
+	Granules
+	(kxfxse) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215374..215511) dr psize:7059 sdba: 50547022 edba: 50547159 
+2026-12-21 11:11:25.123*:PX_Control:kxfx.c@5927:kxfxsur(begin): 
+	reset slave connections fxu:0x7f05fb171588 nqr:4
+	q=0x96070260 qser=4776449 qinc=0 flg=0x40 server=1.32
+	q=0x96070260 qser=4776449 qinc=0 flg=0x40 server=1.33
+	q=0x96070260 qser=4776449 qinc=0 flg=0x40 server=1.34
+	q=0x96070260 qser=4776449 qinc=0 flg=0x40 server=1.35
+2026-12-21 11:11:25.123*:PX_Control:kxfx.c@5969:kxfxsur(end): 
+2026-12-21 11:11:25.123*:PX_Control:kxfx.c@7723:kxfxse(end): 
+2026-12-21 11:11:25.123*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:0 dfoPair=5
+qertqoStart                                                    [      16/    15]
+        
+            kxfqd     : 0x82df4cd0
+            kxfqdtqi  : 0           
+            kxfqdcc   : 0x21       TQ: from slave set 2 to slave set 1
+            kxfqdpty  : 2           
+            kxfqdsmp  : 90           number of samples
+            kxfqdflg  : 0x800080  
+                        /KXFQDFPAGG/KXFQDF_FASTENQ
+            kxfqdFlags: 
+            kxfqdstart: 0            partitioning column offset
+            kxfqdfmt  :              TQ format
+              kxfqfnco  : 2            number of TQ columns
+              kxfqfnky  : 1            number of key columns
+              kxfqfnpcol: 0            number of partitioning columns
+              TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+              kxfqfcol[   0]:  22         2          0x0          22        
+            kxfqfcol[   1]:  10         209        0x0          10        
+2026-12-21 11:11:25.123*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215374..215511) dr psize:7059 sdba: 50547022 edba: 50547159 
+2026-12-21 11:11:25.124*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215374..215511) dr psize:7059 sdba: 50547022 edba: 50547159 
+2026-12-21 11:11:25.124*:PX_Scheduler:qerpx.c@9621:qerpxSlaveFetch(): -> fetching one row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.125*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.125*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=5 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 C4480303 02000000 0303352A FF7F4D49  [..H.....*5..IM..]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.128*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215236..215373) dr psize:7059 sdba: 50546884 edba: 50547021 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215236..215373) dr psize:7059 sdba: 50546884 edba: 50547021 
+2026-12-21 11:11:25.128*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215236..215373) dr psize:7059 sdba: 50546884 edba: 50547021 
+2026-12-21 11:11:25.128*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.128*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=7 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 D8490303 02000000 0303352A FF7F614A  [..I.....*5..Ja..]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.130*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215512..215649) dr psize:7059 sdba: 50547160 edba: 50547297 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215512..215649) dr psize:7059 sdba: 50547160 edba: 50547297 
+2026-12-21 11:11:25.130*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215512..215649) dr psize:7059 sdba: 50547160 edba: 50547297 
+2026-12-21 11:11:25.131*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.131*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=9 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 8C4C0303 02000000 0303352A FF7F154D  [..L.....*5..M...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.132*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:216204..216341) dr psize:7059 sdba: 50547852 edba: 50547989 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:216204..216341) dr psize:7059 sdba: 50547852 edba: 50547989 
+2026-12-21 11:11:25.132*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:216204..216341) dr psize:7059 sdba: 50547852 edba: 50547989 
+2026-12-21 11:11:25.132*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.132*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=11 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 52500303 02000000 0303352A FF7FDB50  [..PR....*5..P...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.133*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217170..217307) dr psize:7059 sdba: 50548818 edba: 50548955 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217170..217307) dr psize:7059 sdba: 50548818 edba: 50548955 
+2026-12-21 11:11:25.133*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217170..217307) dr psize:7059 sdba: 50548818 edba: 50548955 
+2026-12-21 11:11:25.134*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.134*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=13 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 624A0303 02000000 0303352A FF7FEB4A  [..Jb....*5..J...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.135*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215650..215787) dr psize:7059 sdba: 50547298 edba: 50547435 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215650..215787) dr psize:7059 sdba: 50547298 edba: 50547435 
+2026-12-21 11:11:25.135*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:215650..215787) dr psize:7059 sdba: 50547298 edba: 50547435 
+2026-12-21 11:11:25.136*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.136*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=15 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 A8390303 02000000 0303352A FF7F313A  [..9.....*5..:1..]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.136*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:211368..211505) dr psize:7059 sdba: 50543016 edba: 50543153 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:211368..211505) dr psize:7059 sdba: 50543016 edba: 50543153 
+2026-12-21 11:11:25.136*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:211368..211505) dr psize:7059 sdba: 50543016 edba: 50543153 
+2026-12-21 11:11:25.137*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.137*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=17 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 AC400303 02000000 0303352A FF7F3541  [..@.....*5..A5..]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.137*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213164..213301) dr psize:7059 sdba: 50544812 edba: 50544949 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213164..213301) dr psize:7059 sdba: 50544812 edba: 50544949 
+2026-12-21 11:11:25.137*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213164..213301) dr psize:7059 sdba: 50544812 edba: 50544949 
+2026-12-21 11:11:25.138*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.138*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=19 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 72440303 02000000 0303352A FF7FFB44  [..Dr....*5..D...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.141*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:214130..214267) dr psize:7059 sdba: 50545778 edba: 50545915 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:214130..214267) dr psize:7059 sdba: 50545778 edba: 50545915 
+2026-12-21 11:11:25.141*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:214130..214267) dr psize:7059 sdba: 50545778 edba: 50545915 
+2026-12-21 11:11:25.141*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.141*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=21 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 66510303 02000000 0303352A FF7FEF51  [..Qf....*5..Q...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.142*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217446..217583) dr psize:7059 sdba: 50549094 edba: 50549231 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217446..217583) dr psize:7059 sdba: 50549094 edba: 50549231 
+2026-12-21 11:11:25.142*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:217446..217583) dr psize:7059 sdba: 50549094 edba: 50549231 
+2026-12-21 11:11:25.143*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.143*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=23 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 0000007B 352A0200  [........{.....*5]
+0A515D590 90530303 02000000 0303352A FF7F0C54  [..S.....*5..T...]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.144*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:123    	pnum:inv rid:(tsn:5 file:12 blk:218000..218124) dr psize:7059 sdba: 50549648 edba: 50549772 
+	(kxfxsGetNextGranule) sz:123    	pnum:inv rid:(tsn:5 file:12 blk:218000..218124) dr psize:7059 sdba: 50549648 edba: 50549772 
+2026-12-21 11:11:25.144*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:123    	pnum:inv rid:(tsn:5 file:12 blk:218000..218124) dr psize:7059 sdba: 50549648 edba: 50549772 
+2026-12-21 11:11:25.145*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.145*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=25 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  856
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 0
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D8B0
+0A515D580 00000001 00000000 00000088 352A0200  [..............*5]
+0A515D590 C0410303 02000000 0303352A FF7F4942  [..A.....*5..BI..]
+0A515D5A0 FFE00002 000000FF 00000001 00000000  [................]
+0A515D5B0 0000FFFF 00000000 0000FFFF 00000000  [................]
+0A515D5C0 00022A35 00022A35 00000005 00000000  [5*..5*..........]
+0A515D5D0 FFE00002 000000FF FFE00002 000000FF  [................]
+0A515D5E0 FFE00002 000000FF 00000000 00001B93  [................]
+0A515D5F0 00000001 00000000 00000021 00000000  [........!.......]
+0A515D600 00000000 0302DBB2 00000004 00000004  [................]
+0A515D610 0302DBB3 00000000 00000000 00000000  [................]
+0A515D620 00000000 03035400 0000000D 00000048  [.....T......H...]
+0A515D630 00000000 00000000 00000000 00000000  [................]
+        Repeat 1 times
+0A515D650 00000000 00000048 00000000 00000000  [....H...........]
+0A515D660 00000000 00000000 00000000 00000000  [................]
+        Repeat 35 times
+0A515D8A0 00000000 00000000 00001C0D 00001C80  [................]
+
+------------------------
+2026-12-21 11:11:25.147*:PX_Control:kxfx.c@12328:kxfxsGetNextGranule(): 	Receiving 1 granules
+	sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213440..213577) dr psize:7059 sdba: 50545088 edba: 50545225 
+	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213440..213577) dr psize:7059 sdba: 50545088 edba: 50545225 
+2026-12-21 11:11:25.147*:PX_Control:kxfx.c@12704:kxfxsGetNextGranule(): 
+	return granule: 	(kxfxsGetNextGranule) sz:136    	pnum:inv rid:(tsn:5 file:12 blk:213440..213577) dr psize:7059 sdba: 50545088 edba: 50545225 
+2026-12-21 11:11:25.148*:PX_Control:kxfx.c@12071:kxfxsGetNextGranule(): 
+	(gnum=0 oidx=-1)
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(granule), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRgranule
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+	kxfxr->kxfxrGraNum:      0
+
+------------------------
+2026-12-21 11:11:25.148*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=30(KXFX REPLY GRANULE) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=27 mty=30 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOgranule )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  48
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOgranule
+	kxfxmg->kxfxmgGnum: 0
+	kxfxmg->kxfxmgDone: 1
+	kxfxmg->kxfxmgbuf:  0xa515d580
+	Dump of memory from 0x00000000A515D580 to 0x00000000A515D588
+0A515D580 00000000 00000000                    [........]        
+
+------------------------
+2026-12-21 11:11:25.149*:PX_Control:kxfx.c@12737:kxfxsGetNextGranule(): 
+	no more granules: done flg:0x3
+2026-12-21 11:11:25.149*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+2026-12-21 11:11:25.149*:PX_Scheduler:qerpx.c@9710:qerpxSlaveFetch(): -> ready pxid:1 rwsrid:1 dfo:0 eof:0
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(ready), DIALOG_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRready
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+
+------------------------
+2026-12-21 11:11:25.149*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=400 st=2
+	mty=6 (DTA) enq#=28(KXFX REPLY READY) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=29 mty=28 fmh=1
+----- PX Control Message -----
+	MSG( <--, KXFXOresume, dfo=0 )
+	kxfxmh at addr: 0xa515d558
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  40
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOresume
+	kxfxmr->kxfxmrdfo:  0
+
+------------------------
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9809:qerpxSlaveFetch(): <- resume pxid:1 rwsrid:1 dfo:0 step=5
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9852:qerpxSlaveFetch(): -> enqueue first row pxid:1 rwsrid:1 dfo:0
+kxfqopn                                                        [      46/    30]
+        TQ header info
+        kxfqh     : 0x7f05fb07e550
+        kxfqhflg  : 0x1          TQ handle open  
+        kxfqhmkr  : 0x2          slave set 2
+        kxfqhpc   : 1            1:producer 2:consumer 3:ranger
+        kxfqepty  : 2
+        kxfqhnsam : 4
+        kxfqhnth  : 4
+        kxfqhDbaHashMask: -1
+        kxfqhrrThreshold: 1
+        kxfqhnky: 1
+        kxfqhdsc  :              TQ descriptor
+        
+        kxfqd     : 0x82df4cd0
+        kxfqdtqi  : 0           
+        kxfqdcc   : 0x21       TQ: from slave set 2 to slave set 1
+        kxfqdpty  : 2           
+        kxfqdsmp  : 90           number of samples
+        kxfqdflg  : 0x800080  
+                    /KXFQDFPAGG/KXFQDF_FASTENQ
+        kxfqdFlags: 
+        kxfqdstart: 0            partitioning column offset
+        kxfqdfmt  :              TQ format
+          kxfqfnco  : 2            number of TQ columns
+          kxfqfnky  : 1            number of key columns
+          kxfqfnpcol: 0            number of partitioning columns
+          TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+          kxfqfcol[   0]:  22         2          0x0          22        
+        kxfqfcol[   1]:  10         209        0x0          10        
+2026-12-21 11:11:25.154*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9859:qerpxSlaveFetch(): -> fetching row pxid:1 rwsrid:1 dfo:0
+qertqoFetch: calling kxfxsHandleSchdEvt-5
+2026-12-21 11:11:25.154*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+kxfqcls                                                        [      47/     1]
+        kxfqh     : 0x7f05fb07e550
+2026-12-21 11:11:25.154*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=1111 st=2
+	mty=6 (DTA) enq#=51(KXFQ RANGE TQ SAMPLES) flg=0x0 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=31 mty=51 fmh=1
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.156*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa515d438 len=288 st=2
+	mty=1 (NUL) enq#=13(KXFP CREDIT PING) flg=0x0 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=33 mty=13 fmh=0
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+	slv cleared as done 
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@15015:kxfxsStmtDump(): 
+	kxfxsSmtClose stmt:0x7f05fb196f28
+	 UGA: InUse:507KB Alloc:575KB
+	 PGA: InUse:1067KB Alloc:1142KB
+
+===============================================================================
+==============   Begin of PX Blackbox (sql id: 0000000000000 )  ===============
+===============================================================================
+-------------------------------------------------------------------------------
+Trace Bucket Dump Begin: PX Blackbox
+CDB_NAME(CON_ID):TIME(*=approx):COMPONENT:FILE@LINE:FUNCTION:SECT/DUMP: DATA
+-------------------------------------------------------------------------------
+2026-12-21 11:11:25.049*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created Slave SGA blackbox (creating from SGA) req size: 16384 granted: 16384, 
+	(sqlid: 0, bucket: 0x91e8e140)
+2026-12-21 11:11:25.049*:PX_Messaging:kxfp.c@15073:kxfprdp_int(): 
+	slave process dp=0x9b901830 pro=0xa45eeaa8 flg:0x1c backbox=1
+2026-12-21 11:11:25.064*:PX_Messaging:kxfp.c@6877:kxfpProcessJoin(begin): 
+	q=0x96070260 mh=0xa515d438 ser=4776449
+	QC inst=1 spid=810649 qser=4776449
+	Non-GV$ slave join: YES
+	Got the enqueue in shared mode lkserial=4776449 eq=0xa26509d8
+2026-12-21 11:11:25.066*:PX_Messaging:kxfp.c@7533:kxfpProcessJoin(): 	send join reply q=0x96070260 qref=0x94568c28 qrser=4776449 qrseq=1 err1=0
+2026-12-21 11:11:25.067*:PX_Messaging:kxfp.c@7712:kxfpProcessJoin(end): 
+2026-12-21 11:11:25.067*:PX_Messaging:kxfp.c@15164:kxfprdp_int(): 
+	Calling into parallel client parallel query execution(6)
+2026-12-21 11:11:25.068*:PX_Control:kxfx.c@11614:kxfxmai(): 
+	fxu:(nil) call:0
+2026-12-21 11:11:25.106*:PX_Control:kxfx.c@6035:kxfxsp(begin): 
+	Decode parse message
+2026-12-21 11:11:25.107*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.108*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+	      Syntax Error: mtk_pxt_downgrade
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.123*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:0 dfoPair=5
+2026-12-21 11:11:25.124*:PX_Scheduler:qerpx.c@9621:qerpxSlaveFetch(): -> fetching one row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.149*:PX_Scheduler:qerpx.c@9710:qerpxSlaveFetch(): -> ready pxid:1 rwsrid:1 dfo:0 eof:0
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9809:qerpxSlaveFetch(): <- resume pxid:1 rwsrid:1 dfo:0 step=5
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9852:qerpxSlaveFetch(): -> enqueue first row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9859:qerpxSlaveFetch(): -> fetching row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+-------------------------------------------------------------------------------
+Trace Bucket Dump End: PX Blackbox
+
+===============================================================================
+=============     End of PX Blackbox (sql id: 0000000000000 )   ===============
+===============================================================================
+	Call 0x7f05fb171f80 popped
+2026-12-21 11:11:25.190*:PX_Messaging:kxfp.c@15195:kxfprdp_int(): 
+	Exiting parallel client parallel query execution(6) on error=10387
+2026-12-21 11:11:25.190*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa512d408 len=552 st=2
+	mty=3 (ERR) enq#=14(KXFP ERROR MESSAGE) flg=0x8 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=0 mty=14 fmh=0
+2026-12-21 11:11:25.210*:PX_Messaging:kxfp.c@8023:kxfpSendSessStats(): 
+	Sending session slave statistics to QC qref=0x94568c28
+2026-12-21 11:11:25.210*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x94568c28 msg=0xa512d408 len=16376 st=2
+	mty=10 (SST) enq#=18(KXFP SESSION STATS) flg=0x1 state=10011
+	qref=0x94568c28 qrser=4776449 qrseq=2 mty=18 fmh=1
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x96070260 qser=4776449 qinc=1 action=0x1 flg=0x0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x967116d8 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.35 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x87924bc0 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.34 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x8e4ff258 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.33 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x94805430 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.32 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4152:kxfpqsod_slv_sod(): 	normal teardown
+	dumping statictics
+	---------------------------
+	           Query Sessions         1
+	      Total Messages Sent         0
+	       Data Messages Sent        15
+	     Stream Messages Sent         0
+	     Dialog Messages Sent        16
+	       Null Messages Sent         1
+	  Fast Shared Memory Stre         0
+	  Fast Distributed Stream         0
+	  Stream Mode Credit Ping         0
+	     Unknown Credit Pings         1
+	      Single Credit Pings         0
+	      Double Credit Pings         0
+	      Triple Credit Pings         0
+	    Multiple Credit Pings         0
+	  Total Messages Dequeued         0
+	   Data Messages Dequeued        15
+	   Null Messages Dequeued         0
+	       Immediate Dequeues         0
+	          Posted Dequeues        17
+	       Timed-out Dequeues         0
+	        Implicit Dequeues         5
+	      Total Dequeue Waits        22
+	   Total Dequeue Timeouts         5
+	  Dequeues for Credit (ge         0
+	  Dequeues for Credit (fr         0
+	  Dequeues for Credit (en         0
+	---------------------------
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+
+===============================================================================
+==============   Begin of PX Blackbox (sql id: 0000000000000 )  ===============
+===============================================================================
+-------------------------------------------------------------------------------
+Trace Bucket Dump Begin: PX Blackbox
+CDB_NAME(CON_ID):TIME(*=approx):COMPONENT:FILE@LINE:FUNCTION:SECT/DUMP: DATA
+-------------------------------------------------------------------------------
+2026-12-21 11:11:25.049*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created Slave SGA blackbox (creating from SGA) req size: 16384 granted: 16384, 
+	(sqlid: 0, bucket: 0x91e8e140)
+2026-12-21 11:11:25.049*:PX_Messaging:kxfp.c@15073:kxfprdp_int(): 
+	slave process dp=0x9b901830 pro=0xa45eeaa8 flg:0x1c backbox=1
+2026-12-21 11:11:25.064*:PX_Messaging:kxfp.c@6877:kxfpProcessJoin(begin): 
+	q=0x96070260 mh=0xa515d438 ser=4776449
+	QC inst=1 spid=810649 qser=4776449
+	Non-GV$ slave join: YES
+	Got the enqueue in shared mode lkserial=4776449 eq=0xa26509d8
+2026-12-21 11:11:25.066*:PX_Messaging:kxfp.c@7533:kxfpProcessJoin(): 	send join reply q=0x96070260 qref=0x94568c28 qrser=4776449 qrseq=1 err1=0
+2026-12-21 11:11:25.067*:PX_Messaging:kxfp.c@7712:kxfpProcessJoin(end): 
+2026-12-21 11:11:25.067*:PX_Messaging:kxfp.c@15164:kxfprdp_int(): 
+	Calling into parallel client parallel query execution(6)
+2026-12-21 11:11:25.068*:PX_Control:kxfx.c@11614:kxfxmai(): 
+	fxu:(nil) call:0
+2026-12-21 11:11:25.106*:PX_Control:kxfx.c@6035:kxfxsp(begin): 
+	Decode parse message
+2026-12-21 11:11:25.107*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.108*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.108*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+	      Syntax Error: mtk_pxt_downgrade
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+2026-12-21 11:11:25.109*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:25.109*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.123*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:0 dfoPair=5
+2026-12-21 11:11:25.124*:PX_Scheduler:qerpx.c@9621:qerpxSlaveFetch(): -> fetching one row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.149*:PX_Scheduler:qerpx.c@9710:qerpxSlaveFetch(): -> ready pxid:1 rwsrid:1 dfo:0 eof:0
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9809:qerpxSlaveFetch(): <- resume pxid:1 rwsrid:1 dfo:0 step=5
+2026-12-21 11:11:25.153*:PX_Scheduler:qerpx.c@9852:qerpxSlaveFetch(): -> enqueue first row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9859:qerpxSlaveFetch(): -> fetching row pxid:1 rwsrid:1 dfo:0
+2026-12-21 11:11:25.154*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+2026-12-21 11:11:25.190*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+2026-12-21 11:11:25.190*:PX_Messaging:kxfp.c@15195:kxfprdp_int(): 
+	Exiting parallel client parallel query execution(6) on error=10387
+2026-12-21 11:11:25.210*:PX_Messaging:kxfp.c@8023:kxfpSendSessStats(): 
+	Sending session slave statistics to QC qref=0x94568c28
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x96070260 qser=4776449 qinc=1 action=0x1 flg=0x0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x967116d8 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.35 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x87924bc0 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.34 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x8e4ff258 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.33 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x94805430 q=0x96070260 qflg=0 qrser=4776449 qrseq=1 server=1.32 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x94568c28 q=0x96070260 qflg=0 qrser=4776449 qrseq=3 server=1.-1 action=1 sopr=0
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4152:kxfpqsod_slv_sod(): 	normal teardown
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+-------------------------------------------------------------------------------
+Trace Bucket Dump End: PX Blackbox
+
+===============================================================================
+=============     End of PX Blackbox (sql id: 0000000000000 )   ===============
+===============================================================================
+2026-12-21 11:11:25.211*:PX_Messaging:kxfp.c@4326:kxfpqsod(end): Teardown ret: Succeed 

@@ -285,6 +285,8 @@ func TestContractSchemas(t *testing.T) {
 		"DiagSysState": diag.SysState{}, "DiagSysCaller": diag.SysCaller{}, "DiagSysCounts": diag.SysCounts{}, "DiagSysProc": diag.SysProc{}, "DiagSysTreeNode": diag.SysTreeNode{},
 		"DiagHangReading": diag.HangReading{}, "DiagHangListed": diag.HangListed{}, "DiagHangChain": diag.HangChain{}, "DiagHangSession": diag.HangSession{}, "DiagHangWait": diag.HangWait{},
 		"DiagHangNodes": diag.HangNodes{}, "DiagHangNode": diag.HangNode{}, "DiagHangDumps": diag.HangDumps{},
+		"DiagPX": diag.PXReading{}, "DiagPXRun": diag.PXRun{}, "DiagPXQueue": diag.PXQueue{}, "DiagPXReduction": diag.PXReduction{}, "DiagPXStep": diag.PXStep{},
+		"DiagPXServer": diag.PXServer{}, "DiagPXObject": diag.PXObject{}, "DiagPXWork": diag.PXWork{}, "DiagPXShare": diag.PXShare{}, "DiagPXCount": diag.PXCount{},
 		"DiagDeadlock": diag.Deadlock{}, "DiagDeadlockGraph": diag.DeadlockGraph{}, "DiagDeadlockRow": diag.DeadlockRow{}, "DiagDeadlockParty": diag.DeadlockParty{},
 		"DiagDeadlockCycle": diag.DeadlockCycle{}, "DiagDeadlockEdge": diag.DeadlockEdge{}, "DiagDeadlockSession": diag.DeadlockSession{}, "DiagDeadlockVictim": diag.DeadlockVictim{},
 		"DiagDeadlockRowsWaited": diag.DeadlockRowsWaited{}, "DiagDeadlockRowWaits": diag.DeadlockRowWaits{}, "DiagDeadlockDump": diag.DeadlockDump{}, "DiagPath": diag.Path{},

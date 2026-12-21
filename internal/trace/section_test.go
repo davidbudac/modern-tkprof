@@ -95,7 +95,7 @@ func TestSectionStartLines(t *testing.T) {
 			t.Errorf("%q is a section start (%s)", line, k)
 		}
 	}
-	if got := SectionKinds(); len(got) != 9 {
+	if got := SectionKinds(); len(got) != 10 {
 		t.Errorf("%d kinds", len(got))
 	}
 	for _, k := range SectionKinds() {
@@ -107,7 +107,7 @@ func TestSectionStartLines(t *testing.T) {
 		t.Error("a name that is not a kind")
 	}
 	for k, want := range map[SectionKind]string{SectionHeap: "heap", SectionPGASummary: "pga-summary", SectionPGADetail: "pga-detail",
-		SectionDiagDump: "diagdump", SectionProcState: "procstate", SectionSysState: "sysstate", SectionHang: "hang", SectionDeadlock: "deadlock", SectionIncident: "incident"} {
+		SectionDiagDump: "diagdump", SectionProcState: "procstate", SectionSysState: "sysstate", SectionHang: "hang", SectionDeadlock: "deadlock", SectionIncident: "incident", SectionPX: "px"} {
 		if k.String() != want {
 			t.Errorf("%d is %q, want %q", k, k.String(), want)
 		}
@@ -573,24 +573,28 @@ var diagWant = map[string]struct {
 	unknown  int
 	kind     FileKind
 }{
-	"diag_deadlock.trc":          {[]wantSection{{SectionDeadlock, 33, 10477}}, 1, FileKindDiag},
-	"diag_errorstack_l1.trc":     {[]wantSection{{SectionDiagDump, 32, 5050}}, 0, FileKindDiag},
-	"diag_errorstack_l2.trc":     {[]wantSection{{SectionDiagDump, 32, 36651}}, 0, FileKindDiag},
-	"diag_hang.trc":              {[]wantSection{{SectionHang, 42, 275}}, 5, FileKindDiag},
-	"diag_hang_event.trc":        {[]wantSection{{SectionHang, 33, 305}}, 0, FileKindDiag},
-	"diag_heap_contents.trc":     {[]wantSection{{SectionHeap, 32, 17213}, {SectionHeap, 17214, 17808}, {SectionHeap, 17809, 26247}}, 0, FileKindDiag},
-	"diag_heap_large.trc":        {[]wantSection{{SectionHeap, 32, 39}, {SectionHeap, 40, 82}}, 0, FileKindDiag},
-	"diag_heap_large_pdb.trc":    {[]wantSection{{SectionHeap, 32, 39}, {SectionHeap, 40, 72}}, 0, FileKindDiag},
-	"diag_heap_pga.trc":          {[]wantSection{{SectionHeap, 32, 923}, {SectionHeap, 924, 1034}, {SectionHeap, 1035, 1486}}, 0, FileKindDiag},
-	"diag_heap_uga.trc":          {[]wantSection{{SectionHeap, 32, 1480}, {SectionHeap, 1483, 2920}, {SectionHeap, 2921, 3816}, {SectionHeap, 3817, 3939}, {SectionHeap, 3940, 4404}}, 0, FileKindDiag},
-	"diag_in_10046.trc":          {[]wantSection{{SectionDiagDump, 114, 29753}}, 0, FileKind10046},
-	"diag_pga_detail.trc":        {[]wantSection{{SectionPGADetail, 46, 1001}}, 8, FileKindDiag},
-	"diag_pga_summary.trc":       {[]wantSection{{SectionPGASummary, 33, 776}}, 0, FileKindDiag},
-	"diag_procstate.trc":         {[]wantSection{{SectionProcState, 33, 10394}}, 0, FileKindDiag},
-	"diag_sysstate_l1.trc":       {[]wantSection{{SectionSysState, 40, 26088}}, 5, FileKindDiag},
-	"diag_heap_sub.trc":          {nil, 0, FileKindDiag}, // 80 heaps: see TestSectionInvariants and the count below
-	"diag_oom.trc":               {nil, 2, FileKindNone},
-	"diag_oom_session_exp10.trc": {nil, 3, FileKindNone},
+	"diag_deadlock.trc":           {[]wantSection{{SectionDeadlock, 33, 10477}}, 1, FileKindDiag},
+	"diag_errorstack_l1.trc":      {[]wantSection{{SectionDiagDump, 32, 5050}}, 0, FileKindDiag},
+	"diag_errorstack_l2.trc":      {[]wantSection{{SectionDiagDump, 32, 36651}}, 0, FileKindDiag},
+	"diag_hang.trc":               {[]wantSection{{SectionHang, 42, 275}}, 5, FileKindDiag},
+	"diag_hang_event.trc":         {[]wantSection{{SectionHang, 33, 305}}, 0, FileKindDiag},
+	"diag_heap_contents.trc":      {[]wantSection{{SectionHeap, 32, 17213}, {SectionHeap, 17214, 17808}, {SectionHeap, 17809, 26247}}, 0, FileKindDiag},
+	"diag_heap_large.trc":         {[]wantSection{{SectionHeap, 32, 39}, {SectionHeap, 40, 82}}, 0, FileKindDiag},
+	"diag_heap_large_pdb.trc":     {[]wantSection{{SectionHeap, 32, 39}, {SectionHeap, 40, 72}}, 0, FileKindDiag},
+	"diag_heap_pga.trc":           {[]wantSection{{SectionHeap, 32, 923}, {SectionHeap, 924, 1034}, {SectionHeap, 1035, 1486}}, 0, FileKindDiag},
+	"diag_heap_uga.trc":           {[]wantSection{{SectionHeap, 32, 1480}, {SectionHeap, 1483, 2920}, {SectionHeap, 2921, 3816}, {SectionHeap, 3817, 3939}, {SectionHeap, 3940, 4404}}, 0, FileKindDiag},
+	"diag_in_10046.trc":           {[]wantSection{{SectionDiagDump, 114, 29753}}, 0, FileKind10046},
+	"diag_pga_detail.trc":         {[]wantSection{{SectionPGADetail, 46, 1001}}, 8, FileKindDiag},
+	"diag_pga_summary.trc":        {[]wantSection{{SectionPGASummary, 33, 776}}, 0, FileKindDiag},
+	"diag_procstate.trc":          {[]wantSection{{SectionProcState, 33, 10394}}, 0, FileKindDiag},
+	"diag_sysstate_l1.trc":        {[]wantSection{{SectionSysState, 40, 26088}}, 5, FileKindDiag},
+	"px_trace_join.trc":           {[]wantSection{{SectionPX, 33, 14635}}, 1, FileKindDiag},
+	"px_trace_downgrade.trc":      {[]wantSection{{SectionPX, 33, 10736}}, 1, FileKindDiag},
+	"px_trace_downgrade_p00w.trc": {[]wantSection{{SectionPX, 40, 603}}, 5, FileKindDiag},
+	"px_trace_serial.trc":         {[]wantSection{{SectionPX, 33, 591}}, 1, FileKindDiag},
+	"diag_heap_sub.trc":           {nil, 0, FileKindDiag}, // 80 heaps: see TestSectionInvariants and the count below
+	"diag_oom.trc":                {nil, 2, FileKindNone},
+	"diag_oom_session_exp10.trc":  {nil, 3, FileKindNone},
 }
 
 func TestSectionFixtures(t *testing.T) {
@@ -717,6 +721,10 @@ func TestSectionInvariants(t *testing.T) {
 			if k, ok := IsSectionStart(first); ok {
 				if k != s.Kind {
 					t.Errorf("%s: section %+v starts with a %s line", name, s, k)
+				}
+			} else if s.Kind == SectionPX {
+				if !IsPXLine(first) {
+					t.Errorf("%s: section %+v does not start with a line of the trace: %q", name, s, first)
 				}
 			} else if !(s.Kind == SectionHeap && isStarRule(first) && s.First < len(lines)) {
 				t.Errorf("%s: section %+v does not start with a start line or a heap's rule: %q", name, s, lines[s.First-1])
@@ -894,6 +902,36 @@ func (r *pieceReader) Read(p []byte) (int, error) {
 	return n, nil
 }
 
+// The parallel execution trace: what a line of it is, and a section that the records of a 10046 trace stand in
+// (it goes on after them, and its last line is the last one of the trace), but another dump ends.
+func TestSectionPX(t *testing.T) {
+	const px = "2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): "
+	for l, want := range map[string]bool{
+		px: true,
+		"2026-12-21 11:03:56.906:PX_Messaging:kxfp.c@1:x(): y":  true,
+		"2026-12-21 11:03:56.906123*:PX_Control:kxfx.c@1:x(): ": true,
+		"2026-12-21 11:03:56.906*:SQL_Costing:kke.c@1:x(): ":    false,
+		"2026-12-21 11:03:56.906*:PX":                           false, "\tdeg:2": false, "": false,
+	} {
+		if IsPXLine([]byte(l)) != want {
+			t.Errorf("%q: %v", l, !want)
+		}
+	}
+	const rec = "CLOSE #140486188980792:c=3,e=3,dep=1,type=0,tim=409484058584"
+	in := []string{"before", px, "\tdeg:2", rec, "=====================", "PARSING IN CURSOR #1 len=8 dep=0 uid=1 oct=3 lid=1 tim=1 hv=1 ad='1' sqlid='4m94ckmu16f9k'",
+		"select 1", "END OF STMT", "\ttotal cpu_count:2", rec, "HANG ANALYSIS:", "x"}
+	st, err := Parse(strings.NewReader(strings.Join(in, "\n")+"\n"), NopHandler{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Sections) != 2 || st.Sections[0] != (Section{Kind: SectionPX, First: 2, Last: 9}) || st.Sections[1].Kind != SectionHang || st.Sections[1].First != 11 {
+		t.Errorf("sections %+v", st.Sections)
+	}
+	if st.Kinds[KindDiag] != 5 || st.Kinds[KindCall] != 2 || st.Kinds[KindSQLText] != 1 {
+		t.Errorf("kinds %v", st.Kinds)
+	}
+}
+
 // The numbers that matter for the primary formats: no pre-existing fixture has a section, and the
 // kind counts of each are what they were before the parser knew sections (testdata/fixture_kinds_before.txt,
 // made with the build before this change).
@@ -944,7 +982,18 @@ func TestFixtureKindsUnchanged(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(st.Sections) != 0 || st.Kinds[KindDiag] != 0 {
+		px := strings.HasSuffix(rel, "/px_trace_10046.trc")
+		if px {
+			// the one 10046 trace here with a section: the lines of the parallel execution trace between its
+			// records were unknown lines (its "=" rules separators), and nothing else about it may differ
+			if len(st.Sections) != 1 || st.Sections[0].Kind != SectionPX || st.Kinds[KindDiag] == 0 {
+				t.Errorf("%s: sections %v, %d diagnostic lines", rel, st.Sections, st.Kinds[KindDiag])
+			}
+			const rules = 20
+			st.Kinds[KindSeparator] += rules
+			st.Kinds[KindUnknown] += st.Kinds[KindDiag] - rules
+			st.Kinds[KindDiag] = 0
+		} else if len(st.Sections) != 0 || st.Kinds[KindDiag] != 0 {
 			t.Errorf("%s: %d sections, %d diagnostic lines", rel, len(st.Sections), st.Kinds[KindDiag])
 		}
 		got := fmt.Sprintf("lines=%d kind=%s", st.Lines, st.FileKind())
@@ -960,7 +1009,7 @@ func TestFixtureKindsUnchanged(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if len(sn.Sections) != 0 {
+		if len(sn.Sections) != 0 && !px {
 			t.Errorf("%s: the sniffer found %v", rel, sn.Sections)
 		}
 	}

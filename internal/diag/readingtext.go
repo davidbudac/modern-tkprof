@@ -48,6 +48,8 @@ func writeReading(w io.Writer, indent string, rd Reading, o textOpts) {
 		writeHangText(w, indent, x)
 	case *Deadlock:
 		writeDeadlockText(w, indent, x)
+	case *PXReading:
+		writePXText(w, indent, x)
 	}
 }
 
