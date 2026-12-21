@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { memoryDiagSource, type DiagFile, type DiagNode, type DiagReading, type DiagSource } from '../../../data/diag'
+import { holdsNode, memoryDiagSource, type DiagFile, type DiagNode, type DiagReading, type DiagSource } from '../../../data/diag'
 import { readingUiOf } from '../../../data/diagheap'
 import { normalizeSgaSummary, READING_KEYS } from '../../../data/diagreadings'
+import { CallStackView } from './callstack'
 import { readingView } from './index'
 import { PgaSummaryView } from './pga'
 import { initSgaUi, SgaSummaryView } from './sga'
@@ -89,6 +90,18 @@ describe.skipIf(!HAS)('the SGA memory summary', () => {
     expect(t).not.toContain('Asked for')
     expect(t).toContain('The shared pool by name')
     expect(t).toContain('The reserved lists')
+  })
+})
+
+describe.skipIf(!HAS)('the memory tables of an incident, from its call stack reading', () => {
+  it('are a link where the source has them, and plain text that says so in a report that does not', () => {
+    const r = load('ora4031_head', 'incident')
+    expect(draw(r, CallStackView)).toMatch(/<button[^>]*>SGA memory summary \(ORA-04031\)<\/button>/)
+    const report = memoryDiagSource(file, {}, ['x'], { digest: true })
+    expect(holdsNode(report, 'sga-summary:45-3251:1:80')).toBe(false)
+    const h = draw(r, CallStackView, report)
+    expect(h).not.toMatch(/<button[^>]*>SGA memory summary/)
+    expect(text(h)).toContain('SGA memory summary (ORA-04031) (its reading is not in this report)')
   })
 })
 

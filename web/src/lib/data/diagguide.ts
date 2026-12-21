@@ -100,7 +100,7 @@ export const GUIDE: readonly GuideEntry[] = [
     note: 'The limit is the instance\'s, not the process\'s. The process that writes the trace is one that asked for memory while the instance was over the limit; the table of the memory per process shows who holds it.',
   },
   {
-    match: kind('sga-summary'), title: 'SGA memory summary (ORA-04031)', src: 'SGA memory summary, ORA-04031',
+    match: kind('sga-summary'), title: 'SGA memory summary', src: 'SGA memory summary, ORA-04031',
     text: 'Between `Begin 4031 Diagnostic Information` and `End 4031 Diagnostic Information` of an incident: the request that failed, the heap it was made from, the largest uses per pool, the shared pool by name with exact bytes, by container and by extents, the reserved lists, the state objects and the resizes of the SGA. `oradebug dump sga_summary 1` writes the same tables without a request.',
     note: 'The allocations by name and the `sum of smaller allocations` add up to the extents of the shared pool, to the byte. The number after a name is the container id. `free memory` is one number for the pool, which only the reserved table splits by sub-pool and duration; how large the free chunks are, the dump does not say.',
   },

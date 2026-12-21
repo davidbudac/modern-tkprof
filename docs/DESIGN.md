@@ -1943,7 +1943,7 @@ it (sizes as printed beside their bytes, waits, stacks, statement text).
 
 **The digest**: the file's facts, the outline to two levels with line numbers, and the reading of each node in it as
 text (the memory tables of an incident lie deeper than two levels and are printed under the part that holds them; the
-JSON digest of the standalone HTML does not have them). Text and UI are equal in numbers; the text prints shorter lists and says so. Commands with nothing to show
+JSON digest of the standalone HTML does not have them, and the call stack reading there says so instead of linking). Text and UI are equal in numbers; the text prints shorter lists and says so. Commands with nothing to show
 (`pivot`, `export`, `plan`, `refscript`, `compare`, …) refuse with one line, as for 10053.
 
 **A jump, no joined data.** A dump names statements (sql_id) and sessions (sid.serial). In the desktop a statement or
