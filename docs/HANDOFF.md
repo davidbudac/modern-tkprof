@@ -67,8 +67,9 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   another of the same size is not noticed (resume compares sizes); re-registration after an engine restart has a
   unit test only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under
   `remote/` are never removed and are outside the cache limit (REMOTE § Remote inputs, "Lifetime of the copies");
-  on dbmint (2026-12-21) the peek route read eight files of the trace directory (4,308 `.trc`), among them the
-  2.35 GB demo batch, in 2.7 s (system ssh, Linux `dd`) and 3.6 s (lib) with the same summaries, and the CLI read
+  on dbmint (2026-12-21) the peek route read six files of the trace directory (4,308 `.trc`), among them the
+  2.35 GB demo batch, in 2.7 s (system ssh, Linux `dd`) and 3.6 s (lib): the summaries are equal field by field
+  but for `modified`, which the system ssh's listing gives to the minute, and the CLI read
   a marked copy for a name that does not resolve (both transports; a truncated copy and an unmarked one failed);
   the desktop side of both ran against the in-process server only, and no AIX or Solaris `dd` was run; the peek's sort and filter are
   on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
