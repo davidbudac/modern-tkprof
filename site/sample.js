@@ -89,4 +89,43 @@
     });
   }
   group.hidden = false;
+
+  // Keep the original text selectable and link it to the matching table row.
+  const reader = sample.querySelector('.trace-reader');
+  const raw = [...reader.querySelectorAll('.raw-lines [data-line]')];
+  const rows = [...reader.querySelectorAll('tbody tr')];
+  const controls = reader.querySelector('.reader-foot div');
+  const info = reader.querySelector('#line-info');
+  let current;
+  function select(index) {
+    current = (index + rows.length) % rows.length;
+    const source = raw[current];
+    const row = rows[current];
+    for (const line of reader.querySelectorAll('[data-line]')) {
+      line.classList.toggle('selected', line === source || line === row);
+    }
+    const field = source.querySelector('b').textContent.replace(/^,/, '').replace(/ /g, '');
+    const time = (Number(source.textContent.match(/tim=(\d+)/)[1]) - 10804499034) / 1e6;
+    overview.style.setProperty('--position', (time / 6.459 * 100) + '%');
+    overview.dataset.time = time.toFixed(3) + ' s';
+    info.textContent = 'Line ' + source.dataset.line + ' · ' + field + ' → ' +
+      row.cells[3].textContent + ' · ' + row.cells[2].textContent;
+  }
+  reader.querySelector('.reader-panes').addEventListener('click', event => {
+    const line = event.target.closest('[data-line]');
+    if (line && window.getSelection().isCollapsed) {
+      select(raw.findIndex(item => item.dataset.line === line.dataset.line));
+    }
+  });
+  controls.firstElementChild.onclick = () => select(current - 1);
+  controls.lastElementChild.onclick = () => select(current + 1);
+  // Start narrow screens at the event details. Scroll left for cursor IDs.
+  const pane = reader.querySelector('.raw-lines');
+  if (pane.clientWidth < 480) {
+    pane.scrollLeft = raw[0].querySelector('code').getBoundingClientRect().width /
+      raw[0].querySelector('code').textContent.length * 22;
+  }
+  controls.hidden = false;
+  reader.classList.add('interactive');
+  select(raw.findIndex(item => item.classList.contains('selected')));
 })();

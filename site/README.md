@@ -34,7 +34,9 @@ Retake them when the UI changes visibly. The interactive sample uses
 step with `mtkprof report testdata/traces/19c/io_waits.trc`. The chart in
 `sample.js` bins the three longest wait events by total duration. The
 summary bar compares those totals and CPU, excluding minor events and
-the negative unaccounted time.
+the negative unaccounted time. The two reader panes pair lines 6882–6890
+with the elapsed values in microseconds (e for calls, ela for waits).
+The marker uses the selected line’s tim relative to the first trace timestamp.
 
 The site follows the system color scheme with the light and dark palettes
 from `desktop/src/console.css`. Green marks actions and selected views.
