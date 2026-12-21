@@ -36,6 +36,8 @@ func writeReading(w io.Writer, indent string, rd Reading, o textOpts) {
 		writeHeapText(w, indent, x, o)
 	case *PGASummary:
 		writePGASummaryText(w, indent, x)
+	case *SGASummary:
+		writeSGAText(w, indent, x)
 	case *PGADetail:
 		writePGADetailText(w, indent, x)
 	case *CallStack:
@@ -48,6 +50,8 @@ func writeReading(w io.Writer, indent string, rd Reading, o textOpts) {
 		writeHangText(w, indent, x)
 	case *Deadlock:
 		writeDeadlockText(w, indent, x)
+	case *PXReading:
+		writePXText(w, indent, x)
 	}
 }
 
@@ -374,6 +378,7 @@ func useRowCells(u PGAUse, withPct bool) []string {
 func writePGASummaryText(w io.Writer, ind string, s *PGASummary) {
 	p := func(f string, a ...any) { fmt.Fprintf(w, ind+f+"\n", a...) }
 	p("Reading: PGA memory summary")
+	writePGALimit(p, s)
 	p("  %s", s.Note)
 	if len(s.Top) > 0 {
 		p("  Top uses of memory by this process (line %d): share, size, count, comment, category, heap, ds, parent ds", s.TopLine)

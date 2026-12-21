@@ -6,6 +6,9 @@ import type { DiagNode } from './diag'
 /** The file the entries are written from. */
 export const GUIDE_SOURCE = 'docs/trace-format-diag.md'
 
+/** The source of the entries about the parallel execution trace. */
+export const GUIDE_SOURCE_PX = 'docs/trace-format-px.md'
+
 export interface GuideEntry {
   /** whether the entry is about this node: by its kind, and for a `title` node by its title */
   match: (n: Pick<DiagNode, 'kind' | 'title'>) => boolean
@@ -13,8 +16,10 @@ export interface GuideEntry {
   text: string
   /** a second paragraph, set apart (what the reader checks, what was verified) */
   note?: string
-  /** the section of GUIDE_SOURCE the entry is from */
+  /** the section of the source the entry is from */
   src: string
+  /** the source, when it is not GUIDE_SOURCE */
+  doc?: string
 }
 
 const kind = (...k: string[]) => (n: Pick<DiagNode, 'kind' | 'title'>) => k.includes(n.kind)
@@ -90,6 +95,16 @@ export const GUIDE: readonly GuideEntry[] = [
     text: 'The memory part an out-of-memory trace prints: `TOP 10 MEMORY USES FOR THIS PROCESS`, `PRIVATE MEMORY SUMMARY FOR THIS PROCESS`, `Private memory usage per Oracle process`, `ESTIMATED MEMORY USES FOR ALL PROCESSES` and `SWAP INFORMATION`. Sizes are rounded (KB or MB as printed), so this dump has no exact total to check.',
   },
   {
+    match: (n) => n.kind === 'pga-summary' && /limit|4036/.test(n.title), title: 'A process over pga_aggregate_limit', src: 'ORA-04036 and pga_aggregate_limit',
+    text: 'Two forms. In the process\'s own trace file: `Process may have gone over pga_aggregate_limit` with the size of the last allocation, a short stack and the private heap summary, and `signalling ORA-4036 interrupt` only when the process is interrupted; most blocks are reports without it. A background process was seen to print `Process has gone over pga_aggregate_limit` with its own memory. In the incident file: `ksm_4036_dump: pga limit exceeded`, the instance\'s PGA in use and the limit, then the tables of a PGA memory summary.',
+    note: 'The limit is the instance\'s, not the process\'s. The process that writes the trace is one that asked for memory while the instance was over the limit; the table of the memory per process shows who holds it.',
+  },
+  {
+    match: kind('sga-summary'), title: 'SGA memory summary', src: 'SGA memory summary, ORA-04031',
+    text: 'Between `Begin 4031 Diagnostic Information` and `End 4031 Diagnostic Information` of an incident: the request that failed, the heap it was made from, the largest uses per pool, the shared pool by name with exact bytes, by container and by extents, the reserved lists, the state objects and the resizes of the SGA. `oradebug dump sga_summary 1` writes the same tables without a request.',
+    note: 'The allocations by name and the `sum of smaller allocations` add up to the extents of the shared pool, to the byte. The number after a name is the container id. `free memory` is one number for the pool, which only the reserved table splits by sub-pool and duration; how large the free chunks are, the dump does not say.',
+  },
+  {
     match: kind('pga-detail'), title: 'PGA memory detail dump', src: 'PGA memory dumps',
     text: 'Between `Begin PGA memory detail dump` and `End PGA memory detail dump`, under `PGA memory detail for pid N, OS pid N`: pairs of lines with exact bytes (`3512312 bytes, 217 chunks: "pl/sql vc2" PL/SQL`, then the heap name with its `ds=` and `dsprt=`).',
   },
@@ -124,6 +139,20 @@ export const GUIDE: readonly GuideEntry[] = [
     match: kind('toc'), title: 'Table of contents entry', src: 'Incident file',
     text: '`[TOCnnnnn]` and `[TOCnnnnn-END]` markers bracket the sections of an incident file and nest. Most stand on a line of their own, some at the end of a line (`NamespaceDump:  [TOC00026]`); a closing marker is a line of its own and can be indented.',
   },
+  {
+    match: kind('px'), title: 'Parallel execution trace', src: 'Lines', doc: GUIDE_SOURCE_PX,
+    text: 'What a session writes with the hidden parameter `_px_trace`. A stream, not a dump: each message starts with its time, component (`PX_Messaging`, `PX_Granule`, …), C file and function. With event 10046 on, 10046 records stand between the lines. The coordinator writes to its session\'s trace file, each parallel execution server to its own.',
+    note: 'The trace shows the work of scans only: granules and blocks per server. It does not say how many rows a server that joins, sorts or aggregates received. For that: `V$PQ_TQSTAT` right after the statement, or event 10046 in the servers\' traces.',
+  },
+  {
+    match: kind('px-run', 'px-part'), title: 'A statement in the coordinator\'s file', src: 'A statement in the coordinator\'s file', doc: GUIDE_SOURCE_PX,
+    text: 'From `start parallelizer pxid:N` to the release of its servers. `threads requested` is the degree asked for, `actual num slaves alloc\'d` the servers of one set. `threads reduced from A to B due to …` can come twice, once per server set. `Statement is queuable? YES` is printed before the start; the time in the queue is not printed, it is the gap between the two.',
+    note: 'The statement is printed at every execution, but not for a second parallelizer of the same statement.',
+  },
+  {
+    match: kind('px-blackbox'), title: 'The PX Blackbox', src: 'The PX Blackbox', doc: GUIDE_SOURCE_PX,
+    text: 'A buffer in memory with the last lines of the trace, printed when the servers are released. **It repeats lines printed above it**, so the reading leaves it out. Only a server\'s file needs it: `QC inst=… spid=…` names the coordinator\'s process there and nowhere else.',
+  },
 ]
 
 /** The entries that say something of a node (none: the guide is silent). */
@@ -133,8 +162,9 @@ export function guideFor(n: Pick<DiagNode, 'kind' | 'title'>): GuideEntry[] {
 
 /** The words the facts list uses for a node kind. */
 export const KIND_NAME: Record<string, string> = {
-  header: 'File header', other: 'Other lines', trace10046: 'SQL trace lines', heap: 'Heap dump', 'pga-summary': 'PGA memory summary', 'pga-detail': 'PGA memory detail dump',
-  diagdump: 'Diagnostic dump', procstate: 'Process state', sysstate: 'System state', hang: 'Hang analysis', deadlock: 'Deadlock graph', incident: 'Incident file',
+  header: 'File header', other: 'Other lines', trace10046: 'SQL trace lines', heap: 'Heap dump', 'pga-summary': 'PGA memory summary', 'sga-summary': 'SGA memory summary', 'pga-detail': 'PGA memory detail dump',
+  diagdump: 'Diagnostic dump', procstate: 'Process state', sysstate: 'System state', hang: 'Hang analysis', deadlock: 'Deadlock graph', incident: 'Incident file', px: 'Parallel execution trace',
   title: 'Section', banner: 'Banner', frame: 'Stack frame', process: 'Process', so: 'State object', chain: 'Chain', toc: 'Table of contents entry',
   extents: 'Extents', extent: 'Extent', freelists: 'Free lists', bucket: 'Free list bucket', unpinned: 'Unpinned chunks', permanent: 'Permanent chunks', subheaps: 'Largest sub-heaps',
+  'px-run': 'Parallelizer', 'px-part': 'Stage of a parallelizer', 'px-blackbox': 'PX Blackbox',
 }

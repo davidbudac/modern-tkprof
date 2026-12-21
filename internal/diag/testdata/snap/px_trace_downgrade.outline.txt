@@ -1,0 +1,7 @@
+file px_trace_downgrade.trc: 10736 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 1 unplaced
+section px 33-10736
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-32 (1) other: Other lines  [total cpu_count:2 #pg:1]
++ 33-10736 (10704) px: Parallel execution trace reading=px
+    + 42-10736 (10695) px-run: Parallel statement f4b8sk0j9stwq  [select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b gro...] reading=px

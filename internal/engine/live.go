@@ -21,6 +21,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // Live sessions (docs/ARCHITECTURE.md § Engine mode, "Live sessions"): a
@@ -208,6 +209,11 @@ func (s *Server) startLive(spec liveSpec) (*Session, error) {
 		}
 		if !fi.Mode().IsRegular() {
 			return nil, errorf(CodeBadRequest, "follow: %s is not a file", path)
+		}
+		if packed, err := unpack.Needed([]string{path}); err != nil {
+			return nil, errorf(CodeBadRequest, "follow: %v", err)
+		} else if packed {
+			return nil, errorf(CodeBadRequest, "follow: %s is compressed; it cannot be followed live: open it without follow", filepath.Base(path))
 		}
 		// A 10053 file is read whole, not followed: refused (the part of a big
 		// file read for this is bounded).

@@ -1,4 +1,4 @@
-# Handoff — state of mtkprof on 2026-12-07
+# Handoff — state of mtkprof on 2026-12-21
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
@@ -14,7 +14,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
+- Latest release **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
+  `docs/releases/v0.11.1.md`. On `main` and not released: the event filter and highlight, session lanes, the set check,
+  compressed traces, remote inputs, and the ORA-04031, ORA-04036 and `_px_trace` readings (the site lists them under
+  "In the next release": move them into the text when they ship).
+  Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
   palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
   cache format unchanged (12); notes `docs/releases/v0.11.0.md`. The first release with the pre-release → latest
   order (`1d3d892`); it worked. The desktop leg first stopped because OrbStack was not running (`orbctl start`).
@@ -41,6 +45,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
+- **Compressed traces** (2026-12-21, unreleased; DESIGN § Compressed traces): `.trc.gz` and `.zip`
+  open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
+  unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
+  the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
+  `.trc.gz` files, archives on remote hosts (refused; needs a copy that does not resume by size).
 - **Remote inputs** (2026-12-21, unreleased; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
   desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
   command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
@@ -203,14 +212,15 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   format 9 (`engine.CacheIndexFormat`, `model.PersistVersion` 4): a session cached before holds unknown-line counts
   for a file with sections.
 - Website `site/` is published on GitHub Pages (https://davidbudac.github.io/modern-tkprof/) with
-  `scripts/publish-site.sh`; last published 2026-11-26 with the v0.9.1 downloads (the 10053 and diagnostic-dump
-  sections went live then). Ask before publishing again.
+  `scripts/publish-site.sh`; last published 2026-12-21: it describes v0.11.1 (downloads, screenshots,
+  signed macOS builds, updates) and lists what `main` has since then as the next release. Ask before publishing again.
 - The plan visualizer (`~/claude_projects/ora_explain_plan_viz`) is pushed, `@davidbudac/ora-plan-core`
   included; mtkprof vendors the built package in `web/vendor/ora-plan-core` (`web/scripts/sync-core.sh`).
 
 | Area | Location | Status |
 |---|---|---|
 | Streaming 10046 parser (every 19c line kind; 21c, 23ai) | `internal/trace` | 0 unknown lines on all fixtures |
+| Compressed inputs | `internal/unpack` | unit tests; `internal/engine/unpack_test.go`, `cmd/mtkprof/unpack_test.go` |
 | Dimensional model (statements, cursors, call hierarchy with self time, waits, binds, plans, contexts, wall clock); trace sets, chains, PX slaves | `internal/model` | unit tests |
 | Aggregations, findings (configurable thresholds), pivot, compare, IO map | `internal/analyze` | unit tests on fixtures |
 | tkprof parity | `internal/golden` | passes on every fixture with a tkprof output (34 in 19c, 19 in 21c, 19 in 23ai) |
@@ -523,19 +533,23 @@ Released in v0.8.0; see "Where things stand". Open:
 
 ### The dump reader (2026-11-18; DESIGN § Diagnostic dumps, `docs/PLAN-DIAG.md`)
 
-Released in v0.9.0; see "Where things stand". Open:
+Released in v0.9.0; see "Where things stand". Since 2026-12-21, on `main` since `90f7cb6` (not released): the
+SGA memory summary (ORA-04031), the block of a process over `pga_aggregate_limit` (ORA-04036) and the parallel execution
+trace (`docs/trace-format-px.md`); cache format 15. Open:
 
-- **Not verified** (format reference § Not verified): a real ORA-04030 or ORA-04036 trace (the lab fails the
+- **Not verified** (format reference § Not verified): a real ORA-04030 trace (the lab fails the
   allocation with ORA-27102, an ORA-06544 incident; the memory blocks are read from `pga_summary`, and that an
   ORA-04030 trace prints the same blocks is not shown); any version but 19.27 (no committable public sample; local 10.2
   XE and 11.2 RAC files without a licence); RAC and shared server; a system state of a busy instance (the lab's has
   about 80 processes, three in a chain: it ships as "tested on a small lab system"); the end of a diagnostic dump
-  inside a 10046 trace (one fixture); a hang chain session not in a wait, a chain over two instances; ORA-04031 traces;
+  inside a 10046 trace (one fixture); a hang chain session not in a wait, a chain over two instances; an ORA-04031
+  with several sub-pools (every sample has one), the incident form of ORA-04036 (only local files, not committed);
+  `_px_trace` on RAC;
   latch and mutex waits; a dump cut by `max_dump_file_size`. No reference tool for system state can be committed
   (`ass109.awk` is Oracle Support's): snapshots only.
 - **Not built** (decided out or later): a resource table of holders and waiters; a cache part for the scan (only if a
   fresh open of a 1 GB file measures over 5 s; the scan runs on every open, the cache keeps only the empty model);
-  block, redo, controlfile, buffer and library cache dumps, other event traces; taking a dump from the app; the
+  block, redo, controlfile, buffer and library cache dumps, event traces such as 10032 and 10104; taking a dump from the app; the
   assistant and `mtkprof mcp`; Compare, Cut and follow on a dump tab.
 - **Rough spots**: the heaps inside a process state are not nodes of the outline, so a call stack reading links the
   process state and only the heaps that are direct children of the dump; `RunLabel` (the oradebug command before a heap

@@ -683,7 +683,7 @@ func (p *peeker) scanDumps(b []byte) {
 }
 
 // sectionKeys are text a start line of a diagnostic dump section
-// (trace.IsSectionStart) contains, one per kind, chosen for how fast
+// (trace.IsSectionStart, trace.IsPXLine) contains, one per kind, chosen for how fast
 // bytes.Index passes over trace text (rare bytes, not whole lines). Each
 // chunk is searched for them until a line that is a start line is found: that
 // makes Read follow the file with the parser's own rules (sections), so what it
@@ -696,7 +696,7 @@ func (p *peeker) scanDumps(b []byte) {
 // diagnostic-only files; a 10046 trace's sections are found when it is parsed.
 var sectionKeys = [][]byte{
 	[]byte(`HEAP DUMP heap name="`), []byte("PROCESS STATE"), []byte("M STATE (level="), []byte("HANG ANALYSIS:"), []byte("K DETECTED"),
-	[]byte("USES FOR THIS PROCESS"), []byte("Begin PGA"), []byte("Dump(): Starting "), []byte("[TOC00000]"),
+	[]byte("USES FOR THIS PROCESS"), []byte("gone over pga_"), []byte("ksm_4036_dump"), []byte("Begin PGA"), []byte("Begin 4031"), []byte("Begin Heap Summary"), []byte("Dump(): Starting "), []byte("[TOC00000]"), []byte(":PX_"),
 }
 
 // scanSections looks in b (whole lines) for a section start line.
@@ -712,7 +712,8 @@ func (p *peeker) scanSections(b []byte) {
 			}
 			at := pos + j
 			ls, le := lineStart(b, at), lineEnd(b, at)
-			if _, ok := trace.IsSectionStart(trimCR(b[ls:le])); ok {
+			l := trimCR(b[ls:le])
+			if _, ok := trace.IsSectionStart(l); ok || trace.IsPXLine(l) {
 				p.diagHit = true
 				return
 			}

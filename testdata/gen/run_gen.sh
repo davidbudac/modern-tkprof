@@ -8,12 +8,17 @@
 #   ./run_gen.sh opt             -> the 10053 (optimizer trace) scenarios: ten 10053-only traces (out/opt_*.trc, no
 #                                   tkprof) and opt_interleaved (10046 + 10053, with tkprof); also in the default run.
 #                                   Any of them by name too: ./run_gen.sh opt_two opt_part
-#   ./run_gen.sh diag            -> the diagnostic-dump scenarios (diag_*: heap dumps, error stack, process state, a dump inside
+#   ./run_gen.sh diag            -> the diagnostic-dump scenarios (diag_*: heap dumps, PGA and SGA memory summaries, error stack, process state, a dump inside
 #                                   a 10046 trace, deadlock, hang analysis, system state, an out-of-memory error in a local SYSDBA session under a memory limit) into out/diag_*.trc.
 #                                   NOT in the default run: diag_oom writes an incident to the ADR and a line to the alert log,
 #                                   diag_hang / diag_sysstate use SYSDBA and wait on row locks for about 20 s. By name too:
 #                                   ./run_gen.sh diag_errorstack diag_heap_pga. diag_heap_shared (the shared pool, about 31 MB) is
 #                                   not in the group; it writes out/big/diag_heap_shared.trc.
+#   ./run_gen.sh px_trace        -> the parallel execution trace scenarios ("_px_trace", px_trace_*): a join, a partial and a
+#                                   serial downgrade, a refusal (ORA-12827), a queued statement, a degree limit, two parallel
+#                                   trees, and 10046 + PX trace in one file; the coordinator's file is out/px_trace_X.trc, the
+#                                   slaves' out/px_trace_X_p00n.trc; px_trace_repeat runs one statement four times. Four of them hold up to all of the instance's PX servers
+#                                   for some seconds (_px_holder.sql). Not in the default run. By name too.
 #   ./run_gen.sh demo_pool       -> the demo's many small files: DEMO_SESSIONS (300) short web requests, DEMO_PARALLEL (10) at
 #                                   a time, one session and one trace each, into out/demo/pool/; trcsess merges them by client
 #                                   id into out/demo/pool_merged.trc (+ tkprof). Not in the default run.
@@ -46,7 +51,9 @@ ALL_SCENARIOS="basic_binds plsql_recursive errors io_waits lobs plan_stat_all le
 # 10053-only scenarios: the file is an optimizer trace without 10046 records, so tkprof is not run on it
 OPT_SCENARIOS="opt_subq_binds opt_two opt_join8 opt_nostats_ds opt_part opt_parallel opt_dml opt_setop opt_altered opt_unified"
 # diagnostic dumps (see the header); heap_large, hang, sysstate and ora4030 have special handling below
-DIAG_SCENARIOS="diag_heap_pga diag_heap_uga diag_heap_sub diag_heap_contents diag_heap_large diag_heap_large_pdb diag_errorstack diag_errorstack_l2 diag_errorstack_l1 diag_procstate diag_in_10046 diag_in_10046_l3 diag_deadlock diag_hang diag_sysstate diag_pga_summary diag_pga_detail diag_oom"
+DIAG_SCENARIOS="diag_heap_pga diag_heap_uga diag_heap_sub diag_heap_contents diag_heap_large diag_heap_large_pdb diag_errorstack diag_errorstack_l2 diag_errorstack_l1 diag_procstate diag_in_10046 diag_in_10046_l3 diag_deadlock diag_hang diag_sysstate diag_pga_summary diag_pga_detail diag_sga_summary diag_oom"
+# parallel execution traces (see the header)
+PX_SCENARIOS="px_trace_join px_trace_downgrade px_trace_serial px_trace_refused px_trace_queue px_trace_limit px_trace_trees px_trace_repeat px_trace_10046"
 if [ $# -eq 0 ]; then
   TARGETS="$ALL_SCENARIOS ref big"
 else
@@ -54,7 +61,7 @@ else
 fi
 
 # the group word "opt" stands for all the 10053 scenarios (opt_interleaved, the only one with 10046 records, goes through tkprof)
-TARGETS=$(printf '%s\n' $TARGETS | sed "s/^opt\$/$OPT_SCENARIOS opt_interleaved/; s/^diag\$/$DIAG_SCENARIOS/" | tr '\n' ' ')
+TARGETS=$(printf '%s\n' $TARGETS | sed "s/^opt\$/$OPT_SCENARIOS opt_interleaved/; s/^diag\$/$DIAG_SCENARIOS/; s/^px_trace\$/$PX_SCENARIOS/" | tr '\n' ' ')
 
 log() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 
@@ -105,8 +112,45 @@ tkprof_both() {
   tkprof "$OUT/$scn.trc" "$OUT/$scn.tkprof-noagg.txt" sys=yes waits=yes aggregate=no sort=prsela,exeela,fchela > /dev/null 2>&1 || log "WARN: tkprof noagg $scn rc=$?"
 }
 
+# px_hold <n> <seconds> : starts sessions that hold PX servers (32 with n=1, all 40 with n=2) and waits until they do
+px_hold() {
+  local want=32 i
+  sqlplus -S -L "$CONN" @_px_holder.sql 16 "$2" > "$OUT/log/px_holder_1.log" 2>&1 &
+  if [ "$1" -gt 1 ]; then
+    px_in_use 32
+    sqlplus -S -L "$CONN" @_px_holder.sql 16 "$2" > "$OUT/log/px_holder_2.log" 2>&1 &
+    want=40
+  fi
+  px_in_use "$want"
+}
+px_in_use() {
+  local n=0 i
+  for i in $(seq 1 20); do
+    n=$(printf "set heading off feedback off pagesize 0\nselect count(*) from v\$px_process where status = 'IN USE';\nexit\n" | sqlplus -S -L / as sysdba | tr -d '[:space:]')
+    [ "${n:-0}" -ge "$1" ] && break
+    sleep 0.3
+  done
+  log "PX servers in use: $n (wanted $1)"
+}
+
 for t in $TARGETS; do
   case "$t" in
+    px_trace_*)
+      log "scenario $t"
+      touch "$OUT/.px_trace_marker"; sleep 1
+      case "$t" in
+        px_trace_downgrade|px_trace_refused|px_trace_queue) px_hold 1 6 ;;
+        px_trace_serial) px_hold 2 6 ;;
+      esac
+      run_scenario "$t"
+      wait
+      for slave in $(find "$TRACE_DIR" -maxdepth 1 -name "${ORACLE_SID}_p0*_mtk_$t.trc" -newer "$OUT/.px_trace_marker" | sort); do
+        p=$(basename "$slave" | sed "s/^${ORACLE_SID}_\(p[0-9a-z]*\)_.*/\1/")
+        cp -p "$slave" "$OUT/${t}_$p.trc"
+      done
+      log "$t: $(ls "$OUT" | grep -c "^${t}_p0") slave files"
+      if [ "$t" = px_trace_10046 ]; then tkprof_both "$t"; fi
+      ;;
     multisession)
       log "scenario multisession (two concurrent sessions)"
       : > "$OUT/multisession_a.tracefile"; : > "$OUT/multisession_b.tracefile"
@@ -167,7 +211,7 @@ for t in $TARGETS; do
       log "scenario $t (dump, no tkprof)"
       run_scenario "$t"
       ;;
-    diag_heap_large)
+    diag_heap_large|diag_sga_summary)
       log "scenario $t (SYSDBA, no tkprof)"
       run_scenario_sys "$t"
       ;;

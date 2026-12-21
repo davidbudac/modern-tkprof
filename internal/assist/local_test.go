@@ -3,9 +3,12 @@ package assist
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/davidbudac/modern-tkprof/internal/unpack/packtest"
 )
 
 func newLocalMCP(t *testing.T, l *Local) *MCP {
@@ -106,4 +109,34 @@ func TestLocalOpenLater(t *testing.T) {
 func jsonString(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
+}
+
+// open_trace takes an archive; its unpacked files go with the trace.
+func TestLocalArchive(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("TMPDIR", tmp)
+	t.Setenv("TMP", tmp) // Windows
+	left := func() int { ents, _ := os.ReadDir(tmp); return len(ents) }
+	z := packtest.Zip(t, filepath.Join(t.TempDir(), "case.zip"), packtest.Member{Name: "basic_binds.trc", Src: traces + "basic_binds.trc"})
+	l := &Local{}
+	res, err := l.Call(context.Background(), "open_trace", json.RawMessage(`{"paths":[`+jsonString(z)+`]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), "basic_binds.trc") || strings.Contains(string(b), "mtkprof-unpack") {
+		t.Errorf("overview: %s", b)
+	}
+	if _, err := l.Call(context.Background(), "lines", json.RawMessage(`{"from":1}`)); err != nil {
+		t.Errorf("lines: %v", err)
+	}
+	if left() != 1 {
+		t.Errorf("%d unpacked sets while the trace is open", left())
+	}
+	if _, err := l.Call(context.Background(), "open_trace", json.RawMessage(`{"paths":["/no/such.trc"]}`)); err == nil || left() != 1 {
+		t.Errorf("a failed open: %v, %d sets (the trace open before stays)", err, left())
+	}
+	l.Close()
+	if left() != 0 {
+		t.Error("the unpacked files outlived the trace")
+	}
 }

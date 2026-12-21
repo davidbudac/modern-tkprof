@@ -1,0 +1,122 @@
+Diagnostic dump file diag_ora4031_head.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  incident file 228420 (ORA 4031)
+  dump file: /u01/app/oracle/diag/rdbms/cdb1/cdb1/incident/incdir_228420/cdb1_mmon_1977_i228420.trc
+  continued from: /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_mmon_1977.trc
+  3,252 lines, 3 parts at the top level, 1 diagnostic dump section
+
+Outline: first-last line, number of lines, title
+   1-  31     31  Incident file header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-3251  3,220  Incident 228420 (ORA 4031)
+    call stack: no dump start line in lines 32-3251
+    error: incident 228420, problem key ORA 4031
+    error: ORA-04031: unable to allocate 40 bytes of shared memory ("shared pool","select value$ from sys.props...","SQLA","tmp") (line 36)
+    stack as one line (the form oradebug short_stack prints; the Call Stack Trace table, without the dump's own 2 frames):
+      ksm_4031_dump()+1093<-ksmasg()+581<-kgh_invoke_alloc_cb()+162<-kghnospc()+4690<-kghalf()+2018<-kksLoadChild()+2999<-kxsGetRuntimeLock()+2335<-kksfbc()+20050<-opiexe()+2970<-opiall0()+1382<-opikpr()+595<-opiodr()+1264<-rpidrus()+198<-skgmstack()+65<-rpidru()+132<-rpiswu2()+543<-kprball()+1055<-kkdlpRCOperation()+332<-kkdlpReadProps()+15<-kqrReadFromDB()+414<-kqrpre2()+4139<-kqrpre1()+40<-kkdlpExecSqlCbk()+408<-kkdlpExecSql()+101<-kkdlpGet()+306<-kkaegdd_get_db_default()+493<-kkaeudd_use_db_default()+27<-kebm_set_edition()+211<-ksb_act_run_int()+117<-ksb_act_run()+447<-ksbcti()+180<-ksbabs()+713<-ksbrdp()+1167<-opirip()+541<-opidrv()+581<-sou2o()+165<-opimai_real()+173<-ssthrdmain()+417<-main()+256<-__libc_start_call_main()+128<-Call stack signature:<-Partial call stack si<-'call stack performan<-total<-setup<-stack unwind<-symbol translation<-printing the call sta<-printing frame data<-printing argument dat
+    frames, innermost first (50 of 52; the dump's own 2 are left out):
+       3  ksm_4031_dump()+1093       line 782
+       4  ksmasg()+581               line 785
+       5  kgh_invoke_alloc_cb()+162  line 788
+       6  kghnospc()+4690            line 791
+       7  kghalf()+2018              line 794
+       8  kksLoadChild()+2999        line 797
+       9  kxsGetRuntimeLock()+2335   line 800
+      10  kksfbc()+20050             line 803
+      11  opiexe()+2970              line 806
+      12  opiall0()+1382             line 809
+      13  opikpr()+595               line 812
+      14  opiodr()+1264              line 815
+      15  rpidrus()+198              line 818
+      16  skgmstack()+65             line 821
+      17  rpidru()+132               line 824
+      18  rpiswu2()+543              line 827
+      19  kprball()+1055             line 830
+      20  kkdlpRCOperation()+332     line 833
+      21  kkdlpReadProps()+15        line 836
+      22  kqrReadFromDB()+414        line 839
+      ... 30 more frames (the stack line above lists them all)
+    cursors: 1 cursor (1 open, 0 cached among the 1 listed):
+      open 9p6bq1v54k13j, 0 binds: select value$ from sys.props$ where name = :1
+    nested: SGA memory summary (ORA-04031), lines 45-3251
+    note: no "dbkedDefDump(): Starting" line in this part
+    note: frames are read from the Call Stack Trace table (the dump has no Binary Stack Dump); names that wrap there are joined
+    35-  38      4  ORA-04031: unable to allocate 40 bytes of shared memory ("shared pool","select value$ from sys.props...  [TOC00001]
+    39-3251  3,213  Dump for incident 228420 (ORA 4031)  [TOC00002]
+      45-3251  SGA memory summary (ORA-04031)
+        Reading: SGA memory summary
+          ORA-04031: unable to allocate 40 bytes of shared memory ("shared pool","select value$ from sys.props...","SQLA","tmp") (line 36)
+          request (line 59): 40 bytes for "tmp" from heap "SQLA", which takes its memory from sub-pool 1, duration 3
+          the dump's settings: Current information setting 04014fff; SGA Heap Dump Interval 3600 seconds; Dump Interval 300 seconds; Last Dump Time 12/16/2026 09:06:06; Dump Count 1
+          Shared pool by name (line 1263): 1,140,850,688 bytes, 291,861,752 free (25.6%)
+            name                       container        bytes  share         most   chunks
+            SQLA                               3  331,329,768  29.0%  527,385,240   80,570
+            free memory                        -  291,861,752  25.6%  638,533,072  130,612
+            SQLA                               1  261,107,816  22.9%  381,420,744   63,478
+            SO private sga                     1   12,646,848   1.1%   12,646,848       17
+            ksunfy_meta 1                      1   12,589,184   1.1%   12,589,184      472
+            row cache mutex                    1    9,111,192   0.8%    9,111,192       61
+            KGLH0                              1    8,269,872   0.7%   31,962,496    1,984
+            kghrcx batch                       1    7,263,968   0.6%    7,263,968    1,794
+            flashback generation buff          1    7,231,600   0.6%    7,231,600        1
+            private strands                    1    6,945,792   0.6%    6,945,792       51
+            row cache hash                     1    6,074,128   0.5%    6,074,128       61
+            write state object                 1    5,359,056   0.5%    5,359,056       12
+            KGLSG                              1    5,260,928   0.5%    5,260,928      516
+            obj stats allocation chun          1    5,160,960   0.5%    5,160,960      120
+            session                            1    4,821,952   0.4%    4,821,952        2
+            KKSSP                              1    4,797,024   0.4%    5,243,904    1,127
+            KCB Table Scan Buffer              1    4,198,400   0.4%    4,198,400        1
+            ASH buffers                        1    4,194,304   0.4%    4,194,304        2
+            kglsim hash table bkts             1    4,194,304   0.4%    4,194,304    1,024
+            KSFD SGA I/O b                     1    4,190,376   0.4%    4,190,376        1
+            706 more names, and 1,121,744 bytes in smaller allocations
+          check: the allocations by name and the smaller ones against the pool's extents: 1,140,850,688, matches (line 2000)
+          check: the extents by sub-pool and duration against the total: 68, matches (line 2001)
+          Free memory is one number for the whole pool. The dump does not say how large the free chunks are or which extents they are in, so it does not show whether a request of this size would have fitted.
+          shared pool (line 1093): 278 MB free, 810 MB allocated, 1088 MB in all
+          large pool (line 1124): 16 MB free, 480 KB allocated, 16 MB in all; largest uses:
+            name             container     now     most
+            free memory              -   16 MB    16 MB
+            PX msg pool              1  480 KB  1080 KB
+            qesblFilter_seg          1       -    16 KB
+          java pool (line 1140): nothing listed
+          streams pool (line 1146): 31 MB free, 666 KB allocated, 32 MB in all; largest uses:
+            name                       container     now    most
+            free memory                        -   31 MB   32 MB
+            KWSHT hash buckets                 3  647 KB  647 KB
+            recov_kgqbtctx                     3    5 KB    5 KB
+            KWQDL hash table element           3    5 KB    5 KB
+            Sender info                        3    3 KB    3 KB
+            kwqbcqini:spilledovermsgs          3    1 KB    1 KB
+            kwqbsinfy:cco                      3    1 KB    1 KB
+            sob_kgqmrec                        1       -    3 KB
+            sob_kgqmrec                        3       -    3 KB
+          Shared pool by container (line 1259):
+            container    total  uncached   cached  listed by name
+                    1   480 MB    474 MB  5403 KB     499,871,832
+                    2  4204 KB   4098 KB   106 KB       5,125,128
+                    3   327 MB    324 MB  2623 KB     342,870,232
+          Extents of 16.0 MB each: sub-pool 1 duration 0: 29; sub-pool 1 duration 3: 39
+          SGA components:
+            component             granules  target  at start      now  grows  shrinks
+            shared pool                 68      68   1040 MB  1088 MB      6        0
+            large pool                   1       1     16 MB    16 MB      0        0
+            java pool                    3       3     48 MB    48 MB      0        0
+            streams pool                16      16    256 MB   256 MB      0        0
+            DEFAULT buffer cache         2       2     80 MB    32 MB      0        6
+            Shared IO Pool               5       5     80 MB    80 MB      0        0
+            SGA Target                   -       -   1536 MB  1536 MB      0        0
+            PGA Target                   -       -    512 MB   512 MB      0        0
+          State objects (line 1203): 95,094 in 12 MB; the most:
+            type                 in use  not in use  free     size
+            write state object        0      36,600     0  4575 KB
+            imc buf hdl               0       9,999     0  1250 KB
+            file state object         0       9,150     0  1144 KB
+            enqueue                  60       5,560     0   703 KB
+            LIBRARY OBJECT LOCK   3,538           0   719   532 KB
+            buffer handle             0       3,000     0   375 KB
+            row cache enqueues    2,329           0   252   323 KB
+            DML lock                  1       2,067     0   259 KB
+          the dump is cut short
+3252-3252      1  Other lines  [markers and blank lines]

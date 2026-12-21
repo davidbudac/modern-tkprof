@@ -10,6 +10,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // isTraceArg tells whether the first argument starts the default command
@@ -34,7 +35,7 @@ func isTraceArg(a string) bool {
 // its trailing separator; a remote file's base name (the outputs go to the
 // current directory).
 func defaultOut(files []string) string {
-	return strings.TrimRight(argName(files[0]), `/\`)
+	return strings.TrimRight(unpack.Beside(argName(files[0])), `/\`)
 }
 
 // cmdDefault is `mtkprof <trace...>`: one parse, the text report written to

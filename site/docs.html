@@ -49,13 +49,15 @@
     <li><a href="#opt">Optimizer traces (10053)</a></li>
     <li><a href="#diag">Diagnostic dumps</a></li>
     <li><a href="#claude">AI clients (MCP)</a></li>
+    <li><a href="#next">In the next release</a></li>
   </ul>
   <p>Desktop app</p>
   <ul>
     <li><a href="#desktop-install">Install and first start</a></li>
     <li><a href="#workspace">Workspace</a></li>
     <li><a href="#desktop-views">Trace, notes, reports</a></li>
-    <li><a href="#library">Library</a></li>
+    <li><a href="#library">Saved pivots</a></li>
+    <li><a href="#assistant">Assistant</a></li>
     <li><a href="#connections">Connections</a></li>
     <li><a href="#settings">Settings and files</a></li>
     <li><a href="#troubleshooting">Troubleshooting</a></li>
@@ -72,7 +74,7 @@
 <article class="docs-main prose">
 
 <h1>Documentation</h1>
-<p class="intro">mtkprof analyzes Oracle 10046 SQL trace files (from <code>sql_trace</code> events or <code>DBMS_MONITOR</code>) and reads optimizer (10053) traces and, best effort, the diagnostic dumps Oracle writes to trace files. This page covers the command line, the interactive report and the desktop app.</p>
+<p class="intro">mtkprof analyzes Oracle 10046 SQL trace files (from <code>sql_trace</code> events or <code>DBMS_MONITOR</code>) and reads optimizer (10053) traces and, best effort, the diagnostic dumps Oracle writes to trace files. This page covers the command line, the interactive report and the desktop app, as of v0.11.1; what was built since is under <a href="#next">In the next release</a>.</p>
 
 <!-- ================================================================ -->
 <h2 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link to this section">#</a></h2>
@@ -91,7 +93,7 @@
 <div class="table-wrap"><table>
   <thead><tr><th></th><th><a href="#qs-cli">Command line (CLI)</a></th><th><a href="#qs-desktop">Desktop app</a></th></tr></thead>
   <tbody>
-    <tr><td>What it is</td><td>One binary, <code>mtkprof</code>. It writes a text report and a self-contained HTML report you open in a browser.</td><td>A windowed app with everything the HTML report has, plus tabs, the raw trace lines, notes, an index cache and connections that fetch traces over ssh or from the database.</td></tr>
+    <tr><td>What it is</td><td>One binary, <code>mtkprof</code>. It writes a text report and a self-contained HTML report you open in a browser.</td><td>A windowed app with everything the HTML report has, plus tabs, the raw trace lines, notes, an assistant, an index cache and connections that fetch traces over ssh or from the database.</td></tr>
     <tr><td>Runs on</td><td>Linux, macOS, Windows, AIX, Solaris</td><td>Windows, macOS, Linux (x64 only)</td></tr>
     <tr><td>Install</td><td>The <code>curl … | sh</code> one-liner on Unix, or the bare binary from the <a href="index.html#download">download panel</a></td><td>An installer (<code>.exe</code>, <code>.dmg</code>, <code>.AppImage</code>, <code>.deb</code>) from the <a href="index.html#download">download panel</a></td></tr>
     <tr><td>Use it for</td><td>The database host, scripts, a report to attach to a ticket</td><td>Working through traces on your own machine</td></tr>
@@ -140,12 +142,10 @@ mtkprof open   trace.trc                         <span class="c"># open it in th
 <p>Install it like any other application. It has its own engine built in and doesn't need the CLI.</p>
 <ol class="quick">
   <li>
-    <p><strong>Install.</strong> Don't use the <code>curl</code> script for this; it installs only the CLI. Download the installer for your system from the <a href="index.html#download">download panel on the home page</a>, which picks your operating system: <code>_x64-setup.exe</code> for Windows, <code>_aarch64.dmg</code> (Apple Silicon) or <code>_x64.dmg</code> (Intel) for macOS, <code>.AppImage</code> or <code>.deb</code> for Linux. The full list is under <a href="#desktop-install">Install and first start</a>.</p>
+    <p><strong>Install.</strong> Don't use the <code>curl</code> script for this; it installs only the CLI. Download the installer for your system from the <a href="index.html#download">download panel on the home page</a>, which picks your operating system: <code>_x64-setup.exe</code> for Windows, <code>_arm64.dmg</code> (Apple Silicon) or <code>_x64.dmg</code> (Intel) for macOS, <code>.AppImage</code> or <code>.deb</code> for Linux. The full list is under <a href="#desktop-install">Install and first start</a>.</p>
   </li>
   <li>
-    <p><strong>Start it once.</strong> The builds aren't signed, so the first start needs one extra step. On Windows, click <em>More info</em>, then <em>Run anyway</em>. On macOS, use System Settings → Privacy &amp; Security → <em>Open Anyway</em>, or run:</p>
-<pre>xattr -dr com.apple.quarantine /Applications/mtkprof.app</pre>
-    <p>The app starts its engine in the background, and the status bar shows when it is ready.</p>
+    <p><strong>Start it once.</strong> The macOS app is signed and notarized and opens like any download. The Windows and Linux builds aren't signed: on Windows, click <em>More info</em>, then <em>Run anyway</em>; on Linux, make the AppImage executable. The app starts its engine in the background, and the status bar shows when it is ready.</p>
   </li>
   <li>
     <p><strong>Open a trace.</strong> On the <strong>+</strong> tab, choose <em>Open files…</em> or <em>Open folder…</em>, drop files on the window, or paste a path. Double-clicking a <code>.trc</code> file works too, and so does <code>mtkprof open trace.trc</code> if you have the CLI installed. Files you pick together open as one trace set in one tab.</p>
@@ -154,7 +154,7 @@ mtkprof open   trace.trc                         <span class="c"># open it in th
     <p><strong>Read it.</strong> The tab has the same views as the interactive report (<em>Overview</em>, <em>Statements</em>, <em>Waits</em>, <em>Timeline</em>, <em>Pivot</em> and more), plus <em>Trace</em>, the raw trace file. Every “line N” link opens Trace at that line, and <kbd>b</kbd> bookmarks a line. Notes you write stay with the trace's content, not its file name.</p>
   </li>
   <li>
-    <p><strong>Fetch traces from a server.</strong> <em>Connections</em> (top right) keeps ssh hosts and Oracle logins. Over ssh, browse the trace directories and <em>Fetch</em> files or <em>Follow</em> a growing one as a live tab. With an Oracle login, switch tracing on for a session and list the trace files. Passwords are asked for when a connection is used and are never stored on disk. See <a href="#connections">Connections</a>.</p>
+    <p><strong>Fetch traces from a server.</strong> <em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins. Over ssh, browse the trace directories and <em>Fetch</em> files or <em>Follow</em> a growing one as a live tab. With an Oracle login, switch tracing on for a session and list the trace files. Passwords are asked for when a connection is used and are never stored on disk. See <a href="#connections">Connections</a>.</p>
   </li>
 </ol>
 <p>A trace you have opened before opens again in about a second from the index cache, and the app reopens the last run's tabs when it starts.</p>
@@ -164,7 +164,7 @@ mtkprof open   trace.trc                         <span class="c"># open it in th
 
 <h3>The command-line binary</h3>
 <p>One command for every Unix (Linux, macOS, AIX, Solaris): it picks the binary for your OS and CPU, checks it against <code>SHA256SUMS</code> and installs it as <code>mtkprof</code> in <code>/usr/local/bin</code> (or <code>~/.local/bin</code> without write access). It has no dependencies (pure Go, no cgo).</p>
-<pre><span class="c"># curl | sh, all Unix systems; set MTKPROF_VERSION=v0.9.1 or MTKPROF_LITE=1 to choose the release</span>
+<pre><span class="c"># curl | sh, all Unix systems; set MTKPROF_VERSION=v0.11.1 or MTKPROF_LITE=1 to choose the release</span>
 curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh
 mtkprof version</pre>
 <p>Or download the binary for your platform from the <a href="https://github.com/davidbudac/modern-tkprof/releases">releases page</a>, check it against <code>SHA256SUMS</code>, make it executable and put it on your <code>PATH</code> or next to the trace:</p>
@@ -178,7 +178,7 @@ mtkprof version</pre>
     <tr><td>Solaris x86-64</td><td><code>mtkprof-solaris-amd64</code></td></tr>
   </tbody>
 </table></div>
-<p>The <code>mtkprof-lite-*</code> builds (Linux, AIX, Solaris) leave out the Oracle client code: about 12 MB instead of 27 MB, for database hosts where the trace files are local and no database connection is needed.</p>
+<p>The <code>mtkprof-lite-*</code> builds (Linux, AIX, Solaris) leave out the Oracle client code: about 17 MB instead of 31 MB, for database hosts where the trace files are local and no database connection is needed.</p>
 <pre><span class="c"># Linux example</span>
 gh release download -R davidbudac/modern-tkprof -p 'mtkprof-linux-amd64' -p SHA256SUMS
 sha256sum --ignore-missing -c SHA256SUMS
@@ -186,7 +186,7 @@ chmod +x mtkprof-linux-amd64 &amp;&amp; mv mtkprof-linux-amd64 ~/bin/mtkprof
 mtkprof version</pre>
 
 <h3>The desktop app</h3>
-<p>Installers are in the <a href="index.html#download">download panel on the home page</a> and on the <a href="https://github.com/davidbudac/modern-tkprof/releases">releases page</a>, under the same tag as the binaries, from v0.5.0; v0.3.1 and earlier are on the archived <a href="https://github.com/davidbudac/mtkprof-desktop/releases">mtkprof-desktop releases page</a>. See <a href="#desktop-install">Install and first start</a> below; the builds are not signed, so the first start needs one extra click.</p>
+<p>Installers are in the <a href="index.html#download">download panel on the home page</a> and on the <a href="https://github.com/davidbudac/modern-tkprof/releases">releases page</a>, under the same tag as the binaries. See <a href="#desktop-install">Install and first start</a> below; the macOS app is signed, the Windows and Linux builds need one extra step at the first start.</p>
 
 <!-- ================================================================ -->
 <h2 id="tracing">Tracing a session<a class="anchor" href="#tracing" aria-label="Link to this section">#</a></h2>
@@ -205,6 +205,7 @@ exec dbms_monitor.session_trace_disable(session_id => 123, serial_num => 4567)</
 mtkprof trace scott@dbhost/pdb1 -sid 123 -serial 4567 -on       <span class="c"># waits, binds, plan_stat=all_executions</span>
 mtkprof trace scott@dbhost/pdb1 -sid 123 -serial 4567 -off
 mtkprof trace scott@dbhost/pdb1 -files -since 2h                <span class="c"># trace files in the ADR</span></pre>
+<p>The desktop app has these and more ways to switch tracing on (a connection pool, one SQL_ID, a logon trigger, <code>oradebug</code>) as steps to copy, under <em>Make a 10046 trace</em> (the book icon).</p>
 <div class="callout"><p>Lower levels work too (<code>level 1</code> has no waits, <code>level 4</code> binds only, <code>level 8</code> waits only); mtkprof reports what the trace contains. A trace started in the middle of a session is fine as well: cursors used before their PARSE line are reported as such.</p></div>
 
 <!-- ================================================================ -->
@@ -214,7 +215,7 @@ mtkprof trace scott@dbhost/pdb1 -files -since 2h                <span class="c">
   <thead><tr><th>Command</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td><code>mtkprof &lt;trace…&gt;</code></td><td>text report and HTML report next to the trace</td></tr>
-    <tr><td><code>report</code></td><td>text report (for a <a href="#opt">10053 file</a> or a file of <a href="#diag">diagnostic dumps</a>: its digest): profile, statements, executions, binds, plans, sessions, time buckets, findings. <code>-sort elapsed|cpu|execs|disk</code>, <code>-top N</code>, <code>-execs N</code> (executions listed per statement, 0 none, -1 all), <code>-binds N</code>, <code>-sys</code>, <code>-o file</code></td></tr>
+    <tr><td><code>report</code></td><td>text report (for a <a href="#opt">10053 file</a> or a file of <a href="#diag">diagnostic dumps</a>: its digest): profile, statements, executions, binds, plans, sessions, time buckets, findings. <code>-sort elapsed|cpu|execs|disk</code>, <code>-top N</code>, <code>-execs N</code> (executions listed per statement, 0 none, -1 all), <code>-binds N</code>, <code>-sys</code>, <code>-experience ID</code> (the report of one <a href="#experiences">user experience</a>), <code>-o file</code></td></tr>
     <tr><td><code>html</code></td><td>self-contained interactive report (<code>-o out.html</code>)</td></tr>
     <tr><td><code>serve</code></td><td>the same UI served at <code>http://127.0.0.1:8046/</code> (<code>-addr</code>); <code>-spill</code> and <code>-facts=false</code> for <a href="#big">big traces</a>; <code>-view 10046|10053|diag</code> (also on <code>report</code>, <code>html</code>, <code>json</code>) opens a single file another way</td></tr>
     <tr><td><code>pivot</code></td><td>group-by on the command line: <code>-fact calls|waits</code>, <code>-by dim[,dim…]</code> (up to 4), <code>-measure</code>, <code>-window</code>, <code>-context</code>, <code>-csv</code>. <code>-by '?'</code> lists dimensions and measures</td></tr>
@@ -241,16 +242,23 @@ mtkprof trace scott@dbhost/pdb1 -files -since 2h                <span class="c">
 <h3>Response time and the resource profile</h3>
 <p>The response time of a trace is its span: from the first to the last timestamp. The resource profile splits it into the CPU of the top-level calls, every wait event (inside calls and between them) and <em>unaccounted-for</em>, the difference. A large unaccounted-for share usually means CPU queueing or time the instrumentation does not see.</p>
 <p>Waits between calls, such as <code>SQL*Net message from client</code>, are idle from the database's point of view but are part of the user's response time: the client was thinking or the network was slow. They are shown in grey and can be hidden.</p>
-<p>For a trace set with several sessions, response time is the sum of each session's span, not the wall clock; the heading shows both ("Response time 5.330 s · 4 sessions · wall 3.849 s").</p>
+<p>For a trace set with several sessions, response time is the sum of each session's span, not the wall clock; the Overview shows both ("Time in trace 5.330 s", "4 sessions · wall 3.849 s").</p>
 
 <h3>Statements</h3>
 <p>Statements are ranked by response time <em>including</em> their recursive children and the idle time between their calls, so the statement the user waited for comes first even when the work was done in recursive SQL. The call table under each statement shows tkprof's exclusive numbers (<code>count</code>, <code>cpu</code>, <code>elapsed</code>, <code>disk</code>, <code>query</code>, <code>current</code>, <code>rows</code>, library cache <code>misses</code>), with an inclusive toggle in the UI.</p>
 
+<h3 id="experiences">User experiences</h3>
+<p>A session is cut wherever it waits for its client for at least the think time (1 s; <code>-think</code> or the menu beside the strip changes it). What lies between two such pauses is one <em>user experience</em>: usually one click, one request or one batch step. Each has its response time, its calls, its largest component and the statement the client ran.</p>
+<pre>mtkprof report trace.trc                       <span class="c"># lists the 10 longest; -experiences N for more</span>
+mtkprof report trace.trc -experience 4         <span class="c"># the whole report for that one</span>
+mtkprof pivot  trace.trc -experience 4 -fact waits -by event</pre>
+<p>In the UI they are a strip above the timeline (a click scopes every view to that one) and a list in Sessions.</p>
+
 <h3>Executions, binds and plans</h3>
-<p>The buttons under a statement's title open its other views: <em>Row flow</em> (its plan as rows moving from the leaves to the client), <em>Dialogue</em> (its slowest execution as a sequence diagram) and <em>I/O map</em> (the file blocks it read and wrote). A block-I/O wait in the statement's Waits list, or in the Waits view, links to the I/O map too.</p>
+<p>The buttons under a statement's title open its other views: <em>Row flow</em> (its plan as rows moving from the leaves to the client), <em>SQL heat</em> (the SQL text, each part tinted by its share of the time), <em>Dialogue</em> (its slowest execution as a sequence diagram) and <em>I/O map</em> (the file blocks it read and wrote). A block-I/O wait in the statement's Waits list, or in the Waits view, links to the I/O map too.</p>
 <ul>
-  <li><strong>Executions</strong>: every EXEC with its fetches, elapsed, CPU, waits, rows and bind values, so the slow execution with the odd bind is one click away. Tick two executions to compare call statistics, waits, binds and plan hash side by side. One picked execution can also be drawn as a <em>Dialogue</em>: a sequence diagram of its calls, the waits on disk, TEMP and elsewhere, the rows going back and the client's gaps, with alike round trips folded into loops.</li>
-  <li><strong>Plans</strong>: row-source statistics from the STAT lines, one per plan hash, with the hot steps highlighted. With a <a href="#ref">reference bundle</a> the DBMS_XPLAN text, predicates and estimates are added. The plan advisor lists what looks wrong in each plan, such as misestimated cardinalities, spills, nested-loop volume and partition pruning. It compares A-Rows with the same estimate Row flow draws (E-Rows times starts, except below an iterator such as INLIST ITERATOR or PARTITION).</li>
+  <li><strong>Executions</strong>: every EXEC with its fetches, elapsed, CPU, waits, rows and bind values, so the slow execution with the odd bind is one click away. Tick two executions to compare call statistics, waits, binds and plan hash side by side. One picked execution can also be drawn as a <em>Dialogue</em>: a sequence diagram of its calls, the waits on disk, TEMP and elsewhere, the rows going back and the client's gaps, with alike round trips folded into loops. <em>Replay</em> plays the execution back on its plan, wait by wait.</li>
+  <li><strong>Plans</strong>: row-source statistics from the STAT lines, one per plan hash, with the hot steps highlighted. With a <a href="#ref">reference bundle</a> the DBMS_XPLAN text, predicates and estimates are added. The plan advisor lists what looks wrong in each plan, such as misestimated cardinalities, spills, nested-loop volume and partition pruning. <em>Open in plan viz</em> opens the plan in the visualizer that ships with mtkprof (the desktop app and <code>serve</code>; the HTML file links the hosted one). The advisor compares A-Rows with the same estimate Row flow draws (E-Rows times starts, except below an iterator such as INLIST ITERATOR or PARTITION).</li>
   <li><strong>Recursive statements</strong>: the children a statement caused, with their share.</li>
 </ul>
 
@@ -263,12 +271,12 @@ mtkprof trace scott@dbhost/pdb1 -files -since 2h                <span class="c">
 <div class="table-wrap"><table>
   <thead><tr><th>View</th><th>What it shows</th></tr></thead>
   <tbody>
-    <tr><td>Overview</td><td>response time, the activity minimap, the resource profile, findings and a timeline lane per statement (colored by call phase, or by resource)</td></tr>
-    <tr><td>Statements</td><td>the ranked list and the statement workbench: SQL, profile, context, waits, recursive statements, plan (a table, or the row flow: rows from the leaves to the client, the estimate beside them, each step's own time), call table, executions</td></tr>
+    <tr><td>Overview</td><td>the trace's facts, the response-time bar by event, findings, the user experiences and a timeline lane per statement (colored by call phase, or by resource). The desktop app puts the top SQL beside the response profile</td></tr>
+    <tr><td>Statements</td><td>the ranked list and the statement workbench: SQL, profile, waits, plan (a table, the row flow or the SQL heat), call table, executions, context, recursive statements. Pin a statement to the top (<kbd>p</kbd>) and give it a color (<kbd>c</kbd>)</td></tr>
     <tr><td>Waits</td><td>wait events with class, time, count and min/avg/max; per event a log-scale duration histogram and the split by statement, object and p1</td></tr>
     <tr><td>I/O map</td><td>every physical I/O wait with a block address, one panel per file or per object: x = the n-th such wait (or time), y = the block number (linear, or packed with the empty ranges collapsed), marks as tall as the blocks they moved, coloured by event, object, object type, schema, tablespace, file, statement, session, latency, read size or re-reads, with the objects' block ranges as faint bands. A density layer under the marks counts every wait, not the sample, into small cells (on by itself while the marks are a sample). Objects are named from a reference bundle or the trace's own plans (schema, PDB and partition on request). Drag to zoom (sideways: time, up or down: blocks), <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + wheel, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd>; a side panel counts per object and per statement over every wait, lists the <em>hot blocks</em> (ranges of blocks read over and over; a click zooms to one), and shows latency histograms. Full scans are diagonals, a sort spill a write stripe then a read stripe, a multipass hash join a sawtooth</td></tr>
-    <tr><td>Timeline</td><td>every call of every statement over time</td></tr>
-    <tr><td>Sessions</td><td>session contexts (module, action, client id, service, session), roll-ups and a context filter</td></tr>
+    <tr><td>Timeline</td><td>every call of every statement over time, with the activity of the whole trace and the user experiences on top</td></tr>
+    <tr><td>Sessions</td><td>session contexts (module, action, client id, service, session), roll-ups, a context filter and the list of user experiences</td></tr>
     <tr><td>Pivot</td><td>calls or waits by one or two dimensions with the measures you pick; Download CSV</td></tr>
     <tr><td>Compare</td><td>with two traces and <code>-compare</code>: totals, both profiles, statements ranked by change, wait-event deltas</td></tr>
   </tbody>
@@ -462,9 +470,37 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
 <p>The <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/MCP.md">full MCP guide</a> includes bridge variables, API routes and additional troubleshooting.</p>
 
 <!-- ================================================================ -->
+<h2 id="next">In the next release<a class="anchor" href="#next" aria-label="Link to this section">#</a></h2>
+<div class="callout"><p>Everything in this section was built after v0.11.1 and is not in the downloads yet. To use it now, <a href="#build">build from source</a>. The rest of this page describes v0.11.1.</p></div>
+<h3>Compressed traces</h3>
+<p><code>x.trc.gz</code> opens as it is, and so does <code>x.zip</code>, whose <code>*.trc</code> files (in every folder of it) form one trace set; <code>x.zip/name.trc</code> is one of them. The CLI, the desktop app and <code>mtkprof mcp</code> all take them. They are unpacked to a temporary folder that is removed afterwards, so there must be room for the unpacked trace. Zips with a password are refused.</p>
+<h3>Traces on an ssh host</h3>
+<p>Every command that reads traces (not <code>mcp</code> and <code>open</code>) takes a file on a host in place of a local one:</p>
+<pre>mtkprof report oracle@dbhost:/u01/.../cdb1_ora_4711.trc
+mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
+<p>The file is copied into the cache first (a copy that was cut off is resumed) and read there; the files a trace continues in come with it. In the desktop app, <em>Open from ssh host…</em> on the open screen browses a saved connection, <em>Open</em> on the Connections page does the same, and the paths box takes <code>user@host:/path</code> lines; the tab and <em>Recent</em> remember the host. Directories, patterns and compressed files on a host are not taken, and the copies are not removed by themselves.</p>
+<h3>Parallel execution traces (<code>_px_trace</code>)</h3>
+<p>The trace a session writes with <code>alter session set "_px_trace" = high, all</code> opens in the <a href="#diag">dump reader</a>:</p>
+<ul>
+  <li><strong>Why a query was downgraded</strong>: the degree requested and obtained, each reduction with Oracle's own reason, and the wait in the statement queue.</li>
+  <li><strong>How the work was spread</strong>: per scan, the granules and blocks each server got, checked against the totals in the trace.</li>
+</ul>
+<p>The trace counts scans only. It does not say how many rows a server received to join or sort, so skew there needs <code>V$PQ_TQSTAT</code> or a 10046 trace of the servers. <code>_px_trace</code> is a hidden parameter: set it for one session, and in production on advice of Oracle Support.</p>
+<h3>ORA-04031 and ORA-04036</h3>
+<ul>
+  <li><strong>ORA-04031</strong> (also <code>oradebug dump sga_summary 1</code>): the request that failed, for what and from which heap; how much of the shared pool was free; what fills the pool by name and container, checked against its size; the resizes. The dump does not print how large the free chunks are, so it cannot show why a small request failed with free memory left, and the reading says so.</li>
+  <li><strong>ORA-04036</strong>: the PGA of the instance against <code>pga_aggregate_limit</code>, what the process asked for last and whether it was interrupted.</li>
+</ul>
+<p>Tested on 19c with one shared pool sub-pool. ORA-04030 is not verified: it is read by its message and the PGA tables, without a real sample to test on.</p>
+<h3>Event filter and highlight</h3>
+<p>A wait event's row on the Overview gets three buttons: <em>highlight</em> draws the event out on the timeline, <em>filter</em> narrows every view to it, <em>open</em> shows it in Waits. The filter keeps the calls the event happened in, whole, with all their waits; several events add up, and the Trace view folds the other lines. Findings, the Sessions tables, user experiences, the brief, the assistant and Cut are not narrowed, and the page says so.</p>
+<h3>Trace sets: session lanes and the set check</h3>
+<p>The Timeline of a set has <em>by statement | by session</em>. By session draws a lane per session with its CPU and waits over time (the 24 longest; the rest share one), and under them how many sessions were stalling at each moment. A set is also checked when it opens: the report and the Overview say when its files come from different databases, instances, hosts, Oracle versions or clocks.</p>
+
+<!-- ================================================================ -->
 <h2 id="desktop-install">Desktop app: install and first start<a class="anchor" href="#desktop-install" aria-label="Link to this section">#</a></h2>
-<p>The desktop app opens traces in tabs with the same views as the interactive report, plus <strong>Trace</strong>, <strong>Notes</strong>, <strong>Reports</strong>, a <strong>Library</strong> of saved pivots and <strong>Connections</strong>. It is a desktop shell (Electron) that runs the mtkprof engine as a local background process.</p>
-<figure class="shot"><img src="img/desktop-dark.webp" width="2000" height="1255" loading="lazy" alt="The desktop app on macOS."></figure>
+<p>The desktop app opens traces in tabs with the same views as the interactive report, plus <strong>Trace</strong>, <strong>Notes</strong>, <strong>Cut</strong>, <strong>Reports</strong>, saved pivots, an <strong>Assistant</strong> and <strong>Connections</strong>. It is a desktop shell (Electron) that runs the mtkprof engine as a local background process.</p>
+<figure class="shot"><img src="img/desktop-dark.webp" width="2000" height="1240" loading="lazy" alt="The desktop app on macOS."></figure>
 <div class="table-wrap"><table>
   <thead><tr><th>System</th><th>File</th><th>Notes</th></tr></thead>
   <tbody>
@@ -474,30 +510,32 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
     <tr><td>Linux x64</td><td><code>mtkprof_&lt;version&gt;_amd64.AppImage</code> or <code>.deb</code></td><td>AppImage needs FUSE 2; it also runs on RHEL and Oracle Linux 9</td></tr>
   </tbody>
 </table></div>
-<h3>Unsigned builds</h3>
-<p>The builds are not signed, so the first start needs one extra step:</p>
+<h3>First start</h3>
 <ul>
-  <li><strong>Windows</strong>: SmartScreen says "Windows protected your PC". Click <em>More info</em>, then <em>Run anyway</em>.</li>
-  <li><strong>macOS</strong>: Gatekeeper says the app was not opened. Click <em>Done</em>, open System Settings → Privacy &amp; Security, and click <em>Open Anyway</em> next to "mtkprof.app was blocked". Or in a terminal: <code>xattr -dr com.apple.quarantine /Applications/mtkprof.app</code>.</li>
+  <li><strong>macOS</strong>: signed with a Developer ID and notarized by Apple since v0.10.1. macOS asks once whether to open it. (v0.10.0 and earlier need System Settings → Privacy &amp; Security → <em>Open Anyway</em>.)</li>
+  <li><strong>Windows</strong>: not signed. SmartScreen says "Windows protected your PC". Click <em>More info</em>, then <em>Run anyway</em>.</li>
   <li><strong>Linux</strong>: <code>chmod +x mtkprof_*.AppImage</code> and run it (<code>sudo apt install libfuse2</code> on Ubuntu 22.04+), or <code>sudo apt install ./mtkprof_*.deb</code>.</li>
 </ul>
 <h3>Updates</h3>
-<p>A few seconds after start the app asks GitHub for a newer release (<em>Settings → About</em> turns it off and has <em>Check now</em>). <em>Download</em> opens that release's page; install it over the app, and your tabs, settings, notes and connections stay. Coming from v0.6.0, the last build of the old shell: on macOS and Linux its <em>Install and restart</em> moves you to the new app once; on Windows install v0.7.0 by hand (it removes the old app and keeps your data).</p>
+<p>A few seconds after start the app asks GitHub for a newer release (<em>Settings → About</em> turns it off and has <em>Check now</em>). <em>Install and restart</em> downloads it, checks its signature, installs it and starts the app again; your tabs, settings, notes and connections stay. On macOS, <em>mtkprof → Check for Updates…</em> asks at any time. On Windows the app offers <em>Download</em> instead: install the new version over the old one. So do v0.7.0 to v0.9.1 everywhere, once.</p>
+<p>Updating itself has been tried on macOS; on Linux (the AppImage, and the <code>.deb</code>, which asks for your password) it is built but not yet tried.</p>
 <h3>The engine and the index cache</h3>
-<p>On start the app launches its engine, which listens on <code>127.0.0.1</code> on a free port with a random token per run; nothing else on the machine can use it. The status bar shows its state.</p>
+<p>On start the app launches its engine, which listens on <code>127.0.0.1</code> on a free port with a random token per run; nothing else on the machine can use it. The <strong>Engine</strong> button at the bottom left shows its state.</p>
 <p>Parsed traces are kept in the <strong>index cache</strong>, so a trace opens again in about a second. Entries are keyed by file content (size and the first MiB of each file) plus the open options, not by path; a changed file is parsed again. The cache is about the size of the traces and is capped at 20 GiB, least recently used entries first. Location and cap are in Settings.</p>
 
 <!-- ================================================================ -->
 <h2 id="workspace">Workspace<a class="anchor" href="#workspace" aria-label="Link to this section">#</a></h2>
 <p>The <strong>+</strong> tab is the open screen:</p>
 <ul>
-  <li><em>Open files…</em> or <em>Open folder…</em>. Files picked together open as one trace set in one tab.</li>
+  <li><em>Open files…</em>: files picked together open as one trace set in one tab.</li>
+  <li><em>Open folder…</em> lists the traces of a folder first, with what a quick read of each found: the traced time, the sessions and modules, the size. Sort, filter and tick the ones you want.</li>
   <li>Drop files or folders anywhere on the window, or type or paste a path (one per line for several).</li>
   <li><strong>Options</strong>: bind values <em>keep</em>, <em>redact</em> or <em>none</em>; <em>Follow as it grows</em> opens one file as a <strong>live</strong> tab.</li>
   <li><strong>Recent</strong>: the last 20 trace sets with their options.</li>
 </ul>
 <p>A file of optimizer (10053) dumps opens in a tab of its own with the <a href="#opt">10053 view</a>; in a folder, its row is tagged <em>10053</em> and counts its dumps; a selection with 10046 files opens the 10046 files as one set and the 10053 file in a tab of its own. A file of diagnostic dumps opens in a <em>dump</em> tab with the <a href="#diag">dump reader</a>; the folder's <em>Show</em> filter lists such files with <em>Also dump files</em> or <em>All files</em> (by default it lists the SQL and optimizer traces).</p>
 <p>From outside the app: double-click a <code>.trc</code> file (the installers register the extension), use <em>Open With → mtkprof</em>, drop files on the Dock icon, or run <code>mtkprof open a.trc b.trc</code> / <code>mtkprof open dir/</code> in a terminal. A set that is already open just gets its tab shown.</p>
+<p>The top row holds Back and Forward, the open tabs, <em>Commands</em> (<kbd>⌘⇧P</kbd>, <kbd>Ctrl+Shift+P</kbd> elsewhere: search views, pages and tabs) and the app's pages; the second row the views of the trace and <em>Tools</em> (Notes, Cut, Reports). With two traces open, <em>Compare tabs…</em> on the <strong>+</strong> tab compares them.</p>
 <p>While a trace opens its tab shows the phase, bytes and percent, and <em>Cancel</em>. Each tab keeps its own selection, filters, time window and Trace position. Live tabs refresh on their own about once a second while the file grows. On the next start the app reopens the tabs of the last run from the cache; if the engine dies it is restarted and the tabs come back where they were.</p>
 
 <!-- ================================================================ -->
@@ -517,18 +555,31 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
     <tr><td>Line</td><td><em>✎ Note</em> in the Trace toolbar (also bookmarks the line)</td></tr>
   </tbody>
 </table></div>
-<p>The <strong>Notes</strong> view lists them with links back. Export as Markdown (a readable summary) or JSON; import JSON to merge, also from another trace.</p>
+<p>The <strong>Notes</strong> view lists them with links back, and the statements you pinned or colored; the lines of a colored statement are tinted in Trace. Export as Markdown (a readable summary) or JSON; import JSON to merge, also from another trace.</p>
+<h3>Cut</h3>
+<p>Writes a new trace file from a part of the trace: a time window, some sessions or files, or one statement. A call is never split, and the kept lines bring what they need from elsewhere (the header, session markers, SQL text, plans). Bind values can be masked, for a file you want to send to someone, and <em>Re-parse check</em> confirms that the new file holds what the map shows.</p>
 <h3>Reports</h3>
 <p>Save what the CLI writes, produced by the engine: the text report (sort, top N, executions, bind sets, width), the JSON document, the CSV files as one zip and the standalone HTML report. <em>Open standalone HTML</em> opens it in your browser.</p>
 
 <!-- ================================================================ -->
-<h2 id="library">Library<a class="anchor" href="#library" aria-label="Link to this section">#</a></h2>
-<p>Saved Pivot configurations, shared by all traces. In a tab's Pivot view, <em>Saved → Save current as…</em> stores the fact table, dimensions, sort, row limit and scope (time window as an offset from the start, session filter, statement and event filters, idle toggle). Choosing it in any tab applies it; what that trace does not have is left out and the Pivot view says so. <em>Library</em> (top right) renames, deletes, exports and imports them.</p>
+<h2 id="library">Saved pivots<a class="anchor" href="#library" aria-label="Link to this section">#</a></h2>
+<p>Saved Pivot configurations, shared by all traces. In a tab's Pivot view, <em>Saved ▾ → Save current as…</em> stores the fact table, dimensions, sort, row limit and scope (time window as an offset from the start, session filter, statement and event filters, idle toggle). Choosing it in any tab applies it; what that trace does not have is left out and the Pivot view says so. <em>Manage…</em> in the same menu renames, deletes, exports and imports them.</p>
+
+<!-- ================================================================ -->
+<h2 id="assistant">Assistant<a class="anchor" href="#assistant" aria-label="Link to this section">#</a></h2>
+<p><kbd>⌘J</kbd> (<kbd>Ctrl+J</kbd> elsewhere) opens a chat beside the views of a tab. The model works through mtkprof's own analysis tools, and the chat shows every tool result it was given. Links in an answer open the statement, execution, time window or trace line they cite; <em>Save as note</em> keeps an answer with the trace.</p>
+<ul>
+  <li><strong>Providers</strong> (<em>Settings → Assistant</em>): an OpenAI-compatible endpoint (OpenAI, vLLM, Ollama, LM Studio and others), the <code>claude</code> CLI with its own login, or the <code>codex</code> CLI (experimental).</li>
+  <li><strong>Consent</strong>: nothing about a trace is sent before you agree, once per trace and provider.</li>
+  <li><strong>Bind values</strong> are masked by default. SQL text, literals included, is not.</li>
+  <li><strong>API keys</strong> are asked on first use. <em>Remember in keychain</em> stores a key encrypted on your machine; without it the key stays in memory.</li>
+</ul>
+<p>To use the tools from your own client without the app, see <a href="#claude">AI clients (MCP)</a>.</p>
 
 <!-- ================================================================ -->
 <h2 id="connections">Connections<a class="anchor" href="#connections" aria-label="Link to this section">#</a></h2>
-<p><em>Connections</em> (top right) keeps ssh hosts and Oracle logins for fetching traces.</p>
-<div class="callout"><p><strong>No secrets at rest.</strong> A connection has no password field. Passwords, passphrases and one-time codes are asked when the connection is used; a password is kept only in the engine's memory until the app quits, the connection is deleted or you choose <em>Forget credentials</em>. Nothing from a prompt is logged.</p></div>
+<p><em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins for fetching traces.</p>
+<div class="callout"><p><strong>No passwords on disk.</strong> A connection has no password field. Passwords, passphrases and one-time codes are asked when the connection is used; a password is kept only in the engine's memory until the app quits, the connection is deleted or you choose <em>Forget credentials</em>. Nothing from a prompt is logged.</p></div>
 <h3>ssh</h3>
 <ul>
   <li><em>Test</em> runs <code>uname -sr</code>.</li>
@@ -551,24 +602,24 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
 <div class="table-wrap"><table>
   <thead><tr><th>Setting</th><th>What it does</th></tr></thead>
   <tbody>
-    <tr><td>Cache location, cap</td><td>where the index cache lives and its size limit (after <em>Restart engine</em>)</td></tr>
-    <tr><td>Plan visualizer URL</td><td>where <em>Open in plan viz</em> sends plans</td></tr>
-    <tr><td>Bind values, salt</td><td>defaults of the open options</td></tr>
-    <tr><td>Start empty</td><td>do not reopen last run's tabs</td></tr>
-    <tr><td>Theme</td><td>system, light or dark</td></tr>
+    <tr><td>Opening traces</td><td>default bind values and salt of the open options; <em>Start empty</em> (do not reopen last run's tabs)</td></tr>
+    <tr><td>Appearance</td><td>Light, Sand, Glacier, Dark, Midnight, Plum or Graphite; System follows the computer (Light by day, Graphite in dark mode)</td></tr>
+    <tr><td>Assistant</td><td>the providers, whether bind values are masked, <em>Ask before moving the view</em></td></tr>
+    <tr><td>Engine</td><td>where the index cache lives and its size limit (after <em>Restart engine</em>)</td></tr>
+    <tr><td>Plan visualizer</td><td>where <em>Open in plan viz</em> opens plans: built-in (default, offline, in a window of the app), hosted, or a URL of your own</td></tr>
+    <tr><td>Backup</td><td>export and import of connections and saved pivots, optionally with notes and settings; never passwords</td></tr>
   </tbody>
 </table></div>
-<p>Settings is a list of cards, one row per setting with a switch or a control on the right. The bind-value rows show a live preview, taken from a real trace, of what <em>Keep</em>, <em>Redact</em> and <em>None</em> do to a value; the theme tiles draw the Trace view in each scheme. A sticky index beside the page follows the section you are reading. The status header shows the engine and its protocol.</p>
-<p><em>Settings → Index cache</em> lists the entries and removes one or all. <em>About</em> shows the app, engine and protocol versions and the exact data, log and engine paths.</p>
+<p><em>Settings → Index cache</em> lists the entries and removes one or all. <em>About</em> shows the app version and the exact data and log folders. On macOS, <kbd>⌘+</kbd>, <kbd>⌘−</kbd> and <kbd>⌘0</kbd> zoom the app.</p>
 <div class="table-wrap"><table>
   <thead><tr><th></th><th>Windows</th><th>macOS</th><th>Linux</th></tr></thead>
   <tbody>
-    <tr><td>settings, workspace, notes, library, connections</td><td><code>%APPDATA%\com.davidbudac.mtkprof\</code></td><td><code>~/Library/Application Support/com.davidbudac.mtkprof/</code></td><td><code>~/.local/share/com.davidbudac.mtkprof/</code></td></tr>
+    <tr><td>settings, workspace, notes, saved pivots, connections, assistant chats</td><td><code>%APPDATA%\com.davidbudac.mtkprof\</code></td><td><code>~/Library/Application Support/com.davidbudac.mtkprof/</code></td><td><code>~/.local/share/com.davidbudac.mtkprof/</code></td></tr>
     <tr><td>logs</td><td><code>%LOCALAPPDATA%\com.davidbudac.mtkprof\logs\</code></td><td><code>~/Library/Logs/com.davidbudac.mtkprof/</code></td><td><code>~/.local/share/com.davidbudac.mtkprof/logs/</code></td></tr>
     <tr><td>index cache, fetched traces</td><td><code>%LOCALAPPDATA%\com.davidbudac.mtkprof\mtkprof</code></td><td><code>~/Library/Caches/com.davidbudac.mtkprof/mtkprof</code></td><td><code>~/.cache/com.davidbudac.mtkprof/mtkprof</code></td></tr>
   </tbody>
 </table></div>
-<p>Nothing in these files is secret; deleting them resets the app.</p>
+<p>No password is in these files; a remembered assistant key is stored there encrypted, its key in the system's keychain. Deleting them resets the app.</p>
 
 <!-- ================================================================ -->
 <h2 id="troubleshooting">Troubleshooting<a class="anchor" href="#troubleshooting" aria-label="Link to this section">#</a></h2>
@@ -578,7 +629,7 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
     <tr><td>Toast "Engine restarted"</td><td>The engine exited unexpectedly and was restarted; tabs reopen, credentials are asked again. The cause is in the log.</td></tr>
     <tr><td>"The engine is not running"</td><td>Start failed, a protocol mismatch, or repeated crashes. The panel shows the error; <em>Retry</em> restarts.</td></tr>
     <tr><td><code>protocol mismatch</code></td><td>App and engine come from different builds. Reinstall one release.</td></tr>
-    <tr><td>Linux: the app exits at once</td><td>It needs a D-Bus session bus: <code>dbus-run-session -- ./mtkprof_*.AppImage</code>. The AppImage also needs FUSE 2.</td></tr>
+    <tr><td>Linux: the app does not start or exits at once</td><td>The AppImage needs FUSE 2 (<code>sudo apt install libfuse2</code>). In a root shell or a container run it with <code>--no-sandbox</code>.</td></tr>
     <tr><td>Index cache full or suspect</td><td><em>Settings → Index cache → Wipe</em>; everything is parsed again on the next open.</td></tr>
     <tr><td>Fetch from a database is slow</td><td>ADR views read 0.4–1 MB/s. Use ssh for large files.</td></tr>
   </tbody>
@@ -601,7 +652,7 @@ mtkprof engine cache ls       <span class="c"># also: rm &lt;identity&gt;, wipe<
 
 <!-- ================================================================ -->
 <h2 id="build">Building from source<a class="anchor" href="#build" aria-label="Link to this section">#</a></h2>
-<p>Needs Go 1.24+. The web UI needs Node 20+ and pnpm, but a pre-built UI is committed, so <code>go build</code> alone produces a working binary.</p>
+<p>Needs Go 1.27.3 or later (Go 1.21 and later fetch it by themselves). The web UI needs Node 20+ and pnpm, but a pre-built UI is committed, so <code>go build</code> alone produces a working binary.</p>
 <pre>git clone https://github.com/davidbudac/modern-tkprof.git &amp;&amp; cd modern-tkprof
 make build          <span class="c"># bin/mtkprof</span>
 make test           <span class="c"># unit + golden tests</span>
@@ -625,7 +676,7 @@ scripts/build-mac-quick.sh        <span class="c"># macOS: just the .app, for a 
   <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/DESKTOP.md"><code>docs/DESKTOP.md</code></a>: the full desktop user guide</li>
   <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/REMOTE.md"><code>docs/REMOTE.md</code></a>: ssh transports, Oracle connections, grants and what was verified</li>
   <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/REF-BUNDLE.md"><code>docs/REF-BUNDLE.md</code></a>: the reference bundle in detail</li>
-  <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/trace-format-19c.md"><code>docs/trace-format-19c.md</code></a>: the trace format the parser accepts</li>
+  <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/trace-format-19c.md"><code>docs/trace-format-19c.md</code></a>: the trace format the parser accepts; also <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/trace-format-10053.md"><code>10053</code></a>, <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/trace-format-diag.md"><code>diag</code></a> (dumps) and <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/trace-format-px.md"><code>px</code></a> (parallel execution)</li>
   <li><a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/ARCHITECTURE.md"><code>docs/ARCHITECTURE.md</code></a> and <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/DESIGN.md"><code>docs/DESIGN.md</code></a>: how it is built and why</li>
 </ul>
 

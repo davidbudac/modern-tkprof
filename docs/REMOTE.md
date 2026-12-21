@@ -326,7 +326,9 @@ host.
 **What is refused.** A remote directory (`remote.Stat` says so): `<user@host:/path>
 is a directory, not a trace file: name the trace files (a remote directory or
 pattern is not expanded)`. No remote glob or
-directory expansion in this version. `-follow` of a remote input is not a
+directory expansion in this version. A compressed file (`.gz`, `.zip`):
+fetch it and open the copy (a copy resumes by size, and an archive written
+anew does not continue the old one). `-follow` of a remote input is not a
 flag of any trace command (`follow -serve` is the live view).
 
 **Engine.** `POST /engine/sessions` takes `remote: {connection}`: the

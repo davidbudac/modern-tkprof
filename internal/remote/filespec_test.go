@@ -134,3 +134,11 @@ func TestTargetDirName(t *testing.T) {
 		t.Errorf("a port and a host name share a folder")
 	}
 }
+
+func TestCopyPathCompressed(t *testing.T) {
+	for _, p := range []string{"/u01/trace/a.trc.gz", "/u01/trace/set.ZIP"} {
+		if _, err := CopyPath(t.TempDir(), p); err == nil || !strings.Contains(err.Error(), "fetch it and open the copy") {
+			t.Errorf("CopyPath(%q): %v, want it refused with what to do", p, err)
+		}
+	}
+}

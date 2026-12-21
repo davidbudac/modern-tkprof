@@ -1,0 +1,7 @@
+file px_trace_join.trc: 14635 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 1 unplaced
+section px 33-14635
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-32 (1) other: Other lines  [total cpu_count:2 #pg:1]
++ 33-14635 (14603) px: Parallel execution trace reading=px
+    + 56-14635 (14580) px-run: Parallel statement 1hy0nhdhhc4w7  [select /*+ parallel(b 4) parallel(c 4) full(b) full(c) mtk_pxt_join */ c.id, count(*), sum...] reading=px

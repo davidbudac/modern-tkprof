@@ -84,7 +84,7 @@ func openView(m *model.Model, bf *bindFlags, digest, lines bool) (*viewIn, error
 		}
 		v.opt, v.done = in, done
 	case model.ViewDiag:
-		path := m.File.Files[0].Path
+		path := m.File.Files[0].Src()
 		var rd *diag.Reader
 		if lines || digest {
 			rd, err = diag.OpenFile(path)
@@ -117,7 +117,7 @@ func diagServer(m *model.Model, v *viewIn, lis []*trace.LineIndex) *slicepkg.Dia
 	if v.diag == nil || len(lis) == 0 {
 		return nil
 	}
-	return slicepkg.NewDiagServer(m.File.Files[0].Path, v.rd.Scan, lis[0])
+	return slicepkg.NewDiagServer(m.File.Files[0].Src(), v.rd.Scan, lis[0])
 }
 
 // diagRefusal is the one line for a command that reads SQL traces only, given a file of diagnostic dumps:

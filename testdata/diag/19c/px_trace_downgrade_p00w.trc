@@ -1,0 +1,603 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_p00w_810653_mtk_px_trace_downgrade.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 114
+Unix process pid: 810653, image: oracle@ol9-19-dg1.localdomain (P00W)
+
+
+*** 2026-12-21T11:11:25.084981+00:00 (PDB1(3))
+*** SESSION ID:(56.44568) 2026-12-21T11:11:25.084991+00:00
+*** CLIENT ID:(mtk_client_px_trace_downgrade) 2026-12-21T11:11:25.084994+00:00
+*** SERVICE NAME:(pdb1) 2026-12-21T11:11:25.084997+00:00
+*** MODULE NAME:(mtk_px_trace_downgrade) 2026-12-21T11:11:25.085000+00:00
+*** ACTION NAME:(px_downgrade) 2026-12-21T11:11:25.085002+00:00
+*** CLIENT DRIVER:(SERVER) 2026-12-21T11:11:25.085005+00:00
+*** CONTAINER ID:(3) 2026-12-21T11:11:25.085008+00:00
+ 
+
+*** TRACE CONTINUED FROM FILE /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_p00w_810653.trc ***
+
+	Receive compilation environment
+	Now getting metadata for client# Audit Configuration(23)
+	Now getting metadata for client# qcpgx flag settings(26)
+	Now getting metadata for client# Parallel Pushdown Group By Info(27)
+	receiving temp table segment information
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5734:kxfxsui(end): 
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@15121:kxfxsStmtParse(): 
+	stmt: 0x7f39e0676f28
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@15015:kxfxsStmtDump(): 
+	kxfxsSmtExecute stmt:0x7f39e0676f28
+	 UGA: InUse:191KB Alloc:191KB
+	 PGA: InUse:941KB Alloc:950KB
+        
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+kkscscid_pdm_eval
+        pdml_allowed=0, cursorPdmlMode=0,                sessPdmlMode=0
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+        select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) fro
+        m mtk_px_big b group by grp order by grp
+        kkfdmpdml oct=3, pdml_allowed=0
+        kkfdmpdml cursor pdml_mode=0
+        kkfdmpdml session txn mode 0
+        kkfdmpdml cursor txn mode 0
+        kkfdmpdml cursor and session envs match
+2026-12-21 11:11:25.086*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+Starting parallelizer rwsid:1 pxid:1
+Starting SQL statement dump
+SQL Information
+user_id=165 user_name=MTK module=mtk_px_trace_downgrade action=px_downgrade
+sql_id=f4b8sk0j9stwq plan_hash_value=28424766(1b1ba3e) problem_type=3 command_type=3
+----- Current SQL Statement for this session (sql_id=f4b8sk0j9stwq) -----
+select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Parser State -----
+Parser state1: len1=0 len2=0 pos1=0 pos2=0
+Parser state2: flg=0x0 xflg=0x0 xxflg=0x400
+Parser state3: tty=0 tlen=0
+Parser string: prx=0x7f39e1e11d60 base=(nil) cur=(nil)
+sql_text_length=113
+sql=select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Explain Plan Dump -----
+----- Plan Table -----
+ 
+============
+Plan Table
+============
+----------------------------------------------+-----------------------------------+-------------------------+
+| Id  | Operation                 | Name      | Rows  | Bytes | Cost  | Time      |  TQ  |IN-OUT|PQ Distrib |
+----------------------------------------------+-----------------------------------+-------------------------+
+| 0   | SELECT STATEMENT          |           |       |       |   136 |           |      |      |           |
+| 1   |  PX COORDINATOR           |           |       |       |       |           |      |      |           |
+| 2   |   PX SEND QC (ORDER)      | :TQ10001  |    50 |   150 |   136 |  00:00:02 |:Q1001| P->S |QC (ORDER) |
+| 3   |    SORT GROUP BY          |           |    50 |   150 |   136 |  00:00:02 |:Q1001| PCWP |           |
+| 4   |     PX RECEIVE            |           |    50 |   150 |   136 |  00:00:02 |:Q1001| PCWP |           |
+| 5   |      PX SEND RANGE        | :TQ10000  |    50 |   150 |   136 |  00:00:02 |:Q1000| P->P |RANGE      |
+| 6   |       HASH GROUP BY       |           |    50 |   150 |   136 |  00:00:02 |:Q1000| PCWP |           |
+| 7   |        PX BLOCK ITERATOR  |           |  117K |  352K |   135 |  00:00:02 |:Q1000| PCWC |           |
+| 8   |         TABLE ACCESS FULL | MTK_PX_BIG|  117K |  352K |   135 |  00:00:02 |:Q1000| PCWP |           |
+----------------------------------------------+-----------------------------------+-------------------------+
+Query Block Name / Object Alias (identified by operation id):
+------------------------------------------------------------
+ 1 - SEL$1                
+ 8 - SEL$1                / "B"@"SEL$1"
+------------------------------------------------------------
+Predicate Information:
+----------------------
+8 - access(:Z>=:Z AND :Z<=:Z)
+ 
+Content of other_xml column
+===========================
+  Qkn Diag Info Begin:
+    PARALLELIZER_QKNTYP(1),pxid=1
+    TABLE_QUEUE_OUT_QKNTYP(2)|RwoSig=bdfb|DFO:ntbl=0,tqpty=3,DfoSig=32aa
+    GROUP_BY_QKNTYP(3),type_qkngb=2,flags_qkngb=0x1040|RwoSig=bede
+    TABLE_QUEUE_IN_QKNTYP(4)|RwoSig=3449
+    TABLE_QUEUE_OUT_QKNTYP(5)|RwoSig=78f1|DFO:ntbl=1,tqpty=2,DfoSig=24b2
+    GROUP_BY_QKNTYP(6),type_qkngb=4,flags_qkngb=0x20801010|RwoSig=e854
+    GRANULE_ITERATOR_QKNTYP(7)|RwoSig=370d
+    OBJ:qesmaUpdatePlanSig, SCAN_TABLE_QKNTYP(8),hv=0
+    SCAN_TABLE_QKNTYP(8),type_qknst=2,flags_qknst=0x600,frotin=1|RwoSig=a21a|GD:adaptiveGran=0,gdim=0,gtype=2
+  Qkn Diag Info End
+
+  derived_cpu_dop: 0
+  derived_io_dop : 0
+  dop_reason     : table property
+  dop            : 16
+  px_in_memory_imc: no
+  px_in_memory   : no
+  has_user_tab   : yes
+  db_version     : 19.0.0.0
+  parse_schema   : MTK
+  plan_hash_full : 3939878305
+  plan_hash      : 28424766
+  plan_hash_2    : 3939878305
+-----------------
+Optimizer Metrics
+-----------------
+<stats type="compilation"><stat name="bg">0</stat></stats>
+  Outline Data:
+  /*+
+    BEGIN_OUTLINE_DATA
+      IGNORE_OPTIM_EMBEDDED_HINTS
+      OPTIMIZER_FEATURES_ENABLE('19.1.0')
+      DB_VERSION('19.1.0')
+      ALL_ROWS
+      OUTLINE_LEAF(@"SEL$1")
+      FULL(@"SEL$1" "B"@"SEL$1")
+      GBY_PUSHDOWN(@"SEL$1")
+      USE_HASH_GBY_FOR_PUSHDOWN(@"SEL$1")
+    END_OUTLINE_DATA
+  */
+  Hint Report:
+    Query Block: SEL$1
+      Syntax Error: mtk_pxt_downgrade
+      Table: ("B"@"SEL$1")
+        full(b)
+        parallel(b 16)
+  End Hint Report
+ 
+====================== END SQL Statement Dump ======================
+qerpxSlaveStart                                                [       1/     1]
+        rwsrid:1 pxid:1 err:0
+        START starting px in the slave 
+        parallelism:0
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@14713:kxfxsGetInit(): 
+	Initialization message received
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+qerpxSlaveFetch                                                [       1/     0]
+        rwsrid:1 pxid:1 err:0
+        FETCH 
+----- PX Control Message -----
+	MSG( -->, KXFXORokcurs, DIALOG_HINT, ss#=1 slv=0 ok=yes )
+	kxfxmh at addr: 0xa5153540
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  152
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORokcurs
+	kxfxmo->kxfxmossno: 1
+	kxfxmo->kxfxmosno:  0
+	kxfxmo->kxfxmosxid:  xid: 0x0000.000.00000000
+	kxfxmo->kxfxmoflag:    0x1 [--OK]
+	kxfxmo->kxfxmoerrcode: 0
+
+------------------------
+2026-12-21 11:11:25.087*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5153420 len=440 st=2
+	mty=6 (DTA) enq#=26(KXFX PARSE OKAY) flg=0x1 state=10011
+	qref=0x937581b0 qrser=4776449 qrseq=3 mty=26 fmh=1
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@5927:kxfxsur(begin): 
+	reset slave connections fxu:0x7f39e0651588 nqr:1
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@5969:kxfxsur(end): 
+----- PX Control Message -----
+	MSG( <--, KXFXOexecute, dfo=1 slv=0 )
+	kxfxmh at addr: 0xa5153540
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  352
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXOexecute
+	kxfxme->kxfxme1tag: 1
+	kxfxme->kxfxme2tag: 0
+	kxfxme->kxfxmedfo:  1
+	kxfxme->kxfxmeflg:  0x2 [-INI --]
+	kxfxme->kxfxmenbnd: 329839024
+	kxfxme->kxfxmebuf:  0xa5153570
+	Dump of memory from 0x00000000A5153570 to 0x00000000A51536A0
+0A5153570 00000004 00000000 00010001 00000000  [................]
+0A5153580 00000001 00000000 00000004 00000000  [................]
+0A5153590 00000103 00000000 E8130178 00C69F65  [........x...e...]
+0A51535A0 0A0CAC04 DA408C0C D6258802 05E84481  [......@...%..D..]
+0A51535B0 C20C0C02 1A1AF681 631A9998 1506C9DA  [...........c....]
+0A51535C0 35BB48AA 6564C419 53BB0450 59D8E818  [.H.5..deP..S...Y]
+0A51535D0 D3D53197 CEE8044E 4D3BA808 B9816D31  [.1..N.....;M1m..]
+0A51535E0 1B2F87F3 C0953C34 2A0174EE 53053DDD  [../.4<...t.*.=.S]
+0A51535F0 8044ED3D BA848CEE 16D31CD3 B82D3B98  [=.D..........;-.]
+0A5153600 0654EE61 1800D3BB 304FC99E 044ED3D5  [a.T.......O0..N.]
+0A5153610 A828CEE8 6D312D3B 8133B981 553E9609  [..(.;-1m..3...>U]
+0A5153620 0734EEC0 3F2AF3BA 89DA7AA6 1A181804  [..4...*?.z......]
+0A5153630 6669DC40 CC0B6984 9A6E159D 5659203D  [@.if.i....n.= YV]
+0A5153640 3BB05506 716C806D 0FD03C60 0869DD00  [.U.;m.lq`<....i.]
+0A5153650 A609A775 267730AD E683EC1C 3BB03523  [u....0w&....#5.;]
+0A5153660 79E1812D 0D395303 04EE8045 BF282386  [-..y.S9.E....#(.]
+0A5153670 5A61999B 86E77303 AEFCB075 2BA7760E  [..aZ.s..u....v.+]
+0A5153680 F9A2E950 2769EA98 B0277402 13BB023C  [P.....i'.t'.<...]
+0A5153690 01A22854 A9013B98 52A72A94 4E414349  [T(...;...*.RICAN]
+
+------------------------
+2026-12-21 11:11:25.149*:PX_Control:kxfx.c@7223:kxfxse(begin): 
+	Handling execute
+2026-12-21 11:11:25.151*:PX_Control:kxfx.c@5927:kxfxsur(begin): 
+	reset slave connections fxu:0x7f39e0651588 nqr:4
+	q=0x96078d10 qser=4776449 qinc=0 flg=0x40 server=1.36
+	q=0x96078d10 qser=4776449 qinc=0 flg=0x40 server=1.37
+	q=0x96078d10 qser=4776449 qinc=0 flg=0x40 server=1.38
+	q=0x96078d10 qser=4776449 qinc=0 flg=0x40 server=1.39
+2026-12-21 11:11:25.151*:PX_Control:kxfx.c@5969:kxfxsur(end): 
+2026-12-21 11:11:25.151*:PX_Control:kxfx.c@7723:kxfxse(end): 
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:1 dfoPair=2
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9606:qerpxSlaveFetch(): -> started pxid:1 rwsrid:1 dfo:1
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(started), NULL_HINT, dfo=1 slv=0 )
+	kxfxmh at addr: 0xa5153540
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRstarted
+	kxfxr->kxfxr1tag:        1
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+
+------------------------
+2026-12-21 11:11:25.151*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5153420 len=400 st=2
+	mty=6 (DTA) enq#=27(KXFX REPLY STARTED) flg=0x0 state=10011
+	qref=0x937581b0 qrser=4776449 qrseq=5 mty=27 fmh=1
+qertqoStart                                                    [      66/    65]
+        
+            kxfqd     : 0x82df4808
+            kxfqdtqi  : 1           
+            kxfqdcc   : 0x14       TQ: from slave set 1 to QC
+            kxfqdpty  : 3           
+            kxfqdsmp  : 90           number of samples
+            kxfqdflg  : 0x800000  
+                        /KXFQDF_FASTENQ
+            kxfqdFlags: 
+            kxfqdstart: 0            partitioning column offset
+            kxfqdfmt  :              TQ format
+              kxfqfnco  : 2            number of TQ columns
+              kxfqfnky  : 0            number of key columns
+              kxfqfnpcol: 0            number of partitioning columns
+              TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+              kxfqfcol[   0]:  22         2          0x0          22        
+            kxfqfcol[   1]:  22         2          0x0          22        
+qertqiStart                                                    [      66/     0]
+        dfo=0 parallel
+kxfqopn                                                        [      66/     0]
+        TQ header info
+        kxfqh     : 0x7f39e066ea98
+        kxfqhflg  : 0x3          TQ handle open  one connection is QC
+        kxfqhmkr  : 0x1          slave set 1
+        kxfqhpc   : 2            1:producer 2:consumer 3:ranger
+        kxfqepty  : 2
+        kxfqhnsam : 5
+        kxfqhnth  : 5
+        kxfqhDbaHashMask: -1
+        kxfqhrrThreshold: 1
+        kxfqhnky: 1
+        kxfqhdsc  :              TQ descriptor
+        
+        kxfqd     : 0x82df4cd0
+        kxfqdtqi  : 0           
+        kxfqdcc   : 0x21       TQ: from slave set 2 to slave set 1
+        kxfqdpty  : 2           
+        kxfqdsmp  : 90           number of samples
+        kxfqdflg  : 0x800080  
+                    /KXFQDFPAGG/KXFQDF_FASTENQ
+        kxfqdFlags: 
+        kxfqdstart: 0            partitioning column offset
+        kxfqdfmt  :              TQ format
+          kxfqfnco  : 2            number of TQ columns
+          kxfqfnky  : 1            number of key columns
+          kxfqfnpcol: 0            number of partitioning columns
+          TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+          kxfqfcol[   0]:  22         2          0x0          22        
+        kxfqfcol[   1]:  10         209        0x0          10        
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9732:qerpxSlaveFetch(): -> fetching pxid:1 rwsrid:1 dfo:1
+kxfqopn                                                        [      66/     0]
+        TQ header info
+        kxfqh     : 0x7f39e0695a90
+        kxfqhflg  : 0x1          TQ handle open  
+        kxfqhmkr  : 0x1          slave set 1
+        kxfqhpc   : 1            1:producer 2:consumer 3:ranger
+        kxfqepty  : 3
+        kxfqhnsam : 1
+        kxfqhnth  : 1
+        kxfqhDbaHashMask: -1
+        kxfqhrrThreshold: 1
+        kxfqhnky: 0
+        kxfqhdsc  :              TQ descriptor
+        
+        kxfqd     : 0x82df4808
+        kxfqdtqi  : 1           
+        kxfqdcc   : 0x14       TQ: from slave set 1 to QC
+        kxfqdpty  : 3           
+        kxfqdsmp  : 90           number of samples
+        kxfqdflg  : 0x800000  
+                    /KXFQDF_FASTENQ
+        kxfqdFlags: 
+        kxfqdstart: 0            partitioning column offset
+        kxfqdfmt  :              TQ format
+          kxfqfnco  : 2            number of TQ columns
+          kxfqfnky  : 0            number of key columns
+          kxfqfnpcol: 0            number of partitioning columns
+          TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+          kxfqfcol[   0]:  22         2          0x0          22        
+        kxfqfcol[   1]:  22         2          0x0          22        
+qertqiFetch                                                    [      66/     0]
+        tqhdl=0x7f39e066ea98 dfo=0 rows=32767 parallel
+qertqiFetch: calling kxfxsHandleSchdEvt-3
+2026-12-21 11:11:25.153*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling Specific registered scheduling events
+	handling scheduling events up to rwsrid 4
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(input), NULL_HINT, dfo=1 slv=0 )
+	kxfxmh at addr: 0xa5121528
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRinput
+	kxfxr->kxfxr1tag:        1
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+
+------------------------
+2026-12-21 11:11:25.153*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5121408 len=400 st=2
+	mty=6 (DTA) enq#=36(KXFX REPLY QC INPUT) flg=0x0 state=11110
+	qref=0x937581b0 qrser=4776449 qrseq=7 mty=36 fmh=0
+2026-12-21 11:11:25.153*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.36 qref=0x9ae60a60 msg=0xa50c33c0 len=288 st=2
+	mty=1 (NUL) enq#=13(KXFP CREDIT PING) flg=0x0 state=10011
+	qref=0x9ae60a60 qrser=4776449 qrseq=0 mty=13 fmh=0
+2026-12-21 11:11:25.153*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.37 qref=0x87478730 msg=0xa50a53a8 len=288 st=2
+	mty=1 (NUL) enq#=13(KXFP CREDIT PING) flg=0x0 state=10011
+	qref=0x87478730 qrser=4776449 qrseq=0 mty=13 fmh=0
+2026-12-21 11:11:25.153*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.38 qref=0x91949da0 msg=0xa5063360 len=288 st=2
+	mty=1 (NUL) enq#=13(KXFP CREDIT PING) flg=0x0 state=10011
+	qref=0x91949da0 qrser=4776449 qrseq=0 mty=13 fmh=0
+2026-12-21 11:11:25.153*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.39 qref=0x8ef21440 msg=0xa5195468 len=288 st=2
+	mty=1 (NUL) enq#=13(KXFP CREDIT PING) flg=0x0 state=10011
+	qref=0x8ef21440 qrser=4776449 qrseq=0 mty=13 fmh=0
+qertqiFetch                                                    [      71/     5]
+        EOF rwsrid=4
+        DONE sent for tqhdl=0x7f39e066ea98 dfo=0 state=1
+----- PX Control Message -----
+	MSG( -->, KXFXORreply(done), NULL_HINT, dfo=0 slv=0 )
+	kxfxmh at addr: 0xa5121528
+	kxfxmh->kxfxmhh.kxfmhtyp: KXFMHFSX
+	kxfxmh->kxfxmhmsz:  112
+	kxfxmh->kxfxmhflg:  0x6 [-LF]
+	kxfxmh->kxfxmhotyp: , KXFXORreply
+	kxfxr->kxfxrtyp:         KXFXRdone
+	kxfxr->kxfxr1tag:        0
+	kxfxr->kxfxr2tag:        0
+	kxfxr->kxfxrqrows:       TRUE
+
+------------------------
+2026-12-21 11:11:25.156*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5121408 len=400 st=2
+	mty=6 (DTA) enq#=37(KXFX REPLY DONE) flg=0x0 state=10011
+	qref=0x937581b0 qrser=4776449 qrseq=9 mty=37 fmh=0
+2026-12-21 11:11:25.156*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+2026-12-21 11:11:25.156*:PX_Control:kxfx.c@22006:kxfxsProcessEvt(): 
+	Found TQ rwsrid 4 , drain it now
+qertqiDrain: rws=0x82df4c58, rwsrid=4, rqm=0x7f39e0675270, do_drain=0 drained?=1, bypassed?=0
+qertqiClose                                                    [      71/     0]
+        tqhdl=0x7f39e066ea98 dfo:0
+kxfqcls                                                        [      71/     0]
+        kxfqh     : 0x7f39e066ea98
+qertqoFetch: calling kxfxsHandleSchdEvt-5
+2026-12-21 11:11:25.156*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+2026-12-21 11:11:25.156*:PX_Control:kxfx.c@21815:kxfxsHandleSchdEvt2(): 
+	handling ALL registered scheduling events
+kxfqcls                                                        [      71/     0]
+        kxfqh     : 0x7f39e0695a90
+2026-12-21 11:11:25.156*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5153420 len=415 st=2
+	mty=6 (DTA) enq#=53(KXFQ ORDERED TQ) flg=0x0 state=00011
+	qref=0x937581b0 qrser=4776449 qrseq=11 mty=53 fmh=0
+2026-12-21 11:11:25.156*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+	slv cleared as done 
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@15015:kxfxsStmtDump(): 
+	kxfxsSmtClose stmt:0x7f39e0676f28
+	 UGA: InUse:319KB Alloc:319KB
+	 PGA: InUse:983KB Alloc:1014KB
+
+===============================================================================
+==============   Begin of PX Blackbox (sql id: 0000000000000 )  ===============
+===============================================================================
+-------------------------------------------------------------------------------
+Trace Bucket Dump Begin: PX Blackbox
+CDB_NAME(CON_ID):TIME(*=approx):COMPONENT:FILE@LINE:FUNCTION:SECT/DUMP: DATA
+-------------------------------------------------------------------------------
+2026-12-21 11:11:24.869*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created Slave SGA blackbox (creating from SGA) req size: 16384 granted: 16384, 
+	(sqlid: 0, bucket: 0x942a5b68)
+2026-12-21 11:11:24.869*:PX_Messaging:kxfp.c@15073:kxfprdp_int(): 
+	slave process dp=0x9b9014f0 pro=0xa45f0018 flg:0x1c backbox=1
+2026-12-21 11:11:25.064*:PX_Messaging:kxfp.c@6877:kxfpProcessJoin(begin): 
+	q=0x96078d10 mh=0xa5153420 ser=4776449
+	QC inst=1 spid=810649 qser=4776449
+	Non-GV$ slave join: YES
+	Got the enqueue in shared mode lkserial=4776449 eq=0xa264ff30
+2026-12-21 11:11:25.076*:PX_Messaging:kxfp.c@7533:kxfpProcessJoin(): 	send join reply q=0x96078d10 qref=0x937581b0 qrser=4776449 qrseq=1 err1=0
+2026-12-21 11:11:25.078*:PX_Messaging:kxfp.c@7712:kxfpProcessJoin(end): 
+2026-12-21 11:11:25.078*:PX_Messaging:kxfp.c@15164:kxfprdp_int(): 
+	Calling into parallel client parallel query execution(6)
+2026-12-21 11:11:25.078*:PX_Control:kxfx.c@11614:kxfxmai(): 
+	fxu:(nil) call:0
+2026-12-21 11:11:25.084*:PX_Control:kxfx.c@6035:kxfxsp(begin): 
+	Decode parse message
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.086*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+	      Syntax Error: mtk_pxt_downgrade
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:1 dfoPair=2
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9606:qerpxSlaveFetch(): -> started pxid:1 rwsrid:1 dfo:1
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9732:qerpxSlaveFetch(): -> fetching pxid:1 rwsrid:1 dfo:1
+2026-12-21 11:11:25.156*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+-------------------------------------------------------------------------------
+Trace Bucket Dump End: PX Blackbox
+
+===============================================================================
+=============     End of PX Blackbox (sql id: 0000000000000 )   ===============
+===============================================================================
+	Call 0x7f39e0651f80 popped
+2026-12-21 11:11:25.159*:PX_Messaging:kxfp.c@15195:kxfprdp_int(): 
+	Exiting parallel client parallel query execution(6) on error=10387
+2026-12-21 11:11:25.159*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5121408 len=608 st=2
+	mty=3 (ERR) enq#=14(KXFP ERROR MESSAGE) flg=0x8 state=10011
+	qref=0x937581b0 qrser=4776449 qrseq=0 mty=14 fmh=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@8023:kxfpSendSessStats(): 
+	Sending session slave statistics to QC qref=0x937581b0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@5458:kxfprienq(): 
+	Sending to server=1.-1 qref=0x937581b0 msg=0xa5121408 len=16376 st=2
+	mty=10 (SST) enq#=18(KXFP SESSION STATS) flg=0x1 state=10011
+	qref=0x937581b0 qrser=4776449 qrseq=2 mty=18 fmh=1
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x96078d10 qser=4776449 qinc=1 action=0x1 flg=0x0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x8ef21440 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.39 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x91949da0 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.38 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x87478730 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.37 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x9ae60a60 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.36 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4152:kxfpqsod_slv_sod(): 	normal teardown
+	dumping statictics
+	---------------------------
+	           Query Sessions         1
+	      Total Messages Sent         0
+	       Data Messages Sent         5
+	     Stream Messages Sent         0
+	     Dialog Messages Sent         3
+	       Null Messages Sent         4
+	  Fast Shared Memory Stre         0
+	  Fast Distributed Stream         0
+	  Stream Mode Credit Ping         0
+	     Unknown Credit Pings         4
+	      Single Credit Pings         2
+	      Double Credit Pings         0
+	      Triple Credit Pings         0
+	    Multiple Credit Pings         0
+	  Total Messages Dequeued         0
+	   Data Messages Dequeued         3
+	   Null Messages Dequeued         1
+	       Immediate Dequeues         1
+	          Posted Dequeues         5
+	       Timed-out Dequeues         0
+	        Implicit Dequeues         1
+	      Total Dequeue Waits        16
+	   Total Dequeue Timeouts        11
+	  Dequeues for Credit (ge         0
+	  Dequeues for Credit (fr         0
+	  Dequeues for Credit (en         1
+	---------------------------
+2026-12-21 11:11:25.208*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+
+===============================================================================
+==============   Begin of PX Blackbox (sql id: 0000000000000 )  ===============
+===============================================================================
+-------------------------------------------------------------------------------
+Trace Bucket Dump Begin: PX Blackbox
+CDB_NAME(CON_ID):TIME(*=approx):COMPONENT:FILE@LINE:FUNCTION:SECT/DUMP: DATA
+-------------------------------------------------------------------------------
+2026-12-21 11:11:24.869*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created Slave SGA blackbox (creating from SGA) req size: 16384 granted: 16384, 
+	(sqlid: 0, bucket: 0x942a5b68)
+2026-12-21 11:11:24.869*:PX_Messaging:kxfp.c@15073:kxfprdp_int(): 
+	slave process dp=0x9b9014f0 pro=0xa45f0018 flg:0x1c backbox=1
+2026-12-21 11:11:25.064*:PX_Messaging:kxfp.c@6877:kxfpProcessJoin(begin): 
+	q=0x96078d10 mh=0xa5153420 ser=4776449
+	QC inst=1 spid=810649 qser=4776449
+	Non-GV$ slave join: YES
+	Got the enqueue in shared mode lkserial=4776449 eq=0xa264ff30
+2026-12-21 11:11:25.076*:PX_Messaging:kxfp.c@7533:kxfpProcessJoin(): 	send join reply q=0x96078d10 qref=0x937581b0 qrser=4776449 qrseq=1 err1=0
+2026-12-21 11:11:25.078*:PX_Messaging:kxfp.c@7712:kxfpProcessJoin(end): 
+2026-12-21 11:11:25.078*:PX_Messaging:kxfp.c@15164:kxfprdp_int(): 
+	Calling into parallel client parallel query execution(6)
+2026-12-21 11:11:25.078*:PX_Control:kxfx.c@11614:kxfxmai(): 
+	fxu:(nil) call:0
+2026-12-21 11:11:25.084*:PX_Control:kxfx.c@6035:kxfxsp(begin): 
+	Decode parse message
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5144:kxfxsp1(begin): 
+	Open & parse cursor(EXPRESS/-): [113:select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp]
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@5148:kxfxsp1(end): 
+2026-12-21 11:11:25.085*:PX_Control:kxfx.c@6193:kxfxsp(end): 
+2026-12-21 11:11:25.086*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+	      Syntax Error: mtk_pxt_downgrade
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+2026-12-21 11:11:25.087*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:25.087*:PX_Control:kxfx.c@6425:kxfxsStatus(): 
+	joining TRUE ParseState KXFXUPARSE1 (1)
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9583:qerpxSlaveFetch(): <- execute pxid:1 rwsrid:1 dfo:1 dfoPair=2
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9606:qerpxSlaveFetch(): -> started pxid:1 rwsrid:1 dfo:1
+2026-12-21 11:11:25.151*:PX_Scheduler:qerpx.c@9732:qerpxSlaveFetch(): -> fetching pxid:1 rwsrid:1 dfo:1
+2026-12-21 11:11:25.156*:PX_Scheduler:qerpx.c@9943:qerpxSlaveFetch(): done pxid:1 rwsrid:1 
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@11816:kxfxmai(): 
+	In signal-handler after catching 10387
+2026-12-21 11:11:25.159*:PX_Control:kxfx.c@5979:kxfxsuf(): 
+	kxfx slave finish
+2026-12-21 11:11:25.159*:PX_Messaging:kxfp.c@15195:kxfprdp_int(): 
+	Exiting parallel client parallel query execution(6) on error=10387
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@8023:kxfpSendSessStats(): 
+	Sending session slave statistics to QC qref=0x937581b0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x96078d10 qser=4776449 qinc=1 action=0x1 flg=0x0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x8ef21440 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.39 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x91949da0 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.38 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x87478730 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.37 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x9ae60a60 q=0x96078d10 qflg=0 qrser=4776449 qrseq=1 server=1.36 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4640:kxfpqrsod(): 
+	del qref=0x937581b0 q=0x96078d10 qflg=0 qrser=4776449 qrseq=3 server=1.-1 action=1 sopr=0
+2026-12-21 11:11:25.206*:PX_Messaging:kxfp.c@4152:kxfpqsod_slv_sod(): 	normal teardown
+2026-12-21 11:11:25.208*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+-------------------------------------------------------------------------------
+Trace Bucket Dump End: PX Blackbox
+
+===============================================================================
+=============     End of PX Blackbox (sql id: 0000000000000 )   ===============
+===============================================================================
+2026-12-21 11:11:25.208*:PX_Messaging:kxfp.c@4326:kxfpqsod(end): Teardown ret: Succeed 

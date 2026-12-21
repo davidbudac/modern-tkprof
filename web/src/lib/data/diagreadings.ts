@@ -1,6 +1,6 @@
 // The computed readings of the dump reader (docs/PLAN-DIAG.md § The readings): the TypeScript twins of internal/diag/heap.go (the heap reading and the
 // chunk lines of a selection), internal/diag/pga.go (the PGA summary and the PGA detail), internal/diag/stack.go (the call stack), internal/diag/procstate.go
-// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph) and the
+// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph), internal/diag/px.go (the parallel execution trace), internal/diag/sga.go (the SGA memory summary, the error of a memory dump) and the
 // digest's `readings` (internal/diag/digest.go).
 //
 // The Go files are the contract. A field may be added there, never renamed or removed, without changing this file in the same commit
@@ -229,6 +229,33 @@ export interface PGASummary {
   processes?: PGAProcesses
   estimated?: PGAEstimated
   swap: PGAKV[]
+  /** the ORA-04030 or ORA-04036 printed above or inside the block, and what the block says about pga_aggregate_limit: both absent in a dump taken on request */
+  error?: MemError
+  limit?: PGALimit
+  /** the lines where the private heap summary is printed again; `private` is the first one */
+  privateAgain?: number[]
+}
+
+/** What a dump says about pga_aggregate_limit. */
+export interface PGALimit {
+  line: number
+  /** "Process may have gone over pga_aggregate_limit", "ksm_4036_dump: pga limit exceeded" */
+  text: string
+  /** The instance's figures, in the incident: "Instance is using 6172 MB of PGA and instance limit is 5120 MB", "Instance had max alloc  6578 MB of PGA". */
+  used?: PGASize
+  limit?: PGASize
+  maxAlloc?: PGASize
+  /** The process's, in its own trace file: "Just allocated 65536 bytes" and, in a background process, "PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable". */
+  allocated?: number
+  ospid?: string
+  tunable?: PGASize
+  untunable?: PGASize
+  freeable?: PGASize
+  /** "ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-..." */
+  shortStack?: string
+  stackLine?: number
+  /** SignalLine is the line "signalling ORA-4036 interrupt"; 0 when the process was not interrupted. */
+  signalLine?: number
 }
 
 export interface PGADetail {
@@ -717,6 +744,359 @@ export interface Deadlock {
 
 // ---- the shape, for the test that compares this file with the Go types ---------------------------------------------------------------------
 
+// ---- the SGA memory summary (sga.go) ----------------------------------------------------------------------------------------------------------
+
+/** The reading of an sga-summary node. */
+export interface SGASummary {
+  kind: 'sga-summary'
+  node: string
+  from: number
+  to: number
+  lines: number
+  /** the end line was not reached */
+  cut?: boolean
+  /** Error is the ORA-04031 the dump was written for, Request the block's own account of it. */
+  error?: MemError
+  request?: SGARequest
+  /** the block's own settings: how often it is written, when it was last */
+  settings: PGAKV[]
+  /** the largest uses per pool, rounded as printed */
+  pools: SGAPool[]
+  /** Names is the exact list, most bytes first; Smaller what it sums up as "sum of smaller allocations"; Bytes the sum of all (with Smaller); Free its "free memory" row. */
+  names: SGAName[]
+  namesLine?: number
+  namesOmitted?: number
+  smaller: number
+  smallerLine?: number
+  bytes: number
+  free: number
+  subpools: number
+  pdbs: SGAPDB[]
+  extents: SGAExtents[]
+  /** "total heap extent count = 68" */
+  extentTotal?: number
+  granuleSize?: number
+  reserved: SGAReserved[]
+  stateObjects?: SGAStateObj
+  components: SGAComponent[]
+  checks: HeapCheck[]
+  /** SGAFreeNote or SGAFreeNoteReserved, when the dump has a request */
+  note?: string
+}
+
+/** The error a memory dump was written for: ORA-04031, ORA-04030 or ORA-04036, with what its message says (the fields are empty when the message has another form, as in another language). */
+export interface MemError {
+  line: number
+  /** "ORA-04031" */
+  code: string
+  text: string
+  /** the bytes asked for */
+  bytes?: number
+  /** "shared pool" (ORA-04031) */
+  pool?: string
+  /** what it was for: "select value$ from sys.props..." (ORA-04031) */
+  object?: string
+  /** "SQLA" */
+  heap?: string
+  /** "tmp" */
+  comment?: string
+}
+
+/** The "Allocation Request Summary" of an ORA-04031 block. */
+export interface SGARequest {
+  line: number
+  /** "Allocation request for: tmp" */
+  comment: string
+  /** "Requested from SQLA, Heap: 0x94c279d0, size: 40" */
+  heap: string
+  desc: string
+  bytes: number
+  /** Subpool and Duration say which extents the heap takes its memory from (idx= and dur= of its header, the pair of "pool (1,3): extent count"); absent when the header has none (idx=0). */
+  subpool?: number
+  duration?: number
+  /** its HEAP DUMP header */
+  heapLine?: number
+}
+
+/** "TOP n MEMORY USES FOR pool" and "TOP n MAXIMUM MEMORY USES FOR pool". */
+export interface SGAPool {
+  /** as printed: "SGA HEAP" (the shared pool), "LARGE POOL" */
+  name: string
+  line: number
+  rows: SGAUse[]
+  /** "Total free memory" */
+  free?: PGASize
+  /** "Total memory alloc." */
+  alloc?: PGASize
+  /** "Grand total" */
+  total?: PGASize
+}
+
+/** An allocation of the two lists: its size now and the most it has been. */
+export interface SGAUse {
+  name: string
+  pdb?: number
+  line: number
+  /** absent when it is only in the list of the maxima */
+  size?: PGASize
+  percent?: number
+  /** absent when it is only in the list of the sizes now */
+  max?: PGASize
+}
+
+/** A row of the exact list. */
+export interface SGAName {
+  line: number
+  subpool: number
+  name: string
+  /** container id; absent for free memory */
+  pdb?: number
+  bytes: number
+  max: number
+  chunks: number
+}
+
+/** A row of "PDB USAGE IN THE SHARED POOL"; Listed is the sum of the exact list's rows with its number. */
+export interface SGAPDB {
+  line: number
+  id: number
+  total: PGASize
+  uncached: PGASize
+  cached: PGASize
+  listed: number
+}
+
+/** "pool (1,3): extent count = 39". */
+export interface SGAExtents {
+  line: number
+  subpool: number
+  duration: number
+  count: number
+}
+
+/** A line of "RESERVED FREE MEMORY USAGE": a reserved list, or the totals of a sub-pool and duration, which alone have the memory and the free memory. */
+export interface SGAReserved {
+  line: number
+  subpool: number
+  duration: number
+  /** default, medium, large; "Totals" */
+  list: string
+  memory?: number
+  free?: number
+  reserved: number
+  reservedFree: number
+  reservedUsed: number
+}
+
+/** "SO PRIVATE SGA MEMORY BREAKDOWN": the state objects in the SGA. */
+export interface SGAStateObj {
+  line: number
+  total: SGACount
+  allocated: SGACount
+  free: SGACount
+  rows: SGAStateRow[]
+}
+
+/** "95094 =    12 MB". */
+export interface SGACount {
+  count: number
+  size: PGASize
+}
+
+/** A type of state object. */
+export interface SGAStateRow {
+  line: number
+  type: string
+  inUse: number
+  notInUse: number
+  free: number
+  total: number
+  size: PGASize
+  percent: number
+}
+
+/** A component of the SGA: its granules now ("COMPONENT NAME : shared pool, curnum=68, ...") and what the resize history sums up ("shared pool   start 1040 MB  now 1088 MB  6 grows   0 shrinks"). */
+export interface SGAComponent {
+  name: string
+  line?: number
+  granules?: number
+  target?: number
+  min?: number
+  start?: PGASize
+  now?: PGASize
+  grows: number
+  shrinks: number
+  resizeLine?: number
+}
+
+// ---- the parallel execution trace (px.go) ------------------------------------------------------------------------------------------------------
+
+/** Whose file it is: the session that ran the statement, a parallel execution server, or not known. */
+export type PXRole = 'coordinator' | 'server' | ''
+/** How a run came out; absent when the trace does not say. */
+export type PXOutcome = 'parallel' | 'downgraded' | 'serial' | 'refused'
+
+/** The reading of a px node (all its runs) or of a px-run node (that one). */
+export interface PXReading {
+  /** "px" */
+  kind: 'px'
+  node: string
+  from: number
+  to: number
+  lines: number
+  /** Role: whose file it is: "coordinator" (the session that ran the statement), "server" (a parallel execution server, P000 ...), "" when no run says. */
+  role: PXRole
+  runs: PXRun[]
+  /** RunsOmitted counts the runs after the first PXRunCap. */
+  runsOmitted?: number
+  /** Blackbox: the lines of the PX Blackbox dumps, which are not read (they repeat the ones above). */
+  blackboxLines?: number
+}
+
+/** One parallelizer from its start to the release of its servers. */
+export interface PXRun {
+  /** "start parallelizer pxid:1 rwsrid:1" */
+  line: number
+  last: number
+  pxid: number
+  rwsid: number
+  /** SameStatement: the trace prints no statement for it: a further parallelizer of the statement before it. */
+  sameStatement?: boolean
+  /** as PXReading.Role */
+  role: PXRole
+  sqlId?: string
+  planHash?: number
+  sql?: string
+  user?: string
+  module?: string
+  action?: string
+  /** "2026-12-21 11:03:56.909" */
+  start: string
+  /** ms from Start to its last line with a time */
+  elapsed: number
+  /** Outcome is one of the PX... constants, "" when the trace does not say (a server's file, a cut file). */
+  outcome?: PXOutcome
+  /** Requested is "threads requested", DOP "actual num slaves alloc'd" (the servers of one set), as printed; absent when the trace has no such line. */
+  requested?: number
+  dop?: number
+  /** Reason is Oracle's own words for the last reduction ("DOP downgrade due to insufficient number of processes") and ReasonCode its number. */
+  reason?: string
+  reasonCode?: number
+  /** PlanDOP and PlanDOPReason are the plan's "dop" and "dop_reason" ("table property"). */
+  planDop?: number
+  planDopReason?: string
+  /** MaxServers and TargetServers are parallel_max_servers and parallel_servers_target as the instance line of the trace gives them (mxslv, tgsl); CPUs its cpus. */
+  cpus?: number
+  maxServers?: number
+  targetServers?: number
+  queue?: PXQueue
+  reductions: PXReduction[]
+  /** Steps are the lines the degree was decided on, as printed, in file order. */
+  steps: PXStep[]
+  /** server sets */
+  sets?: number
+  servers: PXServer[]
+  objects: PXObject[]
+  /** Granules and Blocks are what the coordinator made (the sum of its granule generators). */
+  granules?: number
+  blocks?: number
+  work: PXWork[]
+  checks: HeapCheck[]
+  /** Messages are the non-zero lines of the message statistics printed when the servers are released. */
+  messages?: PXCount[]
+  /** of a server's file */
+  qcInst?: number
+  /** the OS process of the coordinator: its trace file has it in its name */
+  qcSpid?: number
+  /** the largest "PGA: InUse", bytes */
+  pgaPeak?: number
+}
+
+/** What the trace says about statement queueing. */
+export interface PXQueue {
+  line: number
+  /** "Statement is queuable? YES" */
+  queuable: boolean
+  /** Waited is the time between that line and the start of the parallelizer in ms, for a queuable statement: the time in the queue, when there was one. */
+  waited?: number
+}
+
+/** "threads reduced from 16 to 8 due to not enough slaves". */
+export interface PXReduction {
+  line: number
+  from: number
+  to: number
+  /** "not enough slaves", "not enough slaves for 2nd set" */
+  cause: string
+  code?: number
+  /** the words after the code */
+  reason?: string
+}
+
+/** A line of the trace. */
+export interface PXStep {
+  line: number
+  text: string
+}
+
+/** A line of the servers acquired: "P00W set 1 inst 1 spid 809229". */
+export interface PXServer {
+  line: number
+  name: string
+  set: number
+  inst: number
+  spid: number
+}
+
+/** A segment the coordinator divides into granules. */
+export interface PXObject {
+  line: number
+  /** MTK.MTK_PX_BIG */
+  name: string
+  objn: number
+  blocks: number
+  extents: number
+  parts?: number
+}
+
+/** What the servers of one DFO (a data flow operation: the part of the plan one server set runs) did, as far as the coordinator's trace says: the granules it handed them and when they reported. */
+export interface PXWork {
+  dfo: number
+  /** the server set that ran it */
+  set?: number
+  /** Granules and Blocks handed out. 0 for a DFO that scans nothing: it works on the rows another DFO sends it, and the trace does not say how many each server got. */
+  granules: number
+  blocks: number
+  /** the object, when its size names one of PXRun.Objects */
+  object?: string
+  shares: PXShare[]
+}
+
+/** One server's part. The times are ms after PXRun.Start. */
+export interface PXShare {
+  /** its number in the DFO (slv) */
+  slave: number
+  /** P013 */
+  name?: string
+  /** the first line about it */
+  line: number
+  granules: number
+  blocks: number
+  /** the execute message was sent to it */
+  first?: number
+  /** its last granule was sent */
+  last?: number
+  /** it reported that it is done */
+  done?: number
+}
+
+/** A line of the message statistics. */
+export interface PXCount {
+  line: number
+  name: string
+  value: number
+}
+
 /**
  * The JSON keys of each Go type as this file declares them: `req` always present in the engine's JSON, `opt` may be left out (Go `omitempty`). The key of a
  * type is its Go name. data/diagreadings.test.ts reads heap.go, pga.go, stack.go, procstate.go and digest.go and fails when a field is there that is missing here.
@@ -745,7 +1125,9 @@ export const READING_KEYS: Record<string, { req: string[]; opt: string[] }> = {
   HeapLines: { req: ['node', 'lines', 'more', 'total'], opt: ['next'] },
   PGASize: { req: ['text', 'bytes'], opt: [] },
   PGAUse: { req: ['line', 'size', 'count', 'unit', 'comment'], opt: ['percent', 'category', 'heap', 'ds', 'dsParent', 'chunks'] },
-  PGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'note', 'top', 'private', 'instance', 'swap'], opt: ['topLine', 'processes', 'estimated'] },
+  PGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'note', 'top', 'private', 'instance', 'swap'], opt: ['topLine', 'processes', 'estimated', 'error', 'limit', 'privateAgain'] },
+  PGALimit: { req: ['line', 'text'], opt: ['used', 'limit', 'maxAlloc', 'allocated', 'ospid', 'tunable', 'untunable', 'freeable', 'shortStack', 'stackLine', 'signalLine'] },
+
   PGABlock: { req: ['line', 'title', 'depth', 'total', 'rows'], opt: ['commented', 'permanent', 'free', 'emptyExtents'] },
   PGABlockRow: { req: ['line', 'size', 'count', 'unit', 'comment'], opt: ['freeHeld'] },
   PGAInstance: { req: ['line', 'scope', 'name', 'value'], opt: [] },
@@ -807,6 +1189,30 @@ export const READING_KEYS: Record<string, { req: string[]; opt: string[] }> = {
   DeadlockRowsWaited: { req: ['line', 'rows', 'total'], opt: [] },
   DeadlockRowWaits: { req: ['line', 'session'], opt: ['noRow', 'obj', 'rowid', 'objn', 'file', 'block', 'slot'] },
   DeadlockDump: { req: ['node', 'from', 'to', 'title'], opt: [] },
+  PXReading: { req: ['kind', 'node', 'from', 'to', 'lines', 'role', 'runs'], opt: ['runsOmitted', 'blackboxLines'] },
+  PXRun: { req: ['line', 'last', 'pxid', 'rwsid', 'role', 'start', 'elapsed', 'reductions', 'steps', 'servers', 'objects', 'work', 'checks'], opt: ['sameStatement', 'sqlId', 'planHash', 'sql', 'user', 'module', 'action', 'outcome', 'requested', 'dop', 'reason', 'reasonCode', 'planDop', 'planDopReason', 'cpus', 'maxServers', 'targetServers', 'queue', 'sets', 'granules', 'blocks', 'messages', 'qcInst', 'qcSpid', 'pgaPeak'] },
+  PXQueue: { req: ['line', 'queuable'], opt: ['waited'] },
+  PXReduction: { req: ['line', 'from', 'to', 'cause'], opt: ['code', 'reason'] },
+  PXStep: { req: ['line', 'text'], opt: [] },
+  PXServer: { req: ['line', 'name', 'set', 'inst', 'spid'], opt: [] },
+  PXObject: { req: ['line', 'name', 'objn', 'blocks', 'extents'], opt: ['parts'] },
+  PXWork: { req: ['dfo', 'granules', 'blocks', 'shares'], opt: ['set', 'object'] },
+  PXShare: { req: ['slave', 'line', 'granules', 'blocks'], opt: ['name', 'first', 'last', 'done'] },
+  PXCount: { req: ['line', 'name', 'value'], opt: [] },
+  SGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'settings', 'pools', 'names', 'smaller', 'bytes', 'free', 'subpools', 'pdbs', 'extents', 'reserved', 'components', 'checks'], opt: ['cut', 'error', 'request', 'namesLine', 'namesOmitted', 'smallerLine', 'extentTotal', 'granuleSize', 'stateObjects', 'note'] },
+  MemError: { req: ['line', 'code', 'text'], opt: ['bytes', 'pool', 'object', 'heap', 'comment'] },
+  SGARequest: { req: ['line', 'comment', 'heap', 'desc', 'bytes'], opt: ['subpool', 'duration', 'heapLine'] },
+  SGAPool: { req: ['name', 'line', 'rows'], opt: ['free', 'alloc', 'total'] },
+  SGAUse: { req: ['name', 'line'], opt: ['pdb', 'size', 'percent', 'max'] },
+  SGAName: { req: ['line', 'subpool', 'name', 'bytes', 'max', 'chunks'], opt: ['pdb'] },
+  SGAPDB: { req: ['line', 'id', 'total', 'uncached', 'cached', 'listed'], opt: [] },
+  SGAExtents: { req: ['line', 'subpool', 'duration', 'count'], opt: [] },
+  SGAReserved: { req: ['line', 'subpool', 'duration', 'list', 'reserved', 'reservedFree', 'reservedUsed'], opt: ['memory', 'free'] },
+  SGAStateObj: { req: ['line', 'total', 'allocated', 'free', 'rows'], opt: [] },
+  SGACount: { req: ['count', 'size'], opt: [] },
+  SGAStateRow: { req: ['line', 'type', 'inUse', 'notInUse', 'free', 'total', 'size', 'percent'], opt: [] },
+  SGAComponent: { req: ['name', 'grows', 'shrinks'], opt: ['line', 'granules', 'target', 'min', 'start', 'now', 'resizeLine'] },
+
   Digest: { req: ['outline'], opt: ['readings', 'readingsOmitted'] },
   DigestNode: { req: ['children'], opt: ['more'] },
 }
@@ -826,6 +1232,8 @@ export const isProcState = (r: DiagReading): r is DiagReading & ProcState => r.k
 export const isPgaDetail = (r: DiagReading): r is DiagReading & PGADetail => r.kind === 'pga-detail'
 export const isSysState = (r: DiagReading): r is DiagReading & SysState => r.kind === 'sysstate'
 export const isHang = (r: DiagReading): r is DiagReading & HangReading => r.kind === 'hang'
+export const isPX = (r: DiagReading): r is DiagReading & PXReading => r.kind === 'px'
+export const isSgaSummary = (r: DiagReading): r is DiagReading & SGASummary => r.kind === 'sga-summary'
 export const isDeadlock = (r: DiagReading): r is DiagReading & Deadlock => r.kind === 'deadlock'
 
 const arr = <T>(v: T[] | null | undefined): T[] => v ?? []
@@ -947,5 +1355,34 @@ export function normalizeDeadlock(raw: DiagReading): Deadlock {
     sessions: arr(r.sessions),
     ...(r.rowsWaited ? { rowsWaited: { ...r.rowsWaited, rows: arr(r.rowsWaited.rows) } } : null),
     notes: arr(r.notes),
+  }
+}
+
+/** A PX reading with the lists Go may leave `null` made empty. */
+export function normalizePX(raw: DiagReading): PXReading {
+  const r = raw as unknown as PXReading
+  return {
+    ...r,
+    runs: arr(r.runs).map((x) => ({
+      ...x, reductions: arr(x.reductions), steps: arr(x.steps), servers: arr(x.servers), objects: arr(x.objects), checks: arr(x.checks),
+      work: arr(x.work).map((w) => ({ ...w, shares: arr(w.shares) })),
+    })),
+  }
+}
+
+/** An SGA memory summary with the lists Go may leave `null` made empty. */
+export function normalizeSgaSummary(raw: DiagReading): SGASummary {
+  const r = raw as unknown as SGASummary
+  return {
+    ...r,
+    settings: arr(r.settings),
+    pools: arr(r.pools).map((p) => ({ ...p, rows: arr(p.rows) })),
+    names: arr(r.names),
+    pdbs: arr(r.pdbs),
+    extents: arr(r.extents),
+    reserved: arr(r.reserved),
+    ...(r.stateObjects ? { stateObjects: { ...r.stateObjects, rows: arr(r.stateObjects.rows) } } : null),
+    components: arr(r.components),
+    checks: arr(r.checks),
   }
 }

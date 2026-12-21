@@ -1,0 +1,507 @@
+== px 33-10736
+{
+  "blackboxLines": 188,
+  "from": 33,
+  "kind": "px",
+  "lines": 10704,
+  "node": "px:33-10736:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_downgrade",
+      "blocks": 7059,
+      "checks": [
+        {
+          "computed": 52,
+          "line": 5925,
+          "name": "granules",
+          "printed": 52,
+          "state": "match",
+          "what": "granules handed to the servers against the granules made"
+        },
+        {
+          "computed": 7059,
+          "line": 5925,
+          "name": "blocks",
+          "printed": 7059,
+          "state": "match",
+          "what": "blocks in the granules handed out against the blocks of the objects"
+        }
+      ],
+      "cpus": 2,
+      "dop": 4,
+      "elapsed": 180,
+      "granules": 52,
+      "last": 10736,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 10512,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 10514,
+          "name": "Data Messages Sent",
+          "value": 76
+        },
+        {
+          "line": 10516,
+          "name": "Dialog Messages Sent",
+          "value": 80
+        },
+        {
+          "line": 10517,
+          "name": "Null Messages Sent",
+          "value": 55
+        },
+        "... 10 more"
+      ],
+      "module": "mtk_px_trace_downgrade",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "downgraded",
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 16,
+          "line": 678,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 8
+        },
+        {
+          "cause": "not enough slaves for 2nd set",
+          "code": 354,
+          "from": 8,
+          "line": 844,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 16,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 849,
+          "name": "P00W",
+          "set": 1,
+          "spid": 810653
+        },
+        {
+          "inst": 1,
+          "line": 850,
+          "name": "P00X",
+          "set": 1,
+          "spid": 810655
+        },
+        {
+          "inst": 1,
+          "line": 851,
+          "name": "P00Y",
+          "set": 1,
+          "spid": 810657
+        },
+        {
+          "inst": 1,
+          "line": 852,
+          "name": "P00Z",
+          "set": 1,
+          "spid": 810659
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "f4b8sk0j9stwq",
+      "start": "2026-12-21 11:11:25.032",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 16"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 16 (from kxfrIsBestRef())"
+        },
+        "... 13 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 7059,
+          "dfo": 0,
+          "granules": 52,
+          "object": "MTK.MTK_PX_BIG",
+          "set": 2,
+          "shares": [
+            {
+              "blocks": 1619,
+              "done": 124,
+              "first": 90,
+              "granules": 12,
+              "last": 114,
+              "line": 5960,
+              "name": "P010",
+              "slave": 0
+            },
+            {
+              "blocks": 2176,
+              "done": 124,
+              "first": 92,
+              "granules": 16,
+              "last": 115,
+              "line": 6026,
+              "name": "P011",
+              "slave": 1
+            },
+            {
+              "blocks": 1224,
+              "done": 124,
+              "first": 93,
+              "granules": 9,
+              "last": 115,
+              "line": 6092,
+              "name": "P012",
+              "slave": 2
+            },
+            {
+              "blocks": 2040,
+              "done": 124,
+              "first": 94,
+              "granules": 15,
+              "last": 115,
+              "line": 6158,
+              "name": "P013",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 0,
+          "dfo": 1,
+          "granules": 0,
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9259,
+              "name": "P00W",
+              "slave": 0
+            },
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9303,
+              "name": "P00X",
+              "slave": 1
+            },
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9347,
+              "name": "P00Y",
+              "slave": 2
+            },
+            {
+              "blocks": 0,
+              "first": 119,
+              "granules": 0,
+              "line": 9392,
+              "name": "P00Z",
+              "slave": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 10736
+}
+== px-run 42-10736
+{
+  "from": 42,
+  "kind": "px",
+  "lines": 10695,
+  "node": "px-run:42-10736:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_downgrade",
+      "blocks": 7059,
+      "checks": [
+        {
+          "computed": 52,
+          "line": 5925,
+          "name": "granules",
+          "printed": 52,
+          "state": "match",
+          "what": "granules handed to the servers against the granules made"
+        },
+        {
+          "computed": 7059,
+          "line": 5925,
+          "name": "blocks",
+          "printed": 7059,
+          "state": "match",
+          "what": "blocks in the granules handed out against the blocks of the objects"
+        }
+      ],
+      "cpus": 2,
+      "dop": 4,
+      "elapsed": 180,
+      "granules": 52,
+      "last": 10736,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 10512,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 10514,
+          "name": "Data Messages Sent",
+          "value": 76
+        },
+        {
+          "line": 10516,
+          "name": "Dialog Messages Sent",
+          "value": 80
+        },
+        {
+          "line": 10517,
+          "name": "Null Messages Sent",
+          "value": 55
+        },
+        "... 10 more"
+      ],
+      "module": "mtk_px_trace_downgrade",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "downgraded",
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 16,
+          "line": 678,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 8
+        },
+        {
+          "cause": "not enough slaves for 2nd set",
+          "code": 354,
+          "from": 8,
+          "line": 844,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 16,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 849,
+          "name": "P00W",
+          "set": 1,
+          "spid": 810653
+        },
+        {
+          "inst": 1,
+          "line": 850,
+          "name": "P00X",
+          "set": 1,
+          "spid": 810655
+        },
+        {
+          "inst": 1,
+          "line": 851,
+          "name": "P00Y",
+          "set": 1,
+          "spid": 810657
+        },
+        {
+          "inst": 1,
+          "line": 852,
+          "name": "P00Z",
+          "set": 1,
+          "spid": 810659
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_downgrade */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "f4b8sk0j9stwq",
+      "start": "2026-12-21 11:11:25.032",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 16"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 16 (from kxfrIsBestRef())"
+        },
+        "... 13 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 7059,
+          "dfo": 0,
+          "granules": 52,
+          "object": "MTK.MTK_PX_BIG",
+          "set": 2,
+          "shares": [
+            {
+              "blocks": 1619,
+              "done": 124,
+              "first": 90,
+              "granules": 12,
+              "last": 114,
+              "line": 5960,
+              "name": "P010",
+              "slave": 0
+            },
+            {
+              "blocks": 2176,
+              "done": 124,
+              "first": 92,
+              "granules": 16,
+              "last": 115,
+              "line": 6026,
+              "name": "P011",
+              "slave": 1
+            },
+            {
+              "blocks": 1224,
+              "done": 124,
+              "first": 93,
+              "granules": 9,
+              "last": 115,
+              "line": 6092,
+              "name": "P012",
+              "slave": 2
+            },
+            {
+              "blocks": 2040,
+              "done": 124,
+              "first": 94,
+              "granules": 15,
+              "last": 115,
+              "line": 6158,
+              "name": "P013",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 0,
+          "dfo": 1,
+          "granules": 0,
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9259,
+              "name": "P00W",
+              "slave": 0
+            },
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9303,
+              "name": "P00X",
+              "slave": 1
+            },
+            {
+              "blocks": 0,
+              "first": 117,
+              "granules": 0,
+              "line": 9347,
+              "name": "P00Y",
+              "slave": 2
+            },
+            {
+              "blocks": 0,
+              "first": 119,
+              "granules": 0,
+              "line": 9392,
+              "name": "P00Z",
+              "slave": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 10736
+}

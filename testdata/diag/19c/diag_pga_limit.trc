@@ -1,0 +1,70 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_mz00_81148.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 8
+Unix process pid: 81148, image: oracle@ol9-19-dg1.localdomain (MZ00)
+
+
+*** 2026-12-16T23:27:17.182458+00:00 (CDB$ROOT(1))
+*** SESSION ID:(45.62137) 2026-12-16T23:27:17.182478+00:00
+*** CLIENT ID:() 2026-12-16T23:27:17.182481+00:00
+*** SERVICE NAME:(SYS$BACKGROUND) 2026-12-16T23:27:17.182484+00:00
+*** MODULE NAME:(MMON_SLAVE) 2026-12-16T23:27:17.182487+00:00
+*** ACTION NAME:(Cleanup optimizer workload information) 2026-12-16T23:27:17.182490+00:00
+*** CLIENT DRIVER:(SERVER) 2026-12-16T23:27:17.182492+00:00
+*** CONTAINER ID:(1) 2026-12-16T23:27:17.182495+00:00
+ 
+Process has gone over pga_aggregate_limit
+Just allocated 65536 bytes
+PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable
+Dumping short stack
+----- Abridged Call Stack Trace -----
+ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-ksmarfg()+336<-kgh_invoke_alloc_cb()+162<-kghgex()+2719<-kghfnd()+370<-kghalo()+7635<-kghgex()+596<-kghprmalo()+649<-kghalp()+421<-qesdcf_dfb_reset()+200<-kxsxsi()+1334<-opiexe()+4500<-opiall0()+1382<-opikpr()+595
+<-opiodr()+1264<-rpidrus()+198<-skgmstack()+65<-rpidru()+132<-rpiswu2()+543<-kprball()+1055<-ksxmfcel()+897<-ksxmfcu()+544<-ksxmfchk()+696<-ksxmftim()+551<-ksxmfallOneObj()+2035<-qosdFlushSPD()+202<-spefcmpa()+186<-spefmccallstd()+251<-peftrusted()+139<-psdexsp()+285
+<-rpiswu2()+2004<-kxe_push_env_internal_pp_()+370<-kkx_push_env_for_ICD_for_new_session()+149<-psdextp()+387<-pefccal()+663<-pefcal()+223<-pevm_FCAL()+171<-pfrinstr_FCAL()+62<-pfrrun_no_tool()+52<-pfrrun()+904<-plsql_run()+752<-peicnt()+279<-kkxexe()+720<-opiexe()+31602
+<-opiall0()+1382<-opikpr()+595<-opiodr()+1264<-rpidrus()+198<-skgmstack()+65<-rpidru()+132<-rpiswu2()+543<-kprball()+1055<-qosdCleanupSlave()+737<-kebmscw_slave_cb_wrapper()+21<-kebmiasc_invoke_action_switch_cb()+154<-kebmpsp_pdb_switch_private()+113<-kebm_slave_main()+1009
+<-ksvrdp_int()+1897<-opirip()+579<-opidrv()+581<-sou2o()+165<-opimai_real()+173<-ssthrdmain()+417<-main()+256<-__libc_start_call_main()+128 
+----- End of Abridged Call Stack Trace -----
+Partial short call stack signature: 0x57299811ffb77c5a
+=======================================
+PRIVATE MEMORY SUMMARY FOR THIS PROCESS
+---------------------------------------
+******************************************************
+PRIVATE HEAP SUMMARY DUMP
+5813 KB total:
+  4542 KB commented, 398 KB permanent
+   873 KB free (0 KB in empty extents),
+    2368 KB,   1 heap:    "session heap   "            490 KB free held
+    2042 KB,   4 heaps:   "callheap       "            3 KB free held
+     386 KB,   2 heaps:   "koh-kghu call  "            368 KB free held
+     224 KB,   1 heap:    "Fixed UGA heap "           
+------------------------------------------------------
+Summary of subheaps at depth 1
+4366 KB total:
+  2167 KB commented, 1860 KB permanent
+   339 KB free (133 KB in empty extents),
+     527 KB,  16 heaps:   "koh-kghu sessi "           
+     332 KB,  82 chunks:  "kxsFrame4kPage            "
+     321 KB,  20 chunks:  "kxsFrame16kPage           "
+     223 KB,   1 chunk:   "Fixed Uga                 "
+     128 KB,   2 chunks:  "kxsFrame32kPage           " 64 KB free held
+     117 KB,  35 heaps:   "kxs-heap-p     "           
+      50 KB,  34 chunks:  "kgsc:kxsc                 "
+      45 KB,   1 heap:    "Alloc environm "           
+      42 KB,   1 heap:    "dbgtc heap     "           
+      41 KB,  80 chunks:  "kqdAllocFromUGA           "

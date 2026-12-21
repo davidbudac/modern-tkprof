@@ -23,14 +23,14 @@ const (
 	snapDir   = "testdata/snap"
 )
 
-// fixtures are the committed diagnostic dump traces: every one of testdata/diag/19c and diag_in_10046.
+// fixtures are the committed diagnostic dump traces: every one of testdata/diag/19c, diag_in_10046 and px_trace_10046.
 func fixtures(t testing.TB) []string {
 	t.Helper()
 	all, err := filepath.Glob(filepath.Join(diagDir, "*.trc"))
 	if err != nil || len(all) == 0 {
 		t.Fatalf("no fixtures under %s (%v)", diagDir, err)
 	}
-	all = append(all, filepath.Join(tracesDir, "diag_in_10046.trc"))
+	all = append(all, filepath.Join(tracesDir, "diag_in_10046.trc"), filepath.Join(tracesDir, "px_trace_10046.trc"))
 	sort.Strings(all)
 	return all
 }

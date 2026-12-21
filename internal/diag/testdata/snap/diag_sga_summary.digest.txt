@@ -1,0 +1,63 @@
+Diagnostic dump file diag_sga_summary.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  923 lines, 4 parts at the top level, 1 diagnostic dump section
+  3 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+  1- 31   31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+ 32- 39    8  Other lines  [Processing Oradebug command 'setmypid']
+ 40-920  881  SGA memory summary
+    Reading: SGA memory summary
+      Shared pool by name (line 123): 1,090,519,040 bytes, 578,539,096 free (53.1%)
+        name                       container        bytes  share         most   chunks
+        free memory                        -  578,539,096  53.1%  785,095,712  157,400
+        SQLA                               1   74,985,096   6.9%  202,193,416   18,284
+        KGLH0                              1   41,369,568   3.8%   65,168,712   10,187
+        SQLA                               3   28,302,512   2.6%  651,693,712    6,951
+        KGLS                               1   18,074,032   1.7%   20,535,616    4,448
+        KGLH0                              3   17,002,136   1.6%   58,705,088    4,177
+        SO private sga                     1   13,794,656   1.3%   13,794,656       31
+        ksunfy_meta 1                      1   12,589,184   1.2%   12,589,184      472
+        PLMCD                              1   12,429,208   1.1%   18,202,248    2,538
+        row cache mutex                    1    9,111,192   0.8%    9,111,192       61
+        Result Cache                       3    8,240,640   0.8%    8,240,640      250
+        KGLS                               3    8,159,752   0.7%   35,837,664    2,009
+        kglsim object batch                1    8,110,536   0.7%    8,110,536    2,099
+        KQR X PO                           1    8,025,680   0.7%   11,150,648    9,425
+        KGLHD                              1    7,353,904   0.7%   12,592,048    9,795
+        kghrcx batch                       1    7,045,072   0.6%    7,045,072    1,740
+        private strands                    1    6,945,792   0.6%    6,945,792       51
+        flashback generation buff          1    6,547,912   0.6%    6,547,912        1
+        KTSL subheap                       1    6,276,480   0.6%    6,276,480      872
+        row cache hash                     1    6,074,128   0.6%    6,074,128       61
+        735 more names, and 1,117,872 bytes in smaller allocations
+      check: the allocations by name and the smaller ones against the pool's extents: 1,090,519,040, matches (line 908)
+      check: the extents by sub-pool and duration against the total: 65, matches (line 890)
+      shared pool (line 43): 552 MB free, 488 MB allocated, 1040 MB in all
+      Shared pool by container (line 915):
+        container    total  uncached  cached  listed by name
+                1   428 MB    293 MB  135 MB     422,362,296
+                2  5493 KB   4711 KB  782 KB       6,447,328
+                3    78 MB     27 MB   51 MB      82,052,448
+      Extents: sub-pool 1 duration 0: 23; sub-pool 1 duration 3: 42
+      sub-pool 1 duration 0 (line 905): 385,875,968 bytes, 25,213,168 free; reserved lists 19,519,016, 9,582,168 free
+      sub-pool 1 duration 3 (line 908): 704,643,072 bytes, 548,290,776 free; reserved lists 35,262,064, 35,258,032 free
+      State objects (line 71): 103,103 in 13 MB; the most:
+        type                 in use  not in use   free     size
+        write state object        0      36,600      0  4575 KB
+        LIBRARY OBJECT LOCK   3,242           0  8,846  1511 KB
+        imc buf hdl               0       9,999      0  1250 KB
+        file state object         0       9,150      0  1144 KB
+        enqueue                  53       5,567      0   703 KB
+        buffer handle             0       3,000      0   375 KB
+        LIBRARY OBJECT PIN      706           0  1,588   287 KB
+        DML lock                  0       2,068      0   259 KB
+   42- 69   28  TOP 20 MEMORY USES FOR SGA HEAP
+   70- 98   29  SO PRIVATE SGA MEMORY BREAKDOWN
+   99-121   23  TOP 20 MAXIMUM MEMORY USES FOR SGA HEAP
+  122-884  763  Memory Utilization of Subpool 1 (SGA HEAP)
+  885-892    8  extent summary for heap 0x60176a68 sga heap
+  893-909   17  RESERVED FREE MEMORY USAGE
+  910-920   11  PDB USAGE IN THE SHARED POOL
+921-923    3  Other lines  [markers and blank lines]

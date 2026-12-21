@@ -35,6 +35,8 @@ var sectionNouns = map[string][2]string{
 	"hang":        {"hang analysis", "hang analyses"},
 	"deadlock":    {"deadlock graph", "deadlock graphs"},
 	"incident":    {"incident dump", "incident dumps"},
+	"px":          {"parallel execution trace", "parallel execution traces"},
+	"sga-summary": {"SGA memory summary", "SGA memory summaries"},
 }
 
 func sectionNoun(kind string, n int) string {

@@ -83,10 +83,11 @@ tr.rd-open td { background: var(--surface-sunken); }
 .rd-bar { display: block; inline-size: 100%; block-size: 4px; border-radius: 1px; background: var(--wash); overflow: hidden; }
 .rd-bar > i { display: block; block-size: 100%; background: color-mix(in oklch, var(--acc) 70%, var(--surface-raised)); }
 
-/* the check: the only place with the kept / problem tones */
+/* the check, and the outcome of a parallel statement: the only places with the kept / problem tones */
 .rd-chk { padding: var(--sp-2) var(--sp-3); border-inline-start: 3px solid var(--ink-3); background: var(--wash); display: grid; gap: 1px; border-radius: 0 var(--radius) var(--radius) 0; }
 .rd-chk.ok { border-inline-start-color: var(--s-good); background: light-dark(color-mix(in oklch, var(--s-good) 11%, transparent), color-mix(in oklch, var(--s-good) 15%, transparent)); }
 .rd-chk.bad { border-inline-start-color: var(--s-critical); background: light-dark(color-mix(in oklch, var(--s-critical) 11%, transparent), color-mix(in oklch, var(--s-critical) 18%, transparent)); }
+.rd-chk.warn { border-inline-start-color: var(--s-warning); background: color-mix(in oklch, var(--s-warning) 12%, transparent); }
 .rd-chk > div.none { color: var(--ink-2); }
 .rd-chk > div.differ { color: color-mix(in oklch, var(--s-critical) 55%, var(--ink)); }
 .rd-chk b { font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -277,3 +278,11 @@ tr.rd-sub > td { padding-block: var(--sp-1) var(--sp-2); background: var(--surfa
 .rd-graph td:nth-child(7), .rd-graph th.grp + th.grp { border-inline-start: 1px solid var(--ruling); }
 .dl-block { padding-block-end: var(--sp-2); }
 .dl-block + .dl-block { padding-block-start: var(--sp-3); border-block-start: 1px solid var(--ruling); }
+
+/* the parallel execution trace: the row shown below the table, the servers of a set */
+.rd-tbl tr.px-on td { background: var(--wash); }
+.rd-tbl tr.px-on .rd-lnk { color: var(--ink); font-weight: 600; }
+.px-srv { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+
+/* the SGA memory summary: a name wraps between its words; in a narrow pane the table scrolls */
+.rd-tbl td.sga-n { overflow-wrap: break-word; min-inline-size: 7rem; }

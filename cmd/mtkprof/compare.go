@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"github.com/davidbudac/modern-tkprof/internal/model"
@@ -17,6 +16,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // hasCompareFlag reports whether args contain the explicit -compare flag
@@ -139,7 +139,7 @@ func cmdCompareDoc(kind string, args []string) error {
 		}
 		path := *out
 		if path == "" {
-			path = strings.TrimSuffix(argName(fa), ".trc") + "-vs-" + strings.TrimSuffix(filepath.Base(argName(fb)), ".trc") + ".html"
+			path = unpack.Stem(unpack.Beside(argName(fa))) + "-vs-" + filepath.Base(unpack.Stem(argName(fb))) + ".html"
 		}
 		if err := os.WriteFile(path, []byte(ui.Standalone(doc)), 0o644); err != nil {
 			return err
@@ -152,8 +152,8 @@ func cmdCompareDoc(kind string, args []string) error {
 		return err
 	}
 	var lis [2]*trace.LineIndex
-	for i, f := range loc {
-		if lis[i], err = trace.OpenLineIndex(f); err != nil {
+	for i, m := range []*model.Model{a, b} {
+		if lis[i], err = trace.OpenLineIndex(m.File.Files[0].Src()); err != nil {
 			return err
 		}
 		defer lis[i].Close()

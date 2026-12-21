@@ -86,6 +86,14 @@ export interface DiagDigest {
 }
 export interface DiagDigestNode extends DiagNode { children: DiagNode[]; more?: number }
 
+/** Whether a source can show a node: always over the routes; a standalone report holds the top level and the children of its nodes only. */
+export function holdsNode(source: DiagSource, id: string): boolean {
+  if (!source.digest) return true
+  if (source.file.outline.some((n) => n.id === id)) return true
+  for (const c of source.preloaded?.values() ?? []) if (c.children.some((n) => n.id === id)) return true
+  return false
+}
+
 /** The `dump` member of the document of a diag session. */
 export interface RawDump { file: DiagFile; digest?: DiagDigest | null }
 

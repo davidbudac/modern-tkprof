@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/davidbudac/modern-tkprof/internal/trace"
 )
 
 // The readings of the PGA memory dumps (docs/trace-format-diag.md § PGA memory dumps): the dump's own tables
@@ -14,6 +16,9 @@ import (
 //	              the private heap summary with its depth blocks, the instance-wide figures, the memory of each
 //	              Oracle process (the top 10 and all, with the session detail of the big ones), the estimated
 //	              uses for all processes (from a sample of snapshots), the swap lines.
+//	              An ORA-04036 incident prints the same tables under "ksm_4036_dump: pga limit exceeded"; a
+//	              process over pga_aggregate_limit writes a short stack and its private heap summary to its own
+//	              trace file, each time it is caught (PGALimit has those facts).
 //	pga-detail    "oradebug dump pga_detail_dump": the same rows of the top uses with exact bytes.
 //
 // The summary's figures are rounded (a whole KB or MB as printed): it has no total to check them against,
@@ -66,6 +71,36 @@ type PGASummary struct {
 	Processes *PGAProcesses `json:"processes,omitempty"`
 	Estimated *PGAEstimated `json:"estimated,omitempty"`
 	Swap      []PGAKV       `json:"swap"`
+
+	// Error is the ORA-04030 or ORA-04036 printed above or inside the block; Limit what the block says about
+	// pga_aggregate_limit. Both are absent in a dump taken on request.
+	Error *MemError `json:"error,omitempty"`
+	Limit *PGALimit `json:"limit,omitempty"`
+	// PrivateAgain are the lines where the private heap summary is printed again (a process over the limit prints
+	// it before and after it signals the error); Private is the first one.
+	PrivateAgain []int `json:"privateAgain,omitempty"`
+}
+
+// PGALimit is what a dump says about pga_aggregate_limit.
+type PGALimit struct {
+	Line int    `json:"line"`
+	Text string `json:"text"` // "Process may have gone over pga_aggregate_limit", "ksm_4036_dump: pga limit exceeded"
+	// The instance's figures, in the incident: "Instance is using 6172 MB of PGA and instance limit is 5120 MB",
+	// "Instance had max alloc  6578 MB of PGA".
+	Used     *PGASize `json:"used,omitempty"`
+	Limit    *PGASize `json:"limit,omitempty"`
+	MaxAlloc *PGASize `json:"maxAlloc,omitempty"`
+	// The process's, in its own trace file: "Just allocated 65536 bytes" and, in a background process, "PGA LIMIT:
+	// pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable".
+	Allocated  int64    `json:"allocated,omitempty"`
+	OSPid      string   `json:"ospid,omitempty"`
+	Tunable    *PGASize `json:"tunable,omitempty"`
+	Untunable  *PGASize `json:"untunable,omitempty"`
+	Freeable   *PGASize `json:"freeable,omitempty"`
+	ShortStack string   `json:"shortStack,omitempty"` // "ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-..."
+	StackLine  int      `json:"stackLine,omitempty"`
+	// SignalLine is the line "signalling ORA-4036 interrupt"; 0 when the process was not interrupted.
+	SignalLine int `json:"signalLine,omitempty"`
 }
 
 // ReadingKind is "pga-summary".
@@ -190,6 +225,10 @@ var (
 	reFrom      = regexp.MustCompile(`\(from (\d+) snapshots? out of (\d+) processes?\)`)
 	reSess      = regexp.MustCompile(`sid:\s*(\d+)\s+ser:\s*(\d+)(?:\s+audsid:\s*\S+)?(?:\s+user:\s*(\S+))?`)
 	reKV        = regexp.MustCompile(`^\s{4}(\S[^:]*?):\s+(\S.*?)\s*$`)
+	rePGAUsing  = regexp.MustCompile(`^Instance is using\s+` + reSize + ` of PGA and instance limit is\s+` + reSize)
+	rePGAMax    = regexp.MustCompile(`^Instance had max alloc\s+` + reSize + ` of PGA`)
+	rePGAPid    = regexp.MustCompile(`^PGA LIMIT: pid (\S+) has ` + reSize + ` tunable, ` + reSize + ` untunable, and ` + reSize + ` freeable`)
+	rePGAJust   = regexp.MustCompile(`^Just allocated (\d+) bytes`)
 	reDetailFor = regexp.MustCompile(`PGA memory detail for pid (\d+)(?:, OS pid (\d+))?`)
 )
 
@@ -260,9 +299,19 @@ func unitOf(s string) string {
 func (r *Reader) pgaSummary(id string, from, to int) (Reading, error) {
 	s := &PGASummary{Kind: ReadingPGASummary, Node: id, From: from, To: to, Lines: to - from + 1, Note: pgaRoundedNote,
 		Top: []PGAUse{}, Private: []PGABlock{}, Instance: []PGAInstance{}, Swap: []PGAKV{}}
-	if raw, err := r.src.Read(from, 1); err != nil || !bytes.HasPrefix(raw, []byte("TOP ")) {
+	if !r.startsAs(from, to, trace.SectionPGASummary) {
 		return nil, wrapNoNode(id)
 	}
+	first, err := r.src.Read(from, 1)
+	if err != nil {
+		return nil, err
+	}
+	if !trace.IsPGALimitLine(bytes.TrimRight(first, "\r\n")) { // those lines come before the error; one above is an earlier one
+		if s.Error, err = r.memErrorAbove(from); err != nil {
+			return nil, err
+		}
+	}
+	inStack := false
 	blk := pbNone
 	var pendUse *PGAUse // a use row waiting for its heap line
 	var curBlock *PGABlock
@@ -271,16 +320,30 @@ func (r *Reader) pgaSummary(id string, from, to int) (Reading, error) {
 	var lastProc *PGAProc
 	scope := ""
 	pendEstChunks := false
-	err := scanLines(r.src, from, to, func(n int, _, line, _ []byte) {
+	err = scanLines(r.src, from, to, func(n int, _, line, _ []byte) {
 		t := string(line)
 		tt := strings.TrimRight(t, " \r")
+		if inStack {
+			if inStack = !strings.HasPrefix(tt, "----- End of"); inStack {
+				s.Limit.ShortStack += strings.TrimSpace(tt)
+			}
+			return
+		}
+		if s.limitLine(n, tt) {
+			inStack = s.Limit.StackLine == n
+			return
+		}
 		// block banners
 		switch {
 		case strings.HasPrefix(tt, "TOP ") && strings.HasSuffix(tt, " MEMORY USES FOR THIS PROCESS"):
 			blk, s.TopLine = pbTop, n
 			return
 		case tt == "PRIVATE MEMORY SUMMARY FOR THIS PROCESS":
-			blk = pbPrivate
+			blk, curBlock = pbPrivate, nil
+			if len(s.Private) > 0 {
+				blk = pbOther
+				s.PrivateAgain = append(s.PrivateAgain, n)
+			}
 			return
 		case tt == "REAL-FREE ALLOCATOR DUMP FOR THIS PROCESS", tt == "MGA MEMORY USAGE SUMMARY FOR ALL PROCESSES":
 			blk = pbOther
@@ -435,6 +498,57 @@ func (r *Reader) pgaSummary(id string, from, to int) (Reading, error) {
 		return nil, err
 	}
 	return s, nil
+}
+
+// limitLine reads the lines about pga_aggregate_limit and the error itself.
+func (s *PGASummary) limitLine(n int, t string) bool {
+	if len(t) < 9 {
+		return false
+	}
+	if s.Limit == nil {
+		if strings.HasPrefix(t, "ksm_4036_dump: ") || trace.IsPGALimitLine([]byte(t)) {
+			s.Limit = &PGALimit{Line: n, Text: t}
+			return true
+		}
+		return false
+	}
+	l := s.Limit
+	switch t[0] {
+	case 'I':
+		if m := rePGAUsing.FindStringSubmatch(t); m != nil {
+			l.Used, l.Limit = sizePtr(m, 1), sizePtr(m, 3)
+			return true
+		}
+		if m := rePGAMax.FindStringSubmatch(t); m != nil {
+			l.MaxAlloc = sizePtr(m, 1)
+			return true
+		}
+	case 'P':
+		if m := rePGAPid.FindStringSubmatch(t); m != nil {
+			l.OSPid, l.Tunable, l.Untunable, l.Freeable = m[1], sizePtr(m, 2), sizePtr(m, 4), sizePtr(m, 6)
+			return true
+		}
+	case 'J':
+		if m := rePGAJust.FindStringSubmatch(t); m != nil {
+			l.Allocated = int64At(m[1])
+			return true
+		}
+	case '-':
+		if t == "----- Abridged Call Stack Trace -----" && l.StackLine == 0 {
+			l.StackLine = n
+			return true
+		}
+	case 's':
+		if l.SignalLine == 0 && strings.HasPrefix(t, "signalling ORA-4036") {
+			l.SignalLine = n
+			return true
+		}
+	case 'O':
+		if s.Error == nil {
+			s.Error = memError(n, t)
+		}
+	}
+	return false
 }
 
 // useOf makes a PGAUse of a reUse match.

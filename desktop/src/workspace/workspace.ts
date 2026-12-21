@@ -389,8 +389,9 @@ export class Workspace {
     }
     if (this.follower.has(t.key)) return // the long poll brings the snapshots
     if ((ev.state === 'ready' || ev.state === 'live') && (ev.rev > t.rev || t.state === 'opening')) {
-      // A remote session learns its identity, its files and its kind only once the files are copied (the answer to the open had none): the tab reads the session before its document
-      if (t.set.remote && !t.identity) void this.refresh(t.key)
+      // an archive (unpacked by the open) and a remote session (copied by it) learn their identity, files and kind only
+      // now: read the session before its document, the notes and marks are kept by the identity
+      if (ev.state === 'ready' && !t.identity) void this.refresh(t.key)
       else void this.load(t.key, ev.rev)
     }
   }
@@ -881,7 +882,7 @@ export class Workspace {
     if (dumps !== null && tab.kind !== 'dump') return this.openAsAction(tab, dumps, 'diag', 'Open in the dump reader', 'Open this file in a new tab, read as diagnostic dumps: an outline of the file, its text and search')
     const opt = optDumpNote(note)
     if (opt !== null && tab.kind !== '10053') return this.openAsAction(tab, opt, '10053', 'Open as 10053', 'Open this file in a new tab, read as optimizer (10053) dumps (the 10046 records inside it are left out)')
-    const opened = new Set(tab.files.map((f) => baseName(f.path)))
+    const opened = new Set(tab.files.flatMap((f) => [f.name, baseName(f.path)])) // both: the path of an unpacked x.trc ends in x.trc.gz
     const name = leftOutFile(note) ?? tab.set.paths.map(baseName).find((n) => !opened.has(n) && note.includes(n)) ?? null
     if (!name || opened.has(name)) return null
     return { label: `Open ${name}`, title: `Open ${name} in a tab of its own`, run: () => void this.openLeftOut(tab, name) }
@@ -889,7 +890,7 @@ export class Workspace {
 
   /** The path of the file of tab `tab` that a note names ('' for the tab's only file), or null when it cannot be told. */
   private fileOfNote(tab: Tab, name: string): string | null {
-    if (name) return tab.files.find((f) => baseName(f.path) === name)?.path ?? null
+    if (name) return tab.files.find((f) => f.name === name || baseName(f.path) === name)?.path ?? null
     if (tab.files.length === 1) return tab.files[0].path
     const only = tab.set.paths.length === 1 && !tab.dirs.includes(tab.set.paths[0]) ? tab.set.paths[0] : null
     return tab.files.length === 0 ? only : null
@@ -907,7 +908,7 @@ export class Workspace {
    */
   openAs(key: string, view: SessionViewName): string | null {
     const tab = this.tab(key)
-    if (!tab || tab.origin !== 'paths' || tab.set.paths.length !== 1 || tab.dirs.length > 0) return null
+    if (!tab || tab.origin !== 'paths' || tab.set.paths.length !== 1 || (tab.dirs.length > 0 && tab.files.length !== 1)) return null
     // a tab that reads this file that way already (the SQL trace the dump tab was opened from, opened without a view because the file decided) is shown
     const want = tabKindOfView(view)
     const same = this.snap.tabs.find((t) => t.key !== key && t.origin === 'paths' && !t.live && t.state !== 'failed' && t.set.paths.length === 1 && t.set.paths[0] === tab.set.paths[0] && t.set.remote?.connection === tab.set.remote?.connection && t.kind === want)
@@ -930,7 +931,10 @@ export class Workspace {
     else if (!path && e) {
       try {
         const list = await send<FileList>(e.client, 'POST', '/engine/files', { paths: tab.dirs.length ? tab.dirs : tab.set.paths })
-        path = list.files.find((f) => baseName(f.path) === name)?.path ?? null
+        path = pathNamed(list.files.map((f) => f.path), name)
+        // a zip is listed as the one file it is: the engine finds the file in it by its name
+        const zips = tab.dirs.filter((d) => /\.zip$/i.test(d))
+        if (!path && zips.length === 1) path = `${zips[0]}/${name}`
       } catch (err) {
         console.warn('open the left-out file:', message(err))
       }

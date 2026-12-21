@@ -13,6 +13,7 @@ import type { Tab } from './workspace'
 import { Shimmer } from '@lib/components/motion'
 
 const phaseLabel: Record<string, string> = {
+  unpack: 'Unpacking',
   fetch: 'Copying from the host',
   offline: 'The host is unreachable: reading the copy',
   open: 'Looking up the index cache',
@@ -23,7 +24,7 @@ const phaseLabel: Record<string, string> = {
 }
 
 /** The phases that count bytes: the copy from an ssh host, the parse, the follow. */
-const byteCount = (j: JobInfo) => j.phase === 'parse' || j.phase === 'follow' || (j.phase === 'fetch' && j.unit === 'bytes')
+const byteCount = (j: JobInfo) => j.phase === 'unpack' || j.phase === 'parse' || j.phase === 'follow' || (j.phase === 'fetch' && j.unit === 'bytes')
 
 function pct(j: JobInfo | null): number | null {
   if (!j || j.total <= 0) return null

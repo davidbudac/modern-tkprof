@@ -1,0 +1,10 @@
+file px_trace_repeat.trc: 16671 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 1 unplaced
+section px 33-16671
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-32 (1) other: Other lines  [total cpu_count:2 #pg:1]
++ 33-16671 (16639) px: Parallel execution trace reading=px
+    + 56-4350 (4295) px-run: Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...] reading=px
+    + 4351-8721 (4371) px-run: Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...] reading=px
+    + 8722-13098 (4377) px-run: Parallel statement 0t1423949hmtm  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_repeat */ COUNT(*) FROM MTK_ORDERS O WHERE AMOUNT...] reading=px
+    + 13099-16671 (3573) px-run: Parallel statement d8j4p0y68kspn  [SELECT /*+ parallel(o 2) full(o) mtk_pxt_abandon */ ID FROM MTK_ORDERS O] reading=px

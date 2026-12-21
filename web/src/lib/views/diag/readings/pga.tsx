@@ -4,8 +4,8 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { fmtInt } from '../../../data/format'
 import { sortRows, toggleSort, type Sort } from '../../../data/diagheap'
-import { normalizePgaDetail, normalizePgaSummary, type PGAProc, type PGASize, type PGAUse } from '../../../data/diagreadings'
-import { Bar, LineLink, SortTh, useReadingUi } from './parts'
+import { normalizePgaDetail, normalizePgaSummary, type MemError, type PGALimit, type PGAProc, type PGASize, type PGAUse } from '../../../data/diagreadings'
+import { Bar, CopyBlock, LineLink, SortTh, useReadingUi } from './parts'
 import { registerReading, type ReadingProps } from './registry'
 
 type Link = (line: number, text?: ReactNode) => ReactNode
@@ -40,6 +40,7 @@ export function PgaSummaryView({ node, reading, source, goLine }: ReadingProps) 
         <h3 className="rd-title">PGA memory summary</h3>
         <span className="rd-meta">lines {link(r.from)}–{link(r.to, fmtInt(r.to))} · {fmtInt(r.lines)} lines</span>
       </header>
+      {(r.error || r.limit) && <LimitPart error={r.error} limit={r.limit} link={link} />}
       <p className="rd-note" role="note">{r.note}</p>
 
       {r.top.length > 0 && (
@@ -52,6 +53,7 @@ export function PgaSummaryView({ node, reading, source, goLine }: ReadingProps) 
       {r.private.length > 0 && (
         <section className="rd-sec">
           <div className="rd-k">Private heap summary <span className="rd-dim">(the heap and its sub-heaps by depth, as the dump sums them)</span></div>
+          {r.privateAgain && r.privateAgain.length > 0 ? <p className="rd-note">Printed again at {r.privateAgain.length === 1 ? 'line' : 'lines'} {r.privateAgain.map((l, i) => <Fragment key={l}>{i > 0 && ', '}{link(l)}</Fragment>)}; this is the first one.</p> : null}
           {r.private.map((b) => (
             <div className="rd-blk" key={b.line}>
               <div className="rd-blk-h">
@@ -129,6 +131,35 @@ export function PgaSummaryView({ node, reading, source, goLine }: ReadingProps) 
         </section>
       )}
     </div>
+  )
+}
+
+/** The error the dump was written for and what it says about pga_aggregate_limit: the instance's figures in an incident, the process's in its own trace file. */
+function LimitPart({ error, limit, link }: { error?: MemError; limit?: PGALimit; link: Link }) {
+  const bg = !!limit && limit.tunable !== undefined
+  return (
+    <section className="rd-sec" aria-label="The memory error">
+      <div className="rd-chk bad">
+        {error ? <div><b>{error.text}</b> {link(error.line)}</div> : null}
+        {limit?.used && limit.limit ? <div>The instance uses {limit.used.text} of PGA; its limit (<span className="rd-mono">pga_aggregate_limit</span>) is {limit.limit.text}. {link(limit.line)}</div>
+          : limit ? <div>{limit.text} {link(limit.line)}</div> : null}
+      </div>
+      {limit && (
+        <dl className="rd-kv">
+          {limit.maxAlloc ? <><dt>Most PGA allocated</dt><dd>{limit.maxAlloc.text} in the instance</dd></> : null}
+          {limit.allocated ? <><dt>Last allocation</dt><dd>{fmtInt(limit.allocated)} bytes</dd></> : null}
+          {bg ? <><dt>This process</dt><dd>{limit.ospid ? <>OS process <span className="rd-mono">{limit.ospid}</span>: </> : null}{sizeText(limit.tunable)} tunable, {sizeText(limit.untunable)} untunable, {sizeText(limit.freeable)} freeable</dd></> : null}
+          {limit.shortStack || limit.signalLine ? <><dt>Interrupted</dt><dd>{limit.signalLine ? <>yes, ORA-04036 was signalled {link(limit.signalLine)}</> : 'no: the dump has no line that says ORA-04036 was signalled'}</dd></> : null}
+        </dl>
+      )}
+      {limit?.shortStack ? (
+        <details className="rd-details">
+          <summary>The call stack of the allocation</summary>
+          <CopyBlock text={limit.shortStack} label="The short stack">{limit.stackLine ? link(limit.stackLine) : null}</CopyBlock>
+        </details>
+      ) : null}
+      {limit ? <p className="rd-note">The limit is the instance&apos;s. A process that asks for memory while the instance is over it writes this dump, so it need not be the one that holds the most.</p> : null}
+    </section>
   )
 }
 

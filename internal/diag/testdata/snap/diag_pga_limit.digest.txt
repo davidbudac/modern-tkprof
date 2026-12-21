@@ -1,0 +1,34 @@
+Diagnostic dump file diag_pga_limit.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  70 lines, 2 parts at the top level, 1 diagnostic dump section
+
+Outline: first-last line, number of lines, title
+ 1-31  31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+32-70  39  PGA memory summary (over pga_aggregate_limit)
+    Reading: PGA memory summary
+      Process has gone over pga_aggregate_limit (line 32)
+      the process had just allocated 65,536 bytes
+      process 81148 holds 0 MB tunable, 6 MB untunable, 0 MB freeable
+      short stack (line 36): ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-ksmarfg()+336<-kgh_invoke_alloc_cb()+162<-kghgex()+2719<-kghfnd()+370<-kghalo()+7635<-kghgex()+596<-kghprmalo()+649<-kghalp()+421<-qesdcf_dfb_reset()+200<-kxsxsi()+1334<-opiexe()+4500<-opiall0()+1382<-opikpr()+595<-opiodr()+1264<-rpidrus()+198<-skgmstack()+65<-rpidru()+132<-rpiswu2()+543<-kprball()+1055<-ksxmfcel()+897<-ksxmfcu()+544<-ksxmfchk()+696<-ksxmftim()+551<-ksxmfallOneObj()+2035<-qosdFlushSPD()+202<-spefcmpa()+186<-spefmccallstd()+251<-peftrusted()+139<-psdexsp()+285<-rpiswu2()+2004<-kxe_push_env_internal_pp_()+370<-kkx_push_env_for_ICD_for_new_session()+149<-psdextp()+387<-pefccal()+663<-pefcal()+223<-pevm_FCAL()+171<-pfrinstr_FCAL()+62<-pfrrun_no_tool()+52<-pfrrun()+904<-plsql_run()+752<-peicnt()+279<-kkxexe()+720<-opiexe()+31602<-opiall0()+1382<-opikpr()+595<-opiodr()+1264<-rpidrus()+198<-skgmstack()+65<-rpidru()+132<-rpiswu2()+543<-kprball()+1055<-qosdCleanupSlave()+737<-kebmscw_slave_cb_wrapper()+21<-kebmiasc_invoke_action_switch_cb()+154<-kebmpsp_pdb_switch_private()+113<-kebm_slave_main()+1009<-ksvrdp_int()+1897<-opirip()+579<-opidrv()+581<-sou2o()+165<-opimai_real()+173<-ssthrdmain()+417<-main()+256<-__libc_start_call_main()+128
+      The figures of this dump are rounded (a whole KB or MB as printed) and it prints no total to check them against; the sizes in bytes are the printed figures times 1024 per unit.
+      Private heap summary (line 48): 5813 KB total
+        4542 KB commented, 398 KB permanent, 873 KB free (0 KB in empty extents)
+        2368 KB   1 heap  session heap    490 KB free held
+        2042 KB  4 heaps  callheap        3 KB free held
+         386 KB  2 heaps  koh-kghu call   368 KB free held
+         224 KB   1 heap  Fixed UGA heap
+      Summary of subheaps at depth 1 (line 57): 4366 KB total
+        2167 KB commented, 1860 KB permanent, 339 KB free (133 KB in empty extents)
+        527 KB   16 heaps  koh-kghu sessi
+        332 KB  82 chunks  kxsFrame4kPage
+        321 KB  20 chunks  kxsFrame16kPage
+        223 KB    1 chunk  Fixed Uga
+        128 KB   2 chunks  kxsFrame32kPage  64 KB free held
+        117 KB   35 heaps  kxs-heap-p
+         50 KB  34 chunks  kgsc:kxsc
+         45 KB     1 heap  Alloc environm
+         42 KB     1 heap  dbgtc heap
+         41 KB  80 chunks  kqdAllocFromUGA
+  36-43   8  Abridged Call Stack Trace
+  44-70  27  PRIVATE MEMORY SUMMARY FOR THIS PROCESS

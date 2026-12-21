@@ -1,0 +1,181 @@
+== pga-summary 32-70
+{
+  "from": 32,
+  "instance": [],
+  "kind": "pga-summary",
+  "limit": {
+    "allocated": 65536,
+    "freeable": {
+      "bytes": 0,
+      "text": "0 MB"
+    },
+    "line": 32,
+    "ospid": "81148",
+    "shortStack": "ksedsts()+426\u003c-ksm_pga_limit_short_stack()+1094\u003c-ksmarfg()+336\u003c-kgh_invoke_alloc_cb()+162\u003c-kghgex()+2719\u003c-kghfnd()+370\u003c-kghalo()+7635\u003c-kghgex()+596\u003c-kghprmalo()+649\u003c-kghalp()+421\u003c-qesdcf_dfb_reset()+200\u003c-kxsxsi()+1334\u003c-opiexe()+4500\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-ksxmfcel()+897\u003c-ksxmfcu()+544\u003c-ksxmfchk()+696\u003c-ksxmftim()+551\u003c-ksxmfallOneObj()+2035\u003c-qosdFlushSPD()+202\u003c-spefcmpa()+186\u003c-spefmccallstd()+251\u003c-peftrusted()+139\u003c-psdexsp()+285\u003c-rpiswu2()+2004\u003c-kxe_push_env_internal_pp_()+370\u003c-kkx_push_env_for_ICD_for_new_session()+149\u003c-psdextp()+387\u003c-pefccal()+663\u003c-pefcal()+223\u003c-pevm_FCAL()+171\u003c-pfrinstr_FCAL()+62\u003c-pfrrun_no_tool()+52\u003c-pfrrun()+904\u003c-plsql_run()+752\u003c-peicnt()+279\u003c-kkxexe()+720\u003c-opiexe()+31602\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-qosdCleanupSlave()+737\u003c-kebmscw_slave_cb_wrapper()+21\u003c-kebmiasc_invoke_action_switch_cb()+154\u003c-kebmpsp_pdb_switch_private()+113\u003c-kebm_slave_main()+1009\u003c-ksvrdp_int()+1897\u003c-opirip()+579\u003c-opidrv()+581\u003c-sou2o()+165\u003c-opimai_real()+173\u003c-ssthrdmain()+417\u003c-main()+256\u003c-__libc_start_call_main()+128",
+    "stackLine": 36,
+    "text": "Process has gone over pga_aggregate_limit",
+    "tunable": {
+      "bytes": 0,
+      "text": "0 MB"
+    },
+    "untunable": {
+      "bytes": 6291456,
+      "text": "6 MB"
+    }
+  },
+  "lines": 39,
+  "node": "pga-summary:32-70:1:405",
+  "note": "The figures of this dump are rounded (a whole KB or MB as printed) and it prints no total to check them against; the sizes in bytes are the printed figures times 1024 per unit.",
+  "private": [
+    {
+      "commented": {
+        "bytes": 4651008,
+        "text": "4542 KB"
+      },
+      "depth": 0,
+      "emptyExtents": {
+        "bytes": 0,
+        "text": "0 KB"
+      },
+      "free": {
+        "bytes": 893952,
+        "text": "873 KB"
+      },
+      "line": 48,
+      "permanent": {
+        "bytes": 407552,
+        "text": "398 KB"
+      },
+      "rows": [
+        {
+          "comment": "session heap",
+          "count": 1,
+          "freeHeld": {
+            "bytes": 501760,
+            "text": "490 KB"
+          },
+          "line": 52,
+          "size": {
+            "bytes": 2424832,
+            "text": "2368 KB"
+          },
+          "unit": "heaps"
+        },
+        {
+          "comment": "callheap",
+          "count": 4,
+          "freeHeld": {
+            "bytes": 3072,
+            "text": "3 KB"
+          },
+          "line": 53,
+          "size": {
+            "bytes": 2091008,
+            "text": "2042 KB"
+          },
+          "unit": "heaps"
+        },
+        {
+          "comment": "koh-kghu call",
+          "count": 2,
+          "freeHeld": {
+            "bytes": 376832,
+            "text": "368 KB"
+          },
+          "line": 54,
+          "size": {
+            "bytes": 395264,
+            "text": "386 KB"
+          },
+          "unit": "heaps"
+        },
+        {
+          "comment": "Fixed UGA heap",
+          "count": 1,
+          "line": 55,
+          "size": {
+            "bytes": 229376,
+            "text": "224 KB"
+          },
+          "unit": "heaps"
+        }
+      ],
+      "title": "Private heap summary",
+      "total": {
+        "bytes": 5952512,
+        "text": "5813 KB"
+      }
+    },
+    {
+      "commented": {
+        "bytes": 2219008,
+        "text": "2167 KB"
+      },
+      "depth": 1,
+      "emptyExtents": {
+        "bytes": 136192,
+        "text": "133 KB"
+      },
+      "free": {
+        "bytes": 347136,
+        "text": "339 KB"
+      },
+      "line": 57,
+      "permanent": {
+        "bytes": 1904640,
+        "text": "1860 KB"
+      },
+      "rows": [
+        {
+          "comment": "koh-kghu sessi",
+          "count": 16,
+          "line": 61,
+          "size": {
+            "bytes": 539648,
+            "text": "527 KB"
+          },
+          "unit": "heaps"
+        },
+        {
+          "comment": "kxsFrame4kPage",
+          "count": 82,
+          "line": 62,
+          "size": {
+            "bytes": 339968,
+            "text": "332 KB"
+          },
+          "unit": "chunks"
+        },
+        {
+          "comment": "kxsFrame16kPage",
+          "count": 20,
+          "line": 63,
+          "size": {
+            "bytes": 328704,
+            "text": "321 KB"
+          },
+          "unit": "chunks"
+        },
+        {
+          "comment": "Fixed Uga",
+          "count": 1,
+          "line": 64,
+          "size": {
+            "bytes": 228352,
+            "text": "223 KB"
+          },
+          "unit": "chunks"
+        },
+        "... 6 more"
+      ],
+      "title": "Summary of subheaps at depth 1",
+      "total": {
+        "bytes": 4470784,
+        "text": "4366 KB"
+      }
+    }
+  ],
+  "swap": [],
+  "to": 70,
+  "top": []
+}

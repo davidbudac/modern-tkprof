@@ -56,7 +56,7 @@ func optInputView(m *model.Model, bf *bindFlags, digest, lines, explicit bool) (
 	in := &report.OptInput{Scan: sc, Digest: digest, Text: report.OptBindText(bf.mode, bf.salt)}
 	done := func() {}
 	if lines || digest {
-		line, closeFn, err := opt.FileLines(m.File.Files[0].Path)
+		line, closeFn, err := opt.FileLines(m.File.Files[0].Src())
 		if err != nil {
 			return nil, done, err
 		}
@@ -79,5 +79,5 @@ func optServer(m *model.Model, in *report.OptInput, lis []*trace.LineIndex) *sli
 	if in == nil || len(lis) != 1 {
 		return nil
 	}
-	return slicepkg.NewOptServer(m.File.Files[0].Path, in.Scan, lis[0])
+	return slicepkg.NewOptServer(m.File.Files[0].Src(), in.Scan, lis[0])
 }

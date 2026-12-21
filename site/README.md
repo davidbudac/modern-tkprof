@@ -20,9 +20,14 @@ Opening the files directly (`file://`) also works.
 - the standalone UI: `mtkprof html testdata/traces/19c/io_waits.trc` and
   `mtkprof html testdata/sets/workload`, captured with headless Chromium at
   1440×900, device scale 2, then `cwebp -q 82 -resize 2000 0`;
-- `desktop-dark.webp`: the macOS smoke screenshot of the desktop app
-  (`desktop/out-smoke/macos-arm64-ready.png`, from `desktop/scripts/smoke.sh`)
-  with the menu bar cropped off.
+- `desktop-dark.webp`: the released app's own screenshot of its window, in dark
+  mode and in a profile of its own (`MTKPROF_SMOKE=1 MTKPROF_PROFILE=<empty dir>
+  MTKPROF_SMOKE_OPEN=<io_waits.trc> MTKPROF_SMOKE_SHOTS=<dir>
+  /Applications/mtkprof.app/Contents/MacOS/mtkprof`, then quit it), converted the
+  same way. Without `MTKPROF_PROFILE` it would show your own tabs.
+
+All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
+from the release's tag (`git archive <tag>`).
 
 Retake them when the UI changes visibly. The hero window on the landing page
 shows lines 6878–6891 of `testdata/traces/19c/io_waits.trc` verbatim (the
@@ -36,6 +41,11 @@ signature is the small wait-class swatch, used only where it marks a wait
 class. Weights 400–500 (600 for the wordmark), spacing on a 4px grid.
 
 ## Content
+
+The site describes the latest release, which is what the download buttons give.
+What `main` has beyond it stands under *In the next release* (`#next` on both
+pages); at a release, move those items into the text, and update the fallback
+version and sizes in `index.html` and `download.js` and the screenshots.
 
 The docs page is a condensed user guide. Its sources of truth are
 `README.md`, `docs/MCP.md`, `docs/DESKTOP.md`, `docs/REMOTE.md`, `docs/REF-BUNDLE.md` and

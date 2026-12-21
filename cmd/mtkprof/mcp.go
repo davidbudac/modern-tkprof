@@ -68,7 +68,11 @@ func cmdMCP(args []string) error {
 		return s.Serve(ctx, os.Stdin, os.Stdout)
 	}
 	l := &assist.Local{KeepBinds: *binds == "keep", Log: os.Stderr}
-	defer l.Close()
+	// a client may stop the server with a signal: an unpacked trace must not stay behind
+	atEnd(func() {
+		stop()
+		l.Close()
+	})
 	if len(files) > 0 {
 		l.OpenLater(files)
 	}

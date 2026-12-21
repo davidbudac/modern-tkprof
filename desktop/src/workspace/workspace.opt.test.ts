@@ -270,6 +270,32 @@ describe('the jump between a 10046 tab and a dump tab (the dump reader)', () => 
   })
 })
 
+describe('an archive', () => {
+  it('has its identity before the document is taken in: the notes are kept by it', async () => {
+    const ws = new Workspace()
+    let ready = false
+    const e = engine({ '/t/a.trc.gz': plainDoc('aaa') })
+    // the engine knows the identity only once the archive is unpacked
+    const fetch = async (path: string, init?: RequestInit) => {
+      if (!ready && !init?.method && path.startsWith('/engine/sessions/')) return json({ id: 's-/t/a.trc.gz', state: 'opening', rev: 1, paths: ['/t/a.trc.gz'], identity: '', files: [] })
+      return e.fetch(path, init)
+    }
+    const on: Record<string, (ev: unknown) => void> = {}
+    ws.attach({ on: (type: string, f: (ev: unknown) => void) => { on[type] = f; return () => {} } } as never)
+    ws.bind({ client: { base: '', fetch } as never, addr: 'a', token: 't' })
+    const k = ws.open({ paths: ['/t/a.trc.gz'], options: opts })
+    await settle()
+    expect(ws.tab(k)).toMatchObject({ state: 'opening', identity: '' })
+    kv.set('id-/t/a.trc.gz', { bookmarks: [], notes: [{ id: 'n1', text: 'kept', target: { kind: 'trace' }, created: 'x', updated: 'x' }] })
+    ready = true
+    on.session({ id: 's-/t/a.trc.gz', state: 'ready', rev: 1 })
+    await settle()
+    const t = ws.tab(k)!
+    expect(t).toMatchObject({ state: 'ready', identity: 'id-/t/a.trc.gz' })
+    expect(t.session!.store.getState().annotations).toHaveLength(1)
+  })
+})
+
 describe('the note of a file left out of a set', () => {
   it('offers to open the 10053 file it names, from the requested paths or from a folder', async () => {
     const ws = new Workspace()
@@ -293,6 +319,26 @@ describe('the note of a file left out of a set', () => {
     await settle()
     expect(ws.getSnapshot().route).toMatchObject({ kind: 'tab' })
     expect(ws.getSnapshot().tabs).toHaveLength(3) // the existing tab of that file was shown instead of a new one (openOrShow)
+  })
+
+  it('opens the file of an archive: from x.trc.gz by its trace name, from a zip by the path in it', async () => {
+    const ws = new Workspace()
+    const fetch = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === '/engine/files') return json({ files: [{ path: '/t/case.zip', size: 1, modified: '' }], dirs: [] })
+      return init?.method === 'POST' ? json({ session: { id: 's', state: 'opening', paths: [] }, job: { id: 'j' } }, 202) : json({ id: 's', state: 'opening', paths: [] })
+    })
+    ws.bind({ client: { base: '', fetch } as never, addr: 'a', token: 't' })
+    const note = 'opt_two.trc is a 10053 file; open it on its own'
+    const gz = ws.open({ paths: ['/t/a.trc.gz', '/t/opt_two.trc.gz'], options: opts })
+    Object.assign(ws.tab(gz)!, { files: [{ path: '/t/a.trc.gz', name: 'a.trc' }] })
+    ws.noteAction(gz, note)!.run()
+    await settle()
+    expect(ws.getSnapshot().tabs.at(-1)!.set.paths).toEqual(['/t/opt_two.trc.gz'])
+    const zip = ws.open({ paths: ['/t/case.zip'], options: opts })
+    Object.assign(ws.tab(zip)!, { dirs: ['/t/case.zip'], files: [{ path: '/t/case.zip/adr/a.trc', name: 'a.trc' }] })
+    ws.noteAction(zip, note)!.run()
+    await settle()
+    expect(ws.getSnapshot().tabs.at(-1)!.set.paths).toEqual(['/t/case.zip/opt_two.trc'])
   })
 
   it('offers nothing on a comparison tab or when the named file is already open in this tab', () => {

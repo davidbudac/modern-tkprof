@@ -1,0 +1,14 @@
+file diag_sga_summary.trc: 923 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 3 unplaced
+section sga-summary 40-920
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-39 (8) other: Other lines  [Processing Oradebug command 'setmypid']
++ 40-920 (881) sga-summary: SGA memory summary reading=sga-summary
+      42-69 (28) banner: TOP 20 MEMORY USES FOR SGA HEAP
+      70-98 (29) banner: SO PRIVATE SGA MEMORY BREAKDOWN
+      99-121 (23) banner: TOP 20 MAXIMUM MEMORY USES FOR SGA HEAP
+      122-884 (763) banner: Memory Utilization of Subpool 1 (SGA HEAP)
+      885-892 (8) banner: extent summary for heap 0x60176a68 sga heap
+      893-909 (17) banner: RESERVED FREE MEMORY USAGE
+      910-920 (11) banner: PDB USAGE IN THE SHARED POOL
+  921-923 (3) other: Other lines  [markers and blank lines]

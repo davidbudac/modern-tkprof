@@ -175,6 +175,16 @@ paths:
       summary: Open a trace set (one file, several, or directories of them)
       description: |
         Answers at once with the new session (`opening`) and its `open` job.
+        A path can be a gzip file (`x.trc.gz`), a zip archive (its `*.trc` and
+        `*.trc.gz` files, in every folder of it, are the set) or a file in one
+        (`/dir/x.zip/trace/a.trc`; the file name alone will do when it is the
+        only one of that name). Archives are told by their content, not their
+        name. The job then starts with the phase `unpack` (unit bytes of the
+        archives): they are unpacked under `<cache>/unpack/` until the session
+        closes. Until that is done `identity`, `cacheIdentity` and `files` are
+        empty; `files` then name the archive (`x.trc.gz`) or the file in it
+        (`x.zip/trace/a.trc`). The identity is that of the unpacked trace.
+        An archive that cannot be read fails the job; `follow` refuses one.
         The job's phases are `open` (cache lookup), on a miss `parse`
         (unit bytes, with lines and statements) and `index` (writing the cache
         entry), then `ready`. A hit goes from `open` straight to `ready`. The
@@ -619,9 +629,10 @@ paths:
       operationId: listFiles
       summary: The trace files of folders, without opening them
       description: |
-        The requested files, and the `*.trc` files directly inside the
-        requested folders (by name; not recursive), as an open of those paths
-        would read them, with size and modification time. `dirs` names the
+        The requested files, and the `*.trc` and `*.trc.gz` files directly
+        inside the requested folders (by name; not recursive; a `*.trc.gz`
+        next to its `*.trc` is left out), as an open of those paths would
+        read them, with size and modification time. An archive is one file. `dirs` names the
         requested paths that are folders, also those without trace files.
         The desktop's folder picker lists these and peeks at each
         (`POST /engine/peek`) before the user chooses what to open.
@@ -662,7 +673,9 @@ paths:
         an open anchors it, the sessions with their first module, action,
         client id and service, the chain markers. About the disk's read
         speed (a few hundred MB a second cold, GB a second from the page
-        cache); summaries are kept in memory per path, size and time. A file
+        cache); an archive is unpacked for the pass and removed again (its
+        `size` is the archive's; a zip of several traces has the time and the
+        sessions of all of them). Summaries are kept in memory per path, size and time. A file
         that cannot be read has its `error` (still 200). The request's
         context cancels the pass.
       requestBody:
@@ -1739,8 +1752,10 @@ paths:
         tables), `callstack` (`DiagCallStack`: a diagnostic dump's error, statement, PL/SQL stack, frames and
         cursors), `procstate` (`DiagProcState`: a process, its session, wait, blockers and holds), `sysstate`
         (`DiagSysState`: the process table and the blocker tree of a system state), `hang` (`DiagHangReading`:
-        the chains of a hang analysis) and `deadlock` (`DiagDeadlock`: the graph, the cycle and the sessions of
-        a deadlock). Readings are addressed by node because a heap dump can sit inside
+        the chains of a hang analysis), `deadlock` (`DiagDeadlock`: the graph, the cycle and the sessions of
+        a deadlock), `px` (`DiagPX`: a parallel execution trace: how each statement's degree came about and how the
+        granules of its scans were spread over the servers) and `sga-summary` (`DiagSGASummary`: the shared pool of an
+        ORA-04031 by name and container, checked against its extents, and the request that failed). Readings are addressed by node because a heap dump can sit inside
         another section (an errorstack, a banner of a PGA summary). A reading is computed on demand by scanning
         the node's own lines (a heap of 500,000 lines in well under a second) and kept in a small cache; nothing
         is persisted. 404 (envelope) for a node whose kind has no reading ("no reading for this kind of
@@ -4154,7 +4169,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident]
+          enum: [heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px, sga-summary]
         first:
           type: integer
         last:
@@ -4191,7 +4206,7 @@ components:
           description: 'unique in the file and stable for it ("heap:32-923:1:200"); `root` is the top level'
         kind:
           type: string
-          description: "header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps"
+          description: "header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px, sga-summary); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps, px-run, px-part, px-blackbox"
         title:
           type: string
           description: 'plain words: "Heap dump: pga heap", "Diagnostic dump (level 2)", "Process 6: PMON", "Other lines"'
@@ -4226,8 +4241,8 @@ components:
           description: a section whose end line was not reached
         reading:
           type: string
-          enum: [heap, pga-summary, pga-detail, callstack, procstate]
-          description: "the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections."
+          enum: [heap, pga-summary, pga-detail, callstack, procstate, sysstate, hang, deadlock, px, sga-summary]
+          description: "the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections, px for a parallel execution trace and for each parallelizer in it (px-run), sga-summary for the memory tables of the SGA (an ORA-04031 incident, the dump sga_summary)."
         fold:
           type: string
           description: "a short reason, in plain words, for a part whose text is noise by default (\"frame data: registers and memory of each frame\"): a client shows it closed. Set on child nodes only (the binary stack dump, the argument and register address dump, the process map dump, the fixed areas dump and its areas, pinned buffer history and block dumps, the compile-time constants, redo transport structures, SGA granule transfers, the diagnostic framework's actions); absent for every other part. Never set on a section"
@@ -4262,6 +4277,8 @@ components:
         - $ref: "#/components/schemas/DiagSysState"
         - $ref: "#/components/schemas/DiagHangReading"
         - $ref: "#/components/schemas/DiagDeadlock"
+        - $ref: "#/components/schemas/DiagPX"
+        - $ref: "#/components/schemas/DiagSGASummary"
       discriminator:
         propertyName: kind
         mapping:
@@ -4273,6 +4290,673 @@ components:
           sysstate: "#/components/schemas/DiagSysState"
           hang: "#/components/schemas/DiagHangReading"
           deadlock: "#/components/schemas/DiagDeadlock"
+          px: "#/components/schemas/DiagPX"
+          sga-summary: "#/components/schemas/DiagSGASummary"
+    DiagSGASummary:
+      type: object
+      description: 'the reading of an sga-summary node.'
+      required: [kind, node, from, to, lines, settings, pools, names, smaller, bytes, free, subpools, pdbs, extents, reserved, components, checks]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: '"sga-summary"'
+        node:
+          type: string
+        from:
+          type: integer
+        to:
+          type: integer
+        lines:
+          type: integer
+        cut:
+          type: boolean
+          description: 'the end line was not reached'
+        error:
+          allOf:
+            - $ref: "#/components/schemas/DiagMemError"
+          description: 'Error is the ORA-04031 the dump was written for, Request the block''s own account of it.'
+        request:
+          $ref: "#/components/schemas/DiagSGARequest"
+        settings:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPGAKV"
+          description: 'the block''s own settings: how often it is written, when it was last'
+        pools:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAPool"
+          description: 'the largest uses per pool, rounded as printed'
+        names:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAName"
+          description: 'Names is the exact list, most bytes first; Smaller what it sums up as "sum of smaller allocations"; Bytes the sum of all (with Smaller); Free its "free memory" row.'
+        namesLine:
+          type: integer
+        namesOmitted:
+          type: integer
+        smaller:
+          type: integer
+        smallerLine:
+          type: integer
+        bytes:
+          type: integer
+        free:
+          type: integer
+        subpools:
+          type: integer
+        pdbs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAPDB"
+        extents:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAExtents"
+        extentTotal:
+          type: integer
+          description: '"total heap extent count = 68"'
+        granuleSize:
+          type: integer
+        reserved:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAReserved"
+        stateObjects:
+          $ref: "#/components/schemas/DiagSGAStateObj"
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAComponent"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagHeapCheck"
+        note:
+          type: string
+          description: 'what the dump does not say about its free memory, when it has a request'
+    DiagMemError:
+      type: object
+      description: 'the error a memory dump was written for: ORA-04031, ORA-04030 or ORA-04036, with what its message says (the fields are empty when the message has another form, as in another language).'
+      required: [line, code, text]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        code:
+          type: string
+          description: '"ORA-04031"'
+        text:
+          type: string
+        bytes:
+          type: integer
+          description: 'the bytes asked for'
+        pool:
+          type: string
+          description: '"shared pool" (ORA-04031)'
+        object:
+          type: string
+          description: 'what it was for: "select value$ from sys.props..." (ORA-04031)'
+        heap:
+          type: string
+          description: '"SQLA"'
+        comment:
+          type: string
+          description: '"tmp"'
+    DiagSGARequest:
+      type: object
+      description: 'the "Allocation Request Summary" of an ORA-04031 block.'
+      required: [line, comment, heap, desc, bytes]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        comment:
+          type: string
+          description: '"Allocation request for: tmp"'
+        heap:
+          type: string
+          description: '"Requested from SQLA, Heap: 0x94c279d0, size: 40"'
+        desc:
+          type: string
+        bytes:
+          type: integer
+        subpool:
+          type: integer
+          description: 'Subpool and Duration say which extents the heap takes its memory from (idx= and dur= of its header, the pair of "pool (1,3): extent count"); absent when the header has none (idx=0).'
+        duration:
+          type: integer
+        heapLine:
+          type: integer
+          description: 'its HEAP DUMP header'
+    DiagSGAPool:
+      type: object
+      description: '"TOP n MEMORY USES FOR pool" and "TOP n MAXIMUM MEMORY USES FOR pool".'
+      required: [name, line, rows]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          description: 'as printed: "SGA HEAP" (the shared pool), "LARGE POOL"'
+        line:
+          type: integer
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAUse"
+        free:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: '"Total free memory"'
+        alloc:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: '"Total memory alloc."'
+        total:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: '"Grand total"'
+    DiagSGAUse:
+      type: object
+      description: 'an allocation of the two lists: its size now and the most it has been.'
+      required: [name, line]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        pdb:
+          type: integer
+        line:
+          type: integer
+        size:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: 'absent when it is only in the list of the maxima'
+        percent:
+          type: integer
+        max:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: 'absent when it is only in the list of the sizes now'
+    DiagSGAName:
+      type: object
+      description: 'a row of the exact list.'
+      required: [line, subpool, name, bytes, max, chunks]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        subpool:
+          type: integer
+        name:
+          type: string
+        pdb:
+          type: integer
+          description: 'container id; absent for free memory'
+        bytes:
+          type: integer
+        max:
+          type: integer
+        chunks:
+          type: integer
+    DiagSGAPDB:
+      type: object
+      description: 'a row of "PDB USAGE IN THE SHARED POOL"; Listed is the sum of the exact list''s rows with its number.'
+      required: [line, id, total, uncached, cached, listed]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        id:
+          type: integer
+        total:
+          $ref: "#/components/schemas/DiagPGASize"
+        uncached:
+          $ref: "#/components/schemas/DiagPGASize"
+        cached:
+          $ref: "#/components/schemas/DiagPGASize"
+        listed:
+          type: integer
+    DiagSGAExtents:
+      type: object
+      description: '"pool (1,3): extent count = 39".'
+      required: [line, subpool, duration, count]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        subpool:
+          type: integer
+        duration:
+          type: integer
+        count:
+          type: integer
+    DiagSGAReserved:
+      type: object
+      description: 'a line of "RESERVED FREE MEMORY USAGE": a reserved list, or the totals of a sub-pool and duration, which alone have the memory and the free memory.'
+      required: [line, subpool, duration, list, reserved, reservedFree, reservedUsed]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        subpool:
+          type: integer
+        duration:
+          type: integer
+        list:
+          type: string
+          description: 'default, medium, large; "Totals"'
+        memory:
+          type: integer
+        free:
+          type: integer
+        reserved:
+          type: integer
+        reservedFree:
+          type: integer
+        reservedUsed:
+          type: integer
+    DiagSGAStateObj:
+      type: object
+      description: '"SO PRIVATE SGA MEMORY BREAKDOWN": the state objects in the SGA.'
+      required: [line, total, allocated, free, rows]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        total:
+          $ref: "#/components/schemas/DiagSGACount"
+        allocated:
+          $ref: "#/components/schemas/DiagSGACount"
+        free:
+          $ref: "#/components/schemas/DiagSGACount"
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagSGAStateRow"
+    DiagSGACount:
+      type: object
+      description: '"95094 =    12 MB".'
+      required: [count, size]
+      additionalProperties: false
+      properties:
+        count:
+          type: integer
+        size:
+          $ref: "#/components/schemas/DiagPGASize"
+    DiagSGAStateRow:
+      type: object
+      description: 'a type of state object.'
+      required: [line, type, inUse, notInUse, free, total, size, percent]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        type:
+          type: string
+        inUse:
+          type: integer
+        notInUse:
+          type: integer
+        free:
+          type: integer
+        total:
+          type: integer
+        size:
+          $ref: "#/components/schemas/DiagPGASize"
+        percent:
+          type: integer
+    DiagSGAComponent:
+      type: object
+      description: 'a component of the SGA: its granules now ("COMPONENT NAME : shared pool, curnum=68, ...") and what the resize history sums up ("shared pool   start 1040 MB  now 1088 MB  6 grows   0 shrinks").'
+      required: [name, grows, shrinks]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+        line:
+          type: integer
+        granules:
+          type: integer
+        target:
+          type: integer
+        min:
+          type: integer
+        start:
+          $ref: "#/components/schemas/DiagPGASize"
+        now:
+          $ref: "#/components/schemas/DiagPGASize"
+        grows:
+          type: integer
+        shrinks:
+          type: integer
+        resizeLine:
+          type: integer
+    DiagPGALimit:
+      type: object
+      description: 'what a dump says about pga_aggregate_limit.'
+      required: [line, text]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        text:
+          type: string
+          description: '"Process may have gone over pga_aggregate_limit", "ksm_4036_dump: pga limit exceeded"'
+        used:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGASize"
+          description: 'The instance''s figures, in the incident: "Instance is using 6172 MB of PGA and instance limit is 5120 MB", "Instance had max alloc  6578 MB of PGA".'
+        limit:
+          $ref: "#/components/schemas/DiagPGASize"
+        maxAlloc:
+          $ref: "#/components/schemas/DiagPGASize"
+        allocated:
+          type: integer
+          description: 'The process''s, in its own trace file: "Just allocated 65536 bytes" and, in a background process, "PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable".'
+        ospid:
+          type: string
+        tunable:
+          $ref: "#/components/schemas/DiagPGASize"
+        untunable:
+          $ref: "#/components/schemas/DiagPGASize"
+        freeable:
+          $ref: "#/components/schemas/DiagPGASize"
+        shortStack:
+          type: string
+          description: '"ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-..."'
+        stackLine:
+          type: integer
+        signalLine:
+          type: integer
+          description: 'SignalLine is the line "signalling ORA-4036 interrupt"; 0 when the process was not interrupted.'
+    DiagPX:
+      type: object
+      description: 'the reading of a px node (all its runs) or of a px-run node (that one).'
+      required: [kind, node, from, to, lines, role, runs]
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          description: '"px"'
+        node:
+          type: string
+        from:
+          type: integer
+        to:
+          type: integer
+        lines:
+          type: integer
+        role:
+          type: string
+          description: 'Role: whose file it is: "coordinator" (the session that ran the statement), "server" (a parallel execution server, P000 ...), "" when no run says.'
+        runs:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXRun"
+        runsOmitted:
+          type: integer
+          description: 'RunsOmitted counts the runs after the first PXRunCap.'
+        blackboxLines:
+          type: integer
+          description: 'Blackbox: the lines of the PX Blackbox dumps, which are not read (they repeat the ones above).'
+    DiagPXRun:
+      type: object
+      description: 'one parallelizer from its start to the release of its servers.'
+      required: [line, last, pxid, rwsid, role, start, elapsed, reductions, steps, servers, objects, work, checks]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+          description: '"start parallelizer pxid:1 rwsrid:1"'
+        last:
+          type: integer
+        pxid:
+          type: integer
+        rwsid:
+          type: integer
+        sameStatement:
+          type: boolean
+          description: 'SameStatement: the trace prints no statement for it: a further parallelizer of the statement before it.'
+        role:
+          type: string
+          description: 'as PXReading.Role'
+        sqlId:
+          type: string
+        planHash:
+          type: integer
+        sql:
+          type: string
+        user:
+          type: string
+        module:
+          type: string
+        action:
+          type: string
+        start:
+          type: string
+          description: '"2026-12-21 11:03:56.909"'
+        elapsed:
+          type: integer
+          description: 'ms from Start to its last line with a time'
+        outcome:
+          type: string
+          description: 'Outcome is one of the PX... constants, "" when the trace does not say (a server''s file, a cut file).'
+        requested:
+          type: integer
+          description: 'Requested is "threads requested", DOP "actual num slaves alloc''d" (the servers of one set), as printed; absent when the trace has no such line.'
+        dop:
+          type: integer
+        reason:
+          type: string
+          description: 'Reason is Oracle''s own words for the last reduction ("DOP downgrade due to insufficient number of processes") and ReasonCode its number.'
+        reasonCode:
+          type: integer
+        planDop:
+          type: integer
+          description: 'PlanDOP and PlanDOPReason are the plan''s "dop" and "dop_reason" ("table property").'
+        planDopReason:
+          type: string
+        cpus:
+          type: integer
+          description: 'MaxServers and TargetServers are parallel_max_servers and parallel_servers_target as the instance line of the trace gives them (mxslv, tgsl); CPUs its cpus.'
+        maxServers:
+          type: integer
+        targetServers:
+          type: integer
+        queue:
+          $ref: "#/components/schemas/DiagPXQueue"
+        reductions:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXReduction"
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXStep"
+          description: 'Steps are the lines the degree was decided on, as printed, in file order.'
+        sets:
+          type: integer
+          description: 'server sets'
+        servers:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXServer"
+        objects:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXObject"
+        granules:
+          type: integer
+          description: 'Granules and Blocks are what the coordinator made (the sum of its granule generators).'
+        blocks:
+          type: integer
+        work:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXWork"
+        checks:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagHeapCheck"
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXCount"
+          description: 'Messages are the non-zero lines of the message statistics printed when the servers are released.'
+        qcInst:
+          type: integer
+          description: 'of a server''s file'
+        qcSpid:
+          type: integer
+          description: 'the OS process of the coordinator: its trace file has it in its name'
+        pgaPeak:
+          type: integer
+          description: 'the largest "PGA: InUse", bytes'
+    DiagPXQueue:
+      type: object
+      description: 'what the trace says about statement queueing.'
+      required: [line, queuable]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        queuable:
+          type: boolean
+          description: '"Statement is queuable? YES"'
+        waited:
+          type: integer
+          description: 'Waited is the time between that line and the start of the parallelizer in ms, for a queuable statement: the time in the queue, when there was one.'
+    DiagPXReduction:
+      type: object
+      description: '"threads reduced from 16 to 8 due to not enough slaves".'
+      required: [line, from, to, cause]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        from:
+          type: integer
+        to:
+          type: integer
+        cause:
+          type: string
+          description: '"not enough slaves", "not enough slaves for 2nd set"'
+        code:
+          type: integer
+        reason:
+          type: string
+          description: 'the words after the code'
+    DiagPXStep:
+      type: object
+      description: 'a line of the trace.'
+      required: [line, text]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        text:
+          type: string
+    DiagPXServer:
+      type: object
+      description: 'a line of the servers acquired: "P00W set 1 inst 1 spid 809229".'
+      required: [line, name, set, inst, spid]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        name:
+          type: string
+        set:
+          type: integer
+        inst:
+          type: integer
+        spid:
+          type: integer
+    DiagPXObject:
+      type: object
+      description: 'a segment the coordinator divides into granules.'
+      required: [line, name, objn, blocks, extents]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        name:
+          type: string
+          description: 'MTK.MTK_PX_BIG'
+        objn:
+          type: integer
+        blocks:
+          type: integer
+        extents:
+          type: integer
+        parts:
+          type: integer
+    DiagPXWork:
+      type: object
+      description: 'what the servers of one DFO (a data flow operation: the part of the plan one server set runs) did, as far as the coordinator''s trace says: the granules it handed them and when they reported.'
+      required: [dfo, granules, blocks, shares]
+      additionalProperties: false
+      properties:
+        dfo:
+          type: integer
+        set:
+          type: integer
+          description: 'the server set that ran it'
+        granules:
+          type: integer
+          description: 'Granules and Blocks handed out. 0 for a DFO that scans nothing: it works on the rows another DFO sends it, and the trace does not say how many each server got.'
+        blocks:
+          type: integer
+        object:
+          type: string
+          description: 'the object, when its size names one of PXRun.Objects'
+        shares:
+          type: array
+          items:
+            $ref: "#/components/schemas/DiagPXShare"
+    DiagPXShare:
+      type: object
+      description: 'one server''s part. The times are ms after PXRun.Start.'
+      required: [slave, line, granules, blocks]
+      additionalProperties: false
+      properties:
+        slave:
+          type: integer
+          description: 'its number in the DFO (slv)'
+        name:
+          type: string
+          description: 'P013'
+        line:
+          type: integer
+          description: 'the first line about it'
+        granules:
+          type: integer
+        blocks:
+          type: integer
+        first:
+          type: integer
+          description: 'the execute message was sent to it'
+        last:
+          type: integer
+          description: 'its last granule was sent'
+        done:
+          type: integer
+          description: 'it reported that it is done'
+    DiagPXCount:
+      type: object
+      description: 'a line of the message statistics.'
+      required: [line, name, value]
+      additionalProperties: false
+      properties:
+        line:
+          type: integer
+        name:
+          type: string
+        value:
+          type: integer
     DiagHeapReading:
       type: object
       description: 'the reading of a heap dump (diag.HeapReading): where the memory is, by chunk type, comment and sub-heap, and the free lists, checked against the totals the dump prints. Answer of api/diag/reading for a node of kind heap (`reading` "heap"); the first field is `kind`.'
@@ -4720,7 +5404,7 @@ components:
           description: 'how many chunk lines match in all'
     DiagPGASummary:
       type: object
-      description: 'the reading of a pga_summary dump (diag.PGASummary), answer of api/diag/reading for a node of kind pga-summary (`reading` "pga-summary"): the dump''s own tables. The figures are rounded, so nothing is checked.'
+      description: 'the reading of a pga_summary dump (diag.PGASummary), answer of api/diag/reading for a node of kind pga-summary (`reading` "pga-summary"): the dump''s own tables. The figures are rounded, so nothing is checked. An ORA-04036 incident and a process over pga_aggregate_limit have it too, with `limit`.'
       required: [kind, node, from, to, lines, note, top, private, instance, swap]
       additionalProperties: false
       properties:
@@ -4765,6 +5449,19 @@ components:
           items:
             $ref: "#/components/schemas/DiagPGAKV"
           description: 'the SWAP INFORMATION lines'
+        error:
+          allOf:
+            - $ref: "#/components/schemas/DiagMemError"
+          description: 'the ORA-04030 or ORA-04036 printed above or inside the block'
+        limit:
+          allOf:
+            - $ref: "#/components/schemas/DiagPGALimit"
+          description: 'what the block says about pga_aggregate_limit'
+        privateAgain:
+          type: array
+          items:
+            type: integer
+          description: 'the lines where the private heap summary is printed again (private is the first one)'
     DiagPGAUse:
       type: object
       description: 'a row of the top uses of memory, of the estimated uses for all processes, or of a pga_detail_dump'
@@ -5372,7 +6069,7 @@ components:
       properties:
         kind:
           type: string
-          description: 'procstate or heap'
+          description: 'procstate or heap; in an incident file also sga-summary or pga-summary'
         node:
           type: string
           description: 'the node id'
@@ -8878,8 +9575,8 @@ components:
           enum: [running, done, failed, cancelled]
         phase:
           type: string
-          description: "open: open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source (offline for a moment instead, when the host is away and the copies are read as they are); fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply"
-          enum: [open, parse, index, ready, fetch, offline, follow, ref, apply]
+          description: "open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source (offline for a moment instead, when the host is away and the copies are read as they are); fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply"
+          enum: [unpack, open, parse, index, ready, fetch, offline, follow, ref, apply]
         done:
           type: integer
         total:
@@ -8887,7 +9584,7 @@ components:
           description: 0 = unknown
         unit:
           type: string
-          description: "bytes in phases parse, fetch (ssh; also the fetch phase of an open) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise"
+          description: "bytes in phases unpack, parse, fetch (ssh; also the fetch phase of an open) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise"
           enum: [bytes, lines, files, queries, ""]
         message:
           type: string
@@ -8986,8 +9683,8 @@ components:
       properties:
         kind:
           type: string
-          enum: [heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident]
-          description: "the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file"
+          enum: [heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px, sga-summary]
+          description: "the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file, the parallel execution trace (_px_trace), the SGA memory summary (ORA-04031)"
         count:
           type: integer
     TracePeek:

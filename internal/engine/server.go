@@ -20,6 +20,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/assist"
 	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // Protocol is the engine protocol version; it increments on a breaking change.
@@ -110,6 +111,7 @@ func New(o Options) (*Server, error) {
 		}
 	}
 	s.lastActive.Store(time.Now().UnixNano())
+	unpack.Sweep(s.unpackDir())
 	if o.IdleEvict > 0 {
 		s.wg.Add(1)
 		go s.evictLoop(o.IdleEvict)

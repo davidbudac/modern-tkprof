@@ -1,0 +1,583 @@
+== px 33-14635
+{
+  "blackboxLines": 177,
+  "from": 33,
+  "kind": "px",
+  "lines": 14603,
+  "node": "px:33-14635:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_join",
+      "blocks": 8263,
+      "checks": [
+        {
+          "computed": 103,
+          "line": 5964,
+          "name": "granules",
+          "printed": 103,
+          "state": "match",
+          "what": "granules handed to the servers against the granules made"
+        },
+        {
+          "computed": 8263,
+          "line": 5964,
+          "name": "blocks",
+          "printed": 8263,
+          "state": "match",
+          "what": "blocks in the granules handed out against the blocks of the objects"
+        }
+      ],
+      "cpus": 2,
+      "dop": 4,
+      "elapsed": 210,
+      "granules": 103,
+      "last": 14635,
+      "line": 56,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 14422,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 14424,
+          "name": "Data Messages Sent",
+          "value": 135
+        },
+        {
+          "line": 14426,
+          "name": "Dialog Messages Sent",
+          "value": 139
+        },
+        {
+          "line": 14427,
+          "name": "Null Messages Sent",
+          "value": 44
+        },
+        "... 12 more"
+      ],
+      "module": "mtk_px_trace_join",
+      "objects": [
+        {
+          "blocks": 1204,
+          "extents": 26,
+          "line": 198,
+          "name": "MTK.MTK_CUST",
+          "objn": 108609,
+          "parts": 1
+        },
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 245,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "parallel",
+      "planDop": 4,
+      "planDopReason": "table property",
+      "planHash": 2780926045,
+      "pxid": 1,
+      "queue": {
+        "line": 55,
+        "queuable": false
+      },
+      "reductions": [],
+      "requested": 4,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 531,
+          "name": "P000",
+          "set": 1,
+          "spid": 3104
+        },
+        {
+          "inst": 1,
+          "line": 532,
+          "name": "P001",
+          "set": 1,
+          "spid": 3106
+        },
+        {
+          "inst": 1,
+          "line": 533,
+          "name": "P002",
+          "set": 1,
+          "spid": 3108
+        },
+        {
+          "inst": 1,
+          "line": 534,
+          "name": "P003",
+          "set": 1,
+          "spid": 3110
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 4) parallel(c 4) full(b) full(c) mtk_pxt_join */ c.id, count(*), sum(b.amount)\n  from mtk_px_big b join mtk_cust c on c.id = b.grp + 1 group by c.id order by c.id",
+      "sqlId": "1hy0nhdhhc4w7",
+      "start": "2026-12-21 11:11:22.521",
+      "steps": [
+        {
+          "line": 133,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 134,
+          "text": "dop            : 4"
+        },
+        {
+          "line": 190,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 335,
+          "text": "DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())"
+        },
+        "... 7 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 1204,
+          "dfo": 0,
+          "granules": 51,
+          "object": "MTK.MTK_CUST",
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 310,
+              "done": 116,
+              "first": 79,
+              "granules": 13,
+              "last": 108,
+              "line": 6021,
+              "name": "P000",
+              "slave": 0
+            },
+            {
+              "blocks": 312,
+              "done": 116,
+              "first": 80,
+              "granules": 13,
+              "last": 109,
+              "line": 6090,
+              "name": "P001",
+              "slave": 1
+            },
+            {
+              "blocks": 294,
+              "done": 116,
+              "first": 80,
+              "granules": 13,
+              "last": 109,
+              "line": 6158,
+              "name": "P002",
+              "slave": 2
+            },
+            {
+              "blocks": 288,
+              "done": 116,
+              "first": 81,
+              "granules": 12,
+              "last": 108,
+              "line": 6226,
+              "name": "P003",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 7059,
+          "dfo": 1,
+          "granules": 52,
+          "object": "MTK.MTK_PX_BIG",
+          "set": 2,
+          "shares": [
+            {
+              "blocks": 1904,
+              "done": 164,
+              "first": 82,
+              "granules": 14,
+              "last": 150,
+              "line": 6384,
+              "name": "P004",
+              "slave": 0
+            },
+            {
+              "blocks": 1755,
+              "done": 165,
+              "first": 82,
+              "granules": 13,
+              "last": 152,
+              "line": 6450,
+              "name": "P005",
+              "slave": 1
+            },
+            {
+              "blocks": 1632,
+              "done": 165,
+              "first": 83,
+              "granules": 12,
+              "last": 148,
+              "line": 6516,
+              "name": "P006",
+              "slave": 2
+            },
+            {
+              "blocks": 1768,
+              "done": 165,
+              "first": 85,
+              "granules": 13,
+              "last": 149,
+              "line": 6582,
+              "name": "P007",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 0,
+          "dfo": 2,
+          "granules": 0,
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13024,
+              "name": "P000",
+              "slave": 0
+            },
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13049,
+              "name": "P001",
+              "slave": 1
+            },
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13074,
+              "name": "P002",
+              "slave": 2
+            },
+            {
+              "blocks": 0,
+              "first": 159,
+              "granules": 0,
+              "line": 13099,
+              "name": "P003",
+              "slave": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 14635
+}
+== px-run 56-14635
+{
+  "from": 56,
+  "kind": "px",
+  "lines": 14580,
+  "node": "px-run:56-14635:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_join",
+      "blocks": 8263,
+      "checks": [
+        {
+          "computed": 103,
+          "line": 5964,
+          "name": "granules",
+          "printed": 103,
+          "state": "match",
+          "what": "granules handed to the servers against the granules made"
+        },
+        {
+          "computed": 8263,
+          "line": 5964,
+          "name": "blocks",
+          "printed": 8263,
+          "state": "match",
+          "what": "blocks in the granules handed out against the blocks of the objects"
+        }
+      ],
+      "cpus": 2,
+      "dop": 4,
+      "elapsed": 210,
+      "granules": 103,
+      "last": 14635,
+      "line": 56,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 14422,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 14424,
+          "name": "Data Messages Sent",
+          "value": 135
+        },
+        {
+          "line": 14426,
+          "name": "Dialog Messages Sent",
+          "value": 139
+        },
+        {
+          "line": 14427,
+          "name": "Null Messages Sent",
+          "value": 44
+        },
+        "... 12 more"
+      ],
+      "module": "mtk_px_trace_join",
+      "objects": [
+        {
+          "blocks": 1204,
+          "extents": 26,
+          "line": 198,
+          "name": "MTK.MTK_CUST",
+          "objn": 108609,
+          "parts": 1
+        },
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 245,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "parallel",
+      "planDop": 4,
+      "planDopReason": "table property",
+      "planHash": 2780926045,
+      "pxid": 1,
+      "queue": {
+        "line": 55,
+        "queuable": false
+      },
+      "reductions": [],
+      "requested": 4,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 531,
+          "name": "P000",
+          "set": 1,
+          "spid": 3104
+        },
+        {
+          "inst": 1,
+          "line": 532,
+          "name": "P001",
+          "set": 1,
+          "spid": 3106
+        },
+        {
+          "inst": 1,
+          "line": 533,
+          "name": "P002",
+          "set": 1,
+          "spid": 3108
+        },
+        {
+          "inst": 1,
+          "line": 534,
+          "name": "P003",
+          "set": 1,
+          "spid": 3110
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 4) parallel(c 4) full(b) full(c) mtk_pxt_join */ c.id, count(*), sum(b.amount)\n  from mtk_px_big b join mtk_cust c on c.id = b.grp + 1 group by c.id order by c.id",
+      "sqlId": "1hy0nhdhhc4w7",
+      "start": "2026-12-21 11:11:22.521",
+      "steps": [
+        {
+          "line": 133,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 134,
+          "text": "dop            : 4"
+        },
+        {
+          "line": 190,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 335,
+          "text": "DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())"
+        },
+        "... 7 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": [
+        {
+          "blocks": 1204,
+          "dfo": 0,
+          "granules": 51,
+          "object": "MTK.MTK_CUST",
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 310,
+              "done": 116,
+              "first": 79,
+              "granules": 13,
+              "last": 108,
+              "line": 6021,
+              "name": "P000",
+              "slave": 0
+            },
+            {
+              "blocks": 312,
+              "done": 116,
+              "first": 80,
+              "granules": 13,
+              "last": 109,
+              "line": 6090,
+              "name": "P001",
+              "slave": 1
+            },
+            {
+              "blocks": 294,
+              "done": 116,
+              "first": 80,
+              "granules": 13,
+              "last": 109,
+              "line": 6158,
+              "name": "P002",
+              "slave": 2
+            },
+            {
+              "blocks": 288,
+              "done": 116,
+              "first": 81,
+              "granules": 12,
+              "last": 108,
+              "line": 6226,
+              "name": "P003",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 7059,
+          "dfo": 1,
+          "granules": 52,
+          "object": "MTK.MTK_PX_BIG",
+          "set": 2,
+          "shares": [
+            {
+              "blocks": 1904,
+              "done": 164,
+              "first": 82,
+              "granules": 14,
+              "last": 150,
+              "line": 6384,
+              "name": "P004",
+              "slave": 0
+            },
+            {
+              "blocks": 1755,
+              "done": 165,
+              "first": 82,
+              "granules": 13,
+              "last": 152,
+              "line": 6450,
+              "name": "P005",
+              "slave": 1
+            },
+            {
+              "blocks": 1632,
+              "done": 165,
+              "first": 83,
+              "granules": 12,
+              "last": 148,
+              "line": 6516,
+              "name": "P006",
+              "slave": 2
+            },
+            {
+              "blocks": 1768,
+              "done": 165,
+              "first": 85,
+              "granules": 13,
+              "last": 149,
+              "line": 6582,
+              "name": "P007",
+              "slave": 3
+            }
+          ]
+        },
+        {
+          "blocks": 0,
+          "dfo": 2,
+          "granules": 0,
+          "set": 1,
+          "shares": [
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13024,
+              "name": "P000",
+              "slave": 0
+            },
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13049,
+              "name": "P001",
+              "slave": 1
+            },
+            {
+              "blocks": 0,
+              "first": 158,
+              "granules": 0,
+              "line": 13074,
+              "name": "P002",
+              "slave": 2
+            },
+            {
+              "blocks": 0,
+              "first": 159,
+              "granules": 0,
+              "line": 13099,
+              "name": "P003",
+              "slave": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "to": 14635
+}

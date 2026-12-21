@@ -1,0 +1,591 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_810766_mtk_px_trace_serial.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 122
+Unix process pid: 810766, image: oracle@ol9-19-dg1.localdomain
+
+
+*** 2026-12-21T11:11:32.842118+00:00 (PDB1(3))
+*** SESSION ID:(60.33126) 2026-12-21T11:11:32.842137+00:00
+*** CLIENT ID:(mtk_client_px_trace_serial) 2026-12-21T11:11:32.842140+00:00
+*** SERVICE NAME:(pdb1) 2026-12-21T11:11:32.842143+00:00
+*** MODULE NAME:(mtk_px_trace_serial) 2026-12-21T11:11:32.842146+00:00
+*** ACTION NAME:(px_serial) 2026-12-21T11:11:32.842148+00:00
+*** CLIENT DRIVER:(SQL*PLUS) 2026-12-21T11:11:32.842151+00:00
+*** CONTAINER ID:(3) 2026-12-21T11:11:32.842154+00:00
+ 
+	  total cpu_count:2 #pg:1
+2026-12-21 11:11:32.842*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): 
+	deg:2 tpc:1 #cpus:2 cap:-1 service:pdb1 pig: ser:0 locl:0
+2026-12-21 11:11:32.842*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created QC PGA blackbox (creating from PGA) req size: 16384 granted: 16384, 
+	(sqlid: 1052462866514502439, bucket: 0x7fe996c8f050)
+2026-12-21 11:11:32.842*:PX_Queuing:kxfxq.c@444:kxfxqOnOrderQueue(): KXFXQSTMTCHK() is TRUE, KXFXQQUEUABLE() is TRUE, pgadep:0, pgatopsql:0, pgapls 0.
+SlaveSQL?:NO, Parallized?:YES, DOP:4, userSQL:NO, dbmsSQL:NO, read-mostly?:NO.
+2026-12-21 11:11:32.842*:PX_Queuing:kxfxq.c@830:kxfxqStmtQueuable(): 
+	Statement is queuable? NO
+2026-12-21 11:11:32.842*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+Starting parallelizer rwsid:1 pxid:1
+Starting SQL statement dump
+SQL Information
+user_id=165 user_name=MTK module=mtk_px_trace_serial action=px_serial
+sql_id=0x6stcuhy5st7 plan_hash_value=28424766(1b1ba3e) problem_type=3 command_type=3
+----- Current SQL Statement for this session (sql_id=0x6stcuhy5st7) -----
+select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Parser State -----
+Parser state1: len1=0 len2=109 pos1=108 pos2=108
+Parser state2: flg=0x0 xflg=0x4380000 xxflg=0x400
+Parser state3: tty=0 tlen=3
+Parser string: prx=0x7fe998779d60 base=(nil) cur=0x7fff08dae9dc
+sql_text_length=109
+sql=select /*+ parallel(b 4) full(b) mtk_pxt_serial */ grp, count(*) from mtk_px_big b group by grp order by grp
+----- Explain Plan Dump -----
+----- Plan Table -----
+ 
+============
+Plan Table
+============
+----------------------------------------------+-----------------------------------+-------------------------+
+| Id  | Operation                 | Name      | Rows  | Bytes | Cost  | Time      |  TQ  |IN-OUT|PQ Distrib |
+----------------------------------------------+-----------------------------------+-------------------------+
+| 0   | SELECT STATEMENT          |           |       |       |   543 |           |      |      |           |
+| 1   |  PX COORDINATOR           |           |       |       |       |           |      |      |           |
+| 2   |   PX SEND QC (ORDER)      | :TQ10001  |    50 |   150 |   543 |  00:00:07 |:Q1001| P->S |QC (ORDER) |
+| 3   |    SORT GROUP BY          |           |    50 |   150 |   543 |  00:00:07 |:Q1001| PCWP |           |
+| 4   |     PX RECEIVE            |           |    50 |   150 |   543 |  00:00:07 |:Q1001| PCWP |           |
+| 5   |      PX SEND RANGE        | :TQ10000  |    50 |   150 |   543 |  00:00:07 |:Q1000| P->P |RANGE      |
+| 6   |       HASH GROUP BY       |           |    50 |   150 |   543 |  00:00:07 |:Q1000| PCWP |           |
+| 7   |        PX BLOCK ITERATOR  |           |  117K |  352K |   541 |  00:00:07 |:Q1000| PCWC |           |
+| 8   |         TABLE ACCESS FULL | MTK_PX_BIG|  117K |  352K |   541 |  00:00:07 |:Q1000| PCWP |           |
+----------------------------------------------+-----------------------------------+-------------------------+
+Query Block Name / Object Alias (identified by operation id):
+------------------------------------------------------------
+ 1 - SEL$1                
+ 8 - SEL$1                / "B"@"SEL$1"
+------------------------------------------------------------
+Predicate Information:
+----------------------
+8 - access(:Z>=:Z AND :Z<=:Z)
+ 
+Content of other_xml column
+===========================
+  Qkn Diag Info Begin:
+    PARALLELIZER_QKNTYP(1),pxid=1
+    TABLE_QUEUE_OUT_QKNTYP(2)|RwoSig=bdfb|DFO:ntbl=0,tqpty=3,DfoSig=32aa
+    GROUP_BY_QKNTYP(3),type_qkngb=2,flags_qkngb=0x1040|RwoSig=bede
+    TABLE_QUEUE_IN_QKNTYP(4)|RwoSig=3449
+    TABLE_QUEUE_OUT_QKNTYP(5)|RwoSig=78f1|DFO:ntbl=1,tqpty=2,DfoSig=24b2
+    GROUP_BY_QKNTYP(6),type_qkngb=4,flags_qkngb=0x20801010|RwoSig=e854
+    GRANULE_ITERATOR_QKNTYP(7)|RwoSig=370d
+    OBJ:qesmaUpdatePlanSig, SCAN_TABLE_QKNTYP(8),hv=0
+    SCAN_TABLE_QKNTYP(8),type_qknst=2,flags_qknst=0x600,frotin=1|RwoSig=a21a|GD:adaptiveGran=0,gdim=0,gtype=2
+  Qkn Diag Info End
+
+  derived_cpu_dop: 0
+  derived_io_dop : 0
+  dop_reason     : table property
+  dop            : 4
+  px_in_memory_imc: no
+  px_in_memory   : no
+  has_user_tab   : yes
+  db_version     : 19.0.0.0
+  parse_schema   : MTK
+  plan_hash_full : 3939878305
+  plan_hash      : 28424766
+  plan_hash_2    : 3939878305
+-----------------
+Optimizer Metrics
+-----------------
+<stats type="compilation"><stat name="bg">0</stat></stats>
+  Outline Data:
+  /*+
+    BEGIN_OUTLINE_DATA
+      IGNORE_OPTIM_EMBEDDED_HINTS
+      OPTIMIZER_FEATURES_ENABLE('19.1.0')
+      DB_VERSION('19.1.0')
+      ALL_ROWS
+      OUTLINE_LEAF(@"SEL$1")
+      FULL(@"SEL$1" "B"@"SEL$1")
+      GBY_PUSHDOWN(@"SEL$1")
+      USE_HASH_GBY_FOR_PUSHDOWN(@"SEL$1")
+    END_OUTLINE_DATA
+  */
+  Hint Report:
+    Query Block: SEL$1
+      Syntax Error: mtk_pxt_serial
+      Table: ("B"@"SEL$1")
+        full(b)
+        parallel(b 4)
+  End Hint Report
+ 
+====================== END SQL Statement Dump ======================
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@2827:kxfrialo(begin): 
+	id:1 #sets:2 #objs:1 #gdef:1 #sm:0 sflg:0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@8506:kxfrSysInfo(begin): 
+	
+	  total cpu_count:2 #pg:1
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): 
+	deg:2 tpc:1 #cpus:2 cap:-1 service:pdb1 pig: ser:0 locl:0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@8666:kxfrSysInfo(): 
+	DOP trace -- compute default DOP from system info
+	# instance alive  = 1 (kxfrsnins) arch=-1
+	system default DOP:2 hard affinity:0 testing:0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@8873:kxfrSysInfo(end): 
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@2967:kxfrialo(): 
+	Start: building object table (1)
+	  building obj table for obj# 0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@7303:kxfrExtInfo(begin): 
+	#parts:1
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@7719:kxfrExtInfo(end): 
+	dumping object objn:141877 MTK.MTK_PX_BIG
+	  so:0x888568a0 mo:0x7fe996c9f630 flg:4601 (KXFRO_PSC/KXFRO_RID/KXFRO_HINT/KXFRO_DREAD/)
+	  nbparts:1 nfiles:1 nnodes:0 ninst:0
+	  ecnt:72 internal size(blocks):7059 external size(blocks):0
+	  mtfl:0 nsources:0
+
+	  files for object 1:
+	    kfil:12 size:7059 nnodes:0 nodes:(nil) naff:-1
+
+	  partitions of object 1:
+	  part:0 (abs:-1 pnum:-1 spnum:-1 objn:141877 objd:141877 tsn:5)
+	    ecnt:72 size:7059 nfiles:1 naff:-1 flags: BIT 
+	    Files in partition 0:
+	      kfil:12  size:7059
+	    Extent map of partition 0:
+	      afn:12  blk:187315   size:5   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187328   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187337   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187344   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187353   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187360   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187369   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187376   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:187385   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210944   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210953   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210960   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210969   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210976   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210985   size:7   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:210992   size:8   coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211074   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211202   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211330   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211458   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211586   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211714   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211842   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:211970   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212098   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212226   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212354   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212482   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212610   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212738   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212866   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:212994   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213122   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213250   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213378   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213506   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213634   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213762   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:213890   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214018   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214146   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214274   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214402   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214530   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214658   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214786   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:214914   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215042   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215170   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215298   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215426   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215554   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215682   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215810   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:215938   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216066   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216194   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216322   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216450   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216578   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216706   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216834   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:216962   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217090   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217218   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217346   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217474   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217602   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217730   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217858   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:217986   size:126 coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+	      afn:12  blk:218114   size:11  coalescable:1  pruneable:0  isinmem:0 instid:65535 numaid:65535 CU#:4294967295 
+
+	  No nodes information.
+
+	DOP trace -- requested thread from best ref obj = 4 (from kxfrIsBestRef())
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@6740:kxfrFlushObjs(begin): 
+	Flushing 1 objects
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@7027:kxfrFlushObjs(end): 
+	flushed 1 objects and 0 temp objects
+
+	best object:0x888568a0 hgt:0 blks:7059 acp:0 nds:1 thr:4
+
+	threads requested = 4 (from kxfrComputeThread())
+
+	adjusted no. threads = 4 (from kxfrAdjustDOP())
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@4715:kxfrAllocSlaves(begin): 
+	DOP trace -- call kxfpgsg to get 4 slaves imc-0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@26224:kxfrSetLoadBalOptions(): 
+	allocFlag=230 isGV?=No mode=MANUAL
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@11557:kxfpgsg(begin): 
+	reqthreads=4 height=0 lsize=0 alloc_flg=0x230
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@11632:kxfpgsg(): 
+	reqthreads=4 alloc_flg=0x230 load balancing=on adaptive=off
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@22076:kxfpiinfo(): 
+	inst pdb [cpus:mxslv:tgsl:bc(MB)    :pga_target(MB):type]
+	1    3   [2   :40   :16    :64        :512           :HUB]
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@2948:kxfpqialo(): 
+	Allocate new q for dp=(nil) 
+	new q=0x9486f550 dp=(nil) pnum=65535 numa#=0 qser=0 done.
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@13118:kxfpg1sg(): 
+	q=0x9486f550 req_threads=4 nthreads=4 unit=1 #inst=1 alloc_flg=0x230 normal
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.0 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.0 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.1 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.1 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.2 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.2 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.3 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.3 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.4 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.4 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.5 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.5 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.6 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.6 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.7 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.7 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.8 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.8 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.9 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.9 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.10 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.10 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.11 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.11 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.12 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.12 for q=0x9486f550
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.13 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.13 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.14 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.14 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.15 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.15 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.16 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.16 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.17 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.17 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.18 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.18 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.19 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.19 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.20 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.20 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.21 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.21 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.22 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.22 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.23 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.23 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.24 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.24 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.25 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.25 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.26 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.26 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.27 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.27 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.28 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.28 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.29 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.29 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.30 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.30 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.31 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.31 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.32 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.32 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.33 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.33 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.34 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.34 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.35 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.35 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.36 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.36 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.37 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.37 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.38 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.38 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14261:kxfpgnsrv(): 
+	vector_spawn - trying to get server 1.39 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14275:kxfpgnsrv(): 
+	vector_spawn - can't get server 1.39 for q=0x9486f550
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@13854:kxfpg1sg(): 
+	got 0 servers (sync), errors=0x0 returning
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12362:kxfpgsg(): 	threads reduced from 4 to 0 due to not enough slaves
+reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x9486f550 qser=4777985 qinc=0 action=0x1 flg=0x400
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@14666:kxfpssg(): 
+	Signaling OER(10387) in q=0x9486f550 qser=4777985 qinc=1 nqr=0
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@7769:kxfpGatherSlaveStats(begin): 
+	q=0x9486f550 qser=4777985
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@7859:kxfpGatherSlaveStats(end): 
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4006:kxfpqsod_qc_sod(): 	all slaves released qser=4777985
+	dumping statictics
+	---------------------------
+	           Query Sessions         1
+	      Total Messages Sent         0
+	       Data Messages Sent         0
+	     Stream Messages Sent         0
+	     Dialog Messages Sent         0
+	       Null Messages Sent         0
+	  Fast Shared Memory Stre         0
+	  Fast Distributed Stream         0
+	  Stream Mode Credit Ping         0
+	     Unknown Credit Pings         0
+	      Single Credit Pings         0
+	      Double Credit Pings         0
+	      Triple Credit Pings         0
+	    Multiple Credit Pings         0
+	  Total Messages Dequeued         0
+	   Data Messages Dequeued         0
+	   Null Messages Dequeued         0
+	       Immediate Dequeues         0
+	          Posted Dequeues         0
+	       Timed-out Dequeues         0
+	        Implicit Dequeues         0
+	      Total Dequeue Waits         0
+	   Total Dequeue Timeouts         0
+	  Dequeues for Credit (ge         0
+	  Dequeues for Credit (fr         0
+	  Dequeues for Credit (en         0
+	---------------------------
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+
+===============================================================================
+==============   Begin of PX Blackbox (sql id: 0x6stcuhy5st7 )  ===============
+===============================================================================
+-------------------------------------------------------------------------------
+Trace Bucket Dump Begin: PX Blackbox
+CDB_NAME(CON_ID):TIME(*=approx):COMPONENT:FILE@LINE:FUNCTION:SECT/DUMP: DATA
+-------------------------------------------------------------------------------
+2026-12-21 11:11:32.842*:PX_Blackbox:kxf.c@741:kxfCreateBlackBox(): 
+	Created QC PGA blackbox (creating from PGA) req size: 16384 granted: 16384, 
+	(sqlid: 1052462866514502439, bucket: 0x7fe996c8f050)
+2026-12-21 11:11:32.842*:PX_Scheduler:qerpx.c@8015:qerpxStart(): start parallelizer pxid:1 rwsrid:1
+	      Syntax Error: mtk_pxt_serial
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@2827:kxfrialo(begin): 
+	id:1 #sets:2 #objs:1 #gdef:1 #sm:0 sflg:0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): 
+	deg:2 tpc:1 #cpus:2 cap:-1 service:pdb1 pig:(null) ser:0 locl:0
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@2967:kxfrialo(): 
+	Start: building object table (1)
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@6740:kxfrFlushObjs(begin): 
+	Flushing 1 objects
+2026-12-21 11:11:32.843*:PX_Granule:kxfr.c@7027:kxfrFlushObjs(end): 
+	flushed 1 objects and 0 temp objects
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@11632:kxfpgsg(): 
+	reqthreads=4 alloc_flg=0x230 load balancing=on adaptive=off
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@22076:kxfpiinfo(): 
+	inst pdb [cpus:mxslv:tgsl:bc(MB)    :pga_target(MB):type]
+	1    3   [2   :40   :16    :64        :512           :HUB]
+	new q=0x9486f550 dp=(nil) pnum=65535 numa#=0 qser=0 done.
+2026-12-21 11:11:32.843*:PX_Messaging:kxfp.c@13118:kxfpg1sg(): 
+	q=0x9486f550 req_threads=4 nthreads=4 unit=1 #inst=1 alloc_flg=0x230 normal
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@13854:kxfpg1sg(): 
+	got 0 servers (sync), errors=0x0 returning
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12362:kxfpgsg(): 	threads reduced from 4 to 0 due to not enough slaves
+reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4262:kxfpqsod(begin): 
+	q=0x9486f550 qser=4777985 qinc=0 action=0x1 flg=0x400
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4006:kxfpqsod_qc_sod(): 	all slaves released qser=4777985
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4319:kxfpqsod(): 
+	Query end, buffer cache support for numa enabled: YES
+-------------------------------------------------------------------------------
+Trace Bucket Dump End: PX Blackbox
+
+===============================================================================
+=============     End of PX Blackbox (sql id: 0x6stcuhy5st7 )   ===============
+===============================================================================
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@4326:kxfpqsod(end): Teardown ret: Succeed 
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12375:kxfpgsg(): 	serial - no slave alloc'd for 1st server set
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12384:kxfpgsg(): 	reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12393:kxfpgsg(): 	load is 0.000000 on instance 1
+2026-12-21 11:11:32.844*:PX_Messaging:kxfp.c@12945:kxfpgsg(end): 
+	slave group q=(nil)
+2026-12-21 11:11:32.846*:PX_Granule:kxfr.c@4782:kxfrAllocSlaves(end): 
+	actual num slaves alloc'd = 0 (kxfpqcthr)
+
+	Finish: allocated actual 0 slaves for non-GV query,with 0 active slaves
+2026-12-21 11:11:32.846*:PX_Granule:kxfr.c@3550:kxfrialo(end): 
+	Finished granules allocation and slave acquisition (qcq:(nil))
+2026-12-21 11:11:32.846*:PX_Scheduler:qerpx.c@13118:qerpxSetupAndAllocSlaves(): DOP downgraded to 0(reason_code = 354)
+qerpxStart                                                     [       3/     3]
+        rwsrid:1 pxid:1 err:0
+        START no parallel resources 
+qertqoStart                                                    [       3/     0]
+        
+            kxfqd     : 0x888557b0
+            kxfqdtqi  : 1           
+            kxfqdcc   : 0x14       TQ: from slave set 1 to QC
+            kxfqdpty  : 3           
+            kxfqdsmp  : 90           number of samples
+            kxfqdflg  : 0x800000  
+                        /KXFQDF_FASTENQ
+            kxfqdFlags: 
+            kxfqdstart: 0            partitioning column offset
+            kxfqdfmt  :              TQ format
+              kxfqfnco  : 2            number of TQ columns
+              kxfqfnky  : 0            number of key columns
+              kxfqfnpcol: 0            number of partitioning columns
+              TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+              kxfqfcol[   0]:  22         2          0x0          22        
+            kxfqfcol[   1]:  22         2          0x0          22        
+qertqiStart                                                    [       3/     0]
+        dfo=0 passthru
+qertqoStart                                                    [       3/     0]
+        
+            kxfqd     : 0x88855c78
+            kxfqdtqi  : 0           
+            kxfqdcc   : 0x21       TQ: from slave set 2 to slave set 1
+            kxfqdpty  : 2           
+            kxfqdsmp  : 90           number of samples
+            kxfqdflg  : 0x800080  
+                        /KXFQDFPAGG/KXFQDF_FASTENQ
+            kxfqdFlags: 
+            kxfqdstart: 0            partitioning column offset
+            kxfqdfmt  :              TQ format
+              kxfqfnco  : 2            number of TQ columns
+              kxfqfnky  : 1            number of key columns
+              kxfqfnpcol: 0            number of partitioning columns
+              TQ column        kxfqcbfl   kxfqcdty   kxfqcflg   kxfqcplen 
+              kxfqfcol[   0]:  22         2          0x0          22        
+            kxfqfcol[   1]:  10         209        0x0          10        
+2026-12-21 11:11:32.846*:PX_Scheduler:qerpx.c@8109:qerpxStart(): parallelizer started pxid:1 rwsrid:1
+
+2026-12-21 11:11:32.846*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+qertqiFetch                                                    [       3/     0]
+        tqhdl=(nil) dfo=0 rows=32767 passthru
+qertqiFetch                                                    [      19/    16]
+        EOF rwsrid=4
+2026-12-21 11:11:32.863*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:32.863*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:32.863*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+2026-12-21 11:11:32.863*:PX_Scheduler:qerpx.c@10060:qerpxFetch(): stepid=execute_qerpxFetch_begin
+qerpxClose                                                     [      20/     1]
+        rwsrid:1 pxid:1 err:0
+        CLOSE 
+qertqiClose                                                    [      20/     0]
+        tqhdl=(nil) dfo:0
+2026-12-21 11:11:32.863*:PX_Scheduler:qerpx.c@10981:qerpxClose(): stepid=execute_qerpxFetch_end

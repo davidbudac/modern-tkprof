@@ -6,8 +6,8 @@ import { fmtInt } from '../../../data/format'
 import { copyText } from '../../../data/clipboard'
 import { processOfSession } from '../../../data/diagstack'
 import { TraceMark } from '../../../components/DumpMark'
-import { histLayout, readingUiOf, type Sort } from '../../../data/diagheap'
-import type { HeapBucket } from '../../../data/diagreadings'
+import { checkText, checkTone, histLayout, readingUiOf, type Sort } from '../../../data/diagheap'
+import type { HeapBucket, HeapCheck } from '../../../data/diagreadings'
 import '../../../styles/diagreading.css'
 
 /** The reading's kept state for a node (its tab, sorts, open rows, selected row): kept per source, so it is there again when the node is shown again. */
@@ -39,6 +39,25 @@ export function SortTh({ label, col, sort, onSort, num, className, title }: { la
 /** A thin bar: `frac` of the cell's width (0 to 1). */
 export function Bar({ frac }: { frac: number }) {
   return <span className="rd-bar" aria-hidden="true"><i style={{ inlineSize: `${Math.max(0, Math.min(1, frac)) * 100}%` }} /></span>
+}
+
+/** The comparisons of what the reading summed with the totals the dump prints: green when they match, red when one differs. */
+export function Checks({ checks, link }: { checks: readonly HeapCheck[]; link(line: number): ReactNode }) {
+  if (checks.length === 0) return null
+  return (
+    <div className={`rd-chk ${checkTone(checks)}`} role="group" aria-label="The check against the dump's own totals">
+      {checks.map((c, i) => {
+        const same = c.state === 'none' && !!c.reason && checks[i - 1]?.state === 'none' && checks[i - 1].reason === c.reason
+        const t = checkText(c, fmtInt, same)
+        return (
+          <div key={c.name} className={t.state}>
+            {t.head}{t.sum !== undefined && <> <b>{fmtInt(t.sum)}</b></>}{t.tail}
+            {t.line ? link(t.line) : null}
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
 /** The free lists (or one block of the reserved lists) as a histogram: bytes per bucket, the chunk count under each bar, the bucket's size as the label. */

@@ -563,7 +563,7 @@ func (c *Cutter) walkFile(o *emitter, f int) error {
 	if err != nil {
 		return err
 	}
-	fh, err := os.Open(m.File.Files[f].Path)
+	fh, err := os.Open(m.File.Files[f].Src())
 	if err != nil {
 		return err
 	}

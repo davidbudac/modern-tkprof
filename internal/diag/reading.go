@@ -24,13 +24,15 @@ import (
 //	sysstate     a node of kind sysstate             SysState    (sysstate.go)
 //	hang         a node of kind hang                 HangReading (hang.go)
 //	deadlock     a node of kind deadlock             Deadlock    (deadlock.go)
+//	sga-summary  a node of kind sga-summary           SGASummary  (sga.go)
+//	px           a node of kind px (a parallel execution trace) or px-run (one parallelizer of it)
+//	                                                 PXReading   (px.go)
 //
 // The JSON form of a reading is an object whose first field is "kind" (the same string as Node.Reading),
 // then the fields of that kind. TestReadingJSONShape pins the names.
 
 // Reading is the computed reading of a node: *HeapReading, *PGASummary, *PGADetail, *CallStack, *ProcState, *SysState,
-// *HangReading or *Deadlock. The
-// JSON form of each starts with its "kind".
+// *HangReading, *Deadlock, *PXReading or *SGASummary. The JSON form of each starts with its "kind".
 type Reading interface {
 	ReadingKind() string
 }
@@ -45,6 +47,8 @@ const (
 	ReadingSysState   = "sysstate"
 	ReadingHang       = "hang"
 	ReadingDeadlock   = "deadlock"
+	ReadingPX         = "px"
+	ReadingSGASummary = "sga-summary"
 )
 
 // ReadingKindOf is the kind of the reading a node of this kind has, "" for a node without one. A node of kind
@@ -56,6 +60,8 @@ func ReadingKindOf(nodeKind string) string {
 		return ReadingHeap
 	case "pga-summary":
 		return ReadingPGASummary
+	case "sga-summary":
+		return ReadingSGASummary
 	case "pga-detail":
 		return ReadingPGADetail
 	case "diagdump", "incident", "toc":
@@ -68,6 +74,8 @@ func ReadingKindOf(nodeKind string) string {
 		return ReadingHang
 	case "deadlock":
 		return ReadingDeadlock
+	case "px", "px-run":
+		return ReadingPX
 	}
 	return ""
 }
@@ -127,6 +135,8 @@ func (r *Reader) Reading(id string) (Reading, error) {
 		out, err = r.heapReading(id, from, to)
 	case ReadingPGASummary:
 		out, err = r.pgaSummary(id, from, to)
+	case ReadingSGASummary:
+		out, err = r.sgaSummary(id, from, to)
 	case ReadingPGADetail:
 		out, err = r.pgaDetail(id, from, to)
 	case ReadingCallStack:
@@ -139,6 +149,8 @@ func (r *Reader) Reading(id string) (Reading, error) {
 		out, err = r.hangReading(id, from, to)
 	case ReadingDeadlock:
 		out, err = r.deadlockReading(id, from, to)
+	case ReadingPX:
+		out, err = r.pxReading(id, kind, from, to)
 	}
 	if err != nil {
 		return nil, err

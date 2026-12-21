@@ -40,22 +40,40 @@ import "bytes"
 //
 //	heap         HEAP DUMP heap name="..."  desc=0x...
 //	pga-summary  TOP 10 MEMORY USES FOR THIS PROCESS
+//	             ksm_4036_dump: pga limit exceeded   (the same tables in an ORA-04036 incident)
+//	             Process may have gone over pga_aggregate_limit   (or "has gone over": what the session's
+//	             own trace file gets, a short stack and the private heap summary)
 //	pga-detail   Begin PGA memory detail dump
 //	diagdump     dbkedDefDump(): Starting ...   (errorstack, deadlock, incident)
 //	procstate    PROCESS STATE
 //	sysstate     SYSTEM STATE (level=N[, with short stacks])
 //	hang         HANG ANALYSIS:
 //	deadlock     DEADLOCK DETECTED ( ORA-00060 )   (10.2: without the code)
+//	sga-summary  Begin Heap Summary Statistics Dump   (the immediate dump sga_summary)
+//	             Begin 4031 Diagnostic Information    (the same tables and more, in an ORA-04031 incident)
 //	incident     [TOC00000]   (the first marker of an incident file's contents)
+//	px           2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): ...
+//	             (IsPXLine, not IsSectionStart: every other line of such a trace starts like that, so
+//	             the callers that look for nested starts must not take one for a section)
+//
+// The parallel execution trace ("_px_trace") is not a dump but a stream: the session writes it line by
+// line while the statement runs, so with event 10046 on the records stand between its lines (and in the
+// middle of its messages). It is the one kind of section a record or a 10046 separator does not end: the
+// record keeps its kind and the section goes on with the next line that is not one (traces/19c/
+// px_trace_10046). One file has therefore one px section, from the first PX line to the last line nothing
+// else claims, unless another section or an optimizer dump comes between; the next PX line then starts
+// another. Its end is never marked, so it is never Cut.
 //
 // A section, once open, absorbs every other start: the heap dumps, the
 // process state and the cursor dumps inside an errorstack are parts of that
-// one section; reading the inside is another package's job. The exception is
+// one section; reading the inside is another package's job. The exceptions are
 // the heap dump, which is the one kind of section that comes in runs (see
-// below) and so is split at each of its starts.
+// below) and so is split at each of its starts, and the PGA limit: a session
+// over pga_aggregate_limit writes its lines each time it is caught, and each
+// "Process may have gone over ..." starts another section.
 //
 // Ends. A kind without an end line (diagdump, pga-summary, deadlock,
-// incident) runs to the first line a primary format owns, as above, or to the
+// incident; px as above) runs to the first line a primary format owns, as above, or to the
 // end of the file; its Last is the last line it holds (the lines after it that
 // are markers or blank lines are not part of it), and it is never Cut. The
 // kinds with an end line:
@@ -64,6 +82,8 @@ import "bytes"
 //	             with it, as the one inside an errorstack does)
 //	sysstate     END OF SYSTEM STATE
 //	pga-detail   End PGA memory detail dump and the "=" rule that follows it
+//	sga-summary  End Heap Summary Statistics Dump, or End 4031 Diagnostic
+//	             Information, as it began, and the "=" rule that follows it
 //	hang         END OF HANG ANALYSIS and its rule, and, when a "HANG ANALYSIS
 //	             DUMPS:" block follows (after blank lines, markers and rules),
 //	             the block's "HANG ANALYSIS DUMPS: END" and its rule
@@ -103,6 +123,8 @@ const (
 	SectionHang
 	SectionDeadlock
 	SectionIncident
+	SectionPX
+	SectionSGASummary
 	sectionKindCount
 )
 
@@ -117,6 +139,8 @@ var sectionKindNames = [...]string{
 	SectionHang:       "hang",
 	SectionDeadlock:   "deadlock",
 	SectionIncident:   "incident",
+	SectionPX:         "px",
+	SectionSGASummary: "sga-summary",
 }
 
 func (k SectionKind) String() string {
@@ -149,7 +173,7 @@ func ParseSectionKind(s string) SectionKind {
 // before it is Cut).
 func (k SectionKind) hasEnd() bool {
 	switch k {
-	case SectionHeap, SectionPGADetail, SectionSysState, SectionHang, SectionProcState:
+	case SectionHeap, SectionPGADetail, SectionSGASummary, SectionSysState, SectionHang, SectionProcState:
 		return true
 	}
 	return false
@@ -189,6 +213,9 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		if exactLine(line, "PROCESS STATE") {
 			return SectionProcState, true
 		}
+		if IsPGALimitLine(line) {
+			return SectionPGASummary, true
+		}
 	case 'S':
 		if hasPrefix(line, "SYSTEM STATE (level=") {
 			return SectionSysState, true
@@ -205,6 +232,13 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		if exactLine(line, "Begin PGA memory detail dump") {
 			return SectionPGADetail, true
 		}
+		if exactLine(line, begin4031) || exactLine(line, beginSGASummary) {
+			return SectionSGASummary, true
+		}
+	case 'k':
+		if hasPrefix(line, "ksm_4036_dump: ") {
+			return SectionPGASummary, true
+		}
 	case 'd':
 		if hasPrefix(line, "dbkedDefDump(): Starting ") {
 			return SectionDiagDump, true
@@ -215,6 +249,36 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		}
 	}
 	return SectionNone, false
+}
+
+const (
+	begin4031       = "Begin 4031 Diagnostic Information"
+	end4031         = "End 4031 Diagnostic Information"
+	beginSGASummary = "Begin Heap Summary Statistics Dump"
+	endSGASummary   = "End Heap Summary Statistics Dump"
+)
+
+// IsPGALimitLine reports whether line is what a process writes when it finds itself over pga_aggregate_limit
+// ("may have" before ORA-04036 is signalled, "has" in a background process, which is not interrupted).
+func IsPGALimitLine(line []byte) bool {
+	return exactLine(line, "Process may have gone over pga_aggregate_limit") || exactLine(line, "Process has gone over pga_aggregate_limit")
+}
+
+// IsPXLine reports whether line is a line of the parallel execution trace with its header:
+// "2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): ..." (the "*" says the time is approximate).
+func IsPXLine(line []byte) bool {
+	const at = len("2026-12-21 11:03:56.906")
+	if len(line) < at+8 || line[4] != '-' || line[0] < '1' || line[0] > '2' || line[10] != ' ' || line[13] != ':' || line[19] != '.' {
+		return false
+	}
+	i := at
+	for i < len(line) && isDigit(line[i]) { // more digits of the fraction
+		i++
+	}
+	if i < len(line) && line[i] == '*' {
+		i++
+	}
+	return hasPrefix(line[i:], ":PX_")
 }
 
 // exactLine: line is s, with at most trailing blanks.
@@ -295,6 +359,7 @@ type sectionTracker struct {
 	seen bool    // a section was found in this file
 
 	held       int  // secHeld: the line of the rule
+	is4031     bool // sga-summary: it is the block of an ORA-04031 incident
 	dumps      bool // hang: inside the HANG ANALYSIS DUMPS block
 	ruleAt     int  // heap tail: the last rule claimed ...
 	beforeRule int  // ... and Last as it was before
@@ -328,6 +393,9 @@ func (t *sectionTracker) line(n int, line []byte, r rec) secAct {
 	}
 	switch {
 	case isRecordKind(r.kind), r.kind == KindSeparator && isSeparator21(line):
+		if t.kind == SectionPX { // a stream the records stand in
+			return secPass
+		}
 		t.stop()
 		return secPass
 	case r.kind == KindMarker:
@@ -365,11 +433,16 @@ func (t *sectionTracker) outside(n int, line []byte, r rec) secAct {
 	}
 	if k, ok := IsSectionStart(line); ok {
 		t.begin(k, n)
+		t.is4031 = exactLine(line, begin4031)
 		return secDiag
 	}
 	if isStarRule(line) {
 		t.st, t.held = secHeld, n
 		return secWait
+	}
+	if IsPXLine(line) {
+		t.begin(SectionPX, n)
+		return secDiag
 	}
 	return secPass
 }
@@ -383,6 +456,19 @@ func (t *sectionTracker) begin(k SectionKind, first int) {
 
 // body is a line inside a section before its end line.
 func (t *sectionTracker) body(n int, line []byte) secAct {
+	if t.kind == SectionPX {
+		if k, ok := IsSectionStart(line); ok { // a dump the session writes between
+			t.stop()
+			t.begin(k, n)
+			t.is4031 = exactLine(line, begin4031)
+			return secDiag
+		}
+	}
+	if t.kind == SectionPGASummary && IsPGALimitLine(line) { // over the limit again
+		t.stop()
+		t.begin(SectionPGASummary, n)
+		return secDiag
+	}
 	prev := t.cur.Last
 	t.cur.Last = n
 	switch t.kind {
@@ -401,6 +487,10 @@ func (t *sectionTracker) body(n int, line []byte) secAct {
 		}
 	case SectionPGADetail:
 		if exactLine(line, "End PGA memory detail dump") {
+			t.st = secClosing
+		}
+	case SectionSGASummary:
+		if exactLine(line, endSGASummary) && !t.is4031 || exactLine(line, end4031) && t.is4031 {
 			t.st = secClosing
 		}
 	case SectionHang:
@@ -492,14 +582,17 @@ func (t *sectionTracker) endOfInput() {
 // order (Stats.Sections, FileEntry.Sections). Inside a section the lines the
 // stateless classifier did not recognise, its bind lines and its "=" rules
 // become diagnostic lines; "*** " markers, blank lines, and lines of a
-// primary format (records, the 21-"=" separator) keep their kind. The parser
+// primary format (records, the 21-"=" separator) keep their kind; in a px
+// section, which a record does not end, so do the lines that belong to a
+// record (SQL text, END OF STMT, binds). The parser
 // decides all this with a state kept from the start of the file; the sections
 // carry what a page that starts anywhere needs.
 func MarkSections(kinds []Kind, lines [][]byte, lo int, sections []Section) {
 	if len(sections) == 0 || len(kinds) == 0 {
 		return
 	}
-	si := 0 // the first section that has not ended before the line
+	si := 0       // the first section that has not ended before the line
+	binds := true // px: the lines above are those of a BINDS block (or not known: the page starts here)
 	for i := range kinds {
 		n := lo + i
 		for si < len(sections) && sections[si].Last < n {
@@ -514,8 +607,14 @@ func MarkSections(kinds []Kind, lines [][]byte, lo int, sections []Section) {
 		switch k := kinds[i]; {
 		case isRecordKind(k), k == KindBlank, k == KindMarker, k == KindDiag:
 		case k == KindSeparator && isSeparator21(lines[i]):
+		case sections[si].Kind == SectionPX && (k == KindSQLText || k == KindEndOfStmt):
+		case sections[si].Kind == SectionPX && k == KindBindLine && binds && (i > 0 || !hasPrefix(lines[i], "Dump")):
+			// ("Dump of memory from" is a bind line's shape, and one of the trace's own dumps)
 		default:
 			kinds[i] = KindDiag
+		}
+		if kinds[i] != KindBlank {
+			binds = kinds[i] == KindBinds || kinds[i] == KindBindLine
 		}
 	}
 }

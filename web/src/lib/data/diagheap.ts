@@ -87,10 +87,14 @@ export function checkTone(checks: readonly HeapCheck[]): CheckTone {
 }
 
 /** The words of a check: what is summed and which line of the dump it is compared with (a check the engine adds later falls back to the engine's own `what`). */
-const CHECK_WORDS: Record<string, { sum: string; total: string }> = {
+const CHECK_WORDS: Record<string, { sum: string; total: string; unit?: string; of?: string }> = {
   heap: { sum: 'Chunks', total: 'Total heap size' },
   free: { sum: 'Free-list chunks', total: 'Total free space' },
   perm: { sum: 'Permanent chunks', total: 'Permanent space' },
+  granules: { sum: 'Granules handed to the servers', total: 'number of granules made', unit: '', of: 'trace' },
+  blocks: { sum: 'Blocks in those granules', total: 'size of the scanned objects', unit: 'blocks', of: 'trace' },
+  'sga-names': { sum: 'Allocations by name, with the smaller ones,', total: 'extents of the pool' },
+  'sga-extents': { sum: 'Extents by sub-pool and duration', total: 'total extent count', unit: '' },
   reserved: { sum: 'Reserved free-list chunks', total: 'Total of all reserved free space' },
 }
 
@@ -110,10 +114,11 @@ export function checkText(c: HeapCheck, fmt: (n: number) => string, sameReason =
   const w = CHECK_WORDS[c.name]
   const sum = w?.sum ?? c.what
   const total = w?.total ?? 'the dump\'s total'
-  if (c.state === 'match') return { state: c.state, head: `${sum} sum to`, sum: c.computed, tail: ` bytes: matches the dump's ${total}.`, line: c.line }
+  const u = (w?.unit ?? 'bytes') && ` ${w?.unit ?? 'bytes'}`
+  if (c.state === 'match') return { state: c.state, head: `${sum} sum to`, sum: c.computed, tail: `${u}: matches the ${w?.of ?? 'dump'}'s ${total}.`, line: c.line }
   if (c.state === 'differ') {
     const d = c.diff ?? c.computed - (c.printed ?? 0)
-    return { state: c.state, head: `${sum} sum to`, sum: c.computed, tail: ` bytes: the dump's ${total} says ${fmt(c.printed ?? 0)}, a difference of ${d > 0 ? '+' : ''}${fmt(d)}.`, line: c.line }
+    return { state: c.state, head: `${sum} sum to`, sum: c.computed, tail: `${u}: the ${w?.of ?? 'dump'}'s ${total} says ${fmt(c.printed ?? 0)}, a difference of ${d > 0 ? '+' : ''}${fmt(d)}.`, line: c.line }
   }
   return { state: c.state, head: `${sum} against ${total}:`, tail: ` not checked${sameReason ? ', for the same reason' : c.reason ? `: ${c.reason}` : ''}.`, line: c.line }
 }

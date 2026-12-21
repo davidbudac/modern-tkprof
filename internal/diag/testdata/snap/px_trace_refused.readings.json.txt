@@ -1,0 +1,430 @@
+== px 33-6179
+{
+  "blackboxLines": 146,
+  "from": 33,
+  "kind": "px",
+  "lines": 6147,
+  "node": "px:33-6179:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_refused",
+      "checks": [],
+      "cpus": 2,
+      "elapsed": 147,
+      "last": 6179,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 5894,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 5896,
+          "name": "Data Messages Sent",
+          "value": 8
+        },
+        {
+          "line": 5898,
+          "name": "Dialog Messages Sent",
+          "value": 8
+        },
+        {
+          "line": 5909,
+          "name": "Data Messages Dequeued",
+          "value": 8
+        },
+        "... 4 more"
+      ],
+      "module": "mtk_px_trace_refused",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "refused",
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 16,
+          "line": 498,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 8
+        },
+        {
+          "cause": "not enough slaves for 2nd set",
+          "code": 354,
+          "from": 8,
+          "line": 664,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 16,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 669,
+          "name": "P00W",
+          "set": 1,
+          "spid": 810653
+        },
+        {
+          "inst": 1,
+          "line": 670,
+          "name": "P00X",
+          "set": 1,
+          "spid": 810655
+        },
+        {
+          "inst": 1,
+          "line": 671,
+          "name": "P00Y",
+          "set": 1,
+          "spid": 810657
+        },
+        {
+          "inst": 1,
+          "line": 672,
+          "name": "P00Z",
+          "set": 1,
+          "spid": 810659
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_refused */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "5as679sz347cx",
+      "start": "2026-12-21 11:11:40.824",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 16"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 16 (from kxfrIsBestRef())"
+        },
+        "... 12 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": []
+    }
+  ],
+  "to": 6179
+}
+== px-run 42-6179
+{
+  "from": 42,
+  "kind": "px",
+  "lines": 6138,
+  "node": "px-run:42-6179:1:800",
+  "role": "coordinator",
+  "runs": [
+    {
+      "action": "px_refused",
+      "checks": [],
+      "cpus": 2,
+      "elapsed": 147,
+      "last": 6179,
+      "line": 42,
+      "maxServers": 40,
+      "messages": [
+        {
+          "line": 5894,
+          "name": "Query Sessions",
+          "value": 1
+        },
+        {
+          "line": 5896,
+          "name": "Data Messages Sent",
+          "value": 8
+        },
+        {
+          "line": 5898,
+          "name": "Dialog Messages Sent",
+          "value": 8
+        },
+        {
+          "line": 5909,
+          "name": "Data Messages Dequeued",
+          "value": 8
+        },
+        "... 4 more"
+      ],
+      "module": "mtk_px_trace_refused",
+      "objects": [
+        {
+          "blocks": 7059,
+          "extents": 72,
+          "line": 155,
+          "name": "MTK.MTK_PX_BIG",
+          "objn": 141877,
+          "parts": 1
+        }
+      ],
+      "outcome": "refused",
+      "planDop": 16,
+      "planDopReason": "table property",
+      "planHash": 28424766,
+      "pxid": 1,
+      "queue": {
+        "line": 41,
+        "queuable": false
+      },
+      "reason": "DOP downgrade due to insufficient number of processes",
+      "reasonCode": 354,
+      "reductions": [
+        {
+          "cause": "not enough slaves",
+          "code": 354,
+          "from": 16,
+          "line": 498,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 8
+        },
+        {
+          "cause": "not enough slaves for 2nd set",
+          "code": 354,
+          "from": 8,
+          "line": 664,
+          "reason": "DOP downgrade due to insufficient number of processes",
+          "to": 0
+        }
+      ],
+      "requested": 16,
+      "role": "coordinator",
+      "rwsid": 1,
+      "servers": [
+        {
+          "inst": 1,
+          "line": 669,
+          "name": "P00W",
+          "set": 1,
+          "spid": 810653
+        },
+        {
+          "inst": 1,
+          "line": 670,
+          "name": "P00X",
+          "set": 1,
+          "spid": 810655
+        },
+        {
+          "inst": 1,
+          "line": 671,
+          "name": "P00Y",
+          "set": 1,
+          "spid": 810657
+        },
+        {
+          "inst": 1,
+          "line": 672,
+          "name": "P00Z",
+          "set": 1,
+          "spid": 810659
+        },
+        "... 4 more"
+      ],
+      "sets": 2,
+      "sql": "select /*+ parallel(b 16) full(b) mtk_pxt_refused */ grp, count(*) from mtk_px_big b group by grp order by grp",
+      "sqlId": "5as679sz347cx",
+      "start": "2026-12-21 11:11:40.824",
+      "steps": [
+        {
+          "line": 101,
+          "text": "dop_reason     : table property"
+        },
+        {
+          "line": 102,
+          "text": "dop            : 16"
+        },
+        {
+          "line": 147,
+          "text": "system default DOP:2 hard affinity:0 testing:0"
+        },
+        {
+          "line": 245,
+          "text": "DOP trace -- requested thread from best ref obj = 16 (from kxfrIsBestRef())"
+        },
+        "... 12 more"
+      ],
+      "targetServers": 16,
+      "user": "MTK",
+      "work": []
+    }
+  ],
+  "to": 6179
+}
+== heap 6180-6814
+{
+  "byComment": [
+    {
+      "bytes": 13344,
+      "chunks": 5,
+      "comment": "perm",
+      "line": 6413,
+      "types": [
+        {
+          "bytes": 13344,
+          "chunks": 5,
+          "type": "perm"
+        }
+      ]
+    },
+    {
+      "bytes": 2104,
+      "chunks": 1,
+      "comment": "F:2354.kggms",
+      "line": 6189,
+      "types": [
+        {
+          "bytes": 2104,
+          "chunks": 1,
+          "type": "free"
+        }
+      ]
+    },
+    {
+      "bytes": 2040,
+      "chunks": 1,
+      "comment": "kxfrExtInfo:kxf",
+      "line": 6282,
+      "types": [
+        {
+          "bytes": 2040,
+          "chunks": 1,
+          "type": "freeable"
+        }
+      ]
+    }
+  ],
+  "byType": [
+    {
+      "bytes": 13344,
+      "chunks": 5,
+      "type": "perm"
+    },
+    {
+      "bytes": 2104,
+      "chunks": 1,
+      "type": "free"
+    },
+    {
+      "bytes": 2040,
+      "chunks": 1,
+      "type": "freeable"
+    }
+  ],
+  "bytes": 17488,
+  "checks": [
+    {
+      "computed": 17488,
+      "line": 6559,
+      "name": "heap",
+      "printed": 17488,
+      "state": "match",
+      "what": "chunks of the extents against Total heap size"
+    },
+    {
+      "computed": 2104,
+      "line": 6656,
+      "name": "free",
+      "printed": 2104,
+      "state": "match",
+      "what": "chunks of the free lists against Total free space"
+    },
+    {
+      "computed": 13344,
+      "line": 6813,
+      "name": "perm",
+      "printed": 13344,
+      "state": "match",
+      "what": "perm chunks under PERMANENT CHUNKS against Permanent space"
+    }
+  ],
+  "chunks": 7,
+  "comments": 3,
+  "depth": 2,
+  "desc": "0x7f5233a9fe18",
+  "extents": 4,
+  "flags": {
+    "contents": {
+      "blocks": 13,
+      "lines": 591
+    }
+  },
+  "freeLists": {
+    "buckets": [
+      {
+        "bytes": 2104,
+        "chunks": 1,
+        "n": 0,
+        "size": 0
+      }
+    ],
+    "bytes": 2104,
+    "chunks": 1,
+    "line": 6560,
+    "present": true,
+    "printed": 2104
+  },
+  "from": 6180,
+  "heapSize": 17488,
+  "kind": "heap",
+  "largest": [],
+  "lines": 635,
+  "name": "kxfr_heap",
+  "node": "heap:6180-6814:1:100",
+  "parent": "0x7f5234c81160",
+  "pdb": 3,
+  "permanent": {
+    "bytes": 13344,
+    "chunks": 5,
+    "line": 6658,
+    "printed": 13344
+  },
+  "run": [
+    {
+      "depth": 2,
+      "desc": "0x7f5233a9fe18",
+      "from": 6180,
+      "name": "kxfr_heap",
+      "node": "heap:6180-6814:1:100",
+      "size": 17488,
+      "to": 6814
+    }
+  ],
+  "subheaps": [],
+  "subheapsTotal": 0,
+  "to": 6814
+}

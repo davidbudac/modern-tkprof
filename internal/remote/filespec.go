@@ -151,11 +151,15 @@ func DirHash(p string) string {
 // CopyPath is where the local copy of the remote file p goes below dir:
 // <dir>/<DirHash(p)>/<base name>. FetchFile resumes by size, so two files
 // of one name must never share a copy: that would append one trace to the
-// other.
+// other. Compressed files are refused for the same reason: a trace only grows,
+// an archive is written anew, and its new end behind the old start is garbage.
 func CopyPath(dir, p string) (string, error) {
 	base, err := LocalBase(p)
 	if err != nil {
 		return "", err
+	}
+	if ext := strings.ToLower(path.Ext(base)); ext == ".gz" || ext == ".zip" {
+		return "", fmt.Errorf("%s: a compressed file is not opened from a host; fetch it and open the copy", p)
 	}
 	return filepath.Join(dir, DirHash(p), base), nil
 }

@@ -5,6 +5,7 @@
 import { Fragment, useMemo, type ReactNode } from 'react'
 import { fmtInt } from '../../../data/format'
 import { bindsMore, cursorGroups, frameRows, framesSourceText, offsetText, oneLine } from '../../../data/diagstack'
+import { holdsNode } from '../../../data/diag'
 import { normalizeCallStack, type CallStack, type DumpCursor } from '../../../data/diagreadings'
 import { TraceMark } from '../../../components/DumpMark'
 import { CopyBlock, LineLink, useReadingUi } from './parts'
@@ -140,8 +141,10 @@ export function CallStackView({ node, reading, source, goLine, selectNode }: Rea
           <ul className="rd-links">
             {r.links.map((l) => (
               <li key={l.node}>
-                <button type="button" className="rd-lnk rd-ui" title="Select it in the outline and show its reading" onClick={() => selectNode(l.node)}>{l.title}</button>
-                <span className="rd-dim"> · {l.kind === 'procstate' ? 'process state' : l.kind === 'heap' ? 'heap dump' : l.kind} · lines {fmtInt(l.from)}–{fmtInt(l.to)} ({fmtInt(l.to - l.from + 1)})</span>
+                {holdsNode(source, l.node)
+                  ? <button type="button" className="rd-lnk rd-ui" title="Select it in the outline and show its reading" onClick={() => selectNode(l.node)}>{l.title}</button>
+                  : <span title="This report holds the outline to two levels; open the trace file itself to read this part">{l.title}<span className="rd-dim"> (its reading is not in this report)</span></span>}
+                <span className="rd-dim"> · {l.kind === 'procstate' ? 'process state' : l.kind === 'heap' ? 'heap dump' : l.kind === 'sga-summary' ? 'SGA memory' : l.kind === 'pga-summary' ? 'PGA memory' : l.kind} · lines {fmtInt(l.from)}–{fmtInt(l.to)} ({fmtInt(l.to - l.from + 1)})</span>
               </li>
             ))}
           </ul>

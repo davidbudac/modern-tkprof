@@ -1,0 +1,65 @@
+Diagnostic dump file px_trace_refused.trc
+  Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+  version 19.27.0.0.0 (the version the rules were tested on)
+  6,814 lines, 4 parts at the top level, 2 diagnostic dump sections
+  1 lines in no known part (they are in the parts called Other lines)
+
+Outline: first-last line, number of lines, title
+   1-  31     31  File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
+  32-  32      1  Other lines  [total cpu_count:2 #pg:1]
+  33-6179  6,147  Parallel execution trace
+    trace of the coordinator, 1 parallelizer
+    146 lines of the PX Blackbox left out: they repeat lines printed before
+
+    line 42: statement 5as679sz347cx, pxid 1, started 2026-12-21 11:11:40.824, 147 ms
+      select /*+ parallel(b 16) full(b) mtk_pxt_refused */ grp, count(*) from mtk_px_big b group by grp order by grp
+      refused: fewer servers than parallel_min_percent allows (ORA-12827)
+      reason: DOP downgrade due to insufficient number of processes (code 354)
+      instance: parallel_max_servers 40, parallel_servers_target 16, cpus 2
+      how the degree was decided (lines of the trace):
+        101: dop_reason     : table property
+        102: dop            : 16
+        147: system default DOP:2 hard affinity:0 testing:0
+        245: DOP trace -- requested thread from best ref obj = 16 (from kxfrIsBestRef())
+        253: threads requested = 16 (from kxfrComputeThread())
+        255: adjusted no. threads = 16 (from kxfrAdjustDOP())
+        257: DOP trace -- call kxfpgsg to get 16 slaves imc-0
+        497: got 8 servers (sync), errors=0x0 returning
+        498: threads reduced from 16 to 8 due to not enough slaves
+        499: reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+        663: got 0 servers (sync), errors=0x0 returning
+        664: threads reduced from 8 to 0 due to not enough slaves for 2nd set
+        665: reason_code = 354, reason: DOP downgrade due to insufficient number of processes
+        666: rebalancing numpri 8 numsec 0
+        668: Acquired 8 slaves on 1 instances avg height=4 #set=2 qser=4779009
+        5804: DOP trace -- num slaves alloc'd < min required (got 4, min=80% of 16 slaves, requested 16 maxdop -1)
+      server set 1: P00W (810653), P00X (810655), P00Y (810657), P00Z (810659)
+      server set 2: P010 (810662), P011 (810664), P012 (810666), P013 (810668)
+      object MTK.MTK_PX_BIG: 7,059 blocks in 72 extents (line 155)
+    42-6179  6,138  Parallel statement 5as679sz347cx  [select /*+ parallel(b 16) full(b) mtk_pxt_refused */ grp, count(*) from mtk_px_big b group...]
+6180-6814    635  Heap dump: kxfr_heap  [17.1 KB, depth 2]
+    Reading: heap "kxfr_heap", desc 0x7f5233a9fe18, depth 2, pdb id 3
+      parent heap 0x7f5234c81160
+      4 extents, 7 chunks, 17,488 bytes in the extents
+      memory contents present: 13 "Dump of memory" blocks, 591 lines skipped
+      Checked against the totals the dump prints:
+        match   chunks of the extents against Total heap size: 17,488 = 17,488 (line 6559)
+        match   chunks of the free lists against Total free space: 2,104 = 2,104 (line 6656)
+        match   perm chunks under PERMANENT CHUNKS against Permanent space: 13,344 = 13,344 (line 6813)
+      By type:
+        type      chunks   bytes  share
+        perm           5  13,344  76.3%
+        free           1   2,104  12.0%
+        freeable       1   2,040  11.7%
+      By comment (3 of 3, most bytes first):
+        comment          types     chunks   bytes  share  first line
+        perm             perm           5  13,344  76.3%        6413
+        F:2354.kggms     free           1   2,104  12.0%        6189
+        kxfrExtInfo:kxf  freeable       1   2,040  11.7%        6282
+      Free lists (line 6560): 1 chunks, 2,104 bytes in 1 of 1 buckets
+        bucket 0  size 0  1 chunk  2,104 bytes
+      Permanent chunks (line 6658): 5 perm chunks, 13,344 bytes
+  6188-6559    372  Extents  [4 extents]
+  6560-6656     97  Free lists
+  6657-6657      1  Unpinned recreatable chunks
+  6658-6814    157  Permanent chunks

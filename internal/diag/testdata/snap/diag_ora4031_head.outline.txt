@@ -1,0 +1,9 @@
+file diag_ora4031_head.trc: 3252 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 0 unplaced
+incident: dump file "/u01/app/oracle/diag/rdbms/cdb1/cdb1/incident/incdir_228420/cdb1_mmon_1977_i228420.trc", continued from "/u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_mmon_1977.trc", id "228420", problem "ORA 4031"
+section incident 32-3251
+outline:
+  1-31 (31) header: Incident file header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
++ 32-3251 (3220) incident: Incident 228420 (ORA 4031) reading=callstack
+      35-38 (4) toc: ORA-04031: unable to allocate 40 bytes of shared memory ("shared pool","select value$ from sys.props...  [TOC00001]
+    + 39-3251 (3213) toc: Dump for incident 228420 (ORA 4031)  [TOC00002] reading=callstack
+  3252-3252 (1) other: Other lines  [markers and blank lines]
