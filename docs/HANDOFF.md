@@ -58,9 +58,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   both transports first; `peek.Read` reads whole files); PX slave traces are not found for a remote coordinator
   (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by another of
   the same size is not noticed (resume compares sizes); re-registration after an engine restart has a unit test
-  only; Follow tabs and tabs opened from a Fetch job still show the cache path; `go test -race` fails on the
-  askpass tests (`TestAskpassCommand`, sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while
-  read), not looked into.
+  only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under `remote/` are
+  never removed and are outside the cache limit, and a reopen needs the host even with a complete copy (REMOTE §
+  Remote inputs, "Lifetime of the copies"; whether to open the copy when the host is away is the owner's call).
+  Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
+  sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
   - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
     share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the

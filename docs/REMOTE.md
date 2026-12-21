@@ -347,6 +347,14 @@ job's `fetch` phase (bytes of all the files). A prompt during the open is the
 same prompt as anywhere else. The CLI connects as the argument says; the app
 needs a saved connection, matched by user, host and port (a port left out is 22).
 
+**Lifetime of the copies.** Nothing removes them: the copies under `remote/`
+(the CLI's, the engine's opens and the fetch jobs') are outside the index
+cache's size limit, and `DELETE /engine/cache`, the desktop's *Wipe cache*
+and `mtkprof engine cache wipe` leave them (read in the code, 2026-12-21).
+Delete the `remote/` folder by hand. Opening a remote file again asks the
+host for its size first, so it needs the host even when the copy is
+complete; with the host unreachable the open fails and the copy stays.
+
 ### Measurements (loopback, in-process server, this laptop)
 
 | path | 64 MB trace-like file |
