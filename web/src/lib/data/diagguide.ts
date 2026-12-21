@@ -6,6 +6,9 @@ import type { DiagNode } from './diag'
 /** The file the entries are written from. */
 export const GUIDE_SOURCE = 'docs/trace-format-diag.md'
 
+/** The source of the entries about the parallel execution trace. */
+export const GUIDE_SOURCE_PX = 'docs/trace-format-px.md'
+
 export interface GuideEntry {
   /** whether the entry is about this node: by its kind, and for a `title` node by its title */
   match: (n: Pick<DiagNode, 'kind' | 'title'>) => boolean
@@ -13,8 +16,10 @@ export interface GuideEntry {
   text: string
   /** a second paragraph, set apart (what the reader checks, what was verified) */
   note?: string
-  /** the section of GUIDE_SOURCE the entry is from */
+  /** the section of the source the entry is from */
   src: string
+  /** the source, when it is not GUIDE_SOURCE */
+  doc?: string
 }
 
 const kind = (...k: string[]) => (n: Pick<DiagNode, 'kind' | 'title'>) => k.includes(n.kind)
@@ -124,6 +129,20 @@ export const GUIDE: readonly GuideEntry[] = [
     match: kind('toc'), title: 'Table of contents entry', src: 'Incident file',
     text: '`[TOCnnnnn]` and `[TOCnnnnn-END]` markers bracket the sections of an incident file and nest. Most stand on a line of their own, some at the end of a line (`NamespaceDump:  [TOC00026]`); a closing marker is a line of its own and can be indented.',
   },
+  {
+    match: kind('px'), title: 'Parallel execution trace', src: 'Lines', doc: GUIDE_SOURCE_PX,
+    text: 'What a session writes with the hidden parameter `_px_trace`. A stream, not a dump: each message starts with its time, component (`PX_Messaging`, `PX_Granule`, …), C file and function. With event 10046 on, 10046 records stand between the lines. The coordinator writes to its session\'s trace file, each parallel execution server to its own.',
+    note: 'The trace shows the work of scans only: granules and blocks per server. It does not say how many rows a server that joins, sorts or aggregates received. For that: `V$PQ_TQSTAT` right after the statement, or event 10046 in the servers\' traces.',
+  },
+  {
+    match: kind('px-run', 'px-part'), title: 'A statement in the coordinator\'s file', src: 'A statement in the coordinator\'s file', doc: GUIDE_SOURCE_PX,
+    text: 'From `start parallelizer pxid:N` to the release of its servers. `threads requested` is the degree asked for, `actual num slaves alloc\'d` the servers of one set. `threads reduced from A to B due to …` can come twice, once per server set. `Statement is queuable? YES` is printed before the start; the time in the queue is not printed, it is the gap between the two.',
+    note: 'The statement is printed at every execution, but not for a second parallelizer of the same statement.',
+  },
+  {
+    match: kind('px-blackbox'), title: 'The PX Blackbox', src: 'The PX Blackbox', doc: GUIDE_SOURCE_PX,
+    text: 'A buffer in memory with the last lines of the trace, printed when the servers are released. **It repeats lines printed above it**, so the reading leaves it out. Only a server\'s file needs it: `QC inst=… spid=…` names the coordinator\'s process there and nowhere else.',
+  },
 ]
 
 /** The entries that say something of a node (none: the guide is silent). */
@@ -134,7 +153,8 @@ export function guideFor(n: Pick<DiagNode, 'kind' | 'title'>): GuideEntry[] {
 /** The words the facts list uses for a node kind. */
 export const KIND_NAME: Record<string, string> = {
   header: 'File header', other: 'Other lines', trace10046: 'SQL trace lines', heap: 'Heap dump', 'pga-summary': 'PGA memory summary', 'pga-detail': 'PGA memory detail dump',
-  diagdump: 'Diagnostic dump', procstate: 'Process state', sysstate: 'System state', hang: 'Hang analysis', deadlock: 'Deadlock graph', incident: 'Incident file',
+  diagdump: 'Diagnostic dump', procstate: 'Process state', sysstate: 'System state', hang: 'Hang analysis', deadlock: 'Deadlock graph', incident: 'Incident file', px: 'Parallel execution trace',
   title: 'Section', banner: 'Banner', frame: 'Stack frame', process: 'Process', so: 'State object', chain: 'Chain', toc: 'Table of contents entry',
   extents: 'Extents', extent: 'Extent', freelists: 'Free lists', bucket: 'Free list bucket', unpinned: 'Unpinned chunks', permanent: 'Permanent chunks', subheaps: 'Largest sub-heaps',
+  'px-run': 'Parallelizer', 'px-part': 'Stage of a parallelizer', 'px-blackbox': 'PX Blackbox',
 }

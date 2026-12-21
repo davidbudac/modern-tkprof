@@ -70,6 +70,7 @@ const SECTION_NOUNS: Record<string, [string, string]> = {
   hang: ['hang analysis', 'hang analyses'],
   deadlock: ['deadlock graph', 'deadlock graphs'],
   incident: ['incident', 'incidents'],
+  px: ['PX trace', 'PX traces'],
 }
 
 /** "3 dumps" of a peek that found some; for a file of diagnostic dumps its sections by kind: "2 heap dumps, 1 process state". */

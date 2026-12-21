@@ -9,6 +9,7 @@
 //   sysstate      readings/sysstate.tsx    (the blocker tree, the process table with the idle background processes hidden)
 //   hang          readings/hang.tsx        (the chains as trees of session cards, the "State of ALL nodes" table)
 //   deadlock      readings/deadlock.tsx    (the cycle drawn, the graph as the dump's table, the sessions' blocks, the rows waited on)
+//   px            readings/px.tsx          (a parallel execution trace: how the degree came about, the granules each server got)
 //
 // A node whose reading has no component here is shown as text, with "This version has no view for this reading" behind the Reading switch.
 import './heap'
@@ -18,5 +19,6 @@ import './procstate'
 import './sysstate'
 import './hang'
 import './deadlock'
+import './px'
 export { readingView, registerReading, registeredReadings, unregisterReading } from './registry'
 export type { ReadingProps, ReadingView } from './registry'

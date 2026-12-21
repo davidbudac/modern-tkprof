@@ -5,12 +5,12 @@ import { Fragment, useEffect, useMemo, useRef, type CSSProperties, type Keyboard
 import type { DiagSource } from '../../../data/diag'
 import { fmtBytes, fmtInt } from '../../../data/format'
 import {
-  checkText, checkTone, commentKey, commentRows, flagNotes, heapTree, loadMoreChunks, readingUiOf, selectRow, selLine, shareText, sortRows, stepKind, stepperText, stepTo, subRows, toggleSort,
+  commentKey, commentRows, flagNotes, heapTree, loadMoreChunks, readingUiOf, selectRow, selLine, shareText, sortRows, stepKind, stepperText, stepTo, subRows, toggleSort,
   typeKey, typeRows, typesText, type ChunkSel, type CommentRow, type ReadingUi, type SelHost, type Sort, type SubRow, type TypeRow,
 } from '../../../data/diagheap'
 import { normalizeHeap, type HeapReading as HeapData } from '../../../data/diagreadings'
 import { ChevronDownIcon, ChevronUpIcon } from '../../../components/icons'
-import { Bar, BucketHist, LineLink, SortTh, useReadingUi } from './parts'
+import { Bar, BucketHist, Checks, LineLink, SortTh, useReadingUi } from './parts'
 import { registerReading, type ReadingProps } from './registry'
 
 type Tab = 'comment' | 'type' | 'subs'
@@ -51,7 +51,6 @@ export function HeapReadingView({ node, reading, source, goLine, selectNode }: R
   const link = (line: number, text?: string) => <LineLink line={line} text={text} source={source} goLine={goLine} />
   const sel = st.sel
 
-  const tone = checkTone(h.checks)
   const notes = flagNotes(h, fmtInt)
   const parent = h.parentNode ? h.run.find((r) => r.node === h.parentNode) : undefined
   const tabs: [Tab, string, number][] = [['comment', 'By comment', h.comments], ['type', 'By type', h.byType.length], ['subs', 'Sub-heaps', h.subheapsTotal]]
@@ -71,20 +70,7 @@ export function HeapReadingView({ node, reading, source, goLine, selectNode }: R
         </span>
       </header>
 
-      {h.checks.length > 0 && (
-        <div className={`rd-chk ${tone}`} role="group" aria-label="The check against the dump's own totals">
-          {h.checks.map((c, i) => {
-            const same = c.state === 'none' && !!c.reason && h.checks[i - 1]?.state === 'none' && h.checks[i - 1].reason === c.reason
-            const t = checkText(c, fmtInt, same)
-            return (
-              <div key={c.name} className={t.state}>
-                {t.head}{t.sum !== undefined && <> <b>{fmtInt(t.sum)}</b></>}{t.tail}
-                {t.line ? link(t.line) : null}
-              </div>
-            )
-          })}
-        </div>
-      )}
+      <Checks checks={h.checks} link={link} />
       {notes.length > 0 && <ul className="rd-flags" aria-label="What changes how the numbers are read">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
 
       {h.run.length > 1 && <HeapTree h={h} select={selectNode} />}

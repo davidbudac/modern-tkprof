@@ -6,7 +6,7 @@ import { HAS_STACK_FIXTURE, loadStackFixtures } from './diagstackfixture'
 import { HAS_READINGS_FIXTURE, loadReadingFixtures } from './diagreadingsfixture'
 import { HAS_SYS_FIXTURE, loadSysFixtures } from './diagsysfixture'
 
-const GO = ['heap.go', 'pga.go', 'stack.go', 'procstate.go', 'sysstate.go', 'hang.go', 'deadlock.go', 'digest.go'].map((f) => fileURLToPath(new URL(`../../../../internal/diag/${f}`, import.meta.url)))
+const GO = ['heap.go', 'pga.go', 'stack.go', 'procstate.go', 'sysstate.go', 'hang.go', 'deadlock.go', 'px.go', 'digest.go'].map((f) => fileURLToPath(new URL(`../../../../internal/diag/${f}`, import.meta.url)))
 
 /** The JSON names of the fields of each struct of the Go files: `req` always there, `opt` with omitempty. A struct or a field without a json tag (the scan's own) is not one. */
 function goKeys(src: string): Record<string, { req: string[]; opt: string[] }> {

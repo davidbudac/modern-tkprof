@@ -63,7 +63,7 @@ export const DiagGuide = memo(function DiagGuide({ node, selected, hits, q, dige
           <span className="opt-g-t">{g.title}</span>
           <p className="opt-g-p">{md(g.text)}</p>
           {g.note && <p className="opt-g-p dg-note">{md(g.note)}</p>}
-          <span className="opt-g-k">Source: <b>{GUIDE_SOURCE}</b>, § {g.src}</span>
+          <span className="opt-g-k">Source: <b>{g.doc ?? GUIDE_SOURCE}</b>, § {g.src}</span>
         </section>
       ))}
     </div>

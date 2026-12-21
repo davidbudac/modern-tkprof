@@ -1,15 +1,16 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { GUIDE, GUIDE_SOURCE, KIND_NAME, guideFor } from './diagguide'
+import { GUIDE, GUIDE_SOURCE, GUIDE_SOURCE_PX, KIND_NAME, guideFor } from './diagguide'
 
-const DOC = fileURLToPath(new URL('../../../../' + GUIDE_SOURCE, import.meta.url))
+const docPath = (d: string) => fileURLToPath(new URL('../../../../' + d, import.meta.url))
 const kinds = (t: string, kind = 'title') => guideFor({ kind, title: t }).map((g) => g.title)
 
 describe('the guide is sourced or silent', () => {
-  it.skipIf(!existsSync(DOC))('cites for every entry a section that the format reference has', () => {
-    const headings = new Set([...readFileSync(DOC, 'utf8').matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1].trim()))
-    for (const g of GUIDE) expect(headings.has(g.src), `${g.title}: § ${g.src} is not a heading of ${GUIDE_SOURCE}`).toBe(true)
+  it.skipIf(!existsSync(docPath(GUIDE_SOURCE)) || !existsSync(docPath(GUIDE_SOURCE_PX)))('cites for every entry a section that the format reference has', () => {
+    const read = (d: string) => new Set([...readFileSync(docPath(d), 'utf8').matchAll(/^#{2,3} (.+)$/gm)].map((m) => m[1].trim()))
+    const headings: Record<string, Set<string>> = { [GUIDE_SOURCE]: read(GUIDE_SOURCE), [GUIDE_SOURCE_PX]: read(GUIDE_SOURCE_PX) }
+    for (const g of GUIDE) expect(headings[g.doc ?? GUIDE_SOURCE].has(g.src), `${g.title}: § ${g.src} is not a heading of ${g.doc ?? GUIDE_SOURCE}`).toBe(true)
   })
 
   it('gives every entry a title and a text, and no two the same title', () => {
@@ -38,7 +39,7 @@ describe('the guide is sourced or silent', () => {
   })
 
   it('names every kind the outline can have', () => {
-    for (const k of ['header', 'other', 'trace10046', 'heap', 'pga-summary', 'pga-detail', 'diagdump', 'procstate', 'sysstate', 'hang', 'deadlock', 'incident', 'title', 'banner', 'frame', 'process', 'so', 'chain', 'toc', 'extents', 'extent', 'freelists', 'bucket', 'unpinned', 'permanent', 'subheaps']) {
+    for (const k of ['header', 'other', 'trace10046', 'heap', 'pga-summary', 'pga-detail', 'diagdump', 'procstate', 'sysstate', 'hang', 'deadlock', 'incident', 'title', 'banner', 'frame', 'process', 'so', 'chain', 'toc', 'extents', 'extent', 'freelists', 'bucket', 'unpinned', 'permanent', 'subheaps', 'px', 'px-run', 'px-part', 'px-blackbox']) {
       expect(KIND_NAME[k], k).toBeTruthy()
     }
   })

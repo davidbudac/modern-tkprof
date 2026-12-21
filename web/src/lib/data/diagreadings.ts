@@ -1,6 +1,6 @@
 // The computed readings of the dump reader (docs/PLAN-DIAG.md § The readings): the TypeScript twins of internal/diag/heap.go (the heap reading and the
 // chunk lines of a selection), internal/diag/pga.go (the PGA summary and the PGA detail), internal/diag/stack.go (the call stack), internal/diag/procstate.go
-// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph) and the
+// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph), internal/diag/px.go (the parallel execution trace) and the
 // digest's `readings` (internal/diag/digest.go).
 //
 // The Go files are the contract. A field may be added there, never renamed or removed, without changing this file in the same commit
@@ -717,6 +717,174 @@ export interface Deadlock {
 
 // ---- the shape, for the test that compares this file with the Go types ---------------------------------------------------------------------
 
+// ---- the parallel execution trace (px.go) ------------------------------------------------------------------------------------------------------
+
+/** Whose file it is: the session that ran the statement, a parallel execution server, or not known. */
+export type PXRole = 'coordinator' | 'server' | ''
+/** How a run came out; absent when the trace does not say. */
+export type PXOutcome = 'parallel' | 'downgraded' | 'serial' | 'refused'
+
+/** The reading of a px node (all its runs) or of a px-run node (that one). */
+export interface PXReading {
+  /** "px" */
+  kind: 'px'
+  node: string
+  from: number
+  to: number
+  lines: number
+  /** Role: whose file it is: "coordinator" (the session that ran the statement), "server" (a parallel execution server, P000 ...), "" when no run says. */
+  role: PXRole
+  runs: PXRun[]
+  /** RunsOmitted counts the runs after the first PXRunCap. */
+  runsOmitted?: number
+  /** Blackbox: the lines of the PX Blackbox dumps, which are not read (they repeat the ones above). */
+  blackboxLines?: number
+}
+
+/** One parallelizer from its start to the release of its servers. */
+export interface PXRun {
+  /** "start parallelizer pxid:1 rwsrid:1" */
+  line: number
+  last: number
+  pxid: number
+  rwsid: number
+  /** SameStatement: the trace prints no statement for it: a further parallelizer of the statement before it. */
+  sameStatement?: boolean
+  /** as PXReading.Role */
+  role: PXRole
+  sqlId?: string
+  planHash?: number
+  sql?: string
+  user?: string
+  module?: string
+  action?: string
+  /** "2026-12-21 11:03:56.909" */
+  start: string
+  /** ms from Start to its last line with a time */
+  elapsed: number
+  /** Outcome is one of the PX... constants, "" when the trace does not say (a server's file, a cut file). */
+  outcome?: PXOutcome
+  /** Requested is "threads requested", DOP "actual num slaves alloc'd" (the servers of one set), as printed; absent when the trace has no such line. */
+  requested?: number
+  dop?: number
+  /** Reason is Oracle's own words for the last reduction ("DOP downgrade due to insufficient number of processes") and ReasonCode its number. */
+  reason?: string
+  reasonCode?: number
+  /** PlanDOP and PlanDOPReason are the plan's "dop" and "dop_reason" ("table property"). */
+  planDop?: number
+  planDopReason?: string
+  /** MaxServers and TargetServers are parallel_max_servers and parallel_servers_target as the instance line of the trace gives them (mxslv, tgsl); CPUs its cpus. */
+  cpus?: number
+  maxServers?: number
+  targetServers?: number
+  queue?: PXQueue
+  reductions: PXReduction[]
+  /** Steps are the lines the degree was decided on, as printed, in file order. */
+  steps: PXStep[]
+  /** server sets */
+  sets?: number
+  servers: PXServer[]
+  objects: PXObject[]
+  /** Granules and Blocks are what the coordinator made (the sum of its granule generators). */
+  granules?: number
+  blocks?: number
+  work: PXWork[]
+  checks: HeapCheck[]
+  /** Messages are the non-zero lines of the message statistics printed when the servers are released. */
+  messages?: PXCount[]
+  /** of a server's file */
+  qcInst?: number
+  /** the OS process of the coordinator: its trace file has it in its name */
+  qcSpid?: number
+  /** the largest "PGA: InUse", bytes */
+  pgaPeak?: number
+}
+
+/** What the trace says about statement queueing. */
+export interface PXQueue {
+  line: number
+  /** "Statement is queuable? YES" */
+  queuable: boolean
+  /** Waited is the time between that line and the start of the parallelizer in ms, for a queuable statement: the time in the queue, when there was one. */
+  waited?: number
+}
+
+/** "threads reduced from 16 to 8 due to not enough slaves". */
+export interface PXReduction {
+  line: number
+  from: number
+  to: number
+  /** "not enough slaves", "not enough slaves for 2nd set" */
+  cause: string
+  code?: number
+  /** the words after the code */
+  reason?: string
+}
+
+/** A line of the trace. */
+export interface PXStep {
+  line: number
+  text: string
+}
+
+/** A line of the servers acquired: "P00W set 1 inst 1 spid 809229". */
+export interface PXServer {
+  line: number
+  name: string
+  set: number
+  inst: number
+  spid: number
+}
+
+/** A segment the coordinator divides into granules. */
+export interface PXObject {
+  line: number
+  /** MTK.MTK_PX_BIG */
+  name: string
+  objn: number
+  blocks: number
+  extents: number
+  parts?: number
+}
+
+/** What the servers of one DFO (a data flow operation: the part of the plan one server set runs) did, as far as the coordinator's trace says: the granules it handed them and when they reported. */
+export interface PXWork {
+  dfo: number
+  /** the server set that ran it */
+  set?: number
+  /** Granules and Blocks handed out. 0 for a DFO that scans nothing: it works on the rows another DFO sends it, and the trace does not say how many each server got. */
+  granules: number
+  blocks: number
+  /** the object, when its size names one of PXRun.Objects */
+  object?: string
+  shares: PXShare[]
+}
+
+/** One server's part. The times are ms after PXRun.Start. */
+export interface PXShare {
+  /** its number in the DFO (slv) */
+  slave: number
+  /** P013 */
+  name?: string
+  /** the first line about it */
+  line: number
+  granules: number
+  blocks: number
+  /** the execute message was sent to it */
+  first?: number
+  /** its last granule was sent */
+  last?: number
+  /** it reported that it is done */
+  done?: number
+}
+
+/** A line of the message statistics. */
+export interface PXCount {
+  line: number
+  name: string
+  value: number
+}
+
 /**
  * The JSON keys of each Go type as this file declares them: `req` always present in the engine's JSON, `opt` may be left out (Go `omitempty`). The key of a
  * type is its Go name. data/diagreadings.test.ts reads heap.go, pga.go, stack.go, procstate.go and digest.go and fails when a field is there that is missing here.
@@ -807,6 +975,16 @@ export const READING_KEYS: Record<string, { req: string[]; opt: string[] }> = {
   DeadlockRowsWaited: { req: ['line', 'rows', 'total'], opt: [] },
   DeadlockRowWaits: { req: ['line', 'session'], opt: ['noRow', 'obj', 'rowid', 'objn', 'file', 'block', 'slot'] },
   DeadlockDump: { req: ['node', 'from', 'to', 'title'], opt: [] },
+  PXReading: { req: ['kind', 'node', 'from', 'to', 'lines', 'role', 'runs'], opt: ['runsOmitted', 'blackboxLines'] },
+  PXRun: { req: ['line', 'last', 'pxid', 'rwsid', 'role', 'start', 'elapsed', 'reductions', 'steps', 'servers', 'objects', 'work', 'checks'], opt: ['sameStatement', 'sqlId', 'planHash', 'sql', 'user', 'module', 'action', 'outcome', 'requested', 'dop', 'reason', 'reasonCode', 'planDop', 'planDopReason', 'cpus', 'maxServers', 'targetServers', 'queue', 'sets', 'granules', 'blocks', 'messages', 'qcInst', 'qcSpid', 'pgaPeak'] },
+  PXQueue: { req: ['line', 'queuable'], opt: ['waited'] },
+  PXReduction: { req: ['line', 'from', 'to', 'cause'], opt: ['code', 'reason'] },
+  PXStep: { req: ['line', 'text'], opt: [] },
+  PXServer: { req: ['line', 'name', 'set', 'inst', 'spid'], opt: [] },
+  PXObject: { req: ['line', 'name', 'objn', 'blocks', 'extents'], opt: ['parts'] },
+  PXWork: { req: ['dfo', 'granules', 'blocks', 'shares'], opt: ['set', 'object'] },
+  PXShare: { req: ['slave', 'line', 'granules', 'blocks'], opt: ['name', 'first', 'last', 'done'] },
+  PXCount: { req: ['line', 'name', 'value'], opt: [] },
   Digest: { req: ['outline'], opt: ['readings', 'readingsOmitted'] },
   DigestNode: { req: ['children'], opt: ['more'] },
 }
@@ -826,6 +1004,7 @@ export const isProcState = (r: DiagReading): r is DiagReading & ProcState => r.k
 export const isPgaDetail = (r: DiagReading): r is DiagReading & PGADetail => r.kind === 'pga-detail'
 export const isSysState = (r: DiagReading): r is DiagReading & SysState => r.kind === 'sysstate'
 export const isHang = (r: DiagReading): r is DiagReading & HangReading => r.kind === 'hang'
+export const isPX = (r: DiagReading): r is DiagReading & PXReading => r.kind === 'px'
 export const isDeadlock = (r: DiagReading): r is DiagReading & Deadlock => r.kind === 'deadlock'
 
 const arr = <T>(v: T[] | null | undefined): T[] => v ?? []
@@ -947,5 +1126,17 @@ export function normalizeDeadlock(raw: DiagReading): Deadlock {
     sessions: arr(r.sessions),
     ...(r.rowsWaited ? { rowsWaited: { ...r.rowsWaited, rows: arr(r.rowsWaited.rows) } } : null),
     notes: arr(r.notes),
+  }
+}
+
+/** A PX reading with the lists Go may leave `null` made empty. */
+export function normalizePX(raw: DiagReading): PXReading {
+  const r = raw as unknown as PXReading
+  return {
+    ...r,
+    runs: arr(r.runs).map((x) => ({
+      ...x, reductions: arr(x.reductions), steps: arr(x.steps), servers: arr(x.servers), objects: arr(x.objects), checks: arr(x.checks),
+      work: arr(x.work).map((w) => ({ ...w, shares: arr(w.shares) })),
+    })),
   }
 }
