@@ -41,6 +41,26 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
+- **Remote inputs** (2026-12-21, unreleased; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
+  desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
+  command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
+  (`cmd/mtkprof/remote_input.go`; not `mcp` and `open`, which say to `fetch` first); the copy goes to
+  `<cache>/remote/<user@host[@port]>/<hash of the remote directory>/<name>` (`MTKPROF_CACHE` moves the cache),
+  chain parts are copied with it (`internal/remote/inputs`), outputs are named after the remote base name in the
+  current directory and reports show the origin. Engine: `POST /engine/sessions` with `remote: {connection}`, one
+  job with a `fetch` phase, `SessionInfo.remote`; additive, protocol 1, no cache format change. Desktop: *Open from
+  ssh host…* on the open screen, *Open* on the Connections page, pasted `user@host:/path` lines; tabs, Recent and
+  the restored workspace keep connection + remote path. Checked on dbmint (2026-12-21, system ssh and `-transport
+  lib`): `report` of a 10.4 MB remote trace equals the report of its scp copy, the copy is byte-equal, a second run
+  copies nothing, a directory is refused; the engine opened the same file through a `lab` connection (`active:
+  cli`) and its document shows the origin. The desktop flow was driven in dev browser mode against the in-process
+  test server only (lib transport). Open: no peek of remote files in the picker (needs a length-bounded fetch in
+  both transports first; `peek.Read` reads whole files); PX slave traces are not found for a remote coordinator
+  (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by another of
+  the same size is not noticed (resume compares sizes); re-registration after an engine restart has a unit test
+  only; Follow tabs and tabs opened from a Fetch job still show the cache path; `go test -race` fails on the
+  askpass tests (`TestAskpassCommand`, sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while
+  read), not looked into.
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
   - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
     share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
