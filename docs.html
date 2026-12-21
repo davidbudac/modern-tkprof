@@ -49,7 +49,6 @@
     <li><a href="#opt">Optimizer traces (10053)</a></li>
     <li><a href="#diag">Diagnostic dumps</a></li>
     <li><a href="#claude">AI clients (MCP)</a></li>
-    <li><a href="#next">In the next release</a></li>
   </ul>
   <p>Desktop app</p>
   <ul>
@@ -74,7 +73,7 @@
 <article class="docs-main prose">
 
 <h1>Documentation</h1>
-<p class="intro">mtkprof analyzes Oracle 10046 SQL trace files (from <code>sql_trace</code> events or <code>DBMS_MONITOR</code>) and reads optimizer (10053) traces and, best effort, the diagnostic dumps Oracle writes to trace files. This page covers the command line, the interactive report and the desktop app, as of v0.11.1; what was built since is under <a href="#next">In the next release</a>.</p>
+<p class="intro">mtkprof analyzes Oracle 10046 SQL trace files (from <code>sql_trace</code> events or <code>DBMS_MONITOR</code>) and reads optimizer (10053) traces and, best effort, the diagnostic dumps Oracle writes to trace files. This page covers the command line, the interactive report and the desktop app, as of v0.12.0.</p>
 
 <!-- ================================================================ -->
 <h2 id="overview">Overview<a class="anchor" href="#overview" aria-label="Link to this section">#</a></h2>
@@ -117,7 +116,7 @@ alter session set events 'sql_trace wait=true, bind=true, plan_stat=all_executio
 <span class="c">-- ... run the workload ...</span>
 alter session set events 'sql_trace off';
 select value from v$diag_info where name = 'Default Trace File';</pre>
-    <p>To trace another session, see <a href="#tracing">Tracing a session</a>. If the trace is on a server you can't log in to interactively, <code>mtkprof fetch</code> copies it over ssh or out of the database (<a href="#remote">Remote traces</a>).</p>
+    <p>To trace another session, see <a href="#tracing">Tracing a session</a>. If the trace is on another server, name it as <code>oracle@dbhost:/path/to/file.trc</code> and mtkprof copies it over ssh before reading it; <code>mtkprof fetch</code> copies it over ssh or out of the database (<a href="#remote">Remote traces</a>).</p>
   </li>
   <li>
     <p><strong>Run mtkprof on it.</strong></p>
@@ -148,13 +147,13 @@ mtkprof open   trace.trc                         <span class="c"># open it in th
     <p><strong>Start it once.</strong> The macOS app is signed and notarized and opens like any download. The Windows and Linux builds aren't signed: on Windows, click <em>More info</em>, then <em>Run anyway</em>; on Linux, make the AppImage executable. The app starts its engine in the background, and the status bar shows when it is ready.</p>
   </li>
   <li>
-    <p><strong>Open a trace.</strong> On the <strong>+</strong> tab, choose <em>Open files…</em> or <em>Open folder…</em>, drop files on the window, or paste a path. Double-clicking a <code>.trc</code> file works too, and so does <code>mtkprof open trace.trc</code> if you have the CLI installed. Files you pick together open as one trace set in one tab.</p>
+    <p><strong>Open a trace.</strong> On the <strong>+</strong> tab, choose <em>Open files…</em> or <em>Open folder…</em>, drop files on the window, or paste a path. Double-clicking a <code>.trc</code> file works too, and so does <code>mtkprof open trace.trc</code> if you have the CLI installed. Files you pick together open as one trace set in one tab; <code>.trc.gz</code> and <code>.zip</code> files open as they are.</p>
   </li>
   <li>
     <p><strong>Read it.</strong> The tab has the same views as the interactive report (<em>Overview</em>, <em>Statements</em>, <em>Waits</em>, <em>Timeline</em>, <em>Pivot</em> and more), plus <em>Trace</em>, the raw trace file. Every “line N” link opens Trace at that line, and <kbd>b</kbd> bookmarks a line. Notes you write stay with the trace's content, not its file name.</p>
   </li>
   <li>
-    <p><strong>Fetch traces from a server.</strong> <em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins. Over ssh, browse the trace directories and <em>Fetch</em> files or <em>Follow</em> a growing one as a live tab. With an Oracle login, switch tracing on for a session and list the trace files. Passwords are asked for when a connection is used and are never stored on disk. See <a href="#connections">Connections</a>.</p>
+    <p><strong>Open traces on a server.</strong> <em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins. Over ssh, <em>Open from ssh host…</em> on the <strong>+</strong> tab browses the trace directories and opens files like local ones; the Connections page also has <em>Fetch</em> and <em>Follow</em> (a growing file as a live tab). With an Oracle login, switch tracing on for a session and list the trace files. Passwords are asked for when a connection is used and are never stored on disk. See <a href="#connections">Connections</a>.</p>
   </li>
 </ol>
 <p>A trace you have opened before opens again in about a second from the index cache, and the app reopens the last run's tabs when it starts.</p>
@@ -164,7 +163,7 @@ mtkprof open   trace.trc                         <span class="c"># open it in th
 
 <h3>The command-line binary</h3>
 <p>One command for every Unix (Linux, macOS, AIX, Solaris): it picks the binary for your OS and CPU, checks it against <code>SHA256SUMS</code> and installs it as <code>mtkprof</code> in <code>/usr/local/bin</code> (or <code>~/.local/bin</code> without write access). It has no dependencies (pure Go, no cgo).</p>
-<pre><span class="c"># curl | sh, all Unix systems; set MTKPROF_VERSION=v0.11.1 or MTKPROF_LITE=1 to choose the release</span>
+<pre><span class="c"># curl | sh, all Unix systems; set MTKPROF_VERSION=v0.12.0 or MTKPROF_LITE=1 to choose the release</span>
 curl -fsSL https://raw.githubusercontent.com/davidbudac/modern-tkprof/main/install.sh | sh
 mtkprof version</pre>
 <p>Or download the binary for your platform from the <a href="https://github.com/davidbudac/modern-tkprof/releases">releases page</a>, check it against <code>SHA256SUMS</code>, make it executable and put it on your <code>PATH</code> or next to the trace:</p>
@@ -210,7 +209,7 @@ mtkprof trace scott@dbhost/pdb1 -files -since 2h                <span class="c">
 
 <!-- ================================================================ -->
 <h2 id="commands">Commands<a class="anchor" href="#commands" aria-label="Link to this section">#</a></h2>
-<p>Every command that takes a trace takes any number of files and directories (a <a href="#sets">trace set</a>). <code>mtkprof help</code> prints the full usage; <code>mtkprof &lt;command&gt; -h</code> the flags of one command.</p>
+<p>Every command that takes a trace takes any number of files and directories (a <a href="#sets">trace set</a>), compressed files (<code>.trc.gz</code>, <code>.zip</code>) and, except <code>mcp</code> and <code>open</code>, files on an ssh host (<a href="#remote-files"><code>user@host:/path</code></a>). <code>mtkprof help</code> prints the full usage; <code>mtkprof &lt;command&gt; -h</code> the flags of one command.</p>
 <div class="table-wrap"><table>
   <thead><tr><th>Command</th><th>What it does</th></tr></thead>
   <tbody>
@@ -271,11 +270,11 @@ mtkprof pivot  trace.trc -experience 4 -fact waits -by event</pre>
 <div class="table-wrap"><table>
   <thead><tr><th>View</th><th>What it shows</th></tr></thead>
   <tbody>
-    <tr><td>Overview</td><td>the trace's facts, the response-time bar by event, findings, the user experiences and a timeline lane per statement (colored by call phase, or by resource). The desktop app puts the top SQL beside the response profile</td></tr>
+    <tr><td>Overview</td><td>the trace's facts, the response-time bar by event, findings, the user experiences and a timeline lane per statement (colored by call phase, or by resource). A wait event's row has <em>Highlight</em> (draws the event out on the timeline), <em>Filter</em> (below) and <em>Open</em> (in Waits). The desktop app puts the top SQL beside the response profile</td></tr>
     <tr><td>Statements</td><td>the ranked list and the statement workbench: SQL, profile, waits, plan (a table, the row flow or the SQL heat), call table, executions, context, recursive statements. Pin a statement to the top (<kbd>p</kbd>) and give it a color (<kbd>c</kbd>)</td></tr>
     <tr><td>Waits</td><td>wait events with class, time, count and min/avg/max; per event a log-scale duration histogram and the split by statement, object and p1</td></tr>
     <tr><td>I/O map</td><td>every physical I/O wait with a block address, one panel per file or per object: x = the n-th such wait (or time), y = the block number (linear, or packed with the empty ranges collapsed), marks as tall as the blocks they moved, coloured by event, object, object type, schema, tablespace, file, statement, session, latency, read size or re-reads, with the objects' block ranges as faint bands. A density layer under the marks counts every wait, not the sample, into small cells (on by itself while the marks are a sample). Objects are named from a reference bundle or the trace's own plans (schema, PDB and partition on request). Drag to zoom (sideways: time, up or down: blocks), <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + wheel, <kbd>+</kbd> <kbd>−</kbd> <kbd>0</kbd>; a side panel counts per object and per statement over every wait, lists the <em>hot blocks</em> (ranges of blocks read over and over; a click zooms to one), and shows latency histograms. Full scans are diagonals, a sort spill a write stripe then a read stripe, a multipass hash join a sawtooth</td></tr>
-    <tr><td>Timeline</td><td>every call of every statement over time, with the activity of the whole trace and the user experiences on top</td></tr>
+    <tr><td>Timeline</td><td>every call of every statement over time, with the activity of the whole trace and the user experiences on top; for a set, a lane per session (<a href="#sets">Trace sets</a>)</td></tr>
     <tr><td>Sessions</td><td>session contexts (module, action, client id, service, session), roll-ups, a context filter and the list of user experiences</td></tr>
     <tr><td>Pivot</td><td>calls or waits by one or two dimensions with the measures you pick; Download CSV</td></tr>
     <tr><td>Compare</td><td>with two traces and <code>-compare</code>: totals, both profiles, statements ranked by change, wait-event deltas</td></tr>
@@ -283,21 +282,26 @@ mtkprof pivot  trace.trc -experience 4 -fact waits -by event</pre>
 </table></div>
 <h3>Filters follow you</h3>
 <p>The time window, the session filter, the file selection and the idle toggle apply to every view. Drag in the minimap or the timeline to set a window; click a block on an Overview lane to window that block and select its statement; double-click opens the statement. The active filters are chips under the top bar, each with ×, and <em>Clear all</em>. The state is kept in the URL, so a link reopens the same view.</p>
+<p><strong>Wait events</strong> filter too: <em>Filter</em> on an event's row (Overview, Waits) keeps the calls the event happened in, whole, with all their waits, and the event's own waits between calls. Several events add up, and Waits lists the other events so that any can be added. In the desktop's Trace view the other lines are folded (<kbd>z</kbd> opens them). Findings, the Sessions tables, user experiences, the brief, the assistant and Cut are not narrowed, and the page says so.</p>
 <p>Keyboard: <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + a digit switches views, <kbd>⌘I</kbd> / <kbd>Ctrl+I</kbd> opens the I/O map (<kbd>⌥⌘←</kbd> / <kbd>⌥⌘→</kbd>, <kbd>Ctrl+PageUp</kbd> / <kbd>PageDown</kbd> elsewhere, step through all of them), arrow keys move through tables, <kbd>Esc</kbd> closes the innermost panel or clears the window.</p>
 
 <!-- ================================================================ -->
 <h2 id="sets">Trace sets<a class="anchor" href="#sets" aria-label="Link to this section">#</a></h2>
-<p>A trace can be several files. A directory contributes its <code>*.trc</code> files (not recursive, sorted).</p>
+<p>A trace can be several files. A directory contributes its <code>*.trc</code> and <code>*.trc.gz</code> files (not recursive, sorted; an <code>x.trc.gz</code> next to its <code>x.trc</code> is left out, with a note).</p>
 <pre>mtkprof report trace_part1.trc trace_part2.trc      <span class="c"># one logical trace</span>
-mtkprof html   /u01/.../trace/ -o all.html          <span class="c"># all *.trc in a directory</span>
+mtkprof html   /u01/.../trace/ -o all.html          <span class="c"># all *.trc and *.trc.gz in a directory</span>
+mtkprof report traces.zip                           <span class="c"># the *.trc files of a zip as one trace set</span>
 mtkprof report qc.trc cdb1_p000_8505.trc            <span class="c"># query coordinator + PX slave</span>
 mtkprof report start.trc -no-follow                 <span class="c"># do not follow split-file chains</span></pre>
 <ul>
+  <li><strong>Compressed traces</strong>: <code>x.trc.gz</code> opens as it is, and so does <code>x.zip</code>, whose <code>*.trc</code> files (in every folder of it) form one trace set; <code>x.zip/name.trc</code> is one of them. The CLI, the desktop app and <code>mtkprof mcp</code> all take them. They are unpacked to a temporary copy that is removed when the command ends or the tab closes, so there must be room for the unpacked trace. Notes, bookmarks and the index cache are those of the plain file. Zips with a password are refused.</li>
   <li><strong>Split traces</strong> (<code>*** TRACE CONTINUES IN FILE x ***</code>) are followed automatically, even from one end only, and parsed as one stream, so calls after the split still belong to cursors opened before it. <code>-no-follow</code> turns this off.</li>
   <li><strong>Independent files</strong> are separate sessions, as in <code>trcsess</code> output.</li>
   <li><strong>PX slave traces</strong> (<code>…p000…</code>) are attached to their query coordinator by time window, client id, module and action, shown nested under it, and reported as "PX slaves: N sessions, X s" on the statement instead of being added to the coordinator's response time.</li>
+  <li><strong>The set check</strong>: when a set opens, the report's Notes line and the Overview say when its files come from different databases, instances, hosts, Oracle versions or clocks. Files on different clocks (another host, or before a reboot) keep their own wall-clock times, and a PX slave is attached only to a coordinator on its own clock and database.</li>
 </ul>
 <p>In the UI a <strong>Files</strong> panel lists the files with their share of time and waits; unticking a file scopes every view, the findings and the statement statistics to the rest.</p>
+<p>The <strong>Timeline</strong> of a set has <em>by statement | by session</em>. By session draws a lane per session with its CPU and waits by class over time (the 24 longest; the rest share one); a click on a lane's name narrows the views to that session. Under the lanes, a strip counts the sessions that were stalling at each moment; it is a count, not a finding. Only the sessions of one clock are drawn, and a note counts the others.</p>
 <figure class="shot"><img src="img/set-overview.webp" width="2000" height="1250" loading="lazy" alt="A trace set of 21 files with the Files panel open."></figure>
 
 <!-- ================================================================ -->
@@ -350,12 +354,18 @@ mtkprof html   trace.trc -ref ref</pre></li>
 
 <!-- ================================================================ -->
 <h2 id="remote">Remote traces<a class="anchor" href="#remote" aria-label="Link to this section">#</a></h2>
-<p>The analysis commands never connect anywhere. These do, and only when you run them. Passwords, passphrases and host-key questions are asked on the terminal, never taken from a flag, and nothing is stored.</p>
+<p>The analysis commands connect to nothing unless an argument names a file on an ssh host (below). <code>fetch</code>, <code>follow</code>, <code>trace</code> and <code>ref -db</code> connect when you run them. Passwords, passphrases and host-key questions are asked on the terminal, never taken from a flag, and nothing is stored.</p>
+<h3 id="remote-files">A file on an ssh host</h3>
+<p>Every command that reads traces (not <code>mcp</code> and <code>open</code>) takes a file on a host in place of a local one:</p>
+<pre>mtkprof report oracle@dbhost:/u01/.../cdb1_ora_4711.trc
+mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
+<p>The file is copied into the cache first (under <code>remote/</code> in <code>$MTKPROF_CACHE</code>, else in the user cache folder + <code>/mtkprof</code>) and read there. A copy that was cut off resumes, a copy of the same size is not fetched again, and the files the trace continues in come with it. Outputs are named after the remote file and written to the current directory. A local file with the same name wins. A remote directory or pattern is not expanded, and PX slave traces are not looked for on the host: name each file. A compressed file on a host is refused with the two commands that work: <code>mtkprof fetch</code> it, then open the copy.</p>
+<p>When the host cannot be reached at all (the name does not resolve, the connection is refused or times out) and every file has a complete copy, the copy is read and a line on stderr says so. A failed login or a missing file fails as before. The copies are never removed and are outside the index cache's size limit: delete <code>remote/</code> in the cache by hand. The desktop app opens files on a host the same way (<a href="#workspace">Workspace</a>).</p>
 <h3>Over ssh</h3>
 <pre>mtkprof fetch  oracle@dbhost /u01/.../cdb1_ora_4711.trc -o traces/       <span class="c"># gzip in transit, resumes</span>
 mtkprof follow oracle@dbhost /u01/.../cdb1_ora_4711.trc -o live.trc      <span class="c"># tail -f; Ctrl-C stops, rerun resumes</span>
 mtkprof follow oracle@dbhost /u01/.../cdb1_ora_4711.trc -serve           <span class="c"># live report while it grows</span></pre>
-<p><code>-transport auto</code> (default) uses the system <code>ssh</code> with your <code>~/.ssh/config</code>, agent and bastions, and falls back to a built-in SSH client; <code>cli</code> and <code>lib</code> force one. <code>follow -serve</code> parses the stream as it arrives and serves a new snapshot at most every <code>-batch-ms</code> (default 1000); when the trace continues in another file, that file is followed too.</p>
+<p><code>-transport auto</code> (default; also for a file named as <code>user@host:/path</code>) uses the system <code>ssh</code> with your <code>~/.ssh/config</code>, agent and bastions, and falls back to a built-in SSH client; <code>cli</code> and <code>lib</code> force one. <code>follow -serve</code> parses the stream as it arrives and serves a new snapshot at most every <code>-batch-ms</code> (default 1000); when the trace continues in another file, that file is followed too.</p>
 <h3>From the database</h3>
 <pre>mtkprof fetch -db scott@dbhost/pdb1 -name cdb1_ora_4711.trc -o t.trc    <span class="c"># via V$DIAG_TRACE_FILE_CONTENTS</span></pre>
 <p>Connection strings are Easy Connect: <code>user@host[:port]/service</code>, port 1521 by default, <code>-tcps</code> for TLS. Fetching through the ADR views is slow (about 0.4–1 MB/s); use ssh for files over about 200 MB.</p>
@@ -402,16 +412,19 @@ alter session set events '10053 trace name context off';
 
 <!-- ================================================================ -->
 <h2 id="diag">Diagnostic dumps<a class="anchor" href="#diag" aria-label="Link to this section">#</a></h2>
-<p>Besides SQL trace records Oracle writes <em>diagnostic dumps</em> to trace files: heap dumps, PGA memory dumps, the error stack and call stack of an errorstack, process state, system state, hang analysis, deadlock graphs, incident files. They are long and hard to read as they come: a heap dump is one line per chunk of memory, a system state a tree of state objects per process. mtkprof reads them best effort, as an add-on beside the SQL and optimizer traces: every file gets an outline and its text, and the kinds it knows get a computed <em>reading</em>.</p>
+<p>Besides SQL trace records Oracle writes <em>diagnostic dumps</em> to trace files: heap dumps, PGA memory dumps, the error stack and call stack of an errorstack, process state, system state, hang analysis, deadlock graphs, incident files (with the memory tables of an ORA-04031 or ORA-04036), and the parallel execution trace of <code>_px_trace</code>. They are long and hard to read as they come: a heap dump is one line per chunk of memory, a system state a tree of state objects per process. mtkprof reads them best effort, as an add-on beside the SQL and optimizer traces: every file gets an outline and its text, and the kinds it knows get a computed <em>reading</em>.</p>
 <ul>
   <li><strong>What opens in the dump reader.</strong> A file that holds diagnostic dumps and neither 10046 records nor optimizer dumps, in a <em>dump</em> tab of its own (desktop) or its own <code>serve</code> or report run; given with 10046 files in one request it is left out of the set with a note. A 10046 trace with an errorstack in it stays a 10046 trace with a note ("1 diagnostic dump in this file, lines 114-29753"); <code>-view diag</code> (the desktop's <em>Open in the dump reader</em> beside the note) opens it in the reader. A file of dumps cannot be followed live.</li>
   <li><strong>The reader.</strong> The outline lists the file in order (the header, each dump, the lines between) and loads the parts of a dump when a row is opened, so a system state with thousands of processes opens at once. The centre shows the selected part's reading, or its text behind a <em>Reading | Text</em> switch; the text is paged from the engine, with the bulk (frame registers, memory maps, block dumps) folded. Search, a where-am-I path, a line map, a guide whose entries each name their source, and notes and bookmarks on lines (desktop).</li>
   <li><strong>Heap dumps.</strong> Where the memory is, by comment, by chunk type, by sub-heap and in the free lists, with a heap tree and a jump from a row to its chunk lines. The sums are checked against the totals the dump prints (<code>Total heap size</code>, <code>Total free space</code>, <code>Permanent space</code>): the reading says that they match, by how much they differ, or why they cannot be checked. On the test files no check differs, and the sums agree with Tanel Poder's <code>heapdump_analyzer</code>.</li>
   <li><strong>The other readings.</strong> The PGA memory dumps' tables as tables; an errorstack's error, statement, PL/SQL stack, frames (with the dump's own frames folded and the stack as one copyable line) and cursors with their binds; a process's session, statement, wait, blockers and what it holds; a system state's process table and the blocker tree as the dump names it, with the idle background processes hidden by default; a hang analysis's chains; a deadlock's graph, cycle and victim.</li>
+  <li><strong>ORA-04031</strong> (the incident, or <code>oradebug dump sga_summary 1</code>): the request that failed, for what and from which heap; how much of the shared pool was free; what fills the pool by name and container, checked against its size; the resizes. The call stack of the incident links to these tables; the standalone HTML report, which holds two levels of the outline, names them instead. The dump does not print how large the free chunks are, so it cannot show why a small request failed with free memory left, and the reading says so.</li>
+  <li><strong>ORA-04036</strong>: the PGA of the instance against <code>pga_aggregate_limit</code>, what the process asked for last and whether it was interrupted.</li>
+  <li><strong>Parallel execution traces.</strong> The trace a session writes with <code>alter session set "_px_trace" = high, all</code>: for each parallelizer the degree requested and obtained, each reduction with Oracle's own reason and the wait in the statement queue; for each scan the granules and blocks each server got, checked against the totals in the trace. The trace counts scans only: it does not say how many rows a server received to join or sort, so skew there needs <code>V$PQ_TQSTAT</code> or a 10046 trace of the servers. <code>_px_trace</code> is a hidden parameter: set it for one session, and in production on the advice of Oracle Support.</li>
   <li><strong>From a 10046 trace.</strong> A statement or session of a 10046 tab shows a <em>dump</em> mark when an open dump tab names its sql_id or sid.serial, and a reading links back with a <em>10046</em> mark (desktop). Nothing is joined.</li>
   <li><strong>Command line.</strong> <code>mtkprof report file.trc</code> prints a digest: the file's facts, the outline to two levels with line numbers, and every reading as text. <code>mtkprof html file.trc</code> writes the reader with the outline and the readings inside, not the file's text. <code>-redact-binds</code> and <code>-binds none</code> apply to the bind values of the cursor dumps. <code>mtkprof lint</code> lists the sections. <code>pivot</code>, <code>export</code>, <code>plan</code>, <code>refscript</code>, <code>compare</code> and <code>brief</code> stop with a one-line message.</li>
 </ul>
-<div class="callout"><p>19c is the tested version, on dumps made on a lab instance; a system state is tested on a small lab system. The app does not take dumps, and the assistant and <code>mtkprof mcp</code> do not open dump files.</p></div>
+<div class="callout"><p>19c is the tested version, on dumps made on a lab instance; a system state is tested on a small lab system, an ORA-04031 on one shared pool sub-pool. ORA-04030 is read by its message and the PGA tables, without a real sample to test on. The app does not take dumps, and the assistant and <code>mtkprof mcp</code> do not open dump files.</p></div>
 
 <!-- ================================================================ -->
 <h2 id="claude">AI clients (MCP)<a class="anchor" href="#claude" aria-label="Link to this section">#</a></h2>
@@ -444,7 +457,7 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
 <div class="table-wrap"><table>
   <thead><tr><th>Tool</th><th>What it answers</th></tr></thead>
   <tbody>
-    <tr><td><code>open_trace</code></td><td>opens files or a directory (absolute paths) as one <a href="#sets">trace set</a> and answers with its overview; opening another trace replaces it</td></tr>
+    <tr><td><code>open_trace</code></td><td>opens files (also <code>.trc.gz</code> and <code>.zip</code>) or a directory (absolute paths) as one <a href="#sets">trace set</a> and answers with its overview; opening another trace replaces it</td></tr>
     <tr><td><code>overview</code></td><td>database, files, sessions, response time and its split into CPU and waits, top statements, findings</td></tr>
     <tr><td><code>statements</code>, <code>statement</code></td><td>the ranked statements; one statement in full: SQL text, call table, waits, plans</td></tr>
     <tr><td><code>executions</code></td><td>the executions of a statement with their times and bind values</td></tr>
@@ -468,34 +481,6 @@ claude mcp add -s user mtkprof -- mtkprof mcp -binds keep  <span class="c"># sho
   <li><strong>Missing waits, binds or plans:</strong> the tools can only report what the trace captured; missing data needs a new capture with the required tracing options.</li>
 </ul>
 <p>The <a href="https://github.com/davidbudac/modern-tkprof/blob/main/docs/MCP.md">full MCP guide</a> includes bridge variables, API routes and additional troubleshooting.</p>
-
-<!-- ================================================================ -->
-<h2 id="next">In the next release<a class="anchor" href="#next" aria-label="Link to this section">#</a></h2>
-<div class="callout"><p>Everything in this section was built after v0.11.1 and is not in the downloads yet. To use it now, <a href="#build">build from source</a>. The rest of this page describes v0.11.1.</p></div>
-<h3>Compressed traces</h3>
-<p><code>x.trc.gz</code> opens as it is, and so does <code>x.zip</code>, whose <code>*.trc</code> files (in every folder of it) form one trace set; <code>x.zip/name.trc</code> is one of them. The CLI, the desktop app and <code>mtkprof mcp</code> all take them. They are unpacked to a temporary folder that is removed afterwards, so there must be room for the unpacked trace. Zips with a password are refused.</p>
-<h3>Traces on an ssh host</h3>
-<p>Every command that reads traces (not <code>mcp</code> and <code>open</code>) takes a file on a host in place of a local one:</p>
-<pre>mtkprof report oracle@dbhost:/u01/.../cdb1_ora_4711.trc
-mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
-<p>The file is copied into the cache first (a copy that was cut off is resumed) and read there; the files a trace continues in come with it. In the desktop app, <em>Open from ssh host…</em> on the open screen browses a saved connection, <em>Open</em> on the Connections page does the same, and the paths box takes <code>user@host:/path</code> lines; the tab and <em>Recent</em> remember the host. Directories, patterns and compressed files on a host are not taken, and the copies are not removed by themselves.</p>
-<h3>Parallel execution traces (<code>_px_trace</code>)</h3>
-<p>The trace a session writes with <code>alter session set "_px_trace" = high, all</code> opens in the <a href="#diag">dump reader</a>:</p>
-<ul>
-  <li><strong>Why a query was downgraded</strong>: the degree requested and obtained, each reduction with Oracle's own reason, and the wait in the statement queue.</li>
-  <li><strong>How the work was spread</strong>: per scan, the granules and blocks each server got, checked against the totals in the trace.</li>
-</ul>
-<p>The trace counts scans only. It does not say how many rows a server received to join or sort, so skew there needs <code>V$PQ_TQSTAT</code> or a 10046 trace of the servers. <code>_px_trace</code> is a hidden parameter: set it for one session, and in production on advice of Oracle Support.</p>
-<h3>ORA-04031 and ORA-04036</h3>
-<ul>
-  <li><strong>ORA-04031</strong> (also <code>oradebug dump sga_summary 1</code>): the request that failed, for what and from which heap; how much of the shared pool was free; what fills the pool by name and container, checked against its size; the resizes. The dump does not print how large the free chunks are, so it cannot show why a small request failed with free memory left, and the reading says so.</li>
-  <li><strong>ORA-04036</strong>: the PGA of the instance against <code>pga_aggregate_limit</code>, what the process asked for last and whether it was interrupted.</li>
-</ul>
-<p>Tested on 19c with one shared pool sub-pool. ORA-04030 is not verified: it is read by its message and the PGA tables, without a real sample to test on.</p>
-<h3>Event filter and highlight</h3>
-<p>A wait event's row on the Overview gets three buttons: <em>highlight</em> draws the event out on the timeline, <em>filter</em> narrows every view to it, <em>open</em> shows it in Waits. The filter keeps the calls the event happened in, whole, with all their waits; several events add up, and the Trace view folds the other lines. Findings, the Sessions tables, user experiences, the brief, the assistant and Cut are not narrowed, and the page says so.</p>
-<h3>Trace sets: session lanes and the set check</h3>
-<p>The Timeline of a set has <em>by statement | by session</em>. By session draws a lane per session with its CPU and waits over time (the 24 longest; the rest share one), and under them how many sessions were stalling at each moment. A set is also checked when it opens: the report and the Overview say when its files come from different databases, instances, hosts, Oracle versions or clocks.</p>
 
 <!-- ================================================================ -->
 <h2 id="desktop-install">Desktop app: install and first start<a class="anchor" href="#desktop-install" aria-label="Link to this section">#</a></h2>
@@ -527,14 +512,16 @@ mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
 <h2 id="workspace">Workspace<a class="anchor" href="#workspace" aria-label="Link to this section">#</a></h2>
 <p>The <strong>+</strong> tab is the open screen:</p>
 <ul>
-  <li><em>Open files…</em>: files picked together open as one trace set in one tab.</li>
-  <li><em>Open folder…</em> lists the traces of a folder first, with what a quick read of each found: the traced time, the sessions and modules, the size. Sort, filter and tick the ones you want.</li>
-  <li>Drop files or folders anywhere on the window, or type or paste a path (one per line for several).</li>
+  <li><em>Open files…</em>: files picked together open as one trace set in one tab. <code>.trc.gz</code> and <code>.zip</code> open as they are (unpacked to a temporary copy in the cache's folder, removed when the tab closes).</li>
+  <li><em>Open folder…</em> lists the traces of a folder first (<code>*.trc</code> and <code>*.trc.gz</code>), with what a quick read of each found: the traced time, the sessions and modules, the size. Sort, filter and tick the ones you want.</li>
+  <li><em>Open from ssh host…</em> lists the files of a saved ssh connection the same way, read on the host from the first and last 64 KiB of each file, and opens the ticked ones: they are copied into the cache and open like local ones. The tab shows an <em>ssh</em> badge, and the tab and <em>Recent</em> remember the host. A <code>.trc.gz</code> or <code>.zip</code> on a host is copied whole and opens as a local tab.</li>
+  <li>Drop files or folders anywhere on the window, or type or paste a path (one per line for several). A line can also be <code>user@host:/path</code> or <code>ssh://user@host:port/path</code>: it opens through the saved connection with that user, host and port, and <em>Add this connection…</em> offers one when there is none.</li>
   <li><strong>Options</strong>: bind values <em>keep</em>, <em>redact</em> or <em>none</em>; <em>Follow as it grows</em> opens one file as a <strong>live</strong> tab.</li>
   <li><strong>Recent</strong>: the last 20 trace sets with their options.</li>
 </ul>
 <p>A file of optimizer (10053) dumps opens in a tab of its own with the <a href="#opt">10053 view</a>; in a folder, its row is tagged <em>10053</em> and counts its dumps; a selection with 10046 files opens the 10046 files as one set and the 10053 file in a tab of its own. A file of diagnostic dumps opens in a <em>dump</em> tab with the <a href="#diag">dump reader</a>; the folder's <em>Show</em> filter lists such files with <em>Also dump files</em> or <em>All files</em> (by default it lists the SQL and optimizer traces).</p>
-<p>From outside the app: double-click a <code>.trc</code> file (the installers register the extension), use <em>Open With → mtkprof</em>, drop files on the Dock icon, or run <code>mtkprof open a.trc b.trc</code> / <code>mtkprof open dir/</code> in a terminal. A set that is already open just gets its tab shown.</p>
+<p>From outside the app: double-click a <code>.trc</code> file (the installers register the extension), use <em>Open With → mtkprof</em>, drop files on the Dock icon, or run <code>mtkprof open a.trc b.trc</code> / <code>mtkprof open dir/</code> in a terminal. A set that is already open just gets its tab shown. These take local paths only.</p>
+<p>When the host of a remote tab cannot be reached at all and every file has a complete copy in the cache, the tab opens from the copies: its badge reads <em>ssh · copy</em>, and the trace popover gives the date of the copy and <em>Try the host again</em>. A failed login or a file that is gone fails the tab as before.</p>
 <p>The top row holds Back and Forward, the open tabs, <em>Commands</em> (<kbd>⌘⇧P</kbd>, <kbd>Ctrl+Shift+P</kbd> elsewhere: search views, pages and tabs) and the app's pages; the second row the views of the trace and <em>Tools</em> (Notes, Cut, Reports). With two traces open, <em>Compare tabs…</em> on the <strong>+</strong> tab compares them.</p>
 <p>While a trace opens its tab shows the phase, bytes and percent, and <em>Cancel</em>. Each tab keeps its own selection, filters, time window and Trace position. Live tabs refresh on their own about once a second while the file grows. On the next start the app reopens the tabs of the last run from the cache; if the engine dies it is restarted and the tabs come back where they were.</p>
 
@@ -578,13 +565,14 @@ mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
 
 <!-- ================================================================ -->
 <h2 id="connections">Connections<a class="anchor" href="#connections" aria-label="Link to this section">#</a></h2>
-<p><em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins for fetching traces.</p>
+<p><em>Connections</em> (the plug icon, top right) keeps ssh hosts and Oracle logins for opening and fetching traces.</p>
 <div class="callout"><p><strong>No passwords on disk.</strong> A connection has no password field. Passwords, passphrases and one-time codes are asked when the connection is used; a password is kept only in the engine's memory until the app quits, the connection is deleted or you choose <em>Forget credentials</em>. Nothing from a prompt is logged.</p></div>
 <h3>ssh</h3>
 <ul>
   <li><em>Test</em> runs <code>uname -sr</code>.</li>
-  <li>The remote browser lists the trace directories it finds (<code>$ORACLE_BASE</code>, the homes in <code>oratab</code>) and any directory you type.</li>
-  <li><em>Fetch</em> selected files (gzip in transit, resumable; <em>open when done</em>), or <em>Follow</em> one growing file as a live tab.</li>
+  <li>The remote browser lists the trace directories it finds (<code>$ORACLE_BASE</code>, the homes in <code>oratab</code>) and any directory you type, with one <code>ls</code> on the host (SFTP when the host runs no commands). For each <code>.trc</code> file in view it shows <em>From</em>, <em>To</em>, <em>Traced</em> and <em>Sessions</em>, read from the first and last 64 KiB of the file without copying it.</li>
+  <li><em>Open</em> selected files as one trace set (copied into the cache, then read like local files), <em>Fetch</em> them (gzip in transit, resumable; <em>open when done</em>), or <em>Follow</em> one growing file as a live tab.</li>
+  <li>Operations that start together on a new connection ask for the password or the host key once.</li>
   <li>Transport <code>auto</code> uses your system ssh and its config; <code>lib</code> is the built-in client (reads <code>Host</code>, <code>HostName</code>, <code>User</code>, <code>Port</code>, <code>IdentityFile</code>).</li>
 </ul>
 <h3>Oracle login</h3>
@@ -637,7 +625,7 @@ mtkprof html   ssh://oracle@dbhost:2200/u01/.../cdb1_ora_4711.trc</pre>
 
 <!-- ================================================================ -->
 <h2 id="formats">Supported traces<a class="anchor" href="#formats" aria-label="Link to this section">#</a></h2>
-<p>Oracle 19c, 21c and 23ai, tested against real traces and <code>tkprof</code> output for all three; 12c mostly works but is untested. The parser understands every line kind of the 19c format, including bind memory dumps, truncated and split files, <code>trcsess</code> output and PX slave traces. <code>mtkprof lint trace.trc</code> shows what it saw, including any unknown lines.</p>
+<p>Oracle 19c, 21c and 23ai, tested against real traces and <code>tkprof</code> output for all three; 12c mostly works but is untested. The parser understands every line kind of the 19c format, including bind memory dumps, truncated and split files, <code>trcsess</code> output and PX slave traces. Gzip files and zip archives are unpacked first (<a href="#sets">Trace sets</a>). <code>mtkprof lint trace.trc</code> shows what it saw, including any unknown lines.</p>
 <p>Optimizer (10053) traces are read too (<a href="#opt">above</a>), and the diagnostic dumps of a trace file best effort (<a href="#diag">above</a>); for both 19c is the tested version.</p>
 <p>Parity with tkprof is a test: call statistics, library cache misses and wait tables are compared with Oracle's own tkprof output on every fixture. Where mtkprof reports something differently on purpose (response time including recursive children and idle time, for example), it is a separate number, not a changed one.</p>
 

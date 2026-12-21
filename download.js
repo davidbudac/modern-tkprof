@@ -9,7 +9,7 @@
   'use strict';
 
   var REPO = 'davidbudac/modern-tkprof';
-  var FALLBACK_VERSION = '0.11.1';
+  var FALLBACK_VERSION = '0.12.0';
 
   // key -> file name for a version, what the button says, size in bytes (fallback)
   var ASSETS = {
