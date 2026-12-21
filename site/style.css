@@ -334,7 +334,7 @@ strong { font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .dl-tabs button[aria-pressed="false"]:hover { color: var(--ink); } }
 .nav-download { background: var(--ink); color: var(--surface) !important; font-weight: 500; }
 @media (hover: hover) and (pointer: fine) { .site-nav a.nav-download:hover { background: color-mix(in oklch, var(--ink), var(--surface) 14%); } }
-.band-cta { margin: 0; justify-self: start; }
+.band-cta { margin: 0; margin-block-end: 2.5rem; justify-self: start; }
 .hero-figure figcaption { margin-block-start: 0.75rem; font-size: 0.8125rem; color: var(--ink-3); }
 
 /* the window: raw trace lines, then the profile they add up to */
@@ -624,6 +624,7 @@ td.r, th.r { text-align: end; font-variant-numeric: tabular-nums; }
   margin: clamp(3rem, 2rem + 3vw, 5rem) 0 0;
 }
 .specs > div { display: grid; gap: 0.5rem; align-content: start; padding-block: 1.25rem 1.5rem; border-block-start: 1px solid var(--hairline); }
+.section-head + .specs { margin-block-start: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr)); }
 .specs dt { font-weight: 500; }
 .specs dd { margin: 0; color: var(--ink-2); font-size: 0.9375rem; }
 

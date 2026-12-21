@@ -2,25 +2,28 @@
 
 The desktop app opens Oracle 10046 trace files, one tab per trace, with the mtkprof engine running
 next to it. It shows the same views as `mtkprof serve` (Overview, Statements, Waits, I/O map,
-Timeline, Sessions, Pivot) plus the **Lines** viewer. A file of optimizer trace dumps (event 10053)
+Timeline, Sessions, Pivot) plus **Trace**, the raw trace file. A file of optimizer trace dumps (event 10053)
 opens in a tab of its own with the **10053** view (see "The 10053 view"), and a file of diagnostic dumps (a heap
 dump, an errorstack, a process or system state, …) in a tab of its own with the **dump reader** (see "The dump
-reader"). A *Tools ▾* menu follows after a divider: **Notes** and
+reader"). A *Tools ▾* menu follows after a divider: **Notes**, **Cut** and
 **Reports** are tools of the tab, not views of the trace; while one of them is on screen the menu
 button names it (*Notes ▾*) and is marked as the current page. Saved Pivot configurations, an
 **Assistant** chat and **Connections** for fetching traces from other machines complete it.
 
 It is an Electron shell around the `mtkprof engine` process (`docs/ARCHITECTURE.md` § Engine mode); the
 code is in `desktop/` (build, dev mode, CI: `desktop/README.md`). Internal team tool: the macOS app is
-signed with a Developer ID and notarized by Apple (from the release after v0.10.0), the Windows and
+signed with a Developer ID and notarized by Apple (since v0.10.1), the Windows and
 Linux builds are unsigned; the app checks the releases page for updates (see "Updates").
+
+This guide describes `main`. Not in v0.11.1, the latest release: compressed traces, opening from an ssh host, the
+event filter and highlight, the session lanes and the set check, and in the dump reader the SGA memory summary
+(ORA-04031), `pga_aggregate_limit` (ORA-04036) and the parallel execution trace.
 
 ## Install
 
 Download the installer for your system from the
 [releases page](https://github.com/davidbudac/modern-tkprof/releases) of this repository (from
-v0.5.0, with the CLI binaries of the same `v*` tag; v0.3.1 and earlier on the archived
-[mtkprof-desktop releases page](https://github.com/davidbudac/mtkprof-desktop/releases)), or make a
+v0.5.0, with the CLI binaries of the same `v*` tag), or make a
 local build (`desktop/scripts/ci-local.sh`).
 
 | System | File | Notes |
@@ -30,7 +33,7 @@ local build (`desktop/scripts/ci-local.sh`).
 | macOS Intel | `mtkprof_<version>_x64.dmg` | drag to Applications |
 | Linux x64 | `mtkprof_<version>_*.AppImage` or `.deb` | |
 
-The macOS app is signed and notarized from the release after v0.10.0: it opens like any app from
+The macOS app is signed and notarized since v0.10.1: it opens like any app from
 the internet (macOS asks once whether to open it). The other builds, and v0.10.0 and earlier on
 macOS, are not signed, so the first start needs one extra step:
 
@@ -44,7 +47,7 @@ macOS, are not signed, so the first start needs one extra step:
 - **Linux**: AppImage: `chmod +x mtkprof_*.AppImage`, then run it. It needs FUSE 2
   (`sudo apt install libfuse2` on Ubuntu 22.04+). deb: `sudo apt install ./mtkprof_*.deb`.
 
-Updates are installed by hand (see "Updates"). *Settings → About* shows the app version and opens
+The app installs updates itself where it can (see "Updates"). *Settings → About* shows the app version and opens
 the releases page.
 
 ## First start
@@ -238,7 +241,7 @@ trace opened from an ssh host, the popover has a *host* row with the connection'
 `user@host[:port]` and the paths on that host (not the cache copies). A
 banner such as the re-open notice shows as a dismissable amber row under the header.
 
-Switching tabs keeps each trace's selection, filters, time window and Lines position. × (or a
+Switching tabs keeps each trace's selection, filters, time window and Trace position. × (or a
 middle click) closes a tab; the cache entry stays.
 
 Right-click a tab (or press the context-menu key / Shift+F10 on it) for its menu: *Move left*,
@@ -252,8 +255,8 @@ shows once two ready, non-live traces are open. Choose baseline A and trace B to
 snapshot of whole-trace SQL, CPU, elapsed time, waits and plan changes (deltas are B minus A).
 Source filters are ignored when taking the snapshot. Statement links return to the original tab
 and keep its filters; if its content changed or the tab closed, create a new comparison. Snapshot
-tabs survive an engine restart but are not restored after quitting the app, and do not offer trace
-Lines or report exports.
+tabs survive an engine restart but are not restored after quitting the app, and do not offer the
+Trace view or report exports.
 
 | Keys (⌘ on macOS, Ctrl elsewhere, unless noted) | Action |
 |---|---|
@@ -274,7 +277,7 @@ Close Tab* (the window closes with *Window → Close Window*, ⇧⌘W, or the re
 
 - A set of several files has a **Files panel** on the left (collapse it with the tab at its
   edge, or the Files toggle in the trace popover of the active tab). It starts open in Overview,
-  Timeline, Sessions and Lines and folded to its edge tab in Statements, Waits, Pivot, Notes and
+  Timeline, Sessions and Trace and folded to its edge tab in Statements, Waits, Pivot, Notes and
   Reports; the *▤ N files* chip in the filter row opens it anywhere, and your own open or close
   wins for that view until the tab is closed (that choice is not saved in `workspace.json`). It
   lists the files with their size, lines, contexts and share of time; click one to see only that
@@ -285,7 +288,7 @@ Close Tab* (the window closes with *Window → Close Window*, ⇧⌘W, or the re
   the time window (and the lane block it came from) and hidden idle waits, a chip each. Click a
   chip's text to go to where it is set (the Files panel, Sessions, the Overview, Waits), × to
   remove that filter; *Clear all* appears with two or more. The row takes no room while nothing
-  is filtered. On Overview and Timeline, the dedicated window bar holds the window's Lines, Zoom,
+  is filtered. On Overview and Timeline, the dedicated window bar holds the window's Trace, Zoom,
   Statement and clear actions, so the filter row does not repeat the window chip. Calls crossing a
   window boundary count whole; percentages use response time inside the window and can exceed
   100%. Recursive statement totals can overlap too. Pending scope queries show loading feedback
@@ -298,7 +301,7 @@ Close Tab* (the window closes with *Window → Close Window*, ⇧⌘W, or the re
   the tab shows while an event is selected) and the Statements **context pane**. The lib keeps the
   context pane itself (a global localStorage flag), so `desktop/src/workspace/session/paneBridge.ts`
   applies the tab's saved state by pressing its own collapse tab when the pane first shows and
-  records the change that follows a click. The Lines hits and bookmarks are not saved. There is no
+  records the change that follows a click. The Trace hits and bookmarks are not saved. There is no
   pane shortcut.
 - A **live** tab (a followed file, *Follow as it grows*, or a remote *Follow*) shows a live badge
   beside its name: `live` and ❚❚/▶ (the snapshot number and its time are in the trace popover).
@@ -356,6 +359,26 @@ stacked. Hover says what one is (session, start and end, calls, largest part, th
 client ran); a click makes its span the time window and its session the session filter, so every
 view shows that experience alone. The Sessions tab lists them, longest first (a click does the
 same). The engine computes them (`/api/experiences`); for a 2 GB trace it takes about a second.
+
+**One event: highlight, filter, open.** A wait event's row on the Overview (the response profile and the lanes' wait
+table) shows three buttons on hover or focus. *Highlight* draws the event out on the page's timeline and dims the
+rest; the same button, or the chip in the Timeline's head, ends it. *Open* goes to Waits with the event selected.
+*Filter* (also in Waits) narrows every view to the event: kept are the calls it happened in, whole, with all their
+waits, and the event's own waits between calls. A chip in the filter row shows it, × takes it out, and more events add
+up; in Waits, *Other events* lists those outside the filter, each with its button. The numbers follow what is kept: a
+kept call counts its own time, a recursive call only when it is kept itself. In Trace the other lines are folded (`z`
+opens them). Not narrowed, and the page says so: the findings, the Sessions tables, user experiences, the brief, the
+assistant and Cut.
+
+**Session lanes.** The Timeline of a set with more than one session has *by statement | by session*. By session is a
+lane per session with its CPU and waits by class over time, as high as their share of the moment; the 24 longest
+sessions get a lane, the rest share one. A click on a lane's name narrows the views to that session, a drag sets the
+window. The strip under the lanes counts the sessions that were stalling at each moment (in non-idle waits or unaccounted call time); it is a
+count, not a finding. Sessions traced on another clock (another host, or before a reboot) are left out, and a callout says how many.
+
+**The set check.** When a set opens, a callout at the head of the Overview (and the text report's Notes line) says
+what it mixes: databases, instances, hosts, Oracle versions, clocks. Files on different clocks keep their own wall
+clock times, and a PX slave is attached only to a coordinator on its own clock and database.
 
 **Row flow.** In Statements, each plan has *Table | Flow*. *Flow* draws the plan as rows
 flowing from the leaves (left) through each row source to the client (right): a band is as wide
@@ -556,13 +579,13 @@ close it or go to its parent). The view's single-letter keys still act with the 
 field, so a note box takes every letter.
 
 **Scroll.** The text scrolls by rows of 20 px; a dump of more than 400,000 rows (past what a browser can scroll) maps
-the scroll bar to the first visible row (`data/scrollmap.ts`, as in the Lines view), so the last line of a
+the scroll bar to the first visible row (`data/scrollmap.ts`, as in the Trace view), so the last line of a
 2,000,000-line dump is reached and a jump lands on its row. The view holds the open dump and the one before it; a
 dump opened a third time back is asked for again.
 
 **Bookmarks and notes.** `b` (or the bookmark button) bookmarks the selected line, or removes the bookmark when it has
 one; the *Bookmarks* tab lists them with the path to the line and a note box (Enter saves), × removes one. As in the
-Lines view they belong to the trace (by its content identity) and are listed in **Notes**, in the *Lines* group, as
+Trace view they belong to the trace (by its content identity) and are listed in **Notes**, in the *Lines* group, as
 *dump 2 · line 15,838* with the bookmark's label (the dump and its sql_id) beside it; a click opens the 10053 tab on that dump and selects the line. A 10053
 tab has no statement, execution or window notes.
 
@@ -601,7 +624,7 @@ yet". Beside that note, *Open as 10053* opens the same file in a new tab as a 10
 records between them left out (`mtkprof report -view 10053 file.trc` on the command line). A tab that already reads the
 file that way is shown instead.
 
-**What a 10053 tab does not have.** The 10046 views (Overview … Pivot, the I/O map, Lines), the filter bar, the Files
+**What a 10053 tab does not have.** The 10046 views (Overview … Pivot, the I/O map, Trace), the filter bar, the Files
 panel and the time window, Cut (not offered), saved pivots, reference data import: a dump has no calls, waits or times.
 *Compare with…* in the tab's menu is disabled ("An optimizer (10053) trace has nothing to compare"). The assistant
 button (⌘J) opens a panel that says "The assistant does not read optimizer (10053) traces in this version", and *Copy
@@ -646,7 +669,7 @@ with the note "x.trc holds diagnostic dumps only; open it on its own" and an *Op
 nothing is recognised opens there too, as an outline of its header and its other lines.
 
 **From a 10046 trace.** A 10046 trace that holds a dump (an errorstack written on an error, say) opens as a 10046 trace;
-its dump's lines are no longer unknown lines (kind *diagnostic* in the Lines view), and the Overview's *Trace* section
+its dump's lines are no longer unknown lines (kind *diagnostic* in the Trace view), and the Overview's *Trace* section
 carries a note such as "1 diagnostic dump in this file, lines 114-29753" with **Open in the dump reader**, which opens
 the same file in a new dump tab. There its 10046 records are runs titled *SQL trace (10046) lines*, and the information
 bar says how many record lines the file has, with **Open as SQL trace**, the way back. (On the command line: `mtkprof
@@ -672,7 +695,7 @@ row shows its hit count.
 **Reading | Text.** The selection decides what the centre shows: click a row of the outline (or a link inside a
 reading) and, when that part has a reading, the centre shows it, with a *Reading | Text* switch above (`v`); the choice
 is kept across restarts and is *Reading* to begin with. *Text* is the file's own lines, paged from the engine, so a
-file of gigabytes scrolls like the Lines view. Scrolling the text moves the where-am-I path above it and leaves the
+file of gigabytes scrolls like the Trace view. Scrolling the text moves the where-am-I path above it and leaves the
 selection and the reading alone. A part without a reading shows its text.
 
 **The text.** Line numbers are the file's. Click a line to select it (`↑` `↓`, `PageUp` `PageDown`, `Home` `End`);
@@ -843,12 +866,12 @@ Unsaved work survives switching tabs, visiting a page and collapsing the assista
 | Statement | *✎ Add note* next to *Copy SQL* in a statement's detail; the note shows under the title (with a *✎ note* tag) and survives a re-parse | sql_id and SQL text |
 | Execution | the ✎ column of the executions table (lit when the execution has a note) | cursor line and execution number |
 | Time window | set a window (drag in the minimap or the timeline), then *✎ Annotate window* in the Timeline, with an optional label. Window notes are chips above the timeline; a click applies the window | start and end |
-| Line | *Note…* in the selected line's *Actions* menu in Lines (also bookmarks the line); the side panel's *Bookmarks* tab shows the notes, the gutter marks noted lines with ✎ | file and line |
+| Line | *Note…* in the selected line's *Actions* menu in Trace (also bookmarks the line); the side panel's *Bookmarks* tab shows the notes, the gutter marks noted lines with ✎ | file and line |
 | Line of a 10053 file | `b` in the 10053 view bookmarks the selected line; the *Bookmarks* tab of its left panel has a note box per bookmark | file and line |
 | Line of a dump file | `b` in the dump reader bookmarks the selected line; the *Bookmarks* tab of its left panel has a note box per bookmark | file and line |
 
 The **Notes** view of a tab lists them with links (statement → its detail, execution → its row,
-window → the Timeline with the window applied, line → the Lines view), edit and delete.
+window → the Timeline with the window applied, line → the Trace view), edit and delete.
 It also lists the pinned and coloured statements, with their pin and colour.
 
 - *Export ▾ → Markdown…*: a readable summary grouped by kind (trace name, identity, times).
@@ -1154,11 +1177,11 @@ Sections, in this order, each with its actions inside it:
 
 ### Updates
 
-From the first release after v0.5.0 the app asks the [releases page](https://github.com/davidbudac/modern-tkprof/releases)
+Since v0.6.0 the app asks the [releases page](https://github.com/davidbudac/modern-tkprof/releases)
 for a newer version a few seconds after every start (turn it off in *Settings → About → Check for
 updates on start*). When there is one, a note at the bottom right offers:
 
-- **Install and restart** (from the release after v0.9.1): downloads the update, checks that it is
+- **Install and restart** (since v0.10.0): downloads the update, checks that it is
   signed by mtkprof (the app refuses anything else), installs it over the app and starts it again;
   your tabs, settings, notes and connections stay. On macOS it replaces the app where it is (keep it
   in Applications, or another folder you can write; not on the disk image). On Linux the AppImage

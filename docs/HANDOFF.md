@@ -1,4 +1,4 @@
-# Handoff — state of mtkprof on 2026-12-07
+# Handoff — state of mtkprof on 2026-12-21
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
@@ -14,7 +14,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
+- Latest release **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
+  `docs/releases/v0.11.1.md`. On `main` and not released: the event filter and highlight, session lanes, the set check,
+  compressed traces, remote inputs, and the ORA-04031, ORA-04036 and `_px_trace` readings (the site lists them under
+  "In the next release": move them into the text when they ship).
+  Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
   palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
   cache format unchanged (12); notes `docs/releases/v0.11.0.md`. The first release with the pre-release → latest
   order (`1d3d892`); it worked. The desktop leg first stopped because OrbStack was not running (`orbctl start`).
@@ -194,8 +198,8 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   format 9 (`engine.CacheIndexFormat`, `model.PersistVersion` 4): a session cached before holds unknown-line counts
   for a file with sections.
 - Website `site/` is published on GitHub Pages (https://davidbudac.github.io/modern-tkprof/) with
-  `scripts/publish-site.sh`; last published 2026-11-26 with the v0.9.1 downloads (the 10053 and diagnostic-dump
-  sections went live then). Ask before publishing again.
+  `scripts/publish-site.sh`; last published 2026-12-21: it describes v0.11.1 (downloads, screenshots,
+  signed macOS builds, updates) and lists what `main` has since then as the next release. Ask before publishing again.
 - The plan visualizer (`~/claude_projects/ora_explain_plan_viz`) is pushed, `@davidbudac/ora-plan-core`
   included; mtkprof vendors the built package in `web/vendor/ora-plan-core` (`web/scripts/sync-core.sh`).
 
@@ -515,7 +519,7 @@ Released in v0.8.0; see "Where things stand". Open:
 
 ### The dump reader (2026-11-18; DESIGN § Diagnostic dumps, `docs/PLAN-DIAG.md`)
 
-Released in v0.9.0; see "Where things stand". Since 2026-12-21, on the branch `worktree-px-ora4031` (not released): the
+Released in v0.9.0; see "Where things stand". Since 2026-12-21, on `main` since `90f7cb6` (not released): the
 SGA memory summary (ORA-04031), the block of a process over `pga_aggregate_limit` (ORA-04036) and the parallel execution
 trace (`docs/trace-format-px.md`); cache format 15. Open:
 

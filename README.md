@@ -35,6 +35,10 @@ Binaries for every platform, Windows included, are on the [releases page](https:
 
 ## Usage
 
+This describes `main`. Not in v0.11.1, the latest release: compressed traces,
+remote files as arguments, the event filter, session lanes and set check, and
+the ORA-04031, ORA-04036 and `_px_trace` readings.
+
 ```
 mtkprof trace.trc                        # trace.trc.txt (text report) + trace.trc.html (interactive), next to the trace
 mtkprof report trace.trc                 # text report (profile, statements, executions, binds, plans, sessions, time buckets)
@@ -136,8 +140,9 @@ standalone versus desktop behavior, privacy and troubleshooting.
 
 The desktop app ([`desktop/`](desktop/README.md), an Electron shell that runs
 `mtkprof engine` as a sidecar and shares the UI library with the CLI) opens
-traces in tabs, fetches them over ssh or from the database, and adds Lines,
-notes, reports and saved pivots. Install, unsigned-build steps and a guide:
+traces in tabs, fetches them over ssh or from the database, and adds the raw
+trace lines, notes, reports, saved pivots, cutting a part of a trace into a new
+file and an assistant. Install, first start and a guide:
 [`docs/DESKTOP.md`](docs/DESKTOP.md); remote access and grants:
 [`docs/REMOTE.md`](docs/REMOTE.md).
 
@@ -254,6 +259,13 @@ The text and HTML reports share one model:
 * **Timeline**: activity over time; brush a window and every view follows.
 * **Sessions**: module / action / client id / service / session contexts, with
   filtering (trcsess merges included).
+* **User experiences**: a session cut where it waits for its client for the think
+  time (`-think`, 1 s by default); each part has its response time, largest
+  component and entry statement, and `-experience ID` scopes `report`, `brief`
+  and `pivot` to one.
+* **Event filter**: every view narrowed to the calls a wait event happened in.
+* **Sets**: the Timeline has a lane per session, and the report's Notes and the
+  Overview say when the files mix databases, hosts, versions or clocks.
 * **Compare** (two traces, before/after a change): `mtkprof compare a.trc b.trc`
   or `html|serve|json a.trc b.trc -compare`. Statements are matched by sql_id
   (statements without one by kind and normalised text), wait events by name.
@@ -296,7 +308,7 @@ The text and HTML reports share one model:
 
 ## Build
 
-Needs Go 1.24+ (pure Go, no cgo). The web UI needs Node 20+ and pnpm, but a
+Needs Go 1.27.3+ (pure Go, no cgo; Go 1.21 and later fetch it by themselves). The web UI needs Node 20+ and pnpm, but a
 pre-built UI is committed, so `go build` alone produces a working binary.
 
 ```
@@ -305,7 +317,7 @@ make test           # unit + golden tests
 make web            # rebuild the UI and embed it (web/ -> internal/ui/dist)
 make release        # dist/mtkprof-<os>-<arch> for every target + SHA256SUMS;
                     # plus mtkprof-lite-<os>-<arch> (linux, aix, solaris): built with
-                    # -tags nooracle, no Oracle client code, ~12 MB instead of ~27 MB,
+                    # -tags nooracle, no Oracle client code, ~17 MB instead of ~31 MB,
                     # for database hosts where the trace files are local
 ```
 
