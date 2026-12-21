@@ -320,6 +320,33 @@ A session that is still fetching counts as a job of the connection: `PUT
 copy exists the session no longer needs the connection, so deleting the
 connection leaves a ready session working.
 
+The document of a remote session shows the remote name, as the CLI's does:
+the engine builds a document for every open (`docOptions`, also the report
+and compare routes), not once for the cache, so after the fetch it keeps
+`copy -> user@host[:port]:/path` (`Session.display`, set from the connection's
+definition) and passes it as `report.DocOptions.DisplayPaths`. `file.path`
+and `file.files[].path` of the document, the JSON and HTML reports and a
+comparison read `oracle@dbhost:2200:/u01/.../a.trc`, the base names stay, and
+the cache's copy never appears in them. `SessionInfo.paths` stay the copies.
+Nothing persisted changed, so there is no cache-format bump.
+
+**Desktop.** The app opens remote files through `POST /engine/sessions` with
+`remote` (docs/DESKTOP.md § Opening traces): *Open from ssh host…* on the open
+screen, *Open* on the Connections page, and `user@host:/path` lines in the
+paths box. A trace set stored by the app (`workspace.json`: open tabs and
+Recent) has an optional `remote: {connection}` (the connection id), and
+its `paths` are then paths on that host; the field is part of the set's
+identity, so the same paths on two connections, or on one and on this
+computer, are different sets, and a file written before it existed loads
+unchanged. Opening registers the connection on the engine first, every time
+(a first open, Recent, a restore at start, a new engine), then posts the
+open; a connection that no longer exists fails the tab with a plain message.
+The session's files, identity and kind are known only after the copy, so the
+tab reads the session again before it loads the document. The progress is the
+job's `fetch` phase (bytes of all the files). A prompt during the open is the
+same prompt as anywhere else. The CLI connects as the argument says; the app
+needs a saved connection, matched by user, host and port (a port left out is 22).
+
 ### Measurements (loopback, in-process server, this laptop)
 
 | path | 64 MB trace-like file |

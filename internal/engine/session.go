@@ -127,9 +127,10 @@ type Session struct {
 	toolSalt string // assistSalt, under mu
 	th       *analyze.Thresholds
 	job      *Job
-	done     chan struct{}  // closed when the open job's goroutine has ended
-	remote   *SessionRemote // the origin of a session opened from an ssh connection; immutable
-	rem      *remoteOpen    // what the open job fetches (remote sessions; nil once it has)
+	done     chan struct{}     // closed when the open job's goroutine has ended
+	remote   *SessionRemote    // the origin of a session opened from an ssh connection; immutable
+	rem      *remoteOpen       // what the open job fetches (remote sessions; nil once it has)
+	display  map[string]string // remote sessions: the origin each local copy is shown as in the documents (under mu; set by the open job)
 
 	mu    sync.Mutex
 	state string
@@ -637,7 +638,7 @@ func (s *Server) buildSession(job *Job, ss *Session) (_ *opened, err error) {
 // its diag file (nil for any other session); digest puts the digest of the dumps in the document (a report
 // made for a client without a server).
 func (ss *Session) docOptions(o *slice.OptServer, dg *slice.DiagServer, digest bool) (report.DocOptions, error) {
-	d := report.DocOptions{Facts: false, Packed: true, Slice: true, Thresholds: ss.th}
+	d := report.DocOptions{Facts: false, Packed: true, Slice: true, Thresholds: ss.th, DisplayPaths: ss.displayPaths()}
 	if o != nil {
 		d.Opt = ss.optInput(o, digest)
 	}

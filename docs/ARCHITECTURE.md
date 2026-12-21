@@ -1251,7 +1251,12 @@ the standalone `/api/lines`.
   request order, in `session.go`, not in a cache structure) says where it
   came from. A second open of the same remote file waits for the first
   one's copy (`copyLocks` in `session_remote.go`). `DELETE /engine/jobs/{id}`
-  cancels in the fetch and leaves the partial copy for the next open.
+  cancels in the fetch and leaves the partial copy for the next open. The
+  documents built for the session (`docOptions`, the report routes, compare)
+  carry `report.DocOptions.DisplayPaths` from `Session.display` (the copies'
+  remote names, `user@host[:port]:/path`, set after the fetch), so a remote
+  session's `file.path` is the remote name and never the cache's copy; the
+  model, the caches and `SessionInfo.paths` are not touched.
 * Folder picker (`peek.go`, DESIGN § Opening a folder): `POST /engine/files
   {paths}` lists the requested files and the `*.trc` files directly in the
   requested folders (size, time; `dirs` says which paths are folders);

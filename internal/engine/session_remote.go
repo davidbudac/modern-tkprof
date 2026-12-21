@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"path"
 	"path/filepath"
@@ -28,6 +29,7 @@ import (
 // remoteOpen is what the open job of a remote session fetches.
 type remoteOpen struct {
 	conn   *connection
+	def    ConnectionDef // the connection as it was when the open started (it names the origin the documents show)
 	ssh    remote.SSH
 	paths  []string // absolute paths on the host, in request order
 	locals []string // their copies, absolute, in the same order
@@ -56,7 +58,7 @@ func (s *Server) prepareRemote(r *http.Request, connID string, paths []string, o
 	case (view == model.ViewDiag || view == model.View10053) && len(paths) != 1:
 		return nil, errorf(CodeBadRequest, "view %s opens one file, not a set of %d", view, len(paths))
 	}
-	rem := &remoteOpen{conn: c, paths: slices.Clone(paths)}
+	rem := &remoteOpen{conn: c, def: c.def, paths: slices.Clone(paths)}
 	seen := map[string]bool{}
 	for _, p := range paths {
 		switch {
@@ -134,6 +136,15 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 		job.info.LocalPaths = append(job.info.LocalPaths, p.Local)
 	}
 	job.mu.Unlock()
+	// What the documents show for each copy: where it came from (user@host[:port]:/path). Kept on the session,
+	// not looked up when a document is built: a bundle can rebuild the document after the connection is gone.
+	display := make(map[string]string, len(rem.paths)+len(parts))
+	for i, p := range rem.paths {
+		display[rem.locals[i]] = originName(rem.def, p)
+	}
+	for _, p := range parts {
+		display[p.Local] = originName(rem.def, p.Remote)
+	}
 
 	in, err := model.ExpandInputs(rem.locals)
 	if err != nil {
@@ -154,10 +165,33 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 	ss.mu.Lock()
 	ss.inputs, ss.identity, ss.cacheID, ss.files = in, TraceIdentity(ids), cacheID, fileInfos(in)
 	ss.notes = append(notes, chainNotes...)
+	ss.display = display
 	ss.mu.Unlock()
 	ss.rem = nil
 	job.SetPhase("open", "", 0, 0) // cache lookup, as for a local open
 	return nil
+}
+
+// originName is how a remote file is named where a document shows it: the scp form the command line takes
+// (user@host[:port]:/path; without a user in the definition, host[:port]:/path, the user being the ssh
+// configuration's).
+func originName(d ConnectionDef, p string) string {
+	s := remote.FileSpec{Target: remote.Target{Host: d.Host, Port: d.Port, User: d.User}, Path: p}.String()
+	if d.User == "" {
+		s = strings.TrimPrefix(s, "@")
+	}
+	return s
+}
+
+// displayPaths is report.DocOptions.DisplayPaths of the session: for a session opened from an ssh
+// connection, the origin of each local copy; nil for any other.
+func (ss *Session) displayPaths() map[string]string {
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	if len(ss.display) == 0 {
+		return nil
+	}
+	return maps.Clone(ss.display)
 }
 
 // holdsConnection reports whether the job uses connection id for as long as

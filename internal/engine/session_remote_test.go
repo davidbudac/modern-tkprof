@@ -601,3 +601,61 @@ func TestOpenRemoteChain(t *testing.T) {
 		t.Errorf("files %+v, notes %q", si.Files, d.Diag.Notes)
 	}
 }
+
+// TestOpenRemoteShowsOrigin: the document of a remote session names the files as they are on the host
+// (user@host:port:/path, the form the command line takes), never the copy in the cache; the session's own
+// paths stay the copies. The document is built per open, so a hit on an entry indexed from a local file shows
+// the origin too, and so do the chain parts, the JSON report and the comparison.
+func TestOpenRemoteShowsOrigin(t *testing.T) {
+	l := newRemoteLab(t)
+	ci := decode[struct{ Connections []ConnectionInfo }](t, call(t, l.ts, "GET", "/engine/connections", nil).body).Connections[0]
+	origin := func(p string) string { return "oracle@" + ci.Host + ":" + strconv.Itoa(ci.Port) + ":" + p }
+
+	// the entry is indexed from a local file first: the remote open is a hit, and still shows the origin
+	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
+	l.e.openReady([]string{src}, nil)
+	si := l.ready(src)
+	if !si.Hit {
+		t.Fatalf("want a cache hit (the fixture was opened locally first): %+v", si)
+	}
+	d := doc(t, l.ts, si.ID)
+	if len(d.File.Files) != 1 || d.File.Files[0].Path != origin(src) || d.File.Files[0].Name != "basic_binds.trc" {
+		t.Errorf("document files %+v, want %s", d.File.Files, origin(src))
+	}
+	var top struct{ File struct{ Path string } }
+	if r := call(t, l.ts, "GET", "/s/"+si.ID+"/api/doc", nil); json.Unmarshal(r.body, &top) != nil || top.File.Path != origin(src) {
+		t.Errorf("document path %q, want %s", top.File.Path, origin(src))
+	}
+	if strings.Contains(string(call(t, l.ts, "GET", "/s/"+si.ID+"/api/doc", nil).body), l.e.cache) {
+		t.Errorf("the document names the cache")
+	}
+	if !strings.HasPrefix(si.Paths[0], l.e.cache) {
+		t.Errorf("the session's paths are the copies: %v", si.Paths)
+	}
+	r := call(t, l.ts, "GET", "/s/"+si.ID+"/api/report?format=json", nil)
+	if r.code != 200 || !strings.Contains(string(r.body), origin(src)) || strings.Contains(string(r.body), l.e.cache) {
+		t.Errorf("json report: %d, origin shown %v, cache named %v", r.code, strings.Contains(string(r.body), origin(src)), strings.Contains(string(r.body), l.e.cache))
+	}
+
+	// a chain: the part is shown under its remote name too
+	part1 := l.put("midtrace_start_part1.trc", "t", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
+	part2 := l.put("midtrace_start.trc", "t", "cdb1_ora_134416_mtk_midtrace_start.trc")
+	ch := l.ready(part1)
+	cd := doc(t, l.ts, ch.ID)
+	if len(cd.File.Files) != 2 || cd.File.Files[0].Path != origin(part1) || cd.File.Files[1].Path != origin(part2) {
+		t.Errorf("chain files %+v, want %s and %s", cd.File.Files, origin(part1), origin(part2))
+	}
+
+	// the comparison of two remote sessions
+	other := l.ready(l.put("io_waits.trc", "trace", "io_waits.trc"))
+	r = call(t, l.ts, "GET", "/engine/compare?a="+si.ID+"&b="+other.ID, nil)
+	if r.code != 200 || strings.Contains(string(r.body), l.e.cache) || !strings.Contains(string(r.body), origin(src)) {
+		t.Errorf("comparison: %d, cache named %v", r.code, strings.Contains(string(r.body), l.e.cache))
+	}
+
+	// a local session of the same bytes shows its own path
+	loc := l.e.openReady([]string{si.Paths[0]}, nil)
+	if got := doc(t, l.ts, loc).File.Files[0].Path; got != si.Paths[0] {
+		t.Errorf("a local open shows %s, want its path %s", got, si.Paths[0])
+	}
+}

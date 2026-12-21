@@ -54,14 +54,34 @@ function TraceExtras({ doc, files, live }: { doc: TraceDoc; files?: FileInfo[]; 
   )
 }
 
-/** The trace under the active tab: where it came from (database, session, module, time span) and its full response split. */
-export function TabTracePop({ files, at, closing }: { files?: FileInfo[]; at: { top: number; left: number }; /** fading out: inert */ closing?: boolean }) {
+/** Where the files of a remote tab are: the ssh connection (its name, its address when it still exists) and the paths on that host. */
+export interface TraceOrigin {
+  name: string
+  target: string
+  paths: string[]
+}
+
+/** The popover's line for a trace on an ssh host: the connection, and the remote paths (the copy in the cache is not what the user knows). */
+function OriginRow({ origin }: { origin: TraceOrigin }) {
+  return (
+    <>
+      <dt>host</dt>
+      <dd>
+        <b>{origin.name}</b>{origin.target ? <> <span className="muted">({origin.target})</span></> : <> <span className="muted">(connection removed)</span></>}
+        {origin.paths.map((p) => <div key={p} className="mono small trace-pop-path">{p}</div>)}
+      </dd>
+    </>
+  )
+}
+
+/** The trace under the active tab: where it came from (database, session, module, time span, the ssh host) and its full response split. */
+export function TabTracePop({ files, at, closing, origin }: { files?: FileInfo[]; at: { top: number; left: number }; /** fading out: inert */ closing?: boolean; /** the files are on an ssh host */ origin?: TraceOrigin }) {
   const doc = useStore((s) => s.doc)
-  return doc ? <TracePop doc={doc} files={files} at={at} closing={closing} /> : null
+  return doc ? <TracePop doc={doc} files={files} at={at} closing={closing} origin={origin} /> : null
 }
 
 /** The popover of a 10053 file: its name, release, the session and pluggable database from its markers, and how many dumps and lines it holds. */
-function OptTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; left: number }; closing?: boolean }) {
+function OptTracePop({ doc, at, closing, origin }: { doc: TraceDoc; at: { top: number; left: number }; closing?: boolean; origin?: TraceOrigin }) {
   const f = optFacts(doc)
   const file = doc.opt!.file
   const path = doc.file.traceFile || doc.file.path
@@ -70,6 +90,7 @@ function OptTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; l
     <div className={'pop trace-pop' + (closing ? ' closing' : '')} role="dialog" aria-label="Trace" inert={closing} style={{ insetBlockStart: at.top, insetInlineStart: at.left }}>
       <h4 className="mono">{file.name || path.split(/[\\/]/).pop()} · {fmtBytes(doc.diag.bytes)} <span className="kind-badge">10053</span></h4>
       <dl className="kv">
+        {origin && <OriginRow origin={origin} />}
         {(f.release || f.version) && <><dt>Oracle</dt><dd><b>{f.version.replace(/\.0\.0\.0$/, '') || f.release}</b>{doc.file.instance && <> · instance <b>{doc.file.instance}</b>{doc.file.node && <> on {doc.file.node.split('.')[0]}</>}</>}</dd></>}
         {f.pdb && <><dt>pdb</dt><dd><b>{f.pdb}</b></dd></>}
         {f.session && <><dt>session</dt><dd><b>{f.session}</b></dd></>}
@@ -81,7 +102,7 @@ function OptTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; l
 }
 
 /** The popover of a file read as diagnostic dumps: its name, release, the session and pluggable database from its markers, what it holds and how many lines. */
-function DumpTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; left: number }; closing?: boolean }) {
+function DumpTracePop({ doc, at, closing, origin }: { doc: TraceDoc; at: { top: number; left: number }; closing?: boolean; origin?: TraceOrigin }) {
   const f = optFacts(doc)
   const file = doc.dump!.file
   const path = doc.file.traceFile || doc.file.path
@@ -89,6 +110,7 @@ function DumpTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; 
     <div className={'pop trace-pop' + (closing ? ' closing' : '')} role="dialog" aria-label="Trace" inert={closing} style={{ insetBlockStart: at.top, insetInlineStart: at.left }}>
       <h4 className="mono">{file.name || path.split(/[\\/]/).pop()} · {fmtBytes(doc.diag.bytes)} <span className="kind-badge">dump</span></h4>
       <dl className="kv">
+        {origin && <OriginRow origin={origin} />}
         {(f.release || f.version) && <><dt>Oracle</dt><dd><b>{f.version.replace(/\.0\.0\.0$/, '') || f.release}</b>{doc.file.instance && <> · instance <b>{doc.file.instance}</b>{doc.file.node && <> on {doc.file.node.split('.')[0]}</>}</>}</dd></>}
         {f.pdb && <><dt>pdb</dt><dd><b>{f.pdb}</b></dd></>}
         {f.session && <><dt>session</dt><dd><b>{f.session}</b></dd></>}
@@ -99,11 +121,11 @@ function DumpTracePop({ doc, at, closing }: { doc: TraceDoc; at: { top: number; 
   )
 }
 
-function TracePop({ doc, files, at, closing }: { doc: TraceDoc; files?: FileInfo[]; at: { top: number; left: number }; closing?: boolean }) {
-  return doc.dump ? <DumpTracePop doc={doc} at={at} closing={closing} /> : doc.opt ? <OptTracePop doc={doc} at={at} closing={closing} /> : <TracePop10046 doc={doc} files={files} at={at} closing={closing} />
+function TracePop({ doc, files, at, closing, origin }: { doc: TraceDoc; files?: FileInfo[]; at: { top: number; left: number }; closing?: boolean; origin?: TraceOrigin }) {
+  return doc.dump ? <DumpTracePop doc={doc} at={at} closing={closing} origin={origin} /> : doc.opt ? <OptTracePop doc={doc} at={at} closing={closing} origin={origin} /> : <TracePop10046 doc={doc} files={files} at={at} closing={closing} origin={origin} />
 }
 
-function TracePop10046({ doc, files, at, closing }: { doc: TraceDoc; files?: FileInfo[]; at: { top: number; left: number }; closing?: boolean }) {
+function TracePop10046({ doc, files, at, closing, origin }: { doc: TraceDoc; files?: FileInfo[]; at: { top: number; left: number }; closing?: boolean; origin?: TraceOrigin }) {
   // follows the file selection: the first context of the selected files, their wall-clock span, the name and size of the file(s)
   const selected = useStore((s) => s.files)
   const live = useStore((s) => s.live)
@@ -119,6 +141,7 @@ function TracePop10046({ doc, files, at, closing }: { doc: TraceDoc; files?: Fil
     <div className={'pop trace-pop' + (closing ? ' closing' : '')} role="dialog" aria-label="Trace" inert={closing} style={{ insetBlockStart: at.top, insetInlineStart: at.left }}>
       <h4 className="mono">{head.name} · {fmtBytes(head.bytes)}{nFiles > 1 && <> · {nFiles} files</>}</h4>
       <dl className="kv">
+        {origin && <OriginRow origin={origin} />}
         {doc.file.version && <><dt>Oracle</dt><dd><b>{doc.file.version.replace(/\.0\.0\.0$/, '')}</b>{doc.file.instance && <> · instance <b>{doc.file.instance}</b>{doc.file.node && <> on {doc.file.node.split('.')[0]}</>}</>}</dd></>}
         {c0?.sessionId && <><dt>session</dt><dd><b>{c0.sessionId}</b>{c0.service && <> · service {c0.service}</>}{c0.clientDriver && <> · {c0.clientDriver}</>}</dd></>}
         {c0?.module && <><dt>module</dt><dd><b>{c0.module}</b>{switches > 0 && <> · {switches} context switch{switches === 1 ? '' : 'es'}</>}</dd></>}

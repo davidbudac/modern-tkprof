@@ -142,7 +142,7 @@ func (sr *sessionReport) serve(w http.ResponseWriter, r *http.Request) {
 	case "json":
 		ctype, ext = "application/json", ".json"
 		write = func(w io.Writer) error {
-			do := report.DocOptions{Facts: false, Packed: false, PlanVizURL: sr.planViz, Thresholds: sr.th}
+			do := report.DocOptions{Facts: false, Packed: false, PlanVizURL: sr.planViz, Thresholds: sr.th, DisplayPaths: sr.ss.displayPaths()}
 			if sr.opt != nil {
 				in, done, err := sr.optInput()
 				if err != nil {
@@ -178,7 +178,7 @@ func (sr *sessionReport) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		ctype, ext = "text/html; charset=utf-8", ".html"
 		write = func(w io.Writer) error {
-			do := report.DocOptions{Facts: false, Packed: true, PlanVizURL: sr.planViz, Thresholds: sr.th}
+			do := report.DocOptions{Facts: false, Packed: true, PlanVizURL: sr.planViz, Thresholds: sr.th, DisplayPaths: sr.ss.displayPaths()}
 			if sr.opt != nil {
 				in, done, err := sr.optInput()
 				if err != nil {

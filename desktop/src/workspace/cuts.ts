@@ -69,7 +69,7 @@ export function namesIn(folder: string, paths: Iterable<string>): Set<string> {
   return out
 }
 
-type SavedTab = { set?: { paths?: string[] } }
+type SavedTab = { set?: { paths?: string[]; remote?: unknown } }
 
 /**
  * The retention of the cuts folder, run once on start after the tabs are restored: deletes the cuts that no tab of
@@ -83,7 +83,7 @@ export async function pruneCuts(open: Iterable<string> = [], now = Date.now()): 
   const folder = await invoke<string>('cache_folder', { dir: CUTS_DIR })
   const kv = await openKV('workspace.json')
   const saved = [...((await kv.get<SavedTab[]>('open')) ?? []), ...((await kv.get<SavedTab[]>('recent')) ?? [])]
-  const referenced = namesIn(folder, [...open, ...saved.flatMap((t) => t?.set?.paths ?? [])])
+  const referenced = namesIn(folder, [...open, ...saved.flatMap((t) => (t?.set?.remote ? [] : (t?.set?.paths ?? [])))]) // the paths of a remote set are on a host, not in this folder
   let n = 0
   for (const name of cutsToDelete(entries, referenced, now)) {
     try {

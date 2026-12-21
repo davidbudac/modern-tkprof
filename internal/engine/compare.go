@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"maps"
 	"net/http"
 
 	"github.com/davidbudac/modern-tkprof/internal/report"
@@ -42,7 +43,10 @@ func (s *Server) compareSessions(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
-	if err := report.CompareJSON(w, sa.op.co.Model, sb.op.co.Model, report.DocOptions{Facts: false, PlanVizURL: s.opts.PlanVizURL}); err != nil {
+	shown := map[string]string{} // the origins of remote copies; the two sessions' copies never share a path
+	maps.Copy(shown, sa.displayPaths())
+	maps.Copy(shown, sb.displayPaths())
+	if err := report.CompareJSON(w, sa.op.co.Model, sb.op.co.Model, report.DocOptions{Facts: false, PlanVizURL: s.opts.PlanVizURL, DisplayPaths: shown}); err != nil {
 		s.logf("error", "comparison: %v", err)
 	}
 }

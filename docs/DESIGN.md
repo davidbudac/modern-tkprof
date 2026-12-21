@@ -545,6 +545,26 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   keeps the path of the copy. `mcp` and `open` refuse a remote file (stdin is
   the MCP protocol; the desktop has its own Connections view). The cache root
   can be moved with `MTKPROF_CACHE` (the engine's `-cache` default too).
+- **Remote inputs in the desktop** (decided 2026-12-21): a trace set the app
+  holds (`TraceSet`) has an optional `remote: {connection}` and then its paths
+  are paths on that host. It is part of the set's identity (`setKey`; a local
+  set's key is unchanged, so an old `workspace.json`, Recent and the
+  already-open check still match), so the same paths on two connections or on
+  this computer are different sets. Opening goes through the connections
+  (the registry registers the connection on the engine before every open:
+  first open, Recent, restore, a new engine), through an injected
+  `RemoteSupport`, because the workspace provider sits outside the
+  connections provider. The origin is shown by the engine in the document
+  (`DisplayPaths`, per-open, nothing persisted) and by the app in titles,
+  tooltips and Recent; the cache path is never shown for a remote tab. *Open*
+  replaces the Connections page's *open when done* (removed): that opened the
+  `remote/<connection>/` copy as a local tab without its origin, and left a
+  second copy next to the one the engine keeps per remote directory. *Fetch*
+  stays for keeping a copy. The session is read again before its document
+  loads (identity, files and kind exist only after the copy). The open queue
+  still counts a remote tab like any other (two at a time), so a long copy
+  or a pending prompt delays the tabs behind it at a restore; accepted for now.
+  The desktop's own command line and Finder opens stay local paths.
 - `web/` stays the single source of the views: split into `lib` (shared) and
   `app` (standalone shell); `mtkprof html` and `serve` keep working; views
   that need the engine (Lines, connections, annotations) are desktop-only.
