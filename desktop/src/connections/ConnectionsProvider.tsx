@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import type { ApiClient } from '@lib/data/client'
 import { useEngine, type JobInfo, type OpenSessionResponse } from '../engine'
-import { EngineError, errorText, remoteApi, type ConnectionTest } from './api'
+import { ConnectionGone, EngineError, errorText, remoteApi, type ConnectionTest } from './api'
 import { emptyJobs, jobsReducer, toAutoOpen, type JobsAction, type JobsState } from './jobs'
 import { mockDbEnabled, withDbMock } from './mock'
 import { Registry } from './registry'
@@ -19,6 +19,8 @@ import {
  */
 export interface WorkspaceBridge {
   openPaths(paths: string[]): void | Promise<void>
+  /** a tab for files on an ssh connection (`POST /engine/sessions` with `remote`: the engine copies them, the tab shows the copy and where it came from) */
+  openRemote(connection: string, paths: string[]): void
   /** a tab for a session opened by the connection (follow); `reopen` follows again after an engine restart */
   attachSession(r: OpenSessionResponse, meta: { title: string; live: boolean; reopen?: (client: ApiClient) => Promise<OpenSessionResponse> }): void
   activeSession?(): string | null
@@ -65,6 +67,11 @@ export interface Connections {
   run<T>(id: string, fn: (client: ApiClient) => Promise<T>): Promise<T>
   /** `run` on a given engine client (a tab's `reopen` after an engine restart gets the new one) */
   runOn<T>(client: ApiClient | null, id: string, fn: (client: ApiClient) => Promise<T>): Promise<T>
+  /**
+   * `run` for the workspace, which holds the engine's own client: after the saved connections and the team file have been read
+   * (a restore opens remote tabs before that), on the provider's client for that engine run.
+   */
+  runOnEngine<T>(engine: ApiClient, id: string, fn: (client: ApiClient) => Promise<T>): Promise<T>
   test(id: string): Promise<ConnectionTest>
   /** DELETE the engine's connection (credentials gone) and register the definition again */
   forget(id: string): Promise<void>
@@ -79,6 +86,7 @@ const Ctx = createContext<Connections | null>(null)
 const TEAM_POLL_MS = 5000
 const NOTICE_MS = 8000
 const JOBS_POLL_MS = 3000
+const SETTLE_MAX_MS = 10_000
 
 export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBridge; children: ReactNode }) {
   const { client: engineClient, events } = useEngine()
@@ -95,10 +103,21 @@ export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBri
   const bridgeRef = useRef(bridge)
   bridgeRef.current = bridge
 
+  // the engine's client and the one this provider uses for it (the dev mock wraps it): the registry tells engine runs apart by client
+  const clients = useRef(new WeakMap<ApiClient, ApiClient>())
   const client = useMemo(() => {
     if (!engineClient) return null
-    return mockDbEnabled() ? withDbMock(engineClient, (id) => entriesRef.current.find((e) => e.id === id)?.kind === 'db') : engineClient
+    const c = mockDbEnabled() ? withDbMock(engineClient, (id) => entriesRef.current.find((e) => e.id === id)?.kind === 'db') : engineClient
+    clients.current.set(engineClient, c)
+    return c
   }, [engineClient])
+
+  // resolves once the saved connections and the team file have been read: a remote tab restored at start must not find its connection "removed" before that
+  const settled = useRef<{ promise: Promise<void>; resolve(): void } | null>(null)
+  if (!settled.current) {
+    let resolve!: () => void
+    settled.current = { promise: new Promise<void>((r) => (resolve = r)), resolve }
+  }
 
   const noticeSeq = useRef(0)
   const notify = useCallback((text: string, kind: Notice['kind'] = 'info') => {
@@ -170,13 +189,23 @@ export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBri
     }
   }, [teamPath, loaded])
 
+  // loaded and, with a team file, read once (or failed to be): until then a connection that is not in the list may only not be there yet
+  const teamPending = !!team.path && team.loadedAt === undefined && !team.error
+  useEffect(() => {
+    if (loaded && !teamPending) settled.current?.resolve()
+  }, [loaded, teamPending])
+  useEffect(() => {
+    const t = setTimeout(() => settled.current?.resolve(), SETTLE_MAX_MS) // a team file on a share that does not answer must not hold the restored tabs for ever
+    return () => clearTimeout(t)
+  }, [])
+
   // engine registration (lazily, again when changed, again after an engine restart)
   const registry = useRef(new Registry(remoteApi)).current
   const ensureOn = useCallback(
     async (cl: ApiClient | null, id: string): Promise<ApiClient> => {
       if (!cl) throw new EngineError(0, 'unreachable', 'the engine is not running')
       const e = entriesRef.current.find((x) => x.id === id)
-      if (!e) throw new Error(`no connection ${id}`)
+      if (!e) throw new ConnectionGone(id)
       await registry.ensure(cl, toEngineDef(e))
       return cl
     },
@@ -220,6 +249,13 @@ export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBri
     [ensureOn, registry, setOne],
   )
   const run = useCallback(<T,>(id: string, fn: (client: ApiClient) => Promise<T>) => runOn(client, id, fn), [runOn, client])
+  const runOnEngine = useCallback(
+    async <T,>(engine: ApiClient, id: string, fn: (client: ApiClient) => Promise<T>): Promise<T> => {
+      await settled.current?.promise
+      return runOn(clients.current.get(engine) ?? engine, id, fn)
+    },
+    [runOn],
+  )
 
   const test = useCallback(
     async (id: string) => {
@@ -358,10 +394,10 @@ export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBri
     () => ({
       loaded, entries, local, team, status, jobs, notices, bridge, client,
       save, remove, overrideLocally, setTeamPath, chooseTeamFile, importFile, exportFile, replaceLocal,
-      run, runOn, test, forget, trackJob, dispatchJobs, cancelJob, notify, dismissNotice,
+      run, runOn, runOnEngine, test, forget, trackJob, dispatchJobs, cancelJob, notify, dismissNotice,
     }),
     [loaded, entries, local, team, status, jobs, notices, bridge, client, save, remove, overrideLocally, setTeamPath,
-      chooseTeamFile, importFile, exportFile, replaceLocal, run, runOn, test, forget, trackJob, cancelJob, notify, dismissNotice],
+      chooseTeamFile, importFile, exportFile, replaceLocal, run, runOn, runOnEngine, test, forget, trackJob, cancelJob, notify, dismissNotice],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

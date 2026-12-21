@@ -40,6 +40,9 @@ func cmdMCP(args []string) error {
 		files = append(files, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
+	if err := refuseRemote("mcp", "mcp reads local files (its stdin is the protocol, so it could not ask for an ssh password)", files); err != nil {
+		return err
+	}
 	if *binds != "mask" && *binds != "keep" {
 		return fmt.Errorf("mcp: -binds: want mask or keep, not %q", *binds)
 	}

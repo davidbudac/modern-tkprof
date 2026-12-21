@@ -58,7 +58,12 @@ mtkprof report heapdump.trc              # a file of diagnostic dumps: its diges
 mtkprof report trace.trc.gz              # compressed traces open as they are; also traces.zip (its *.trc files = one trace set)
 mtkprof serve  -view diag trace.trc      # open a file another way: -view 10046, 10053 (also an interleaved trace) or diag
 mtkprof report a.trc b.trc dir/          # several files / directories = one trace set (see "Trace sets")
+mtkprof report oracle@dbhost:/u01/.../cdb1_ora_4711.trc   # a file on a host: copied over ssh (resumes), then read; same for ssh://oracle@dbhost:2200/u01/...
 ```
+
+### Remote trace files as arguments
+
+Every command that reads traces (`report`, `html`, `json`, `export`, `serve`, `pivot`, `brief`, `plan`, `compare`, `lint`, `refscript`, `ref -db`, and `mtkprof <trace>`) takes a file on an ssh host written `user@host[:port]:/absolute/path` or `ssh://user@host[:port]/absolute/path`. A local file of that name wins. The file is copied first, resuming a partial copy, into `<cache>/remote/<user@host[@port]>/<hash of its directory>/<name>` (`$MTKPROF_CACHE`, else the user cache directory + `/mtkprof`) and read there. One line on stderr says where it went; passwords and host-key questions are asked on the terminal; `-transport auto|cli|lib` as for `fetch`. Outputs (`<name>.txt`, `<name>.html`, `ref`'s `<name>.ref`) are named after the remote file and written to the current directory. The files a trace continues in are copied next to it unless `-no-follow`. A directory or a pattern is not expanded: name the files. A growing trace is `mtkprof follow`. Details: `docs/REMOTE.md` § Remote inputs.
 
 ### Following a growing trace
 

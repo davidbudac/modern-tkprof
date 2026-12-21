@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { ComparisonTab } from './CompareTabs'
 import { OptLinksContext, ResizeHandle, SessionProvider, ViewErrorBoundary, fmtBytes, fmtInt, type OptLinks } from '@lib'
 import { ChatPanel } from '../assist/ChatPanel'
 import { OptAssistantNotice } from '../assist/OptAssistantNotice'
 import { BrandIcon } from '../branding/BrandIcon'
 import type { JobInfo } from '../engine'
+import { useConnectionsOptional } from '../connections/ConnectionsProvider'
 import { SessionShell } from './session/SessionShell'
 import { useWorkspace, useWorkspaceState } from './WorkspaceProvider'
+import { originLabel } from './remoteSet'
 import type { Tab } from './workspace'
 import { Shimmer } from '@lib/components/motion'
 
 const phaseLabel: Record<string, string> = {
   unpack: 'Unpacking',
+  fetch: 'Copying from the host',
   open: 'Looking up the index cache',
   parse: 'Parsing',
   index: 'Writing the index cache',
   ready: 'Loading the document',
   follow: 'Reading the file',
 }
+
+/** The phases that count bytes: the copy from an ssh host, the parse, the follow. */
+const byteCount = (j: JobInfo) => j.phase === 'unpack' || j.phase === 'parse' || j.phase === 'follow' || (j.phase === 'fetch' && j.unit === 'bytes')
 
 function pct(j: JobInfo | null): number | null {
   if (!j || j.total <= 0) return null
@@ -33,7 +39,7 @@ const crashNote = 'The other tabs and the rest of the app are not affected. Relo
 export function TabView({ tab }: { tab: Tab }) {
   return (
     <ViewErrorBoundary product="mtkprof-desktop" title={tab.title} note={crashNote} resetKey={tab.sessionId}
-      context={[...tab.set.paths.map((p) => `path: ${p}`), `session: ${tab.sessionId ?? '-'}`]}>
+      context={[...tab.set.paths.map((p) => `path: ${p}`), ...(tab.set.remote ? [`on the ssh connection: ${tab.set.remote.connection}`] : []), `session: ${tab.sessionId ?? '-'}`]}>
       <TabBody tab={tab} />
     </ViewErrorBoundary>
   )
@@ -100,10 +106,17 @@ function TabBody({ tab }: { tab: Tab }) {
   return <OpenProgress tab={tab} />
 }
 
+/** The connection a remote tab's files come from, in words (its name; the id when it was removed). */
+function useOrigin(tab: Tab) {
+  const cx = useConnectionsOptional()
+  return tab.set.remote ? originLabel(tab.set.remote, cx?.entries ?? []) : null
+}
+
 function Progress({ tab, compact }: { tab: Tab; compact?: boolean }) {
   const j = tab.job
-  const p = j && (j.phase === 'unpack' || j.phase === 'parse' || j.phase === 'follow') ? pct(j) : null
-  const label = j ? (phaseLabel[j.phase] ?? j.phase) : 'Starting'
+  const origin = useOrigin(tab)
+  const p = j && byteCount(j) ? pct(j) : null
+  const label = j ? (j.phase === 'fetch' && origin ? `Copying from ${origin.name}` : (phaseLabel[j.phase] ?? j.phase)) : origin ? `Connecting to ${origin.name}` : 'Starting'
   return (
     <span className={'progress' + (compact ? ' compact' : '')}>
       <span key={label} className="progress-phase"><Shimmer>{`${label}…`}</Shimmer></span>
@@ -125,6 +138,9 @@ function Progress({ tab, compact }: { tab: Tab; compact?: boolean }) {
 function OpenProgress({ tab }: { tab: Tab }) {
   const ws = useWorkspace()
   const j = tab.job
+  // a copy over a slow link stops only when the data in flight has arrived: the click is answered at once
+  // (of this job: a copy that starts again after an engine restart can be cancelled again)
+  const [cancelling, setCancelling] = useState<string | null>(null)
   return (
     <div className="panel-center cp">
       <section className="card open-progress cp-panel" aria-labelledby={`op-${tab.key}`}>
@@ -137,6 +153,7 @@ function OpenProgress({ tab }: { tab: Tab }) {
           {tab.set.paths.length > 1 && <span className="cp-ph-aside"><span className="cp-pill">{tab.set.paths.length} files</span></span>}
         </div>
         <div className="cp-inset">
+          <Origin tab={tab} />
           <ul className="paths mono small muted">
             {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
           </ul>
@@ -150,7 +167,7 @@ function OpenProgress({ tab }: { tab: Tab }) {
         <div className="actions cp-foot">
           <span className="cp-end">
             <button className="quiet" onClick={() => ws.close(tab.key)}>Close tab</button>
-            <button onClick={() => void ws.cancel(tab.key)} disabled={!j || j.state !== 'running'}>Cancel</button>
+            <button onClick={() => { setCancelling(j?.id ?? null); void ws.cancel(tab.key) }} disabled={!j || j.state !== 'running' || cancelling === j.id}>{cancelling !== null && cancelling === j?.id ? 'Cancelling…' : 'Cancel'}</button>
           </span>
         </div>
       </section>
@@ -158,9 +175,21 @@ function OpenProgress({ tab }: { tab: Tab }) {
   )
 }
 
+/** For a tab whose files are on an ssh host: which connection (and its address), above the remote paths. */
+function Origin({ tab }: { tab: Tab }) {
+  const o = useOrigin(tab)
+  if (!o) return null
+  return (
+    <p className="origin small">
+      On the ssh host <b>{o.name}</b>{o.target && <> <span className="mono muted">({o.target})</span></>}{o.gone && <span className="muted"> (connection removed)</span>}. The files are copied into the cache first, then read from the copy.
+    </p>
+  )
+}
+
 function OpenFailed({ tab }: { tab: Tab }) {
   const ws = useWorkspace()
   const cancelled = tab.error === 'cancelled'
+  const copied = !!tab.set.remote && tab.job?.phase === 'fetch' && tab.job.done > 0 // a copy that began is kept, and continues
   return (
     <div className="panel-center cp">
       <section className={'card cp-panel' + (cancelled ? '' : ' bad')} role="alert">
@@ -169,11 +198,12 @@ function OpenFailed({ tab }: { tab: Tab }) {
           <span className="cp-ph-aside"><span className={'cp-pill' + (cancelled ? '' : ' cp-fail-pill')}>{cancelled ? 'Cancelled' : 'Open failed'}</span></span>
         </div>
         <div className="cp-inset">
+          <Origin tab={tab} />
           <ul className="paths mono small muted">
             {tab.set.paths.map((p) => <li key={p}>{p}</li>)}
           </ul>
           {!cancelled && <pre className="blocker-error">{tab.error}</pre>}
-          <p className="cp-hint">Your other trace tabs stay open.</p>
+          <p className="cp-hint">{copied ? 'What was copied so far is kept: Open again continues the copy. ' : ''}Your other trace tabs stay open.</p>
         </div>
         <div className="actions cp-foot">
           <span className="cp-end">

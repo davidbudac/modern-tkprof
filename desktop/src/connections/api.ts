@@ -13,6 +13,13 @@ export class EngineError extends Error {
   }
 }
 
+/** The connection is not (or no longer) in the app's list: removed, or renamed (the id is what a stored trace set refers to). */
+export class ConnectionGone extends Error {
+  constructor(readonly connection: string) {
+    super(`the connection "${connection}" was removed`)
+  }
+}
+
 export async function call<T>(client: ApiClient, method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const init: RequestInit = { method, signal }
   if (body !== undefined) {

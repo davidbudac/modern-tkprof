@@ -1,7 +1,7 @@
 import { THEMES } from './settings/themes'
 import { describe, expect, it } from 'vitest'
 import { libraryFile, parseLibraryFile, type SavedPivot } from '@lib/data/pivotconfig'
-import { describeMerge, mergeBackup, parseBackup, serializeBackup } from './backup'
+import { describeMerge, mergeBackup, parseBackup, refKey, serializeBackup } from './backup'
 import type { Connection } from './connections/model'
 import { defaults, type Settings } from './settings/settings'
 
@@ -134,8 +134,29 @@ describe('optional investigation backups', () => {
     { settings: { theme: 'unknown' } },
     { settings: { theme: ['dark'] } },
     { workspace: [{ paths: [7] }] },
+    { workspace: [{ paths: ['/u01/a.trc'], remote: 'lab' }] },
+    { workspace: [{ paths: ['/u01/a.trc'], remote: { connection: '' } }] },
   ])('rejects invalid optional metadata before merging', (investigation) => {
     expect(parseBackup(JSON.stringify({ 'mtkprof-desktop': 2, investigation })).fatal).toBeTruthy()
+  })
+})
+
+describe('workspace references on an ssh host', () => {
+  it('keep the connection they are on, and drop anything else a reference carries', () => {
+    const b = parseBackup(serializeBackup([], [], {
+      workspace: [
+        { paths: ['/t/a.trc'] },
+        { paths: ['/u01/a.trc'], remote: { connection: 'lab', password: 'secret' } },
+      ],
+    } as unknown as Parameters<typeof serializeBackup>[2]))
+    expect(b.fatal).toBeUndefined()
+    expect(b.investigation?.workspace).toEqual([{ paths: ['/t/a.trc'] }, { paths: ['/u01/a.trc'], remote: { connection: 'lab' } }])
+    expect(JSON.stringify(b)).not.toMatch(/secret|password/)
+  })
+  it('are told apart by connection: the same paths on two hosts are two traces, and a local copy is a third', () => {
+    const k = [refKey({ paths: ['/a.trc'] }), refKey({ paths: ['/a.trc'], remote: { connection: 'lab' } }), refKey({ paths: ['/a.trc'], remote: { connection: 'prod' } })]
+    expect(new Set(k).size).toBe(3)
+    expect(refKey({ paths: ['/a.trc'], remote: { connection: 'lab' } })).toBe(k[1])
   })
 })
 

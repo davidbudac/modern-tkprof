@@ -89,6 +89,16 @@ type SessionInfo struct {
 	// View is how the session reads its file: 10046, 10053 or diag. The one asked for while the session is
 	// opening, else absent until it is ready (the file decides then); once ready always set.
 	View string `json:"view,omitempty"`
+	// Remote is where the files were opened from, for a session opened with a remote source: the ssh
+	// connection and the remote paths in request order. Paths then holds the local copies. Never persisted.
+	Remote *SessionRemote `json:"remote,omitempty"`
+}
+
+// SessionRemote is the origin of the files of a session opened from an ssh connection (POST /engine/sessions
+// with remote): what a client shows and reopens it with.
+type SessionRemote struct {
+	Connection string   `json:"connection"`
+	Paths      []string `json:"paths"` // absolute paths on the host, in request order
 }
 
 // SessionEvent is the payload of a session event.
@@ -108,17 +118,20 @@ type SessionEvent struct {
 // `serve -spill` at /s/{id}/, from its entry of the index cache.
 type Session struct {
 	id       string
-	paths    []string // absolute
-	inputs   []string // the trace files of paths (directories expanded, archives unpacked)
-	identity string   // TraceIdentity
-	cacheID  string   // CacheIdentity
+	paths    []string // absolute; the local copies for a remote session
+	inputs   []string // the trace files of paths (directories expanded, archives unpacked); set by the open job (under mu) for a remote session and one with archives
+	identity string   // TraceIdentity; likewise (idents)
+	cacheID  string   // CacheIdentity; likewise
 	opened   time.Time
 	bindMode model.BindMode
 	salt     string
 	toolSalt string // assistSalt, under mu
 	th       *analyze.Thresholds
 	job      *Job
-	done     chan struct{} // closed when the open job's goroutine has ended
+	done     chan struct{}     // closed when the open job's goroutine has ended
+	remote   *SessionRemote    // the origin of a session opened from an ssh connection; immutable
+	rem      *remoteOpen       // what the open job fetches (remote sessions; nil once it has)
+	display  map[string]string // remote sessions: the origin each local copy is shown as in the documents (under mu; set by the open job)
 
 	mu    sync.Mutex
 	state string
@@ -205,7 +218,16 @@ func (ss *Session) Info() SessionInfo {
 	defer ss.mu.Unlock()
 	return SessionInfo{ID: ss.id, Paths: ss.paths, State: ss.state, Rev: ss.rev, Identity: ss.identity,
 		CacheIdentity: ss.cacheID, Hit: ss.hit, Files: ss.files, Opened: ss.opened.UTC().Format(time.RFC3339), Bytes: ss.bytes, Lines: ss.lines,
-		Job: ss.job.info.ID, Error: ss.err, OptSQLIDs: ss.optIDs, DiagSQLIDs: ss.diagIDs, DiagSessions: ss.diagSes, View: ss.viewLocked()}
+		Job: ss.job.info.ID, Error: ss.err, OptSQLIDs: ss.optIDs, DiagSQLIDs: ss.diagIDs, DiagSessions: ss.diagSes, View: ss.viewLocked(),
+		Remote: ss.remote}
+}
+
+// idents are the content identity and the cache identity of the session. A remote session learns them
+// when its files have been fetched, so readers that look at other sessions take them here.
+func (ss *Session) idents() (identity, cacheID string) {
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	return ss.identity, ss.cacheID
 }
 
 // viewLocked is the view of the session, the one asked for while it opens; the caller holds mu.
@@ -273,7 +295,12 @@ func parseBinds(v, salt string) (model.BindMode, error) {
 // open job and answers 202 {session, job} at once.
 func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		Paths   []string       `json:"paths"`
+		Paths []string `json:"paths"`
+		// Remote makes paths absolute paths on an ssh connection: the engine copies them into its cache
+		// inside the open job (session_remote.go).
+		Remote *struct {
+			Connection string `json:"connection"`
+		} `json:"remote"`
 		Options SessionOptions `json:"options"`
 	}
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
@@ -310,17 +337,27 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 		writeError(w, errorf(CodeBadRequest, "follow: view %s reads the file whole; it cannot be followed live: open it without follow", view))
 		return
 	}
-	paths := make([]string, len(body.Paths))
-	for i, p := range body.Paths {
-		abs, err := filepath.Abs(p)
-		if err == nil {
-			_, err = unpack.Stat(abs)
-		}
-		if err != nil {
-			writeError(w, errorf(CodeBadRequest, "paths: %v", err))
+	var rem *remoteOpen
+	var paths []string
+	if body.Remote != nil {
+		if rem, err = s.prepareRemote(r, body.Remote.Connection, body.Paths, o, view); err != nil {
+			writeError(w, err)
 			return
 		}
-		paths[i] = abs
+		paths = rem.locals
+	} else {
+		paths = make([]string, len(body.Paths))
+		for i, p := range body.Paths {
+			abs, err := filepath.Abs(p)
+			if err == nil {
+				_, err = unpack.Stat(abs)
+			}
+			if err != nil {
+				writeError(w, errorf(CodeBadRequest, "paths: %v", err))
+				return
+			}
+			paths[i] = abs
+		}
 	}
 	if o.Follow {
 		ss, err := s.startLive(liveSpec{paths: paths, opts: o, mode: mode, th: th})
@@ -334,18 +371,27 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 		}{ss.Info(), ss.job.Info()})
 		return
 	}
-	packed, err := unpack.Needed(paths)
-	if err != nil {
-		writeError(w, errorf(CodeBadRequest, "paths: %v", err))
-		return
-	}
-	ss := &Session{id: newID("s"), paths: paths, opened: time.Now(), bindMode: mode, salt: o.Salt, th: th, done: make(chan struct{}),
-		state: SessionOpening, rev: 1, reqView: view, packed: packed}
-	if packed {
-		ss.files = []FileInfo{} // the open job unpacks first
-	} else if err := s.setInputs(ss, paths, nil); err != nil {
-		writeError(w, errorf(CodeBadRequest, "%v", err))
-		return
+	var ss *Session
+	if rem != nil {
+		// The files are not here yet: the open job fetches them, then learns the inputs and the identities
+		// (fetchRemote).
+		ss = &Session{id: newID("s"), paths: paths, opened: time.Now(), bindMode: mode, salt: o.Salt, th: th, done: make(chan struct{}),
+			state: SessionOpening, rev: 1, files: fileInfos(paths), reqView: view, rem: rem,
+			remote: &SessionRemote{Connection: rem.conn.def.ID, Paths: slices.Clone(body.Paths)}}
+	} else {
+		packed, err := unpack.Needed(paths)
+		if err != nil {
+			writeError(w, errorf(CodeBadRequest, "paths: %v", err))
+			return
+		}
+		ss = &Session{id: newID("s"), paths: paths, opened: time.Now(), bindMode: mode, salt: o.Salt, th: th, done: make(chan struct{}),
+			state: SessionOpening, rev: 1, reqView: view, packed: packed}
+		if packed {
+			ss.files = []FileInfo{} // the open job unpacks first
+		} else if err := s.setInputs(ss, paths, nil); err != nil {
+			writeError(w, errorf(CodeBadRequest, "%v", err))
+			return
+		}
 	}
 	s.mu.Lock()
 	if s.closed {
@@ -355,6 +401,10 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 	}
 	ss.job = s.newJobLocked("open", ss.id)
 	ss.job.info.Phase = "open" // cache lookup; "parse" (bytes) only on a miss
+	if rem != nil {
+		// the copy comes first, and the job holds the connection while it fetches (holdsConnection)
+		ss.job.info.Phase, ss.job.info.Unit, ss.job.info.Connection = "fetch", "bytes", rem.conn.def.ID
+	}
 	s.sessions[ss.id] = ss
 	s.wg.Add(1)
 	s.mu.Unlock()
@@ -444,6 +494,11 @@ func (s *Server) runOpen(ss *Session) {
 	start := time.Now()
 	var op *opened
 	err := guarded("opening the trace", func() (err error) {
+		if ss.rem != nil { // a remote source: copy the files first (session_remote.go)
+			if err = s.fetchRemote(job, ss); err != nil {
+				return err
+			}
+		}
 		op, err = s.buildSession(job, ss)
 		return err
 	})
@@ -506,7 +561,8 @@ func (s *Server) evict() {
 	s.mu.Lock()
 	pinned := make([]string, 0, len(s.sessions))
 	for _, ss := range s.sessions {
-		pinned = append(pinned, ss.cacheID)
+		_, id := ss.idents()
+		pinned = append(pinned, id)
 	}
 	s.mu.Unlock()
 	if gone := s.cache.Evict(pinned...); len(gone) > 0 {
@@ -649,7 +705,7 @@ func (s *Server) buildSession(job *Job, ss *Session) (_ *opened, err error) {
 // its diag file (nil for any other session); digest puts the digest of the dumps in the document (a report
 // made for a client without a server).
 func (ss *Session) docOptions(o *slice.OptServer, dg *slice.DiagServer, digest bool) (report.DocOptions, error) {
-	d := report.DocOptions{Facts: false, Packed: true, Slice: true, Thresholds: ss.th}
+	d := report.DocOptions{Facts: false, Packed: true, Slice: true, Thresholds: ss.th, DisplayPaths: ss.displayPaths()}
 	if o != nil {
 		d.Opt = ss.optInput(o, digest)
 	}

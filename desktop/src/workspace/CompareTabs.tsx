@@ -4,6 +4,8 @@ import { Compare, SessionProvider } from '@lib'
 import { useWorkspace, useWorkspaceState } from './WorkspaceProvider'
 import { canCompare, type Tab } from './workspace'
 import { comparisonSource } from './comparisonSource'
+import { useConnectionsOptional } from '../connections/ConnectionsProvider'
+import { originLabel } from './remoteSet'
 
 /** The `Compare tabs…` button and its picker for the two ordered full-trace inputs (B against baseline A); the open screen's card holds it. */
 export function CompareTabsButton() {
@@ -22,6 +24,8 @@ export interface CompareRequest { a?: string }
 export function CompareTabsDialog({ request, onClose }: { request: CompareRequest | null; onClose: () => void }) {
   const ws = useWorkspace()
   const { tabs } = useWorkspaceState()
+  const entries = useConnectionsOptional()?.entries ?? []
+  const label = (t: Tab) => `${tabs.findIndex((x) => x.key === t.key) + 1}. ${t.title} · ${t.set.remote ? `${originLabel(t.set.remote, entries).name}: ` : ''}${t.set.paths.join(', ')}`
   const ready = tabs.filter(canCompare)
   const dialog = useRef<HTMLDialogElement>(null)
   const [a, setA] = useState('')
@@ -49,16 +53,14 @@ export function CompareTabsDialog({ request, onClose }: { request: CompareReques
         <h2 id="compare-tabs-title">Compare these two tabs</h2>
         <p>Choose a baseline (A) and trace (B). Deltas are B − A.</p>
         <p className="muted">Compares whole traces, ignoring tab filters. Live and opening tabs cannot be compared.</p>
-        <p><label>Baseline A <select autoFocus value={a} onChange={(e) => setA(e.target.value)} disabled={busy}>{ready.map((t) => <option key={t.key} value={t.key}>{label(t, tabs)}</option>)}</select></label></p>
-        <p><label>Trace B <select value={b} onChange={(e) => setB(e.target.value)} disabled={busy}>{ready.map((t) => <option key={t.key} value={t.key}>{label(t, tabs)}</option>)}</select></label></p>
+        <p><label>Baseline A <select autoFocus value={a} onChange={(e) => setA(e.target.value)} disabled={busy}>{ready.map((t) => <option key={t.key} value={t.key}>{label(t)}</option>)}</select></label></p>
+        <p><label>Trace B <select value={b} onChange={(e) => setB(e.target.value)} disabled={busy}>{ready.map((t) => <option key={t.key} value={t.key}>{label(t)}</option>)}</select></label></p>
         {error && <p role="alert">{error}</p>}
         <p><button disabled={busy || a === b || !ready.some((t) => t.key === a) || !ready.some((t) => t.key === b)} onClick={() => void submit()}>{busy ? 'Comparing…' : 'Compare'}</button> <button disabled={busy} onClick={onClose}>Cancel</button></p>
       </section>
     </dialog>
   )
 }
-
-const label = (t: Tab, tabs: Tab[]) => `${tabs.findIndex((x) => x.key === t.key) + 1}. ${t.title} · ${t.set.paths.join(', ')}`
 
 /** Fixed comparison has no server mount; statement links return to original tabs. */
 export function ComparisonTab({ tab }: { tab: Tab }) {

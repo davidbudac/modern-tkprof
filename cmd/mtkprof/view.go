@@ -56,6 +56,7 @@ type viewIn struct {
 // options adds the view's part to the options of a document.
 func (v *viewIn) options(o report.DocOptions) report.DocOptions {
 	o.Opt, o.Diag = v.opt, v.diag
+	o.DisplayPaths = displayPaths() // a copy of a remote file shows where it came from
 	return o
 }
 

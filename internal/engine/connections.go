@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -17,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/davidbudac/modern-tkprof/internal/model"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/remote/inputs"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshcli"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshconn"
 )
@@ -314,12 +313,13 @@ func checkDef(d *ConnectionDef) error {
 	return nil
 }
 
-// connectionBusy reports whether a job of connection id is running.
+// connectionBusy reports whether a job of connection id is running (an open
+// of a remote source counts while it fetches, see holdsConnection).
 func (s *Server) connectionBusy(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, j := range s.jobs {
-		if j.running() && j.Info().Connection == id {
+		if holdsConnection(j.Info(), id) {
 			return true
 		}
 	}
@@ -341,7 +341,7 @@ func (s *Server) deleteConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	for _, j := range s.jobs {
-		if j.running() && j.Info().Connection == id {
+		if holdsConnection(j.Info(), id) {
 			j.cancel()
 		}
 	}
@@ -479,13 +479,7 @@ func (s *Server) localFor(id string, paths []string) ([]string, error) {
 }
 
 // remoteBase is the base name of a remote file path, safe as a local name.
-func remoteBase(p string) (string, error) {
-	base := path.Base(p)
-	if p == "" || strings.ContainsAny(p, "\x00\r\n") || base == "/" || base == "." || base == ".." || strings.ContainsAny(base, `\:`) {
-		return "", fmt.Errorf("path %q: want a remote file", p)
-	}
-	return base, nil
-}
+func remoteBase(p string) (string, error) { return remote.LocalBase(p) }
 
 // claim marks local files as written by a job; false when one already is.
 func (s *Server) claim(files []string) bool {
@@ -629,39 +623,15 @@ func (s *Server) fetchConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) runFetch(j *Job, cl remote.SSH, paths, locals []string, noGzip bool) error {
-	ctx := j.Context()
-	if err := os.MkdirAll(filepath.Dir(locals[0]), 0o700); err != nil {
-		return err
-	}
-	sizes := make([]int64, len(paths))
-	var total, done int64
-	for i, p := range paths {
-		e, err := remote.Stat(ctx, cl, p)
-		if err != nil {
-			return err
-		}
-		sizes[i] = e.Size
-		total += e.Size
-		if fi, err := os.Stat(locals[i]); err == nil && fi.Size() <= e.Size {
-			done += fi.Size()
-		}
-	}
-	j.mu.Lock()
-	j.info.Total = total
-	j.mu.Unlock()
 	var last time.Time
-	j.progress(done, true, &last)
-	for i, p := range paths {
-		base := done
-		if fi, err := os.Stat(locals[i]); err == nil && fi.Size() <= sizes[i] {
-			base -= fi.Size()
-		}
-		end, err := remote.FetchFile(ctx, cl, p, locals[i], sizes[i], noGzip, func(pos int64) { j.progress(base+pos, false, &last) })
-		done = base + end
-		j.progress(done, true, &last)
-		if err != nil {
-			return err
-		}
+	err := remote.FetchSet(j.Context(), cl, paths, locals, noGzip, func(done, total int64, force bool) {
+		j.mu.Lock()
+		j.info.Total = total
+		j.mu.Unlock()
+		j.progress(done, force, &last)
+	})
+	if err != nil {
+		return err
 	}
 	j.mu.Lock()
 	j.info.LocalPaths = locals
@@ -767,7 +737,7 @@ func (s *Server) startRemoteFollow(conn string, cl remote.SSH, p, local string, 
 		return nextMirror{remote: rp, local: l, job: j, started: started}, nil
 	}
 	spec.earlier = func(ctx context.Context, ref, from string, skip func(string) bool) (string, string, error) { // a TRACE CONTINUED FROM chain
-		rp, err := remoteChainFile(ctx, cl, ref, from, skip)
+		rp, err := inputs.ChainFile(ctx, cl, ref, from, skip)
 		if err != nil || rp == "" {
 			return "", "", err
 		}
@@ -794,84 +764,6 @@ func (s *Server) startRemoteFollow(conn string, cl remote.SSH, p, local string, 
 		return nil, nil, err
 	}
 	return j, ss, nil
-}
-
-// remoteHeaderScan bounds how many files next to a remote file are read to
-// find a chain member by the name in its header.
-const remoteHeaderScan = 64
-
-// remoteChainFile finds on the host the file a chain marker ref of the
-// remote file from names, as model.FindContinuation does locally: the path
-// in the marker, that name in from's directory, else a *.trc file there
-// (newest first, at most remoteHeaderScan) whose header names it. skip
-// excludes remote paths (the chain so far); "" when there is none.
-func remoteChainFile(ctx context.Context, cl remote.SSH, ref, from string, skip func(string) bool) (string, error) {
-	ref = strings.ReplaceAll(ref, `\`, "/")
-	dir, want := path.Dir(from), path.Base(ref)
-	for _, c := range []string{ref, path.Join(dir, want)} {
-		if skip(c) {
-			continue
-		}
-		if _, err := remote.Stat(ctx, cl, c); err == nil {
-			return c, nil
-		}
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-	}
-	ents, err := cl.Ls(ctx, dir)
-	if err != nil {
-		return "", err
-	}
-	sort.SliceStable(ents, func(i, j int) bool { return ents[i].ModTime.After(ents[j].ModTime) })
-	n := 0
-	for _, e := range ents {
-		if e.Dir || e.Link || !strings.HasSuffix(strings.ToLower(e.Name), ".trc") || skip(e.Path) {
-			continue
-		}
-		if n++; n > remoteHeaderScan {
-			break
-		}
-		if head, err := remoteHead(ctx, cl, e.Path, 1024); err == nil && model.HeaderName(head) == want {
-			return e.Path, nil
-		}
-		if ctx.Err() != nil {
-			return "", ctx.Err()
-		}
-	}
-	return "", nil
-}
-
-// remoteHead is the first n bytes of the remote file p (fewer when it is
-// shorter).
-func remoteHead(ctx context.Context, cl remote.SSH, p string, n int) ([]byte, error) {
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	w := &headWriter{max: n, full: cancel}
-	err := cl.Fetch(ctx, p, w, remote.FetchOptions{NoGzip: true})
-	if len(w.b) >= n || err == nil {
-		return w.b, nil
-	}
-	return nil, err
-}
-
-// headWriter keeps the first max bytes written and then stops the writer.
-type headWriter struct {
-	b    []byte
-	max  int
-	full func()
-}
-
-var errHeadFull = errors.New("enough")
-
-func (w *headWriter) Write(p []byte) (int, error) {
-	k := min(len(p), w.max-len(w.b))
-	w.b = append(w.b, p[:k]...)
-	if len(w.b) >= w.max {
-		w.full()
-		return k, errHeadFull
-	}
-	return len(p), nil
 }
 
 // followWaitPoll is how often a follow job waiting for its file looks.

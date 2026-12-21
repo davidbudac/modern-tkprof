@@ -124,6 +124,30 @@ export interface paths {
          *     entry), then `ready`. A hit goes from `open` straight to `ready`. The
          *     session becomes `ready` or `failed`.
          *
+         *     With `remote` the paths are absolute paths on an ssh connection and
+         *     the session opens them like local files; the engine copies them into
+         *     its cache first, inside the same job. The job starts in phase `fetch`
+         *     (unit bytes, `done` and `total` over all the files; `connection` is
+         *     the connection while it runs), then goes through the phases above.
+         *     The copies are `<cache>/remote/<connection>/<hash>/<basename>`, where
+         *     `<hash>` is the first 12 hex digits of the sha256 of the remote
+         *     directory, so two files of one name from two directories of the host
+         *     never share a copy. A copy that is shorter than the remote file is
+         *     continued, one that is longer is fetched again, one of the same size
+         *     is left as it is. A trace that continues in other files (`TRACE
+         *     CONTINUES IN FILE`, `TRACE CONTINUED FROM FILE`) has them fetched
+         *     next to it when they are in the same remote directory; one that is
+         *     not found is a note in the document. Two opens of one remote file at
+         *     once: the second waits for the first's copy and then uses it.
+         *     `DELETE /engine/jobs/{id}` cancels the fetch and keeps the partial
+         *     copy for the next open; a fetch error fails the session with the
+         *     remote path in its `error`. The session's `paths` are the local
+         *     copies and `remote` names the connection and the remote paths. A
+         *     connection that is not an ssh connection, an unknown one, a relative
+         *     remote path, a directory in place of a file and `options.follow` are
+         *     refused (`POST /engine/connections/{id}/follow` follows a remote
+         *     file).
+         *
          *     With `options.follow` (one file) the session is a live session over
          *     a growing file (not cached; spilled to a temporary directory under
          *     `<cache>/live/`): its job (kind `live`, phase `follow`, unit bytes,
@@ -4831,7 +4855,7 @@ export interface components {
             /** @enum {string} */
             state: "running" | "done" | "failed" | "cancelled";
             /**
-             * @description open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
+             * @description open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
              * @enum {string}
              */
             phase: "unpack" | "open" | "parse" | "index" | "ready" | "fetch" | "follow" | "ref" | "apply";
@@ -4839,7 +4863,7 @@ export interface components {
             /** @description 0 = unknown */
             total: number;
             /**
-             * @description bytes in phases unpack, parse, fetch (ssh) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise
+             * @description bytes in phases unpack, parse, fetch (ssh; also the fetch phase of an open) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise
              * @enum {string}
              */
             unit: "bytes" | "lines" | "files" | "queries" | "";
@@ -4851,9 +4875,9 @@ export interface components {
             lines?: number;
             /** @description parse progress */
             statements?: number;
-            /** @description fetch, follow, live (of a remote follow), and ref of a db connection: the connection */
+            /** @description fetch, follow, live (of a remote follow), ref of a db connection, and open of a remote source: the connection (an open holds it only while it is in phase fetch: a connection with such a job is busy, and deleting it cancels the job) */
             connection?: string;
-            /** @description fetch: the local files, once done; follow: the local file */
+            /** @description fetch: the local files, once done; follow: the local file; open of a remote source: the local copies (chain parts included), once fetched */
             localPaths?: string[];
         };
         JobList: {
@@ -4950,14 +4974,14 @@ export interface components {
         SessionState: "opening" | "ready" | "live" | "failed" | "closed";
         SessionInfo: {
             id: string;
-            /** @description the requested paths, absolute */
+            /** @description the requested paths, absolute (for a session opened with `remote`, the local copies of the remote files) */
             paths: string[];
             state: components["schemas"]["SessionState"];
             /** @description document revision; a live session counts its snapshots (0 before the first) */
             rev: number;
-            /** @description content identity of the trace files without options (sha256 of size and first MiB per file, order-independent); the key of annotations. Empty for a live session (a growing file has no identity) */
+            /** @description content identity of the trace files without options (sha256 of size and first MiB per file, order-independent); the key of annotations. Empty for a live session (a growing file has no identity) and, until its files are fetched, for a session opened with `remote` */
             identity: string;
-            /** @description identity of the cache entry (files plus bind mode, salt, thresholds, index format); the {identity} of /engine/cache. Empty for a live session (not cached) */
+            /** @description identity of the cache entry (files plus bind mode, salt, thresholds, index format); the {identity} of /engine/cache. Empty for a live session (not cached) and, until its files are fetched, for a session opened with `remote` */
             cacheIdentity: string;
             /** @description opened from the cache without a parse (false while opening) */
             hit: boolean;
@@ -4978,6 +5002,14 @@ export interface components {
             /** @description for a diag session once it is ready, the distinct sessions its file names as `sid.serial` (the 10046 session id): the header's `*** SESSION ID:(...)`, the session state objects of its process and system states, the process summary of a system state, the `inst: 1, sid: 52, ser: 41898` lines naming blockers and waiters, a hang analysis and a deadlock; first-seen order, at most 300; sid 0 ser 0 is not one. Absent for every other session */
             diagSessions?: string[];
             view?: components["schemas"]["SessionView"];
+            remote?: components["schemas"]["SessionRemote"];
+        };
+        /** @description where a session opened with `remote` got its files; absent for every other session. Not part of the cache entry or the identities */
+        SessionRemote: {
+            /** @description the ssh connection id the session was opened from */
+            connection: string;
+            /** @description the absolute paths on the host, in request order */
+            paths: string[];
         };
         SessionList: {
             sessions: components["schemas"]["SessionInfo"][];
@@ -5007,8 +5039,13 @@ export interface components {
             view?: components["schemas"]["SessionView"];
         };
         OpenSessionRequest: {
-            /** @description trace files or directories of them */
+            /** @description trace files or directories of them; with `remote`, absolute paths of files on the host (at most 100, no directories, none twice) */
             paths: string[];
+            /** @description open the paths on an ssh connection (see POST /engine/sessions). All the paths of a request are remote or none is */
+            remote?: {
+                /** @description the id of a registered ssh connection */
+                connection: string;
+            };
             options?: components["schemas"]["SessionOptions"];
         };
         OpenSessionResponse: {

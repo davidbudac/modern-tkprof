@@ -78,7 +78,8 @@ func (s *Server) pruneRefs() {
 	keep := map[string]bool{}
 	s.mu.Lock()
 	for _, ss := range s.sessions {
-		keep[ss.identity] = true
+		id, _ := ss.idents()
+		keep[id] = true
 	}
 	s.mu.Unlock()
 	for _, e := range ents {
@@ -373,8 +374,9 @@ func (s *Server) sameTrace(ss *Session) []*Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var out []*Session
+	id, _ := ss.idents()
 	for _, o := range s.sessions {
-		if o != ss && o.identity != "" && o.identity == ss.identity {
+		if oid, _ := o.idents(); o != ss && oid != "" && oid == id {
 			out = append(out, o)
 		}
 	}

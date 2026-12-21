@@ -1194,7 +1194,7 @@ CLI's.
 | ready line | one JSON line on stdout once the listener is up: `{"ready":true,"addr":"127.0.0.1:41233","version":"…","protocol":1}`. Logs go to stderr. |
 | exit | stdin EOF (parent gone) unless `-detach`; SIGINT/SIGTERM; `-idle-exit D` after D with no sessions and no requests. Sessions are closed, their cache entries stay. |
 | `-listen` | default `127.0.0.1:0` (any free port) |
-| `-cache DIR` | cache root, default `<os.UserCacheDir()>/mtkprof` |
+| `-cache DIR` | cache root, default `$MTKPROF_CACHE`, else `<os.UserCacheDir()>/mtkprof` |
 | `-cache-cap SIZE` | LRU limit, default `20G` (suffixes K, M, G, T = powers of 1024) |
 | `-allow-origin O,…` | CORS origins, exact match; none = no CORS headers |
 | `-idle-exit D` | default 0 (never) |
@@ -1248,7 +1248,24 @@ the standalone `/api/lines`.
   is accepted and ignored there; it will increment when a reference bundle
   is applied; a live session counts its snapshots, see "Live sessions").
   `options.follow=true` makes a live session. Directories in `paths` are
-  expanded as on the CLI, at most 1000 inputs.
+  expanded as on the CLI, at most 1000 inputs. With `remote: {connection}`
+  the `paths` are absolute paths on that ssh connection and the open is one
+  job whose first phase is `fetch` (bytes, `done` and `total` over all the
+  files; the job's `connection` is set): the files are copied resuming to
+  `<cache>/remote/<connection>/<hash of the remote directory>/<basename>`,
+  the chain parts they continue in next to them (`internal/remote/inputs`),
+  and then the usual phases run on the copies, so `paths` of the session are
+  the copies and `identity` and `cacheIdentity` those of their content. The
+  session's `remote` field (`{connection, paths}`, the remote paths in
+  request order, in `session.go`, not in a cache structure) says where it
+  came from. A second open of the same remote file waits for the first
+  one's copy (`copyLocks` in `session_remote.go`). `DELETE /engine/jobs/{id}`
+  cancels in the fetch and leaves the partial copy for the next open. The
+  documents built for the session (`docOptions`, the report routes, compare)
+  carry `report.DocOptions.DisplayPaths` from `Session.display` (the copies'
+  remote names, `user@host[:port]:/path`, set after the fetch), so a remote
+  session's `file.path` is the remote name and never the cache's copy; the
+  model, the caches and `SessionInfo.paths` are not touched.
 * A session with archives (`Session.packed`) unpacks in its open job, phase
   `unpack`, to `unpack/` beside the index cache's directory; the files go when
   the session closes, and `unpack.Sweep` clears a crashed engine's at start.
@@ -1273,7 +1290,10 @@ the standalone `/api/lines`.
   of the archives) → `parse` (unit bytes, `done/total`, plus
   `lines` and `statements`; progress from `model.Options.OnProgress`) →
   `index` (persisting the entry; miss only) → `ready`. Finished jobs stay
-  listed (last 100). On a cache hit the job goes straight to `ready`.
+  listed (last 100). On a cache hit the job goes straight to `ready`. The
+  open of a remote session (`remote` on `POST /engine/sessions`) is the same
+  job with `fetch` in front (unit bytes, `done/total` over the files, the
+  job's `connection` set), and `localPaths` lists the copies.
 * Events (`GET /engine/events`, SSE, `: mtkprof engine` comment first,
   keepalive comment every 15 s): `job`, `session`, `prompt`, `log`. A new
   subscriber gets the open prompts first; there is no replay of anything

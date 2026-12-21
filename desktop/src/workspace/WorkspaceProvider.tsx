@@ -68,8 +68,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         .finally(() => {
           restored.current = true
           drain.current()
-          // the cuts no tab references any more and older than a week (docs/DESKTOP.md § Cuts)
-          pruneCuts(ws.getSnapshot().tabs.flatMap((t) => t.set.paths)).catch((e) => console.error('cuts:', e))
+          // the cuts no tab references any more and older than a week (docs/DESKTOP.md § Cuts); the paths of a remote set are on a host, not cuts' sources
+          pruneCuts(ws.getSnapshot().tabs.flatMap((t) => (t.set.remote ? [] : t.set.paths))).catch((e) => console.error('cuts:', e))
         })
     }
   }, [ws, settings.startEmpty, settings.binds, settings.salt])

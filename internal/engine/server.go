@@ -65,10 +65,11 @@ type Server struct {
 	prompts *prompts
 	wg      sync.WaitGroup // open goroutines
 
-	conns connRegistry  // connections.go
-	convs conversations // assist.go
-	peeks peekCache     // peek.go
-	keys  *assist.Keys  // the assistant providers' API keys, in memory
+	conns  connRegistry  // connections.go
+	copies copyLocks     // session_remote.go
+	convs  conversations // assist.go
+	peeks  peekCache     // peek.go
+	keys   *assist.Keys  // the assistant providers' API keys, in memory
 
 	mu       sync.Mutex
 	sessions map[string]*Session
