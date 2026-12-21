@@ -49,7 +49,15 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
   unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
   the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
-  `.trc.gz` files, archives on remote hosts (refused; needs a copy that does not resume by size).
+  `.trc.gz` files. From a host (second cut, 2026-12-21, REMOTE § Remote inputs "A compressed file", DESKTOP
+  § Compressed files on a host): the picker, the Connections page and pasted `user@host:/path` lines fetch a
+  `.trc.gz`, `.gz` or `.zip` whole and open the copy as a local tab that does not follow the host (mixed with plain
+  files, and Follow, are disabled with the reason shown); the peek route answers `compressed` and reads the head of
+  a `.trc.gz` (`peek.CappedGzip`, 66,184 bytes on the wire for a 95,207-byte file). A file inside an archive on a
+  host (`.../x.zip/member`) is refused with the commands that work (CLI, engine, desktop). Still not done: a
+  fetched archive is resumed by size like every fetch, so a cancelled copy of an archive that was rewritten longer
+  can resume into a corrupt copy (documented in REMOTE); same-named files from two directories share
+  `remote/<connection>/<name>` (the desktop says so and opens neither).
 - **Remote inputs** (2026-12-21, unreleased; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
   desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
   command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
@@ -63,13 +71,52 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   lib`): `report` of a 10.4 MB remote trace equals the report of its scp copy, the copy is byte-equal, a second run
   copies nothing, a directory is refused; the engine opened the same file through a `lab` connection (`active:
   cli`) and its document shows the origin. The desktop flow was driven in dev browser mode against the in-process
-  test server only (lib transport). Open: no peek of remote files in the picker (needs a length-bounded fetch in
-  both transports first; `peek.Read` reads whole files); PX slave traces are not found for a remote coordinator
-  (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by another of
-  the same size is not noticed (resume compares sizes); re-registration after an engine restart has a unit test
-  only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under `remote/` are
-  never removed and are outside the cache limit, and a reopen needs the host even with a complete copy (REMOTE §
-  Remote inputs, "Lifetime of the copies"; whether to open the copy when the host is away is the owner's call).
+  test server only (lib transport). Two follow-ups, same day (REMOTE §
+  Remote inputs "When the host is away" and § Peeking at remote files; DESIGN has both decisions):
+  (1) a copy is opened when the host cannot be reached at all, if every file has a completeness marker
+  (`<copy>.mtkprof-complete`); the session, the job, the CLI line and the desktop (badge *ssh · copy*, popover
+  line, *Try the host again*, a restored workspace with the host away) say so; a set with a file without a complete
+  copy fails and names it; copies from before have no marker. (2) the remote picker and the Connections listing
+  show From, To, Traced, Sessions and the file facts of each `.trc` file, read from its first and last 64 KiB
+  (`POST /engine/connections/{id}/peek`, `peek.Capped`, ranged `Fetch` in both transports, `partial` on the
+  summary), only for the rows in view and the ticked ones. Open: PX slave traces are not found for a remote
+  coordinator (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by
+  another of the same size is not noticed (resume compares sizes); re-registration after an engine restart has a
+  unit test only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under
+  `remote/` are never removed and are outside the cache limit (REMOTE § Remote inputs, "Lifetime of the copies");
+  on dbmint (2026-12-21) the peek route read six files of the trace directory (4,308 `.trc`), among them the
+  2.35 GB demo batch, in 2.7 s (system ssh, Linux `dd`) and 3.6 s (lib): the summaries are equal field by field
+  but for `modified`, which the system ssh's listing gives to the minute, and the CLI read
+  a marked copy for a name that does not resolve (both transports; a truncated copy and an unmarked one failed);
+  the desktop side of both ran against the in-process server only, and no AIX or Solaris `dd` was run; the peek's sort and filter are
+  on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
+  partial copy is never read offline (the explicit *Fetch* keeps its copies elsewhere, `remote/<connection>/`, and
+  writes no marker).
+  Third round (2026-12-21, three rough spots; REMOTE § Security stance "One login per connection", § Remote inputs,
+  DESIGN § Remote inputs/Compressed traces): (1) a file inside a remote archive is refused clearly
+  (`remote.StatInput`, the CLI's and the engine's message with the commands that work); the host decides (a real
+  directory named `x.zip` is not refused). (2) compressed files from a host, see Compressed traces above.
+  (3) one authentication per connection for concurrent first uses: `internal/remote/sshconn` has a login gate (the
+  first operation logs in, the others wait; a failure is shared once, the next operation logs in again; afterwards
+  operations run concurrently), `sshlib.Client.Connect`, and `sshcli.Answerer` remembers a cancelled or failed
+  prompt for one run of ssh. The cause was not the peek of three files (one first use already asked once): it was
+  concurrent first operations on the system ssh (four parallel `ls` gave four host-key and four password prompts
+  before a master existed), a cancelled prompt asked again by every waiter (3 on lib, 9 on cli), and a wrong
+  password tried by every request (9). The tests are in `internal/engine/prompt_once_test.go` and
+  `internal/remote/sshconn/login_test.go` (each fails with the gate disabled). Not covered: a second login after
+  the cli master expires (ControlPersist 60 s) or a lib redial with a one-time password; the cli's cancelled
+  prompt comes out as 502 `remote` (message says cancelled), lib's as 409 `cancelled`. Driven in dev browser mode
+  against the in-process server with `transport: lib` only: one host-key and one password prompt when the
+  picker's listing and peeks start together; the packaged app, native dialogs, a real host and the cli transport
+  in the desktop flow were not driven. **macOS: OpenSSH reads `~` from the password database, not `$HOME`, so a
+  test or run that uses the system ssh writes to the real `~/.ssh/known_hosts` whatever `HOME` is** (my cli tests
+  did, 57 to 89 lines, until `privateSSH` in `prompt_once_test.go` put a wrapper `ssh` first on the PATH with
+  `-F /dev/null` and a private `UserKnownHostsFile`; the 32 test entries were removed). Use `transport: lib` or
+  that wrapper for any engine run against a test host.
+  Seen on dbmint (2026-12-21): listing the trace directory (8,661 entries) takes 16 s with plain `sftp` (`ls -ln`),
+  19 s through the engine with either transport, while `ssh … ls | wc -l` takes 1.7 s; the remote picker waits
+  that long for a big directory. Not caused by this work (SFTP's listing); a listing by one remote command is the
+  way out, not built.
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):

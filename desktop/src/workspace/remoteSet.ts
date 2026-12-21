@@ -18,6 +18,36 @@ export function cleanRemote(v: unknown): RemoteRef | undefined {
   return typeof c === 'string' && c !== '' ? { connection: c } : undefined
 }
 
+/**
+ * A session opened from the copies in the engine's cache because the ssh host could not be reached at all (docs/REMOTE.md § Offline):
+ * what `SessionInfo.remote` says, as the tab keeps it. `copiedAt` is when the oldest copy was made (RFC 3339; empty when the engine did
+ * not say), `error` the connection error that sent the open to the copies.
+ */
+export interface Offline {
+  copiedAt: string
+  error: string
+}
+
+/** The offline state of a session, or undefined when it was opened from the host (or is not a remote session, or has not found out yet). */
+export function offlineOf(info: Pick<SessionInfo, 'remote'>): Offline | undefined {
+  const r = info.remote
+  return r?.offline ? { copiedAt: r.copiedAt ?? '', error: r.offlineError ?? '' } : undefined
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** `2026-12-21 13:03` in the local time zone, as the command line prints the time of a copy; '' for a time that is not one. */
+export function copyStamp(iso: string): string {
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`
+}
+
+/** What an offline tab says about its trace: `copy of 2026-12-21 13:03, because the host was unreachable`. */
+export function offlineText(o: Offline): string {
+  const at = copyStamp(o.copiedAt)
+  return `${at ? `copy of ${at}` : 'an earlier copy'}, because the host was unreachable`
+}
+
 /** The name and address a remote origin is shown with: the connection's name, or its id when the connection is gone. */
 export interface OriginLabel {
   name: string

@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,6 +53,8 @@ type Server struct {
 	cfg *ssh.ServerConfig
 	ln  net.Listener
 	wg  sync.WaitGroup
+
+	in, out atomic.Int64 // bytes of every connection: read from the clients, written to them
 
 	mu       sync.Mutex
 	execs    []string
@@ -167,6 +170,31 @@ func (s *Server) Logins() int {
 	return s.logins
 }
 
+// Traffic is the number of bytes the server has read from its clients and
+// written to them, on the wire (the SSH packets, not the payload): what a
+// test of "this read only moves these bytes" counts. Take it twice around
+// the operation: the first connection's key exchange and login cost a few
+// KiB that the operation itself does not.
+func (s *Server) Traffic() (in, out int64) { return s.in.Load(), s.out.Load() }
+
+// countConn counts what crosses a connection into the server's totals.
+type countConn struct {
+	net.Conn
+	s *Server
+}
+
+func (c countConn) Read(b []byte) (int, error) {
+	n, err := c.Conn.Read(b)
+	c.s.in.Add(int64(n))
+	return n, err
+}
+
+func (c countConn) Write(b []byte) (int, error) {
+	n, err := c.Conn.Write(b)
+	c.s.out.Add(int64(n))
+	return n, err
+}
+
 // DropConnections closes every open connection (a network failure).
 func (s *Server) DropConnections() {
 	s.mu.Lock()
@@ -179,10 +207,11 @@ func (s *Server) DropConnections() {
 func (s *Server) accept() {
 	defer s.wg.Done()
 	for {
-		c, err := s.ln.Accept()
+		nc, err := s.ln.Accept()
 		if err != nil {
 			return
 		}
+		var c net.Conn = countConn{nc, s}
 		s.mu.Lock()
 		s.conns[c] = true
 		s.mu.Unlock()

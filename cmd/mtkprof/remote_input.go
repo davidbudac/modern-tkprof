@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/engine"
@@ -144,6 +145,10 @@ func resolveInputs(args []string, noFollow bool) ([]string, error) {
 		for _, it := range groups[t] {
 			l, err := remote.CopyPath(filepath.Join(root, "remote", t.DirName()), it.spec.Path)
 			if err != nil {
+				var ce *remote.CompressedError
+				if errors.As(err, &ce) {
+					return nil, fmt.Errorf("%s: a compressed file is not opened from a host; fetch it and open the copy: %s", args[it.idx], fetchThenOpen(t, it.spec.Path, path.Base(it.spec.Path)))
+				}
 				return nil, fmt.Errorf("%s: %w", args[it.idx], err)
 			}
 			out[it.idx] = l
@@ -159,7 +164,11 @@ func resolveInputs(args []string, noFollow bool) ([]string, error) {
 }
 
 // fetchInputs copies the remote files paths of t to locals over one
-// connection, then their chain parts, and says so on resolveLog.
+// connection, then their chain parts, and says so on resolveLog. When t cannot
+// be reached at all and every file has a complete copy from an earlier run
+// (remote.CopyMark), it reads the copies as they are and says so, one line
+// each, on resolveLog: the exit status and stdout are those of a run that
+// copied them (docs/REMOTE.md § Remote inputs, "When the host is away").
 func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, noFollow bool) error {
 	s, err := cliSSHTarget(t, remoteTransport)
 	if err != nil {
@@ -168,13 +177,17 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 	defer s.Close()
 	spec := func(p string) string { return remote.FileSpec{Target: t, Path: p}.String() }
 	prog := newProgress(resolveLog, t.String())
-	err = remote.FetchSet(ctx, s, paths, locals, false, prog.update)
+	res, err := remote.CopySet(ctx, s, paths, locals, remote.CopyOptions{Marks: true, Offline: true, Progress: prog.update})
 	prog.end()
 	if err != nil {
 		var nf *remote.NotFileError
+		var am *remote.ArchiveMemberError
 		switch {
 		case ctx.Err() != nil:
 			return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
+		case errors.As(err, &am):
+			return fmt.Errorf("%s is inside the archive %s, and an archive is not opened from a host: fetch the archive and open the file in the copy: %s",
+				spec(am.Path), spec(am.Archive), fetchThenOpen(t, am.Archive, path.Join(path.Base(am.Archive), am.Member)))
 		case errors.As(err, &nf):
 			return fmt.Errorf("%s is a directory, not a trace file: name the trace files (a remote directory or pattern is not expanded)", spec(nf.Path))
 		}
@@ -186,23 +199,55 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 	}
 	named := make([]inputs.File, len(paths))
 	for i, p := range paths {
-		say(p, locals[i])
 		named[i] = inputs.File{Remote: p, Local: locals[i]}
+		if res.Offline {
+			remoteOrigins[locals[i]] = spec(p)
+			fmt.Fprintf(resolveLog, "mtkprof: %s is unreachable (%v); reading the copy of %s: %s\n", t, res.Cause, res.Marks[i].CopiedAt.Local().Format("2006-01-02 15:04"), locals[i])
+		} else {
+			say(p, locals[i])
+		}
 	}
 	if noFollow {
 		return nil
 	}
-	parts, notes, err := inputs.FetchChain(ctx, s, named, inputs.ChainOptions{})
-	if err != nil {
-		return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
-	}
-	for _, p := range parts {
-		say(p.Remote, p.Local)
+	var parts []inputs.File
+	var notes []string
+	if res.Offline { // the parts an earlier run copied are next to the copies
+		parts, notes = inputs.LocalChain(named)
+		for _, p := range parts {
+			remoteOrigins[p.Local] = spec(p.Remote)
+		}
+	} else {
+		parts, notes, err = inputs.FetchChain(ctx, s, named, inputs.ChainOptions{})
+		if err != nil {
+			return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
+		}
+		for _, p := range parts {
+			say(p.Remote, p.Local)
+		}
 	}
 	for _, n := range notes {
 		fmt.Fprintf(resolveLog, "mtkprof: note: %s\n", n)
 	}
 	return nil
+}
+
+// fetchThenOpen is the two commands that open what a host's path names but
+// resumed copies cannot give: fetch the file (an archive, or the compressed
+// file) into dir, then read it there. For a file inside a zip the second is
+// the local form dir/x.zip/a.trc (internal/unpack reads one member of an
+// archive named that way). The file given to open is relative to dir.
+func fetchThenOpen(t remote.Target, remotePath, open string) string {
+	return fmt.Sprintf("mtkprof fetch %s %s -o dir, then mtkprof report %s", t, quoteArg(remotePath), quoteArg("dir/"+open))
+}
+
+// quoteArg is s as one shell word: as it is when it has only plain characters,
+// else in single quotes.
+func quoteArg(s string) string {
+	if s != "" && strings.Trim(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./@:+,=-") == "" {
+		return s
+	}
+	return remote.ShQuote(s)
 }
 
 // progress writes the bytes copied on one line when w is a terminal.

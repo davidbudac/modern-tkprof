@@ -34,6 +34,32 @@ Both kinds of connection:
   host-key answers are never cached. Nothing from a prompt is logged.
 - A password is never a flag or an environment variable of the CLI; a
   password in a db spec is refused.
+- **One login per connection, however the first requests arrive.** The first
+  operation on an ssh connection logs in (lib: the dial and handshake; cli: a
+  `uname -sr`, which starts the ControlMaster); operations that arrive while it
+  runs wait for it (`internal/remote/sshconn`, `login`), so the host-key
+  question and the password prompt are asked once, not once per request. When the
+  login succeeds the waiting operations go on together, and every later operation
+  runs at once (nothing is serialised after the login). When it fails or the user
+  cancels the prompt, every waiter gets that one error and no further prompt: the
+  next operation after that logs in again. A wrong password is asked again as
+  before, by the login itself (two or three prompts in the tests, for all the
+  requests that waited together, not that many per request); the cli askpass
+  bridge also remembers a cancelled question for the rest of one ssh run, because
+  ssh asks a failed askpass up to three times. The answer to the requests of a
+  cancelled prompt is 409 `cancelled` on lib and 502 `remote` on cli (the message
+  is ssh's own and says the prompt was cancelled).
+  Measured by the tests of `internal/engine/prompt_once_test.go` (the picker's
+  first requests, concurrent first uses, a cancelled and a wrong password, lib and
+  the system ssh): one `hostkey` and one `password` prompt with `state: open`. A
+  `prompt` event is also sent with `state: closed` when the question ends, so a
+  count of events is not a count of questions. Before this, concurrent first uses of a
+  cli connection each started their own ssh (4 parallel listings asked 4 host-key
+  questions and 4 password prompts), and a cancelled question was asked again by
+  every waiting request (lib 3 prompts for 3 requests; cli 9). Not covered: the login
+  after the cli master has expired (`ControlPersist=60`) or after a lib redial when
+  the host asks for a one-time code is not gated; two requests that arrive then
+  can each ask.
 
 ssh:
 
@@ -69,7 +95,8 @@ db:
 | `auto` (default) | cli first; the first operation runs `Test`, and if ssh ignored `SSH_ASKPASS` the connection moves to lib for good (`active` in the connection info says which) | |
 
 Both implement `remote.SSH`: `Test` (`uname -sr`), `Ls`, `Diag`, `Fetch`
-(from a byte offset), `Follow` (tail -f), `Close`.
+(from a byte offset, and for at most a length when `FetchOptions.Length` is
+set: § Fetch and follow, "Ranged read"), `Follow` (tail -f), `Close`.
 
 #### cli: system binaries and the askpass bridge
 
@@ -111,6 +138,24 @@ event and holds the request until the user answers, and prints the answer
   and wins (the first value of an option is used). Verified with OpenSSH 9.6.
 - **Cancel** kills ssh's process group (ProxyCommand included; a
   ControlPersist master has its own session and stays for its 60 s).
+- **A host that cannot be reached**: ssh and sftp get `-o ConnectTimeout=10`
+  unless `ssh -G` (the configuration ssh resolves for the host; nothing is
+  connected) shows a `ConnectTimeout` of its own or a `ProxyJump` or
+  `ProxyCommand` (behind a proxy the banner wait includes whatever the proxy's
+  own ssh is asking). Without it ssh waits for the system's TCP connect
+  timeout: against a blackholed address (192.0.2.1) it was still waiting after
+  25 s on macOS, and with `ConnectTimeout=3` it failed after 3.0 s (measured
+  2026-12-21, OpenSSH 10.6). OpenSSH applies it to the TCP connection and the
+  banner exchange, not to questions asked after (`TestConnectTimeoutLeavesPrompts`).
+  A negative `Client.ConnectTimeout` leaves ssh's own. lib's dial timeout is 15 s.
+
+OpenSSH takes `~` from the password database, not from `$HOME`: a test or a check by
+hand that runs the system ssh against a test server writes that server's key into
+the user's real `~/.ssh/known_hosts` whatever `$HOME` is set to (lib does follow
+`$HOME`). The engine tests that run the real ssh (`privateSSH` in
+`internal/engine/prompt_once_test.go`) put an `ssh` first on `PATH` that adds `-F
+/dev/null -o UserKnownHostsFile=<temp> -o GlobalKnownHostsFile=/dev/null`; a
+check by hand does the same, or uses `transport: lib` with a scratch `$HOME`.
 
 Tested locally with OpenSSH 9.6 against the in-process test server
 (`internal/remote/sshtest`): host-key prompt through the bridge, ssh
@@ -165,6 +210,7 @@ inside quotes), paths single-quoted with the `'\''` escape
 | `gzip -1 -c` | compressed fetch | probed once per connection with `command -v gzip >/dev/null 2>&1`; Solaris 10's Bourne `/bin/sh` has no `command`, so the probe fails and the fetch is plain |
 | `[ -r F ]`, `[ -d D ]`, `for/do/done`, backquotes | checks, diag | no `$(...)`, no `local`, no arrays (Bourne shell) |
 | `uname -sr` | test | |
+| `dd if=F bs=B skip=K count=M 2>/dev/null` | ranged read (`FetchOptions.Length`; the peek's head and tail) | `skip` counts blocks of `bs`; `iseek=` replaces it on SunOS (`case \`uname -s\``): its man page says `skip=` "can be incredibly slow" on a disk file because it reads through, `iseek=` seeks. AIX's man page lists `skip=` only, so AIX uses it. Block size 512 for a range under 16 KiB, 4096 under 8 MiB, 64 KiB beyond; the bytes of the first block before the range and of the last after it are dropped by the client (`rangeWriter`), so at most one block is read over at each end. No gzip, no `tail`/`head -c` in a pipe (a pipe closed early leaves a process behind on the host). The `[ -r F ]` guard stays; a failed `dd` prints `mtkprof: cannot read the file`, exit 3 |
 
 `Diag` (`remote.DiagScript`): `$ORACLE_BASE/diag/rdbms/*/*/trace` (rarely
 set in a non-interactive ssh session), then for every home in
@@ -188,6 +234,25 @@ SFTP listing and fetch would work; diag and follow would not).
   is fetched again from 0. Resume does not compare content: a remote file
   replaced by a longer different one would be appended to wrongly (rare
   for traces, which only grow).
+- Ranged read (`FetchOptions.Length`, used by the peek, § Peeking at remote
+  files): at most `Length` bytes from `From`; fewer when the file ends first;
+  nothing when `From` is at or past the end. lib reads with SFTP `ReadAt` in
+  chunks of at most 256 KiB (pkg/sftp asks the server for exactly the length
+  of each read, in 32 KiB packets, so nothing beyond the range is requested);
+  cli runs the `dd` of § Remote commands through the same ControlMaster. Both
+  are proved by counting the bytes the test server saw
+  (`sshtest.ProveRanges`, `Server.Traffic`) on `io_waits.trc` (1.6 MB) and a
+  118 MB trace: the bytes are equal to the file's at non-aligned offsets, at
+  the end of the file, past its end and at its end, and the wire carries the
+  range plus a small overhead, never the file (the test fails for more than
+  the range + 1/8 + 4 KiB beyond what a one-byte read costs). Beyond a one-byte
+  read, a 64 KiB head cost 65,764 bytes on lib (+0.4 %) and 65,068 on cli
+  (multiplexed); a 64 KiB tail 65,764 and 65,556-67,720; a read of 700 bytes
+  704 and 576; an unaligned 20 KiB 20,480 (lib) and 24,128 (cli, block
+  overshoot). A cli read costs one more login (about 7 KB) when ssh runs
+  without ControlMaster (`NoMultiplex`, Windows). Run with OpenSSH 10.6 on
+  macOS; the lib run needs no ssh. AIX and Solaris: the `dd` options are read
+  from the man pages, not run.
 - Follow: the engine job appends to the same local file, reopening the
   stream at the local size after a drop (1 s, 2 s, …; 5 failures in a row
   end the job), and a live session parses the mirror as it grows
@@ -295,10 +360,41 @@ host.
 **What is refused.** A remote directory (`remote.Stat` says so): `<user@host:/path>
 is a directory, not a trace file: name the trace files (a remote directory or
 pattern is not expanded)`. No remote glob or
-directory expansion in this version. A compressed file (`.gz`, `.zip`):
-fetch it and open the copy (a copy resumes by size, and an archive written
-anew does not continue the old one). `-follow` of a remote input is not a
+directory expansion in this version. A compressed file (`.gz`, `.zip`): it is
+not read on the host, so it is refused with the two commands that work
+(`mtkprof fetch <target> <path> -o dir`, then `mtkprof report dir/<file>`), and
+the desktop does the two for you (below, "A compressed file"). A file inside an
+archive on the host, `user@host:/dir/x.zip/a.trc`: refused, naming the archive:
+`user@host:/dir/x.zip/a.trc is inside the archive user@host:/dir/x.zip, and an
+archive is not opened from a host: fetch the archive and open the file in the
+copy: mtkprof fetch <target> /dir/x.zip -o dir, then mtkprof report
+dir/x.zip/a.trc`. The CLI prints exactly those commands (the local form
+`dir/x.zip/a.trc` opens a member of a zip, DESIGN § Compressed traces), and the
+test runs them as printed. The host decides what a path is: for every proper
+ancestor of the path whose name ends in `.zip` (outermost first) one listing of
+that path is asked (`remote.StatInput`); if it names a file the path goes
+through an archive and is refused, if it is a directory (a real directory that
+happens to be called `x.zip`) the path is an ordinary one and opens, and a
+failure of the listing is returned as it is (a missing file below a real
+directory `x.zip` is "no such file", not an archive error). A path with no `.zip`
+ancestor costs no extra listing. The engine refuses the same way: `POST
+/engine/sessions` with `remote` is accepted (the host is asked in the job) and the
+session fails with the archive named; `POST /engine/connections/{id}/fetch` fails
+its job the same way. `-follow` of a remote input is not a
 flag of any trace command (`follow -serve` is the live view).
+
+**A compressed file.** `POST /engine/connections/{id}/fetch` copies it whole
+under `<cache>/remote/<connection>/<basename>` (no gzip in transit: it is
+compressed already; resumes by size), and the desktop opens that copy as a
+local tab when the job is done (docs/DESKTOP.md, "Compressed files on a
+host"). The tab is local: it does not follow the host and does not remember
+the connection. Two paths with the same base name cannot be fetched together
+(`two paths named X`, 400), and a copy of the same name from another directory
+is taken for the file already there when the size is the same (a copy resumes by
+size and the fetch route keeps no marker): delete the copy under
+`remote/<connection>/` first. A compressed copy that was cancelled and whose archive
+was then written anew longer can resume into a file that does not unpack; delete it
+the same way. A failed or cancelled fetch opens nothing.
 
 **Engine.** `POST /engine/sessions` takes `remote: {connection}`: the
 `paths` are absolute paths on that ssh connection (all of them, or none
@@ -312,8 +408,9 @@ partial copy; a fetch error fails the session with the remote path in the
 message. The copies are `<cache>/remote/<connection>/<hash>/<basename>`
 (the same rule; `localPaths` of the job lists them, chain parts after the
 named files). `SessionInfo.paths` are the copies; `SessionInfo.remote`
-(`{connection, paths}`, the remote paths in request order) says where they
-came from and is not part of any cache structure: the cache identity is the
+(`{connection, paths}`, the remote paths in request order, and when the host
+was away `offline`, `copiedAt`, `offlineError`: "When the host is away")
+says where they came from and is not part of any cache structure: the cache identity is the
 content identity of the local files, so a remote open of a file already
 indexed is a hit. Two opens of one remote file at once: the second waits for
 the first's copy (a per-copy lock in the server), then finds it complete.
@@ -349,13 +446,149 @@ job's `fetch` phase (bytes of all the files). A prompt during the open is the
 same prompt as anywhere else. The CLI connects as the argument says; the app
 needs a saved connection, matched by user, host and port (a port left out is 22).
 
+**When the host is away.** A copy that was cancelled or broken halfway looks
+like a complete one (resume compares sizes only), so an open that has no host
+to ask reads a copy only when the copy says it was complete.
+
+- *The marker.* `<copy>.mtkprof-complete` next to the copy (`internal/remote/copymark.go`):
+  JSON `{version, size, remoteSize, remoteModified, copiedAt}`, mode 0600,
+  written once the copy has the size the host listed (or more: the file grew
+  while it was copied) and its data is synced, by write-then-rename. It is
+  removed before the copy is written to again, so a crash in the middle of a
+  resume never leaves a marker over a partial file, and it counts only while
+  the copy's size is the size it records. Engine opens and the CLI's file
+  arguments write it, and so do the chain parts copied with a file; the fetch
+  job (`POST /engine/connections/{id}/fetch`, `mtkprof fetch`) copies without
+  one. A copy made before this existed has none and is not read offline; the
+  next online open of it (equal size: nothing is transferred) writes one, dated
+  by the file's modification time. The name does not end in `.trc`, so no
+  reader of a trace directory takes it for a trace, and a remote file named
+  `*.mtkprof-complete` is not copied.
+- *When it applies.* Only when the host could not be reached at all: the name
+  did not resolve, the connection was refused or timed out, no route, network
+  unreachable (`remote.Unreachable`, `internal/remote/unreachable.go`, with a table
+  test of the messages of both transports). lib: the error of the dial
+  (`*net.OpError` with Op `dial`, `*net.DNSError`). cli: ssh's exit status 255
+  with its own `ssh: connect to host H port N: <reason>` or `ssh: Could not
+  resolve hostname` line. Not: a failed login, a host key that was not
+  accepted, a banner or key exchange that timed out, a closed connection, a
+  stale ControlMaster socket, a file or directory that is gone, a cancelled
+  prompt, job or Ctrl-C. When in doubt an error is not "unreachable".
+  `auto` is not fooled either: the unreachable text is not the askpass failure
+  that switches a connection to lib. Learning that takes up to 10 s (cli's
+  ConnectTimeout) or 15 s (lib's dial).
+- *All or nothing.* Every file of the open needs a valid marker; otherwise the
+  open fails with the connection error and the files that have no complete copy
+  (`remote.NoCopyError`: `<error> (the host cannot be reached, and there is no
+  complete copy here of <path>, ...)`). Chain parts found next to the copies are
+  used as they are, the host is not asked for more: a part without a marker is
+  read all the same with a note; a marker's file that is not there is a note.
+  The session's identity and cache entry are those of the same bytes opened
+  online (the origin is metadata, not part of any cache structure), so an
+  offline open of a copy already indexed is a cache hit.
+- *Saying so.* `SessionInfo.remote.offline: true`, `copiedAt` (the oldest copy
+  of the set, UTC) and `offlineError` (additive, optional: protocol 1 and the
+  cache formats are unchanged); the job's phase `offline` with `<user@host> is
+  unreachable; reading the copy made <time>`; a session note (`... this is the
+  copy made <time>, not what the host has now.`). CLI: one stderr line per
+  file, `mtkprof: <user@host[:port]> is unreachable (<error>); reading the copy
+  of <YYYY-MM-DD HH:MM>: <the copy>`, and the exit status is the command's
+  (0). The desktop: docs/DESKTOP.md § Open screen, "A copy because the host is
+  away".
+- *Not covered.* The fetch route and `mtkprof fetch` and `follow` need the
+  host; a reachable host that fails in any other way fails the open as before.
+
 **Lifetime of the copies.** Nothing removes them: the copies under `remote/`
-(the CLI's, the engine's opens and the fetch jobs') are outside the index
-cache's size limit, and `DELETE /engine/cache`, the desktop's *Wipe cache*
-and `mtkprof engine cache wipe` leave them (read in the code, 2026-12-21).
-Delete the `remote/` folder by hand. Opening a remote file again asks the
-host for its size first, so it needs the host even when the copy is
-complete; with the host unreachable the open fails and the copy stays.
+(the CLI's, the engine's opens and the fetch jobs') and their markers are
+outside the index cache's size limit, and `DELETE /engine/cache`, the desktop's
+*Wipe cache* and `mtkprof engine cache wipe` leave them (read in the code,
+2026-12-21). Delete the `remote/` folder by hand. Opening a remote file again
+asks the host for its size first: a copy of the same size is not transferred
+again; with the host unreachable the complete copy is read (above), else the
+open fails and the copy stays.
+
+### Peeking at remote files
+
+The picker of a remote directory shows what is in each trace file (traced from,
+to, for how long, sessions, kind), like the local folder picker does, without
+copying the files: `POST /engine/connections/{id}/peek {paths}` (ssh
+connections; 400 for a db one) answers with the summaries of `POST /engine/peek`
+(`TracePeek`) plus `partial`. Only the ends of a large file are read.
+
+- *What is read* (`internal/peek/capped.go`, `peek.DefaultCaps`): a file of at
+  most 128 KiB (head 64 KiB + tail 64 KiB) with one ranged read of all of it;
+  the summary is then the same as `peek.File` gives on the local copy (tested on
+  every fixture, `partial` absent). A larger file: the first 64 KiB (cut at the
+  last newline) and the last 64 KiB (from the first newline), two ranged reads
+  (§ Fetch and follow), `partial: true`. Kind, the prologue (trace file name,
+  version, instance, node, process), the first session and the start come from the head; the end
+  and the elapsed time from the tail (the last `tim=`, for a 10053 or dump
+  file the last timestamp marker in it); the session count and the dump counts
+  are those of the head, so lower bounds. A `kind` that is empty on a partial
+  summary means "not seen" (a SQL trace whose first record lies past the head
+  reads as `sqlTrace: false`), not "no SQL trace": the picker does not tag it.
+- *A compressed file* is not unpacked on the host. The answer has `compressed:
+  true` and `size` is the compressed file's. An `x.trc.gz` (the name ends in
+  `.trc.gz`, in either case) is read with one ranged read of its first 64 KiB
+  (`peek.CappedGzip`, whatever its size) and unpacked there: kind, prologue, first
+  session and start are those of the first 64 KiB of the trace, `partial: true`, and no `end` or
+  `elapsedUs` (the end of a gzip stream is not reachable without reading it). A
+  gzipped file of at most 64 KiB compressed that unpacks to at most 64 KiB is
+  read whole, and the summary is the unpacked file's (tested on every fixture). A
+  `.trc.gz` that is not gzip data is that file's `error` (`not a gzip file`).
+  Any other `.gz` (`alert.log.gz`) and every `.zip` has the listing facts only: no
+  read, no error, no kind, `compressed: true`; the picker does not ask for them
+  (`peekable` is `.trc` and `.trc.gz`). Measured through the route (loopback, lib, the
+  listing and login not counted): `io_waits.trc.gz`, 95 KB compressed (1.6 MB
+  unpacked), 66,184 bytes on the wire; a `.zip`, none.
+- *How much is enough*, measured on the 131 fixtures of `testdata/traces`,
+  `testdata/opt` and `testdata/diag` (70 of them are larger than 128 KiB, so
+  partial at the defaults; a scratch harness comparing `Capped` with `File`,
+  2026-12-21; End and Elapsed compared within 5 ms because the tail anchors the
+  time on a different line):
+
+  | kind (files over 128 KiB) | head for kind, prologue, first session, start | tail for end and elapsed | head for the dump count |
+  |---|---|---|---|
+  | 10046 (23) | 1 KiB: 1, 2 KiB: 22 | 1 KiB: all 23 | 1 KiB: all |
+  | 10053 (29) | 1 KiB: 19, 2 KiB: 10 | 1 KiB: 11, 64 KiB: 14, more: 4 | 2 KiB: 8, more than 64 KiB: 21 |
+  | 10046 + 10053 (10) | 2 KiB: 3, 4 KiB: 7 | 1 KiB: 5, 2 KiB: 1, 16 KiB: 4 | 2 KiB: 3, 4 KiB: 6, more: 1 |
+  | diagnostic dumps (8) | 2 KiB: 8 | 1 KiB: 3, more than 64 KiB: 5 | 1 KiB: all |
+
+  So 4 KiB of head is enough for everything but counts; 64 KiB of tail is
+  enough for the end time of all 10046 and all but 4 of the 10053 files and
+  all of the interleaved ones, and a diagnostic dump file often has no
+  timestamp in its tail at all (its end is then missing or approximate: the
+  picker's `partial` tag and tooltips say the end may be missing). The session
+  count equals the full read's on all 70; the number of optimizer dumps does not
+  for 21 of the 29 10053 files. The defaults are generous on purpose (a head of 4 KiB would do for the
+  prologue), so that the counts and the 10053 end times are right more often;
+  the price is the 128 KB a large file costs.
+- *Wire cost* (loopback, in-process test server, this laptop, 2026-12-21, through the
+  route; the logins and the listing are not in the numbers): a large file
+  costs 132.4 KB on lib and 135.6 KB on cli (OpenSSH 10.6) whatever its size
+  (`io_waits.trc` 1.6 MB, a 310 KB 10053 file, a 118 MB trace); a 7.8 KB file
+  read whole 8.3 KB (lib) and 8.7 KB (cli); asked again, nothing (the cache,
+  below). Wall time on loopback: 0.9-1.8 ms per file on lib, 28 ms per file on
+  cli (each of the two reads runs a `dd` on the host); a screen of 12 large
+  files asked 4 per request and 2 requests at a time took 4 ms on lib and
+  about 90-100 ms on cli. Loopback hides the network: the bytes are what scales
+  with a slow link (130 KB is about 1.3 s at 100 KB/s).
+- *The route* (`internal/engine/peek_remote.go`): at most 64 absolute paths a
+  request (400 otherwise); one `Ls` per directory gives each file's size and
+  time (kept 20 s, 8 directories; `GET .../ls` feeds the same listing); a
+  summary is kept per connection by path, size and modification time (5,000
+  of them) and a changed file is read again; errors are not kept. At most four
+  reads at once on a connection, whatever the number of requests. The reads end
+  with the request (an aborted request cancels them, the `dd` goes with its
+  channel). A file that is a directory, a link (not followed), gone from the
+  listing or cannot be read is that file's `error` in an answer that is 200;
+  a failure of the connection (a cancelled prompt: 409 `cancelled`; a refused
+  login, a host key that was not accepted, a host that cannot be reached, a
+  failed handshake: 502 `remote`) fails the request, so a screen of rows is one
+  error and at most one prompt.
+- *Where it is used*: the remote picker and the Connections page's listing
+  (docs/DESKTOP.md § Open screen, "Remote picker columns"). The CLI has no use
+  for it.
 
 ### Measurements (loopback, in-process server, this laptop)
 
@@ -736,14 +969,25 @@ Not verified yet:
   `ssh` for the CLI's file arguments. Not covered by a test: a chain part
   that lives in another remote directory than the file that names it, and the
   64-part limit.
+- **The copy when the host is away and the peek** (§ Remote inputs, § Peeking
+  at remote files): run against the in-process ssh server (lib, and the cli
+  transport with OpenSSH 10.6 on macOS), a fake `ssh` for the engine's cli cases
+  and a server stopped by hand for the desktop; not against `dbmint` or another
+  real host. An unreachable host was a refused connection to a local port: a
+  blackholed address was measured for ssh's `ConnectTimeout` only, and the
+  messages of a failed name resolution and of the other connect errors come from
+  OpenSSH's source and the Go dialer, not from runs. Peek wall times are
+  loopback.
 - **Windows 11**: whether `ssh.exe` ignores `SSH_ASKPASS` (the detection
   and the switch to lib are tested with a fake ssh), and the OpenSSH agent
   pipe for the lib transport. Needs a real machine; record the result here.
 - **TCPS**: dbmint has no TCPS listener; the certificate and
   `-tls-skip-verify` paths are untested, as are native network encryption and
   old password verifiers.
-- AIX and Solaris remote scripts (read from the man pages, not run); a
-  > 2 GB file through AIX `tail -c`.
+- AIX and Solaris remote scripts (read from the man pages, not run), the
+  ranged read's `dd` among them: `skip=` on AIX (its page does not say whether
+  it seeks or reads through; `iseek=` is not listed there) and `iseek=` on
+  SunOS; a > 2 GB file through AIX `tail -c`.
 
 Deferred by design: adaptive fetch ranges; wallet, sysdba and Kerberos
 authentication; `ProxyJump`/`Include`/`Match` in the lib transport (use cli).

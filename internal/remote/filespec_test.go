@@ -1,9 +1,14 @@
 package remote
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -139,6 +144,69 @@ func TestCopyPathCompressed(t *testing.T) {
 	for _, p := range []string{"/u01/trace/a.trc.gz", "/u01/trace/set.ZIP"} {
 		if _, err := CopyPath(t.TempDir(), p); err == nil || !strings.Contains(err.Error(), "fetch it and open the copy") {
 			t.Errorf("CopyPath(%q): %v, want it refused with what to do", p, err)
+		}
+	}
+}
+
+// lsFake lists a few paths and counts the listings.
+type lsFake struct {
+	SSH
+	dirs, files map[string]bool
+	calls       []string
+}
+
+func (f *lsFake) Ls(ctx context.Context, p string) ([]Entry, error) {
+	f.calls = append(f.calls, p)
+	switch {
+	case f.files[p]:
+		return []Entry{{Name: path.Base(p), Path: p, Size: 10}}, nil
+	case f.dirs[p]:
+		return []Entry{{Name: "x", Path: p + "/x"}, {Name: "y", Path: p + "/y"}}, nil
+	}
+	return nil, fmt.Errorf("ls %s: file does not exist", p)
+}
+
+// StatInput asks the host about the *.zip names above a path, outermost
+// first and only while they are directories, and nothing else: a path without
+// one is a plain Stat.
+func TestStatInput(t *testing.T) {
+	f := &lsFake{
+		files: map[string]bool{"/d/x.zip": true, "/d/a.zip": true, "/d/real.zip/in.zip": true, "/d/real.zip/t.trc": true, "/d/t.trc": true},
+		dirs:  map[string]bool{"/d": true, "/d/real.zip": true},
+	}
+	for _, c := range []struct {
+		p       string
+		archive string // "" = a file
+		err     string // "" = none
+		calls   []string
+	}{
+		{"/d/t.trc", "", "", []string{"/d/t.trc"}},
+		{"/d/x.zip/a.trc", "/d/x.zip", "", []string{"/d/x.zip"}},
+		{"/d/x.zip/sub/b.trc", "/d/x.zip", "", []string{"/d/x.zip"}},
+		{"/d/X.ZIP/a.trc", "", "file does not exist", []string{"/d/X.ZIP"}}, // the name is looked up as given
+		{"/d/a.zip/b.zip/c.trc", "/d/a.zip", "", []string{"/d/a.zip"}},
+		{"/d/real.zip/t.trc", "", "", []string{"/d/real.zip", "/d/real.zip/t.trc"}},
+		{"/d/real.zip/in.zip/m.trc", "/d/real.zip/in.zip", "", []string{"/d/real.zip", "/d/real.zip/in.zip"}},
+		{"/d/real.zip/gone.trc", "", "file does not exist", []string{"/d/real.zip", "/d/real.zip/gone.trc"}},
+		{"/d/none.zip/a.trc", "", "file does not exist", []string{"/d/none.zip"}},
+	} {
+		f.calls = nil
+		e, err := StatInput(context.Background(), f, c.p)
+		var am *ArchiveMemberError
+		switch {
+		case c.archive != "":
+			if !errors.As(err, &am) || am.Archive != c.archive || am.Path != c.p || am.Member != strings.TrimPrefix(c.p, c.archive+"/") {
+				t.Errorf("%s: %v (%+v), want a member of %s", c.p, err, am, c.archive)
+			}
+		case c.err != "":
+			if err == nil || !strings.Contains(err.Error(), c.err) || errors.As(err, &am) {
+				t.Errorf("%s: %v, want %q", c.p, err, c.err)
+			}
+		case err != nil || e.Path != c.p:
+			t.Errorf("%s: %+v %v", c.p, e, err)
+		}
+		if !slices.Equal(f.calls, c.calls) {
+			t.Errorf("%s: listed %v, want %v", c.p, f.calls, c.calls)
 		}
 	}
 }

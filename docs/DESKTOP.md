@@ -116,6 +116,50 @@ back). The selection opens as one trace set in one tab, with the Options of the 
 *Follow as it grows* ticked starts the live tab of the Connections page's *Follow* instead. Without an
 ssh connection the screen says so and has a button to the Connections page.
 
+**Compressed files on a host.** A `.gz` or `.zip` row carries a small tag (*gzip*, *zip*). Such a file
+is not read on the host: *Open* on a selection of compressed files only is a fetch and the copy opens
+when it is done. The button reads *Fetch and open the copy* (*Fetch and open 3 copies as one trace
+set*) and a line under it says what happens: *Copied whole into the app's cache (kept under
+remote/<connection>/), then the copy opens as a tab that does not follow the host.* A double-click on a
+compressed row and Enter on a selection do the same. The copy is the ordinary fetch (the jobs panel shows
+it, with its progress and *Cancel*, and the copy resumes by size), and the picker is left once the copy
+has started; when it is done the copy opens as a local tab with the Options of the screen (a `.zip` is
+a set of its members, a `.gz` one trace), and the tab does not say it came from the host. It opens
+nothing if the copy fails or is cancelled: the jobs panel says *failed* with the reason, or *cancelled*,
+once. The copy goes on if you leave the picker or the screen meanwhile, and the tab is added when it is
+done (on the open screen it is shown; from another page it joins the tab strip and the page's way back
+names it). Compressed and plain files do not open together: with both selected *Open* is disabled and
+the line under it says to open them separately. *Follow as it grows* is disabled while a compressed file
+is selected (*a compressed file does not grow*). Files of the same name from two directories (possible
+with pasted lines) are not fetched together: the screen says so and nothing is started. Rows of `.trc.gz`
+files are read like `.trc` rows but only from the first 64 KiB of the compressed file, so their *To* and
+*Traced* cells are empty, the *partial* tag says why and the sessions count is a minimum; `.zip` rows and
+other `.gz` rows (`alert.log.gz`) are not read. The Connections page's *Open* does the same, and its
+*Follow* is disabled for a compressed file. A pasted line `user@host:/dir/x.trc.gz` (or several, of one
+connection) is copied and opened the same way, in a tab of its own when plain files are pasted with it,
+and a note under the box says so; *Follow as it grows* is ignored for it. A line that names a file inside
+an archive on the host, `user@host:/dir/x.zip/a.trc`, opens a tab that fails with the archive named and
+the way out: fetch the archive and open the member in the copy (`<cache>/remote/<connection>/x.zip/a.trc`).
+
+**Remote picker columns.** The list of a remote directory (here and on the Connections page) has the
+columns of the local folder picker for its trace files (`*.trc`): *From*, *To*, *Traced* and *Sessions*,
+and under the name the instance, process and Oracle version and tags (the kind of file: *10053*,
+*dump*; *no SQL trace*; *continued from*; *truncated*). Nothing is copied for it: the engine reads the first
+and last 64 KiB of each file on the host (`POST /engine/connections/{id}/peek`, docs/REMOTE.md §
+Peeking at remote files), a file of up to 128 KiB whole. Only the rows in view and the ticked ones are
+read (a directory can hold thousands of files), a few at a time, a moment after they stop moving, and the
+reading stops when you leave the directory, change the filter or leave the screen; scrolling fast past
+a hundred rows reads none of them. Until a row's summary is in, its cells say *reading…*; the widths
+and the row height are fixed, so nothing moves when it arrives. Files that are not `.trc` files, folders and
+links are not read (the `.trc.gz` ones are: "Compressed files on a host"). A **partial** file (over 128 KiB) carries a *partial* tag and its cells a tooltip: its
+sessions and dumps are counted from its start only (*≥2 sessions*, a trailing *…*), and its end time can be
+missing. A file the host will not let the app read shows its error under the name. If the host stops
+answering (a refused login, a cancelled password question, a host that went away) the reading stops with one
+line above the list, *Stopped reading the files: <why>* and *Try again*; the listing itself is not
+affected. Sort and filter stay on the listing's own fields (name, size, time): a summary exists only for the
+rows that have been in view, so sorting or filtering on it would move rows as it arrives. The *Mode*
+column gives way to the columns (the mode is in the tooltip of the name).
+
 The files are copied into the app's cache first (a copy that was begun is continued, and a file already
 copied is not fetched again) and read from the copy, so a trace on a host opens like a local one afterwards. While it
 copies, the tab says *Copying from <connection>* with the bytes so far; *Cancel* stops the copy and
@@ -127,6 +171,22 @@ and the Recent entry remember the connection, so a restart opens them from the h
 the cache is used where it is complete). If the connection has been deleted the tab fails with *The
 connection "<id>" was removed*: add it again with the same id and press *Open again*. After an engine
 restart the connection is registered again before the files are opened.
+
+**A copy because the host is away.** When the host cannot be reached at all (the name does not
+resolve, the connection is refused or times out, there is no route) and every file of the tab has a
+complete copy in the cache, the tab opens from the copies and says so: the badge reads *ssh · copy*, and
+the trace popover's *host* row adds *copy of 2026-12-21 14:23, because the host was unreachable*
+(the oldest copy of a set; the error in its tooltip) and a *Try the host again* link, which opens the
+tab again from the host (a password question appears then as usual, and the tab is replaced when it has
+loaded; if the host is still away, it opens from the copy again). While it opens, the tab says *The host is
+unreachable: reading the copy*. A restored workspace with the host away opens its tabs this way without
+asking anything, and without a dialog: only the badges and the popover line tell. A copy is complete when the
+app wrote a marker for it after the last byte arrived (`<copy>.mtkprof-complete`, docs/REMOTE.md § Remote
+inputs, "When the host is away"): a copy that was cancelled halfway has none. If a file of the tab has no
+complete copy, the tab fails with the connection error and the files without one, and your other tabs
+stay as they are. A failed login, a host key that was not accepted or a file that is gone fail the tab
+as before: only a host that cannot be reached falls back. Copies made before this version have no marker;
+open the files once while the host is up.
 
 Two limits. A tab that is copying holds one of the two opening slots of a restore until its trace is
 loaded, so many remote tabs at start up (or one waiting for a password) delay the ones behind them.
@@ -238,7 +298,8 @@ max_dump_file_size`, `continues an earlier file`), the response time as a small 
 ▾. Clicking the active tab again opens a popover with the trace's facts (Oracle version and
 instance, session, module, wall-clock span, the response profile) and the Files panel toggle. For a
 trace opened from an ssh host, the popover has a *host* row with the connection's name and
-`user@host[:port]` and the paths on that host (not the cache copies). A
+`user@host[:port]` and the paths on that host (not the cache copies), and for a tab read from its
+copies because the host was unreachable a line with the copy's time and *Try the host again*. A
 banner such as the re-open notice shows as a dismissable amber row under the header.
 
 Switching tabs keeps each trace's selection, filters, time window and Trace position. × (or a
@@ -1089,10 +1150,14 @@ accepted it, so a failed delivery stores nothing.
 
 - *Test* runs `uname -sr`.
 - The remote browser lists the trace directories it finds (`$ORACLE_BASE`, the homes in
-  `oratab`) and any directory you type.
+  `oratab`) and any directory you type, with the columns of what the trace files hold (From, To,
+  Traced, Sessions: "Remote picker columns" above).
 - Select files and *Open*: opens them in a tab, as *Open from ssh host…* on the open screen does (both
   use this listing); the tab remembers the connection and the remote paths, so it opens again after a
-  restart. Several files are one trace set. The files are copied into the index cache first.
+  restart. Several files are one trace set. The files are copied into the index cache first. For
+  compressed files (`.gz`, `.zip`) *Open* reads *Fetch and open the copy*: the copy is made as for
+  *Fetch* and opens as a local tab when it is done (open screen, "Compressed files on a host");
+  compressed and plain files together cannot be opened, and *Follow* is disabled for a compressed file.
 - *Fetch* copies files and keeps the copy, opening nothing (gzip in transit with the checkbox, resumes a
   partial local copy). Files go to `remote/<connection>/` next to the index cache folder (see "Files"),
   and the jobs panel's *Open* on a finished copy opens it as a local file: that tab does not say it came
@@ -1262,7 +1327,8 @@ kept).
 Traces opened from an ssh host are copied next to the index cache folder, into
 `remote/<connection id>/<first 12 hex digits of the hash of the remote folder>/` (one copy per remote folder: two files of one name
 in two folders do not meet), and the Connections page's *Fetch* keeps its copies in `remote/<connection id>/`. An open
-continues or reuses a copy by its size.
+continues or reuses a copy by its size. A copy that reached its full size has a small marker file beside
+it, `<name>.mtkprof-complete`; it lets a tab open from the copy when the host is away.
 
 In the data folder: `settings.json` (the settings above), `workspace.json` (open tabs and the
 recent list), `annotations.json` (bookmarks and notes per trace, keyed by its content identity),

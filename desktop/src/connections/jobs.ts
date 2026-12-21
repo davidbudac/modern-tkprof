@@ -1,4 +1,5 @@
 import type { JobInfo } from '../engine'
+import type { OpenOptions } from '../workspace/workspace'
 
 /**
  * The jobs panel's list: the engine's fetch, follow and ref jobs (open jobs belong to the
@@ -11,8 +12,10 @@ export interface TrackedJob {
   job: JobInfo
   /** what the user started ("fetch 2 files from lab") */
   label: string
-  /** open the fetched files as a session when the job is done */
+  /** open the fetched files as a session when the job is done (and only then: a failed or cancelled job opens nothing) */
   autoOpen?: boolean
+  /** what the tab is opened with (bind handling): the options of the screen that started the job, the settings' defaults when absent */
+  openOptions?: OpenOptions
   /** the files were opened (by auto-open or the Open button) */
   opened?: boolean
 }
@@ -22,7 +25,7 @@ export interface JobsState {
 }
 
 export type JobsAction =
-  | { type: 'track'; job: JobInfo; label: string; autoOpen?: boolean }
+  | { type: 'track'; job: JobInfo; label: string; autoOpen?: boolean; openOptions?: OpenOptions }
   | { type: 'event'; job: JobInfo }
   | { type: 'sync'; jobs: JobInfo[] }
   | { type: 'opened'; id: string }
@@ -69,7 +72,7 @@ function put(s: JobsState, job: JobInfo, extra?: Partial<TrackedJob>): JobsState
 export function jobsReducer(s: JobsState, a: JobsAction): JobsState {
   switch (a.type) {
     case 'track':
-      return put(s, a.job, { label: a.label, autoOpen: a.autoOpen })
+      return put(s, a.job, { label: a.label, autoOpen: a.autoOpen, openOptions: a.openOptions })
     case 'event':
       return put(s, a.job)
     case 'sync':

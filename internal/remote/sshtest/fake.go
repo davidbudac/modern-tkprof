@@ -22,11 +22,17 @@ import (
 //	FAKE_SSH_NO_GZIP=1      the host has no gzip (`command -v gzip` fails)
 //	FAKE_SFTP_LS=file       what sftp prints for `ls -ln ...`
 //	FAKE_SSH_SLOW=seconds   the remote output goes out one line per interval
+//	FAKE_SSH_UNREACHABLE=text  the connection fails before anything is asked: text on stderr, exit 255
+//	FAKE_SSH_G=text         what `ssh -G` prints (default "connecttimeout none"); -G is not recorded
 //
 // ssh runs the remote command with the local sh; sftp echoes each batch
 // command as "sftp> cmd" like OpenSSH's sftp -b.
 
 const fakeAsk = `
+if [ -n "$FAKE_SSH_UNREACHABLE" ]; then
+  printf '%s\n' "$FAKE_SSH_UNREACHABLE" >&2
+  exit 255
+fi
 if [ -n "$FAKE_SSH_HOSTKEY" ]; then
   a=$("$SSH_ASKPASS" "The authenticity of host '[$host]:$port ([127.0.0.1]:$port)' can't be established.
 ED25519 key fingerprint is SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU.
@@ -50,6 +56,9 @@ fi
 `
 
 const fakeSSH = `#!/bin/sh
+for a in "$@"; do
+  [ "$a" = -G ] && { printf '%s\n' "${FAKE_SSH_G:-connecttimeout none}"; exit 0; }
+done
 seq=$(date +%s%N)-$$
 [ -n "$FAKE_SSH_DIR" ] && { printf '%s\n' "$@" > "$FAKE_SSH_DIR/argv.$seq"; env > "$FAKE_SSH_DIR/env.$seq"; }
 user=$USER; port=22; control=

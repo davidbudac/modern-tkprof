@@ -126,7 +126,63 @@ func fetchOne(ctx context.Context, s remote.SSH, f File, o ChainOptions) error {
 		}
 		defer unlock()
 	}
-	return remote.FetchSet(ctx, s, []string{f.Remote}, []string{f.Local}, o.NoGzip, nil)
+	// a part gets its completeness marker like the named files: an open that finds the host away reads it
+	_, err := remote.CopySet(ctx, s, []string{f.Remote}, []string{f.Local}, remote.CopyOptions{NoGzip: o.NoGzip, Marks: true})
+	return err
+}
+
+// LocalChain finds the chain parts of the named files that are already next
+// to their copies, without asking the host: what an open of a host that
+// cannot be reached hands to the local reader. It follows the markers the way
+// the local reader (model.FindContinuation) and FetchChain do, so it finds the
+// parts an online open copied, under the remote name the copy has. A part's
+// remote path is the file's remote directory and its name. A part whose copy
+// has no valid completeness marker, one the copies do not hold, and a marker
+// that names a file outside the copy's directory are notes; the first still
+// is read, as it is. The parts are returned in the order found.
+func LocalChain(named []File) (parts []File, notes []string) {
+	seen := map[string]bool{}
+	for _, f := range named {
+		seen[f.Local] = true
+	}
+	hasName := func(want string) bool {
+		for _, f := range append(named[:len(named):len(named)], parts...) {
+			if path.Base(f.Remote) == want || model.HeaderNameOf(f.Local) == want {
+				return true
+			}
+		}
+		return false
+	}
+	queue := append([]File(nil), named...)
+	for i := 0; i < len(queue) && len(parts) < MaxParts; i++ {
+		cur := queue[i]
+		from, to, err := model.ProbeChain(cur.Local)
+		if err != nil {
+			notes = append(notes, fmt.Sprintf("%s: %v", path.Base(cur.Remote), err))
+			continue
+		}
+		for _, m := range []struct{ ref, what string }{{to, "continues in"}, {from, "continues"}} {
+			if m.ref == "" || hasName(model.ChainBase(m.ref)) {
+				continue
+			}
+			found := model.FindContinuation(m.ref, cur.Local, func(c string) bool { return seen[c] })
+			switch {
+			case found == "":
+				notes = append(notes, fmt.Sprintf("%s %s %s: no copy of it here (the host cannot be reached)", path.Base(cur.Remote), m.what, model.ChainBase(m.ref)))
+				continue
+			case filepath.Dir(found) != filepath.Dir(cur.Local):
+				continue // not one of the copies: the local reader finds it where it is
+			}
+			part := File{Remote: path.Join(path.Dir(cur.Remote), filepath.Base(found)), Local: found}
+			if _, ok := remote.ReadMark(found); !ok {
+				notes = append(notes, fmt.Sprintf("%s %s %s: its copy is not known to be complete, and is read as it is", path.Base(cur.Remote), m.what, path.Base(found)))
+			}
+			seen[found] = true
+			parts = append(parts, part)
+			queue = append(queue, part)
+		}
+	}
+	return parts, notes
 }
 
 // remoteHeaderScan bounds how many files next to a remote file are read to

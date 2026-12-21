@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -112,6 +113,8 @@ type connection struct {
 
 	mu  sync.Mutex
 	ssh remote.SSH // dialled on first use
+
+	peeks remotePeeks // ssh connections: what the peek of remote files keeps (peek_remote.go)
 
 	dbs dbState // db connections (connections_db.go)
 }
@@ -422,6 +425,9 @@ func (s *Server) lsConnection(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, remoteError(err))
 		return
+	}
+	if !(len(ents) == 1 && !ents[0].Dir && ents[0].Path == p) { // a directory's listing (not the one file a path names): the peek that follows needs no listing of its own
+		c.peeks.noteListing(path.Clean(p), ents, time.Now())
 	}
 	writeJSON(w, http.StatusOK, RemoteListing{Path: p, Entries: ents})
 }

@@ -141,13 +141,18 @@ func askEngine(addr, token string, req AskpassRequest) (string, error) {
 // Prompter. Password and passphrase answers are kept in memory (never on
 // disk) so later ssh runs of the connection do not ask again; a cached
 // answer is offered once per ssh run, so when ssh asks the same question
-// again in that run (the answer was wrong) the user is asked.
+// again in that run (the answer was wrong) the user is asked. A prompt that
+// failed (the user cancelled it) fails the rest of that ssh run's questions
+// the same way without asking: ssh takes a failed askpass for an empty
+// answer and asks again, up to three times, and a cancel is not three
+// questions to cancel.
 type Answerer struct {
 	Prompter remote.Prompter
 
 	mu      sync.Mutex
 	cache   map[string]string
 	offered map[string]map[string]bool // spawn -> cache keys offered in that run
+	failed  map[string]error           // spawn -> why a question of that run could not be asked
 }
 
 // Answer asks (or answers from the cache) one askpass request.
@@ -163,6 +168,14 @@ func (a *Answerer) Answer(ctx context.Context, r AskpassRequest) (string, error)
 		Echo: kind == remote.KindHostKey || kind == remote.KindConfirm}
 	cacheable := kind == remote.KindPassword || kind == remote.KindPassphrase
 	key := kind + "\x00" + r.Text
+	if r.Spawn != "" {
+		a.mu.Lock()
+		err, failed := a.failed[r.Spawn]
+		a.mu.Unlock()
+		if failed {
+			return "", err
+		}
+	}
 	if cacheable {
 		a.mu.Lock()
 		if a.offered == nil {
@@ -185,6 +198,14 @@ func (a *Answerer) Answer(ctx context.Context, r AskpassRequest) (string, error)
 	}
 	ans, err := a.Prompter.Ask(ctx, p)
 	if err != nil {
+		if r.Spawn != "" {
+			a.mu.Lock()
+			if a.failed == nil || len(a.failed) > 1000 {
+				a.failed = map[string]error{}
+			}
+			a.failed[r.Spawn] = err
+			a.mu.Unlock()
+		}
 		return "", err
 	}
 	if cacheable {
@@ -207,7 +228,7 @@ func (a *Answerer) Answer(ctx context.Context, r AskpassRequest) (string, error)
 // Forget drops every cached answer.
 func (a *Answerer) Forget() {
 	a.mu.Lock()
-	a.cache, a.offered = nil, nil
+	a.cache, a.offered, a.failed = nil, nil, nil
 	a.mu.Unlock()
 }
 

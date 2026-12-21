@@ -8,7 +8,7 @@ import { Commands } from './Commands'
 import { useWorkspace, useWorkspaceState } from './WorkspaceProvider'
 import { useConnectionsOptional } from '../connections/ConnectionsProvider'
 import { setTooltip } from './traceSet'
-import { originLabel, remoteTooltip } from './remoteSet'
+import { offlineText, originLabel, remoteTooltip } from './remoteSet'
 import { canCompare, leaveRoute, type Tab } from './workspace'
 import { kindBadge } from './optTabs'
 import { CompareTabsDialog, type CompareRequest } from './CompareTabs'
@@ -149,7 +149,7 @@ function SessionTab({ tab: t, index, on, onMenu }: { tab: Tab; index: number; on
           const r = e.currentTarget.getBoundingClientRect()
           setAt(open ? null : { top: r.bottom + 4, left: r.left })
         }}
-        title={(origin ? `${remoteTooltip(origin, []).join('\n')}\n${setTooltip(t.set.paths, t.files)}` : setTooltip(t.set.paths, t.files)) + (digit ? `\n${tabKeyLabel(digit, isMac)}` : '')}
+        title={(origin ? `${remoteTooltip(origin, []).join('\n')}\n${t.offline ? `${offlineText(t.offline)}\n` : ''}${setTooltip(t.set.paths, t.files)}` : setTooltip(t.set.paths, t.files)) + (digit ? `\n${tabKeyLabel(digit, isMac)}` : '')}
         onKeyDown={(e) => {
           if (e.altKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
             e.preventDefault()
@@ -160,7 +160,7 @@ function SessionTab({ tab: t, index, on, onMenu }: { tab: Tab; index: number; on
         {stateMark(t)}
         {t.dirs.length > 0 && <FolderIcon className="folder-mark" />}
         <span className="mono">{t.title}</span>
-        {origin && <span className="kind-badge" title={`On the ssh host ${origin.name}`}>ssh</span>}
+        {origin && <span className={'kind-badge' + (t.offline ? ' offline' : '')} title={t.offline ? `On the ssh host ${origin.name}: ${offlineText(t.offline)}` : `On the ssh host ${origin.name}`}>{t.offline ? 'ssh · copy' : 'ssh'}</span>}
         {kindBadge(t.kind) && <span className="kind-badge" title={kindBadge(t.kind)!.title}>{kindBadge(t.kind)!.text}</span>}
         {trace ? <SessionProvider session={trace}><TabTraceExtras files={t.files} live={t.live} /></SessionProvider> : t.live && <span className="badge-live">live</span>}
         {digit && <kbd className="key-hint" data-for="tabs" aria-hidden="true">{tabKeyLabel(digit, isMac)}</kbd>}
@@ -168,7 +168,7 @@ function SessionTab({ tab: t, index, on, onMenu }: { tab: Tab; index: number; on
       {/* beside the button, not in it: the badge has its own pause / resume button */}
       {trace && <SessionProvider session={trace}><LiveBadge /></SessionProvider>}
       <button className="session-tab-close" onClick={() => ws.close(t.key)} aria-label={`Close ${t.title}`} title="Close"><CloseIcon /></button>
-      {trace && pop.shown && <SessionProvider session={trace}><TabTracePop files={t.files} at={pop.shown} closing={pop.closing} origin={origin ? { name: origin.name, target: origin.target, paths: t.set.paths } : undefined} /></SessionProvider>}
+      {trace && pop.shown && <SessionProvider session={trace}><TabTracePop files={t.files} at={pop.shown} closing={pop.closing} origin={origin ? { name: origin.name, target: origin.target, paths: t.set.paths, ...(t.offline ? { offline: t.offline, tryAgain: () => { setAt(null); ws.tryHost(t.key) } } : null) } : undefined} /></SessionProvider>}
     </span>
   )
 }

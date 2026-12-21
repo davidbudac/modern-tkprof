@@ -59,8 +59,11 @@ export function sortRows(rows: readonly PickRow[], s: PickSort): PickRow[] {
   })
 }
 
-/** The peek found neither a SQL trace (10046), optimizer (10053) dumps nor diagnostic dumps in the file: a background process trace, say. */
-export const noTrace = (p: Peek | null) => !!p && !p.error && !p.sqlTrace && fileKindOf(p) === ''
+/**
+ * The peek found neither a SQL trace (10046), optimizer (10053) dumps nor diagnostic dumps in the file: a background process trace, say.
+ * Never said of a partial peek (a remote file read at its start and end only): there an absent kind is "not seen", not "not there".
+ */
+export const noTrace = (p: Peek | null) => !!p && !p.error && !p.partial && !p.sqlTrace && fileKindOf(p) === ''
 
 /** The peek found diagnostic dumps and no SQL trace or optimizer dump: a heap dump, an errorstack, a process or system state, ... (the dump reader reads it). */
 export const dumpOnly = (p: Peek | null) => !!p && !p.error && isDumpFile(p)
@@ -163,6 +166,24 @@ export function sessionsText(p: TracePeek): string {
   if (p.sessionCount === 1) return [ss[0].id, ss[0].module].filter(Boolean).join(' ')
   const ids = ss.slice(0, 3).map((s) => s.id).join(', ')
   return `${p.sessionCount} sessions: ${ids}${p.sessionCount > 3 ? ', …' : ''}`
+}
+
+/** What a partial peek (a large file on an ssh host, read at its start and end only) leaves open, for its tag and the tooltip of its cells. */
+export const PARTIAL_TITLE =
+  'Read from the start and the end of the file only (it is large): the sessions and dumps in between are not counted, and the end time may be missing'
+
+/** What the peek of a gzipped trace (read from the first bytes of the compressed file) leaves open. */
+export const PARTIAL_GZ_TITLE =
+  'Read from the start of the compressed file only: the end time, and the sessions and dumps after the start, are not known until it is opened'
+
+/** The tooltip of a partial peek's cells: what that peek leaves open. */
+export const partialTitle = (p: TracePeek): string => (p.compressed ? PARTIAL_GZ_TITLE : PARTIAL_TITLE)
+
+/** `sessionsText` of a partial peek: it has only the sessions at the start of the file, so a count is "at least" and the list may go on. */
+export function peekSessions(p: TracePeek): string {
+  const t = sessionsText(p)
+  if (!p.partial || t === '–') return t
+  return p.sessionCount > 1 ? `≥${t}` : `${t} …`
 }
 
 /** Every session of a peek, one per line, for a tooltip. */

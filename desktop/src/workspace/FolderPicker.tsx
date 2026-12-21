@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { fmtBytes } from '@lib/data/format'
 import { send, useEngine } from '../engine'
-import { dumpsLabel, fileKindOf, kindLabel, kindTitle, optionsFor, tabKindForFile } from './optTabs'
+import { fileKindOf, optionsFor, tabKindForFile } from './optTabs'
 import { FolderIcon } from '../ui/FolderIcon'
 import { useWorkspace } from './WorkspaceProvider'
+import { PeekSub } from './PeekSub'
 import { baseName } from './traceSet'
 import type { FolderPick, OpenOptions } from './workspace'
 import {
@@ -253,7 +254,6 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
 
 function Row({ row, on, onToggle, onOpen }: { row: PickRow; on: boolean; onToggle: (e: MouseEvent) => void; onOpen: () => void }) {
   const p = row.peek
-  const facts = p && !p.error ? [p.instance, p.process && `pid ${p.process}`, p.version].filter(Boolean).join(' · ') : ''
   return (
     <tr className={(on ? 'sel' : '') + (noTrace(p) ? ' fp-nosql' : '')} onClick={onToggle} onDoubleClick={onOpen} aria-selected={on}>
       <td className="cb" onClick={(e) => e.stopPropagation()}>
@@ -261,15 +261,9 @@ function Row({ row, on, onToggle, onOpen }: { row: PickRow; on: boolean; onToggl
       </td>
       <td className="name" title={row.file.path}>
         <span className="mono fp-name">{row.name}</span>
-        {(facts || p) && (
+        {p && (
           <span className="fp-sub muted">
-            {facts}
-            {p?.error && <span className="fp-tag err">{p.error}</span>}
-            {p && !p.error && kindLabel(p) && <span className="fp-tag fp-kind" title={kindTitle(p)}>{kindLabel(p)}{dumpsLabel(p) && <> · {dumpsLabel(p)}</>}</span>}
-            {noTrace(p) && <span className="fp-tag">no SQL trace</span>}
-            {p?.continuedFrom && <span className="fp-tag" title={p.continuedFrom}>continued from {baseName(p.continuedFrom)}</span>}
-            {p?.continuesIn && <span className="fp-tag" title={p.continuesIn}>continues in {baseName(p.continuesIn)}</span>}
-            {p?.truncated && <span className="fp-tag">truncated</span>}
+            <PeekSub p={p} />
           </span>
         )}
       </td>

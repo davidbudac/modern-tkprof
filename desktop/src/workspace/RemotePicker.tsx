@@ -3,7 +3,7 @@ import { fmtBytes } from '@lib/data/format'
 import { useEngine } from '../engine'
 import { useConnections } from '../connections/ConnectionsProvider'
 import { RemoteFileList } from '../connections/RemoteFileList'
-import { choiceText, followRemote, oldestFirst } from '../connections/remoteActions'
+import { choiceText, fetchAndOpen, fetchOpenLabel, followRemote, oldestFirst, openPlan } from '../connections/remoteActions'
 import { address, type Entry } from '../connections/model'
 import { useWorkspace } from './WorkspaceProvider'
 import type { RemotePick } from './workspace'
@@ -43,9 +43,24 @@ export function RemotePicker({ pick }: { pick: RemotePick }) {
     }
   }
 
-  /** Opens the ticked files: one live tab for a single file with Follow on, else one tab with them as a set (the oldest first, as they were traced). */
+  /**
+   * Opens the ticked files: one live tab for a single file with Follow on, else one tab with them as a set (the oldest first, as they were traced).
+   * Compressed files are not read from the host: they are copied whole and the copy opens as a local tab when the copy is done (the jobs panel shows
+   * it); the picker is left once the copy has started, and a copy that fails opens nothing. Compressed and plain files do not open together.
+   */
   const openFiles = (c: Entry, files: { path: string; name: string; modTime: string }[]) => {
     if (!files.length || !ready) return
+    const plan = openPlan(files, c.id)
+    if (plan.blocked) {
+      cx.notify(plan.blocked, 'error')
+      return
+    }
+    if (plan.kind === 'compressed') {
+      void fetchAndOpen(cx, c, oldestFirst(files), { ...pick.options, follow: undefined }).then((started) => {
+        if (started) ws.closePick()
+      })
+      return
+    }
     ws.closePick()
     if (follow && files.length === 1) {
       void followRemote(cx, c, files[0])
@@ -110,22 +125,29 @@ export function RemotePicker({ pick }: { pick: RemotePick }) {
                   conn={conn}
                   onEnter={(chosen) => openFiles(conn, chosen)}
                   onActivate={(e) => openFiles(conn, [e])}
-                  footer={(c) => (
-                    <footer className="rb-actions rp-actions">
-                      <span className="small">
-                        {c.chosen.length === 0 ? <span className="muted">Select the files to open (double-click opens one).</span> : <b>{choiceText(c, fmtBytes)}</b>}
-                        {pick.options.binds !== 'keep' && <span className="muted"> · binds {pick.options.binds}</span>}
-                        {follow && c.chosen.length > 1 && <span className="muted"> · a set of several opens without follow</span>}
-                      </span>
-                      <span className="spacer" />
-                      <label className="check" title="A live tab over the growing file (tail -f); one file at a time. Bind values stay as they are.">
-                        <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Follow as it grows
-                      </label>
-                      <button className="primary" disabled={!ready || c.chosen.length === 0} onClick={() => openFiles(conn, c.chosen)}>
-                        {follow && c.chosen.length === 1 ? 'Follow' : c.chosen.length > 1 ? `Open ${c.chosen.length} as one trace set` : 'Open'}
-                      </button>
-                    </footer>
-                  )}
+                  footer={(c) => {
+                    const plan = openPlan(c.chosen, conn.id)
+                    const packed = plan.kind === 'compressed'
+                    const live = follow && !plan.noFollow
+                    return (
+                      <footer className="rb-actions rp-actions">
+                        <span className="small">
+                          {c.chosen.length === 0 ? <span className="muted">Select the files to open (double-click opens one).</span> : <b>{choiceText(c, fmtBytes)}</b>}
+                          {pick.options.binds !== 'keep' && <span className="muted"> · binds {pick.options.binds}</span>}
+                          {live && c.chosen.length > 1 && <span className="muted"> · a set of several opens without follow</span>}
+                        </span>
+                        <span className="spacer" />
+                        <label className="check" title={plan.noFollow || 'A live tab over the growing file (tail -f); one file at a time. Bind values stay as they are.'}>
+                          <input type="checkbox" checked={live} disabled={!!plan.noFollow} onChange={(e) => setFollow(e.target.checked)} /> Follow as it grows
+                          {plan.noFollow && <span className="muted"> (a compressed file does not grow)</span>}
+                        </label>
+                        <button className="primary" disabled={!ready || c.chosen.length === 0 || !!plan.blocked} title={plan.blocked || plan.hint || undefined} onClick={() => openFiles(conn, c.chosen)}>
+                          {packed ? fetchOpenLabel(c.chosen.length) : plan.blocked ? 'Open' : live && c.chosen.length === 1 ? 'Follow' : c.chosen.length > 1 ? `Open ${c.chosen.length} as one trace set` : 'Open'}
+                        </button>
+                        {(plan.blocked || plan.hint) && <p className="rb-hint small muted" role="note">{plan.blocked || plan.hint}</p>}
+                      </footer>
+                    )
+                  }}
                 />
               </div>
             )}

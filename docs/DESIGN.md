@@ -526,6 +526,19 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   ever stored: every credential is prompted through one prompt mechanism.
   Connection definitions (no secrets) are an import/export file plus a
   watched team file.
+- **A connection logs in once, however its first requests arrive** (decided
+  2026-12-21): the first operation on an ssh connection is the login and the
+  others that arrive meanwhile wait for it and share its result (one gate in
+  `internal/remote/sshconn`, so lib and cli behave alike; after it succeeds the
+  operations run at once, nothing is serialised). A failed or cancelled login
+  is one error for everyone waiting and the next operation tries again. Not at
+  the prompt layer: the prompt cannot tell two questions of one login from the
+  same question asked for two requests. Found with a picker whose first listing and
+  peeks arrive together: lib was already serial (one dial under a lock), the
+  system ssh was not (each request started its own ssh before a master existed,
+  and each asked) and a cancelled question was asked again by every waiter.
+  Not covered: a login after the cli master has expired, or a lib redial that
+  needs a one-time code.
 - **Remote inputs are a copy, not a stream** (decided 2026-12-21): the
   commands that read traces take a remote file as an argument, and the engine
   opens one with `POST /engine/sessions {remote: {connection}, paths}`; both
@@ -566,7 +579,57 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   loads (identity, files and kind exist only after the copy). The open queue
   still counts a remote tab like any other (two at a time), so a long copy
   or a pending prompt delays the tabs behind it at a restore; accepted for now.
-  The desktop's own command line and Finder opens stay local paths.
+  The desktop's own command line and Finder opens stay local paths. *Open* on
+  compressed files is the exception to "read from the host": it is a fetch and a
+  local tab (§ Compressed traces).
+- **A copy is read when the host is away only if it says it was complete**
+  (decided 2026-12-21): an open of a remote file used to ask the host for
+  the size first, so with the host unreachable it failed even when the copy was
+  whole. Reading the copy then was the owner's call (2026-12-21: yes),
+  but a copy that was cancelled or broken halfway has the same name and looks
+  like a whole one (resume compares sizes), so a copy is read without the host
+  only when a marker beside it says it was complete: `<copy>.mtkprof-complete`
+  (size, the host's size and time, when it was copied), written after the data
+  is synced, cleared before the copy is written to again, valid only while the
+  copy has the recorded size. A sidecar and not a field of the session or the
+  index cache: it has to survive an engine that lost its sessions, and no
+  persisted cache structure may change for it. The fallback is for a host that
+  could not be reached at all (name, refused, timed out, no route): a failed
+  login, an unknown host key or a missing file are the host answering, and
+  reading an old copy then would hide a problem the user has to fix; in doubt
+  an error is not "unreachable". All or nothing per open: a set with one file
+  without a complete copy fails and names it, rather than showing part of a
+  trace set as the whole. The copy is shown for what it is (the job's phase,
+  `SessionInfo.remote.offline`, a note, one stderr line in the CLI, a badge and
+  a popover line with *Try the host again* in the app) and is quiet: no dialog,
+  so a restored workspace with the host away opens without asking. Copies made
+  before the marker existed are not read offline (they could be partial); the
+  next online open writes the marker.
+- **A peek of remote files reads their ends** (decided 2026-12-21): the
+  remote picker shows what is in each trace file (the local picker's columns)
+  without copying it. The local peek reads the whole file; over ssh that would
+  move a gigabyte for a row, so `remote.FetchOptions` gained a length (lib: SFTP
+  reads of exactly the range; cli: `dd` with a block count, never a `tail` or
+  `head -c` pipe that leaves a process on the host) and a large file is read at
+  its first and last 64 KiB (`peek.Capped`), `partial: true` on the summary; a
+  file of up to 128 KiB is read whole and equals the local peek. Measured on
+  the fixtures (docs/REMOTE.md § Peeking at remote files): 4 KiB of head gives
+  the kind, prologue, first session and start of every file, a 1 KiB tail gives
+  the end of every 10046 file, a 10053 or dump file needs more or has no end in
+  its tail; the 64 KiB defaults were chosen over smaller for the 10053 ends and
+  the counts, at 130 KB a large file. A partial summary is never read as "not
+  there": an absent kind is "not seen", the counts are "at least", the end may
+  be missing, and the UI says so in a tag and tooltip. The route is the
+  engine's, per connection, bounded (64 paths, four reads at once, one listing
+  per directory, summaries kept by size and time) and cancelled with the
+  request, so a directory of thousands of files cannot be read by scrolling it:
+  the list asks only for the rows in view (after they have stayed for a moment)
+  and the ticked ones (at most 48 out of view), a few at a time, aborts what no
+  longer shows, and stops at the first failure of the connection with one line
+  and a retry. Sort and filter stay on the listing's own fields, not the peek's
+  (a summary exists only for rows that were in view, so ordering by it would move
+  rows as it arrives), and only `.trc` files are read. The mode column makes
+  room for the new columns (it is in the tooltip of the name).
 - `web/` stays the single source of the views: split into `lib` (shared) and
   `app` (standalone shell); `mtkprof html` and `serve` keep working; views
   that need the engine (Lines, connections, annotations) are desktop-only.
@@ -1732,8 +1795,32 @@ A gzip file or a zip archive opens wherever a trace file does: the CLI, the desk
 - **Refused with a reason**: password-protected zips, packing methods Go's library lacks (Deflate64, LZMA, ...), a tar
   inside a gzip, a damaged archive, no room on the disk. One bad member fails the open: half a set would be wrong
   numbers without a sign.
-- **Not from a host**: `user@host:/x.trc.gz` is refused with "fetch it and open the copy" (`remote.CopyPath`). Remote
-  copies resume by size, which is right for a trace, that only grows, and mixes two versions of an archive.
+- **Not read on a host; fetched, and the copy opens** (decided 2026-12-21, the second cut): `user@host:/x.trc.gz` is
+  refused by the CLI and the engine (`remote.CopyPath`) with the two commands that work (`mtkprof fetch`, then
+  `mtkprof report` on the copy). The desktop does both: *Open* on compressed files is the fetch of
+  `POST /engine/connections/{id}/fetch` (gzip in transit off, it is compressed already) and a tab over the copy when
+  the job is done, a pasted `.trc.gz` line and the Connections page's *Open* the same. The tab is a **local** one: the
+  copy under `remote/<connection>/` is what it shows, it does not follow the host and does not remember the connection
+  (a plain remote tab is read from the host and keeps its origin; a copy is a file of this computer, and the app says
+  so on the button). Compressed and plain files are not opened in one go: they would be two kinds of tab for one
+  *Open*, so the button is disabled with the reason. *Follow* is disabled for a compressed file. Failed and cancelled
+  fetches open nothing and say so once, in the jobs panel; the copy goes on when the screen is left. Two files of one
+  name (the copies are kept by name) are refused before anything starts. What was not done: a compressed copy is kept
+  by the name alone, so a file of the same name and size from another directory is taken for the copy that is there,
+  and a cancelled copy of an archive that was written anew longer on the host resumes into a file that does not
+  unpack (the fetch route keeps no marker; the remote open's copies do). Left as the fetch always was; the way out is
+  to delete the copy.
+- **A file inside an archive on a host is refused, by what the host says** (decided 2026-12-21):
+  `user@host:/dir/x.zip/a.trc` names a member of a zip in the local syntax, which a host cannot serve. A refusal
+  decided by the name alone would turn away a real directory called `x.zip`, so for every proper ancestor of the path
+  whose name ends in `.zip` the host is asked (`remote.StatInput`, one listing each, outermost first): a file means
+  an archive and the path is refused naming it, with the commands that work (the CLI prints them, and a test runs
+  them as printed); a directory means an ordinary path; anything else is that error. The extra listings are
+  asked only for paths that have such an ancestor.
+- **The peek of a compressed file on a host** (decided 2026-12-21): an `x.trc.gz` is read from its first 64 KiB
+  (compressed) and shown as `partial` with no end; other `.gz` files and `.zip` files are answered from the listing
+  alone with `compressed: true` and the picker does not ask for them. The end of a gzip stream cannot be reached
+  without reading it all, and unpacking a zip needs its directory at the far end.
 - **Not done**: *Follow* (a compressed file does not grow), `.bz2`, and registering the app
   for `.zip` and `.gz` with the operating system. A single `x.trc.gz` whose chain continues in another compressed file
   is not followed there; name both, or open the folder.

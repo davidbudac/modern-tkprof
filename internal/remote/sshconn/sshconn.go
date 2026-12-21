@@ -74,16 +74,33 @@ func New(t remote.Target, o Options) (remote.SSH, error) {
 	return c, nil
 }
 
-// conn is a remote.SSH that may switch from sshcli to sshlib once.
+// conn is a remote.SSH that may switch from sshcli to sshlib once, and logs
+// in once for however many operations start together (login).
 type conn struct {
 	t remote.Target
 	o Options
 
-	mu       sync.Mutex
-	cur      remote.SSH
-	cli      *sshcli.Client // nil once switched (or never used)
-	verified bool           // the cli transport has authenticated once
-	bridge   *sshcli.Bridge
+	mu     sync.Mutex
+	cur    remote.SSH
+	cli    *sshcli.Client // nil once switched (or never used)
+	bridge *sshcli.Bridge
+
+	// the login gate: authed once an operation got through the login (from then
+	// on operations run at the same time); attempt is the login that is under
+	// way, which operations starting meanwhile wait for
+	gmu     sync.Mutex
+	authed  bool
+	attempt *attempt
+}
+
+// attempt is one login. err, set before done is closed, is how it failed:
+// every operation that waited for it fails the same way, once. retry says the
+// operation that was logging in ended before the login did (its own context),
+// so those waiting log in themselves.
+type attempt struct {
+	done  chan struct{}
+	err   error
+	retry bool
 }
 
 func (c *conn) newLib() *sshlib.Client {
@@ -120,36 +137,97 @@ func (c *conn) Transport() string {
 	return c.cur.Transport()
 }
 
-// do runs op on the transport in use. An auto connection whose cli
-// transport has not authenticated yet moves to the library for good when
-// op fails with sshcli.ErrAskpassIgnored, and op runs again there. stream
-// ops (Follow), whose failure shows only while reading, first verify the
-// cli transport with Test.
-func (c *conn) do(ctx context.Context, stream bool, op func(remote.SSH) error) error {
-	c.mu.Lock()
-	cur, cli, verified := c.cur, c.cli, c.verified
-	c.mu.Unlock()
-	if cli == nil || verified || c.o.Transport == CLI {
-		return op(cur)
-	}
-	var err error
-	if stream {
-		if _, err = cli.Test(ctx); err == nil {
-			err = op(cli)
+// connector is a transport that can log in without running a command (sshlib).
+type connector interface {
+	Connect(ctx context.Context) error
+}
+
+// login makes sure the connection is authenticated before an operation runs,
+// and that however many operations start together on a new connection log in
+// once. The first one (the leader) runs probe: the library's dial, or the
+// system ssh's `uname -sr`, which leaves the ControlMaster up for the others;
+// the operations that start while it runs wait for it, then run at the same
+// time as usual. Without this each of them would start its own ssh, or make
+// its own prompt after the leader's was cancelled: one password prompt (and
+// one host key question) per operation instead of one per connection. If the
+// login fails the operations that waited fail with its error, once (a
+// cancelled prompt is cancelled for all of them); the next operation after
+// that logs in again, so a wrong password is asked again as it always was.
+// An operation whose context ends while it waits leaves; if the leader's
+// context ends the others take over. ran says that this call was the leader
+// and probe has run.
+//
+// An auto connection whose cli transport has not authenticated yet moves to
+// the library for good when the probe fails with sshcli.ErrAskpassIgnored,
+// and the probe runs again there.
+func (c *conn) login(ctx context.Context, probe func(remote.SSH) error) (ran bool, err error) {
+	for {
+		c.gmu.Lock()
+		if c.authed {
+			c.gmu.Unlock()
+			return false, nil
 		}
-	} else {
-		err = op(cli)
+		if a := c.attempt; a != nil {
+			c.gmu.Unlock()
+			select {
+			case <-a.done:
+			case <-ctx.Done():
+				return false, ctx.Err()
+			}
+			if a.err != nil && !a.retry {
+				return false, a.err
+			}
+			continue
+		}
+		a := &attempt{done: make(chan struct{})}
+		c.attempt = a
+		c.gmu.Unlock()
+
+		err = c.probe(probe)
+		c.gmu.Lock()
+		c.attempt = nil
+		switch {
+		case err == nil:
+			c.authed = true
+		case ctx.Err() != nil:
+			a.err, a.retry = err, true
+		default:
+			a.err = err
+		}
+		c.gmu.Unlock()
+		close(a.done)
+		return true, err
 	}
-	switch {
-	case err == nil:
-		c.mu.Lock()
-		c.verified = true
-		c.mu.Unlock()
-		return nil
-	case errors.Is(err, sshcli.ErrAskpassIgnored):
-		return op(c.switchToLib(err))
+}
+
+// probe runs the login probe on the transport in use, moving an auto
+// connection to the library when ssh ignores SSH_ASKPASS.
+func (c *conn) probe(probe func(remote.SSH) error) error {
+	c.mu.Lock()
+	cur, cli := c.cur, c.cli
+	c.mu.Unlock()
+	err := probe(cur)
+	if cli != nil && c.o.Transport != CLI && errors.Is(err, sshcli.ErrAskpassIgnored) {
+		return probe(c.switchToLib(err))
 	}
 	return err
+}
+
+// do runs op on the transport in use, after the login.
+func (c *conn) do(ctx context.Context, op func(remote.SSH) error) error {
+	if _, err := c.login(ctx, func(s remote.SSH) error {
+		if cn, ok := s.(connector); ok {
+			return cn.Connect(ctx)
+		}
+		_, err := s.Test(ctx)
+		return err
+	}); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	cur := c.cur
+	c.mu.Unlock()
+	return op(cur)
 }
 
 func (c *conn) switchToLib(why error) remote.SSH {
@@ -171,27 +249,34 @@ func (c *conn) switchToLib(why error) remote.SSH {
 	return cur
 }
 
+// Test is the login probe itself when the connection is not authenticated yet.
 func (c *conn) Test(ctx context.Context) (out string, err error) {
-	err = c.do(ctx, false, func(s remote.SSH) (e error) { out, e = s.Test(ctx); return })
-	return
+	ran, err := c.login(ctx, func(s remote.SSH) (e error) { out, e = s.Test(ctx); return })
+	if ran || err != nil {
+		return out, err
+	}
+	c.mu.Lock()
+	cur := c.cur
+	c.mu.Unlock()
+	return cur.Test(ctx)
 }
 
 func (c *conn) Ls(ctx context.Context, p string) (out []remote.Entry, err error) {
-	err = c.do(ctx, false, func(s remote.SSH) (e error) { out, e = s.Ls(ctx, p); return })
+	err = c.do(ctx, func(s remote.SSH) (e error) { out, e = s.Ls(ctx, p); return })
 	return
 }
 
 func (c *conn) Diag(ctx context.Context) (out []string, err error) {
-	err = c.do(ctx, false, func(s remote.SSH) (e error) { out, e = s.Diag(ctx); return })
+	err = c.do(ctx, func(s remote.SSH) (e error) { out, e = s.Diag(ctx); return })
 	return
 }
 
 func (c *conn) Fetch(ctx context.Context, p string, w io.Writer, o remote.FetchOptions) error {
-	return c.do(ctx, false, func(s remote.SSH) error { return s.Fetch(ctx, p, w, o) })
+	return c.do(ctx, func(s remote.SSH) error { return s.Fetch(ctx, p, w, o) })
 }
 
 func (c *conn) Follow(ctx context.Context, p string, from int64) (r io.ReadCloser, err error) {
-	err = c.do(ctx, true, func(s remote.SSH) (e error) { r, e = s.Follow(ctx, p, from); return })
+	err = c.do(ctx, func(s remote.SSH) (e error) { r, e = s.Follow(ctx, p, from); return })
 	return
 }
 

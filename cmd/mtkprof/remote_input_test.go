@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
+	"github.com/davidbudac/modern-tkprof/internal/unpack/packtest"
 )
 
 // remoteInputs is a host (the in-process ssh server serves the test's own file
@@ -277,7 +279,7 @@ func TestRemoteInputOutputNames(t *testing.T) {
 		}
 		return nil
 	})
-	if es, _ := os.ReadDir(filepath.Dir(r.copyOf(host))); len(es) != 1 || es[0].Name() != "basic_binds.trc" {
+	if es := copiesIn(filepath.Dir(r.copyOf(host))); len(es) != 1 || es[0] != "basic_binds.trc" {
 		t.Errorf("the folder of the copy holds %v, want the copy only", es)
 	}
 	if outBase([]string{spec}) != "basic_binds" || defaultOut([]string{spec}) != "basic_binds.trc" {
@@ -496,7 +498,7 @@ func TestRemoteInputChain(t *testing.T) {
 	if err := cmdJSON([]string{other.spec(p1), "-transport", "lib", "-facts=false", "-no-follow", "-o", out}); err != nil {
 		t.Fatal(err)
 	}
-	if es, _ := os.ReadDir(filepath.Dir(other.copyOf(p1))); len(es) != 1 {
+	if es := copiesIn(filepath.Dir(other.copyOf(p1))); len(es) != 1 {
 		t.Errorf("-no-follow copied %v", es)
 	}
 
@@ -650,5 +652,213 @@ func TestRemoteInputOtherCommands(t *testing.T) {
 		if got != want || got == "" {
 			t.Errorf("%s of the remote file: %d bytes, of the file %d", name, len(got), len(want))
 		}
+	}
+}
+
+// copiesIn are the names of the copies in dir: its files without their completeness markers.
+func copiesIn(dir string) []string {
+	var out []string
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if !strings.HasSuffix(e.Name(), remote.MarkSuffix) {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
+// TestRemoteInputOffline: with the host away and a complete copy from an
+// earlier run, the command reads the copy: one stderr line says so, stdout and
+// the exit status are those of a run that copied it. A set with a file that has
+// no complete copy fails with the connection error and names the file.
+func TestRemoteInputOffline(t *testing.T) {
+	r := newRemoteInputs(t)
+	a := r.put("basic_binds.trc", "u01/trace", "a.trc")
+	b := r.put("io_waits.trc", "u01/trace", "b.trc")
+	c := r.put("level_1.trc", "u01/trace", "c.trc") // never copied
+	run := func(args ...string) (string, string, error) {
+		t.Helper()
+		cmd := mtkprof(t, nil, append(args, "-transport", "lib")...)
+		cmd.Stdin = strings.NewReader("yes\npw\n")
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
+		return stdout.String(), stderr.String(), err
+	}
+	online, onlineErr, err := run("report", r.spec(a), r.spec(b))
+	if err != nil {
+		t.Fatalf("online: %v %s", err, onlineErr)
+	}
+	for _, p := range []string{a, b} {
+		if mk, ok := remote.ReadMark(r.copyOf(p)); !ok || mk.Size != int64(len(readFile(t, p))) {
+			t.Fatalf("no marker on the copy of %s: %+v", p, mk)
+		}
+	}
+	r.srv.Close()
+
+	stdout, stderr, err := run("report", r.spec(a), r.spec(b))
+	if err != nil {
+		t.Fatalf("offline: %v\n%s", err, stderr)
+	}
+	// the report reads the same bytes: same stdout; the only change is the stderr
+	if stdout != online || stdout == "" {
+		t.Errorf("stdout differs from the online run (%d and %d bytes)", len(stdout), len(online))
+	}
+	if strings.Contains(stderr, " -> ") {
+		t.Errorf("a copy was said to be made: %q", stderr)
+	}
+	for _, p := range []string{a, b} {
+		mk, _ := remote.ReadMark(r.copyOf(p))
+		re := regexp.MustCompile(`(?m)^mtkprof: ` + regexp.QuoteMeta(remote.Target{User: "oracle", Host: r.srv.Host, Port: r.srv.Port}.String()) +
+			` is unreachable \([^)\n]*(refused|dial)[^\n]*\); reading the copy of ` + regexp.QuoteMeta(mk.CopiedAt.Local().Format("2006-01-02 15:04")) + `: ` + regexp.QuoteMeta(r.copyOf(p)) + `$`)
+		if !re.MatchString(stderr) {
+			t.Errorf("stderr %q lacks the line of %s", stderr, p)
+		}
+	}
+	if n := strings.Count(stderr, "mtkprof: "); n != 2 {
+		t.Errorf("%d lines on stderr, want one per file: %q", n, stderr)
+	}
+	// the same in process, with the document showing the remote names
+	out := filepath.Join(t.TempDir(), "o.json")
+	r.log.Reset()
+	if err := cmdJSON([]string{r.spec(a), "-transport", "lib", "-facts=false", "-o", out}); err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		File struct{ Path string }
+	}
+	if err := json.Unmarshal([]byte(readFile(t, out)), &d); err != nil || d.File.Path != r.spec(a) {
+		t.Errorf("document path %q (%v), want %s", d.File.Path, err, r.spec(a))
+	}
+
+	// a set with a file that was never copied: the connection error and the file's name, exit 1
+	_, stderr, err = run("report", r.spec(a), r.spec(c))
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(stderr, "no complete copy") || !strings.Contains(stderr, c) || strings.Contains(stderr, "reading the copy") {
+		t.Errorf("a set with a file never copied: %v %q", err, stderr)
+	}
+	if !strings.Contains(stderr, "refused") && !strings.Contains(stderr, "dial") {
+		t.Errorf("the connection error is missing: %q", stderr)
+	}
+	// a copy cancelled halfway
+	os.Truncate(r.copyOf(b), 5000)
+	os.Remove(remote.MarkPath(r.copyOf(b)))
+	_, stderr, err = run("report", r.spec(b))
+	if !errors.As(err, &ee) || !strings.Contains(stderr, "no complete copy") || !strings.Contains(stderr, b) {
+		t.Errorf("a partial copy: %v %q", err, stderr)
+	}
+}
+
+// TestRemoteInputOfflineChain: the chain parts an earlier run copied are read
+// when the host is away.
+func TestRemoteInputOfflineChain(t *testing.T) {
+	r := newRemoteInputs(t)
+	part1 := r.put("midtrace_start_part1.trc", "u01/trace", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
+	r.put("midtrace_start.trc", "u01/trace", "cdb1_ora_134416_mtk_midtrace_start.trc")
+	onlineOut := filepath.Join(t.TempDir(), "on.json")
+	if err := cmdJSON([]string{r.spec(part1), "-transport", "lib", "-facts=false", "-o", onlineOut}); err != nil {
+		t.Fatal(err)
+	}
+	r.srv.Close()
+	r.log.Reset()
+	out := filepath.Join(t.TempDir(), "off.json")
+	if err := cmdJSON([]string{r.spec(part1), "-transport", "lib", "-facts=false", "-o", out}); err != nil {
+		t.Fatal(err)
+	}
+	var on, off struct {
+		File struct {
+			Files []struct{ Name, Path string }
+		}
+	}
+	json.Unmarshal([]byte(readFile(t, onlineOut)), &on)
+	json.Unmarshal([]byte(readFile(t, out)), &off)
+	if len(off.File.Files) != 2 || !slices.Equal(namesOf(on.File.Files), namesOf(off.File.Files)) {
+		t.Errorf("offline files %+v, online %+v", off.File.Files, on.File.Files)
+	}
+	if !strings.Contains(r.log.String(), "is unreachable") || strings.Contains(r.log.String(), "note:") {
+		t.Errorf("stderr %q", r.log.String())
+	}
+	if want := r.spec(filepath.Join(filepath.Dir(part1), "cdb1_ora_134416_mtk_midtrace_start.trc")); off.File.Files[1].Path != want {
+		t.Errorf("the part is shown as %q, want %q", off.File.Files[1].Path, want)
+	}
+}
+
+func namesOf(fs []struct{ Name, Path string }) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Name)
+	}
+	return out
+}
+
+// TestRemoteInputInsideArchive: x.zip/a.trc, the local form of one file of a
+// zip, names a file inside an archive when the host has x.zip as a file. The
+// refusal names the archive and gives the two commands that work (fetch the
+// archive, read the member in the copy), and they are run here as printed; a
+// real directory called x.zip is no archive (the host says so), and a
+// missing file below one is a missing file; a compressed file named as such
+// gets the same commands.
+func TestRemoteInputInsideArchive(t *testing.T) {
+	r := newRemoteInputs(t)
+	plain := r.put("basic_binds.trc", "src", "a.trc")
+	arch := filepath.Join(r.host, "arch", "x.zip")
+	os.MkdirAll(filepath.Dir(arch), 0o755)
+	packtest.Zip(t, arch, packtest.Member{Name: "a.trc", Src: plain}, packtest.Member{Name: "sub/b.trc", Src: plain})
+	out := filepath.Join(t.TempDir(), "o.txt")
+	target := "oracle@" + r.srv.Host + ":" + strconv.Itoa(r.srv.Port)
+
+	for _, member := range []string{"a.trc", "sub/b.trc"} {
+		r.log.Reset()
+		err := cmdReport([]string{r.spec(arch + "/" + member), "-transport", "lib", "-o", out})
+		want := []string{r.spec(arch + "/" + member), "is inside the archive " + r.spec(arch), "an archive is not opened from a host",
+			"mtkprof fetch " + target + " " + arch + " -o dir, then mtkprof report dir/x.zip/" + member}
+		for _, w := range want {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %v\nwant it to hold %q", member, err, w)
+			}
+		}
+		if es, _ := os.ReadDir(r.copyDir()); len(es) != 0 {
+			t.Errorf("the refusal left %v in the cache", es)
+		}
+	}
+
+	// the commands the message gives work as printed: fetch the archive, report the member in the copy
+	dir := t.TempDir()
+	if err := fetchMain([]string{target, arch, "-o", dir, "-transport", "lib"}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	local, direct := filepath.Join(t.TempDir(), "local.txt"), filepath.Join(t.TempDir(), "direct.txt")
+	if err := cmdReport([]string{filepath.Join(dir, "x.zip", "a.trc"), "-o", local}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdReport([]string{plain, "-o", direct}); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := readFile(t, local), readFile(t, direct); a != b {
+		t.Errorf("the member read in the fetched copy differs from the file it was made of (%d and %d bytes)", len(a), len(b))
+	}
+
+	// a real directory called x.zip: the file in it opens like any other
+	real := r.put("basic_binds.trc", "real/x.zip", "c.trc")
+	if err := cmdReport([]string{r.spec(real), "-transport", "lib", "-o", out}); err != nil {
+		t.Errorf("a file in a directory named x.zip: %v", err)
+	}
+	if _, err := os.Stat(r.copyOf(real)); err != nil {
+		t.Errorf("no copy of the file in the directory x.zip: %v", err)
+	}
+	// a file that is not there, below a real directory x.zip and below a name that does not exist
+	for _, p := range []string{filepath.Join(r.host, "real", "x.zip", "gone.trc"), filepath.Join(r.host, "real", "none.zip", "a.trc")} {
+		err := cmdReport([]string{r.spec(p), "-transport", "lib", "-o", out})
+		if err == nil || !strings.Contains(err.Error(), p) || strings.Contains(err.Error(), "is inside the archive") {
+			t.Errorf("%s: %v: want a missing file", p, err)
+		}
+	}
+
+	// a compressed file named as the input: the same two commands
+	gz := packtest.Gzip(t, filepath.Dir(plain), plain)
+	err := cmdReport([]string{r.spec(gz), "-transport", "lib", "-o", out})
+	if err == nil || !strings.Contains(err.Error(), "a compressed file is not opened from a host") ||
+		!strings.Contains(err.Error(), "mtkprof fetch "+target+" "+gz+" -o dir, then mtkprof report dir/a.trc.gz") {
+		t.Errorf("a.trc.gz: %v", err)
 	}
 }

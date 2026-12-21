@@ -5,6 +5,7 @@ import { ConnectionGone, EngineError, errorText, remoteApi, type ConnectionTest 
 import { emptyJobs, jobsReducer, toAutoOpen, type JobsAction, type JobsState } from './jobs'
 import { mockDbEnabled, withDbMock } from './mock'
 import { Registry } from './registry'
+import type { OpenOptions } from '../workspace/workspace'
 import {
   type Connection, type Entry, importInto, mergeConnections, parseConnectionsFile, serializeConnections, toEngineDef, upsert,
 } from './model'
@@ -18,7 +19,8 @@ import {
  * active tab (for "fetch reference data").
  */
 export interface WorkspaceBridge {
-  openPaths(paths: string[]): void | Promise<void>
+  /** a tab (or tabs, as the workspace decides) for local files; `options` are those the tab is opened with (the settings' defaults when absent) */
+  openPaths(paths: string[], options?: OpenOptions): void | Promise<void>
   /** a tab for files on an ssh connection (`POST /engine/sessions` with `remote`: the engine copies them, the tab shows the copy and where it came from) */
   openRemote(connection: string, paths: string[]): void
   /** a tab for a session opened by the connection (follow); `reopen` follows again after an engine restart */
@@ -75,7 +77,8 @@ export interface Connections {
   test(id: string): Promise<ConnectionTest>
   /** DELETE the engine's connection (credentials gone) and register the definition again */
   forget(id: string): Promise<void>
-  trackJob(job: JobInfo, label: string, autoOpen?: boolean): void
+  /** `autoOpen`: open the files the job fetched as a tab when it is done (`openOptions`: with these options), and only then */
+  trackJob(job: JobInfo, label: string, autoOpen?: boolean, openOptions?: OpenOptions): void
   dispatchJobs(a: JobsAction): void
   cancelJob(id: string): Promise<void>
   notify(text: string, kind?: Notice['kind']): void
@@ -372,11 +375,11 @@ export function ConnectionsProvider({ bridge, children }: { bridge: WorkspaceBri
   useEffect(() => {
     for (const t of toAutoOpen(jobs)) {
       dispatchJobs({ type: 'opened', id: t.job.id })
-      Promise.resolve(bridgeRef.current.openPaths(t.job.localPaths ?? [])).catch((e) => notify(`Opening failed: ${errorText(e)}`, 'error'))
+      Promise.resolve(bridgeRef.current.openPaths(t.job.localPaths ?? [], t.openOptions)).catch((e) => notify(`Opening failed: ${errorText(e)}`, 'error'))
     }
   }, [jobs, notify])
 
-  const trackJob = useCallback((job: JobInfo, label: string, autoOpen?: boolean) => dispatchJobs({ type: 'track', job, label, autoOpen }), [])
+  const trackJob = useCallback((job: JobInfo, label: string, autoOpen?: boolean, openOptions?: OpenOptions) => dispatchJobs({ type: 'track', job, label, autoOpen, openOptions }), [])
   const cancelJob = useCallback(
     async (id: string) => {
       if (!client) return

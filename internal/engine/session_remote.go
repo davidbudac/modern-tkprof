@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -86,10 +87,14 @@ func (s *Server) prepareRemote(r *http.Request, connID string, paths []string, o
 }
 
 // fetchRemote is the fetch phase of the open job of a remote session: it
-// copies the files (resuming a partial or growing copy, see remote.FetchSet),
+// copies the files (resuming a partial or growing copy, see remote.CopySet),
 // then the parts of a chain they continue in, then learns the inputs and the
 // identities of the local files the rest of the open works on. A cancelled
-// job leaves the partial copy for the next open.
+// job leaves the partial copy for the next open. When the host cannot be
+// reached at all and every file has a complete copy (remote.CopyMark), the
+// copies are opened as they are: the session says so (SessionRemote.Offline)
+// and carries a note; the chain parts copied earlier are found next to the
+// copies by the local reader. Any other failure fails the open as before.
 func (s *Server) fetchRemote(job *Job, ss *Session) error {
 	ctx, rem := job.Context(), ss.rem
 	if ctx.Err() != nil {
@@ -102,33 +107,44 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 		return errCancelled
 	}
 	var last time.Time
-	err = remote.FetchSet(ctx, rem.ssh, rem.paths, rem.locals, false, func(done, total int64, force bool) {
+	res, err := remote.CopySet(ctx, rem.ssh, rem.paths, rem.locals, remote.CopyOptions{Marks: true, Offline: true, Progress: func(done, total int64, force bool) {
 		job.mu.Lock()
 		job.info.Total = total
 		job.mu.Unlock()
 		job.progress(done, force, &last)
-	})
+	}})
 	unlock()
 	if err != nil {
 		if ctx.Err() != nil {
 			return errCancelled
 		}
+		var am *remote.ArchiveMemberError
+		if errors.As(err, &am) {
+			return s.archiveMemberRefusal(rem.def, am)
+		}
 		return err
 	}
-	// The parts of a chain are read with their first file, and a copy of one file has none next to it.
 	named := make([]inputs.File, len(rem.paths))
 	for i := range named {
 		named[i] = inputs.File{Remote: rem.paths[i], Local: rem.locals[i]}
 	}
-	parts, chainNotes, err := inputs.FetchChain(ctx, rem.ssh, named, inputs.ChainOptions{
-		Lock: func(ctx context.Context, local string) (func(), error) { return s.copies.lock(ctx, []string{local}) },
-		Logf: func(format string, a ...any) { s.logf("info", "session %s: "+format, append([]any{ss.id}, a...)...) },
-	})
-	if ctx.Err() != nil {
-		return errCancelled
-	}
-	if err != nil {
-		return err
+	// The parts of a chain are read with their first file, and a copy of one file has none next to it.
+	var parts []inputs.File
+	var chainNotes []string
+	if res.Offline {
+		parts, chainNotes = s.openOffline(job, ss, rem, res, named)
+	} else {
+		var err error
+		parts, chainNotes, err = inputs.FetchChain(ctx, rem.ssh, named, inputs.ChainOptions{
+			Lock: func(ctx context.Context, local string) (func(), error) { return s.copies.lock(ctx, []string{local}) },
+			Logf: func(format string, a ...any) { s.logf("info", "session %s: "+format, append([]any{ss.id}, a...)...) },
+		})
+		if ctx.Err() != nil {
+			return errCancelled
+		}
+		if err != nil {
+			return err
+		}
 	}
 	job.mu.Lock()
 	job.info.LocalPaths = slices.Clone(rem.locals)
@@ -170,6 +186,50 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 	ss.rem = nil
 	job.SetPhase("open", "", 0, 0) // cache lookup, as for a local open
 	return nil
+}
+
+// archiveMemberRefusal is the failure of an open whose path goes through an
+// archive file on the host (/dir/x.zip/a.trc, the local form of one file of a
+// zip): the archive is fetched whole (the picker's Open on it, the Connections
+// page's Fetch, POST /engine/connections/{id}/fetch), and the file is opened
+// in the copy, which lies at <cache>/remote/<connection>/x.zip/a.trc.
+func (s *Server) archiveMemberRefusal(def ConnectionDef, am *remote.ArchiveMemberError) error {
+	copied := filepath.Join(s.remoteDir(def.ID), path.Base(am.Archive), filepath.FromSlash(am.Member))
+	return fmt.Errorf("%s is inside the archive %s, and an archive is not opened from a host: fetch the archive (select it in the picker and Open, or Fetch on the Connections page) and open the file in the copy, %s",
+		am.Path, am.Archive, copied)
+}
+
+// openOffline is the part of fetchRemote for a host that could not be reached
+// while every file has a complete copy: it says so (the job's phase and
+// message, the session's remote origin, a note, the log) and finds the chain
+// parts the earlier opens copied next to the files, without asking the host.
+func (s *Server) openOffline(job *Job, ss *Session, rem *remoteOpen, res remote.CopyResult, named []inputs.File) ([]inputs.File, []string) {
+	var copied time.Time // the oldest copy: the open shows the trace as of then
+	for _, m := range res.Marks {
+		if copied.IsZero() || m.CopiedAt.Before(copied) {
+			copied = m.CopiedAt
+		}
+	}
+	host := originHost(rem.def)
+	cause := res.Cause.Error()
+	msg := fmt.Sprintf("%s is unreachable; reading the copy made %s", host, copied.Local().Format("2006-01-02 15:04"))
+	job.mu.Lock()
+	job.info.Phase, job.info.Unit, job.info.Done, job.info.Total, job.info.Message = "offline", "", 0, 0, msg
+	job.mu.Unlock()
+	job.publish()
+	ss.mu.Lock()
+	ss.remote = &SessionRemote{Connection: ss.remote.Connection, Paths: ss.remote.Paths, Offline: true,
+		CopiedAt: copied.UTC().Format(time.RFC3339), OfflineError: cause}
+	ss.mu.Unlock()
+	s.logf("info", "session %s: %s (%s)", ss.id, msg, cause)
+	parts, notes := inputs.LocalChain(named)
+	return parts, append([]string{fmt.Sprintf("%s is unreachable (%s): this is the copy made %s, not what the host has now.", host, cause, copied.Local().Format("2006-01-02 15:04"))}, notes...)
+}
+
+// originHost is the host of a connection as the messages name it: user@host[:port].
+func originHost(d ConnectionDef) string {
+	t := remote.Target{Host: d.Host, Port: d.Port, User: d.User}.String()
+	return strings.TrimPrefix(t, "@")
 }
 
 // originName is how a remote file is named where a document shows it: the scp form the command line takes

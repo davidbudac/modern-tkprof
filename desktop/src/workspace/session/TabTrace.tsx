@@ -3,6 +3,7 @@
 // trace popover under it. All of it inside the tab's SessionProvider, and nothing until the document is in.
 import { fmtWall, fmtTz, fmtBytes, fmtDur, fmtInt, fmtPct, optFacts, describeFile, useStore, fileHeading, selectionInfo, useScopeResponse, FilesToggle, FileStatus, type ResponseSummary, type TraceDoc } from '@lib'
 import type { FileInfo } from '../../engine'
+import { offlineText } from '../remoteSet'
 
 /** The response time in a few pixels: the class split of the scope, no text (the numbers are in the trace popover). */
 function ResponseSpark({ summary }: { summary: ResponseSummary }) {
@@ -59,16 +60,30 @@ export interface TraceOrigin {
   name: string
   target: string
   paths: string[]
+  /** the host could not be reached: the trace is the copy made earlier (the tab's `offline`), and `tryAgain` opens it again from the host */
+  offline?: { copiedAt: string; error: string }
+  tryAgain?: () => void
 }
 
-/** The popover's line for a trace on an ssh host: the connection, and the remote paths (the copy in the cache is not what the user knows). */
+/**
+ * The popover's line for a trace on an ssh host: the connection, and the remote paths (the copy in the cache is not what the user knows).
+ * A trace read from the copy because the host was away says so, with the error, and offers to try the host again.
+ */
 function OriginRow({ origin }: { origin: TraceOrigin }) {
+  const off = origin.offline
   return (
     <>
       <dt>host</dt>
       <dd>
         <b>{origin.name}</b>{origin.target ? <> <span className="muted">({origin.target})</span></> : <> <span className="muted">(connection removed)</span></>}
         {origin.paths.map((p) => <div key={p} className="mono small trace-pop-path">{p}</div>)}
+        {off && (
+          <div className="trace-pop-offline" title={off.error || undefined}>
+            <span className="offline-dot" aria-hidden="true" />
+            <span>{offlineText(off)}</span>
+            {origin.tryAgain && <button type="button" className="link" onClick={origin.tryAgain}>Try the host again</button>}
+          </div>
+        )}
       </dd>
     </>
   )

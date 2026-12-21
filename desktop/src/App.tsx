@@ -64,8 +64,13 @@ function WithConnections({ children }: { children: ReactNode }) {
   const { settings } = useSettings()
   const bridge = useMemo<WorkspaceBridge>(
     () => ({
-      openPaths: (paths) =>
-        void ws.open({ paths, options: { binds: settings.binds, salt: settings.binds === 'redact' && settings.salt ? settings.salt : undefined } }),
+      openPaths: (paths, options) =>
+        void ws.open({
+          paths,
+          options: options
+            ? { ...options, follow: undefined }
+            : { binds: settings.binds, salt: settings.binds === 'redact' && settings.salt ? settings.salt : undefined },
+        }),
       openRemote: (connection, paths) =>
         void ws.open({ paths, options: { binds: settings.binds, salt: settings.binds === 'redact' && settings.salt ? settings.salt : undefined }, remote: { connection } }),
       attachSession: (r, { title, live, reopen }) => void ws.adopt(r, { title, live, reopen: reopen && ((e) => reopen(e.client)) }),

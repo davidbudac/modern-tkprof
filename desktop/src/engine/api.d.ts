@@ -148,6 +148,19 @@ export interface paths {
          *     refused (`POST /engine/connections/{id}/follow` follows a remote
          *     file).
          *
+         *     When the host cannot be reached at all (the name does not resolve,
+         *     the connection is refused or times out, there is no route; not a
+         *     failed login, a cancelled prompt or job, nor a file that is gone or a
+         *     directory) and every file has a complete copy (each copy has a
+         *     marker, written when it reached the size the host listed, and valid
+         *     only while the copy still has that size), the session opens the
+         *     copies as they are: the job passes through the phase `offline` (its
+         *     `message` says so), `remote.offline` is true with `remote.copiedAt`
+         *     (the oldest copy) and `remote.offlineError`, and the document carries
+         *     a note. The chain parts copied earlier are used as they are. If one
+         *     file has no complete copy the open fails with the connection error
+         *     and names the files without one. Opening again tries the host again.
+         *
          *     With `options.follow` (one file) the session is a live session over
          *     a growing file (not cached; spilled to a temporary directory under
          *     `<cache>/live/`): its job (kind `live`, phase `follow`, unit bytes,
@@ -645,11 +658,50 @@ export interface paths {
         /**
          * List a remote directory (or one file)
          * @description ssh connections only (db: 400). ssh: `sftp -b -` running `ls -ln path` (cli) or SFTP ReadDir (lib).
-         *     Hidden files are not listed; symbolic links are not followed.
+         *     Hidden files are not listed; symbolic links are not followed. The listing of a directory is kept for
+         *     20 seconds: `POST /engine/connections/{id}/peek` takes the size and time of the files from it.
          */
         get: operations["lsConnection"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/engine/connections/{id}/peek": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A quick summary of trace files on an ssh host, without copying them
+         * @description `POST /engine/peek` for files on an ssh host: the same summary of each, from the first 64 KiB and the last
+         *     64 KiB of the file (a ranged read of exactly those bytes, whatever the transport; nothing else of the file
+         *     crosses the wire). A file of at most 128 KiB is read whole and its summary is what `POST /engine/peek` gives;
+         *     a larger file's has `partial` set (see TracePeek for what it leaves open).
+         *
+         *     A compressed file (`.gz`, `.zip`) is not unpacked on the host: its summary has `compressed` set and `size` is the compressed
+         *     file's. An `x.trc.gz` is read from its first 64 KiB (compressed) only: the summary is `partial` and has no `end`; a file
+         *     that is small enough to be read whole is complete. Any other `.gz` and every `.zip` has the listing facts only, no read
+         *     (`kind` absent), which means "not looked at". The desktop does not ask for them.
+         *
+         *     ssh connections only (db: 400). The paths are absolute paths on the host. The size and time of each file come
+         *     from one listing of its directory per request (kept for 20 seconds, and filled by `GET .../ls`), not one per
+         *     file; summaries are kept in memory per connection, path, size and time. At most four files of a connection are
+         *     read at once, across requests; the request's context stops the reads.
+         *
+         *     A file that cannot be peeked at (gone since the listing, a directory, a symbolic link, not readable) has its
+         *     `error` in its own summary (still 200). A failure of the connection fails the request instead: a prompt that
+         *     was cancelled (`cancelled`, 409), a host that cannot be reached, a refused login or host key (`remote`, 502), so one
+         *     screen of rows is one error and one prompt.
+         */
+        post: operations["peekConnection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5212,10 +5264,10 @@ export interface components {
             /** @enum {string} */
             state: "running" | "done" | "failed" | "cancelled";
             /**
-             * @description open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
+             * @description open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source (offline for a moment instead, when the host is away and the copies are read as they are); fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
              * @enum {string}
              */
-            phase: "unpack" | "open" | "parse" | "index" | "ready" | "fetch" | "follow" | "ref" | "apply";
+            phase: "unpack" | "open" | "parse" | "index" | "ready" | "fetch" | "offline" | "follow" | "ref" | "apply";
             done: number;
             /** @description 0 = unknown */
             total: number;
@@ -5310,6 +5362,19 @@ export interface components {
             continuesIn?: string;
             /** @description a DUMP FILE SIZE IS LIMITED marker */
             truncated?: boolean;
+            /**
+             * @description the summary was made from the first and the last bytes of the file only (a file on an ssh host larger than the peek reads, see
+             *     `POST /engine/connections/{id}/peek`); never set by `POST /engine/peek`. The prologue, the first session, `start` and
+             *     the end are as for a whole read; `kind`, `sessions`, `sessionCount`, `optDumps`, `optSqlIds` and `sections` hold what the
+             *     first bytes show and can be incomplete. A `kind` that is absent then means "not seen": `sqlTrace` is false for the same reason.
+             */
+            partial?: boolean;
+            /**
+             * @description the file is on an ssh host and compressed (`.gz`, `.zip`; see `POST /engine/connections/{id}/peek`); `size` is the
+             *     compressed file's. For an `x.trc.gz` the content fields come from its first bytes (`partial`, no `end`); for any other
+             *     file they are absent and `kind` absent means "not looked at". Never set by `POST /engine/peek`, which unpacks.
+             */
+            compressed?: boolean;
             /** @description the file could not be read; the other fields hold what was read */
             error?: string;
             /**
@@ -5367,6 +5432,15 @@ export interface components {
             connection: string;
             /** @description the absolute paths on the host, in request order */
             paths: string[];
+            /** @description the host could not be reached at all, so the session was opened from the complete copies an earlier open made. Set when the open has found out (a session still opening does not say). Opening it again tries the host again */
+            offline?: boolean;
+            /**
+             * Format: date-time
+             * @description with `offline`, when the oldest of the copies was made; the trace is what the host had then
+             */
+            copiedAt?: string;
+            /** @description with `offline`, the connection error that sent the open to the copies */
+            offlineError?: string;
         };
         SessionList: {
             sessions: components["schemas"]["SessionInfo"][];
@@ -6830,6 +6904,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RemoteListing"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            502: components["responses"]["Remote"];
+        };
+    };
+    peekConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description connection id (the shell's) */
+                id: components["parameters"]["ConnectionID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    paths: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description one summary per path, in order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        files: components["schemas"]["TracePeek"][];
+                    };
                 };
             };
             400: components["responses"]["BadRequest"];

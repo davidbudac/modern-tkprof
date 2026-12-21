@@ -285,3 +285,111 @@ describe('the picker of an ssh host', () => {
     expect(ws.getSnapshot().remotePick).toBeNull()
   })
 })
+
+describe('a remote tab opened from its copies because the host was unreachable', () => {
+  const when = '2026-12-21T13:03:09Z'
+  /** the engine's session once it has found the host unreachable (`remote.offline`, the oldest copy's time, the error) */
+  const offlineInfo = (id: string) => ({
+    id, state: 'ready', rev: 1, identity: 'id-1', paths: [`${CACHE}/a.trc`], files: [{ path: `${CACHE}/a.trc`, size: 10, modified: '' }],
+    remote: { connection: 'lab', paths: ['/u01/a.trc'], offline: true, copiedAt: when, offlineError: 'ssh: connect to host lab port 22: Connection refused' },
+  })
+  const onlineInfo = (id: string) => ({ ...offlineInfo(id), remote: { connection: 'lab', paths: ['/u01/a.trc'] } })
+
+  async function opened() {
+    const eng = engine()
+    const events = new EngineEvents()
+    const ws = new Workspace()
+    ws.connectRemote(support(['lab']).s)
+    ws.attach(events)
+    ws.bind({ client: eng.client, addr: 'first', token: 't' })
+    const key = ws.open(set(['/u01/a.trc']))
+    await flush()
+    return { eng, events, ws, key }
+  }
+
+  it('keeps the offline state of the session on the tab, with when the copy was made and why', async () => {
+    const { eng, events, ws, key } = await opened()
+    expect(ws.tab(key)!.offline).toBeUndefined() // still copying: the session does not say yet
+    eng.sessions.set('s1', offlineInfo('s1'))
+    events.emit('session', { id: 's1', state: 'ready', rev: 1 } as never)
+    await flush()
+    const t = ws.tab(key)!
+    expect(t.state).toBe('ready')
+    expect(t.offline).toEqual({ copiedAt: when, error: 'ssh: connect to host lab port 22: Connection refused' })
+    expect(t.set.remote).toEqual(remote) // the origin is still the host: the tab is saved and restored as a remote tab
+    expect((kv.get('open') as { set: TraceSet; offline?: unknown }[])[0]).not.toHaveProperty('offline') // not stored: a restart asks the host again
+  })
+
+  it('a restore with the host away opens its tabs through the engine like any other, with no prompt of its own', async () => {
+    kv.set('open', [{ title: 'a.trc', set: set(['/u01/a.trc']) }])
+    kv.set('active', 0)
+    const eng = engine()
+    const sup = support(['lab'])
+    const events = new EngineEvents()
+    const ws = new Workspace()
+    ws.attach(events)
+    ws.bind({ client: eng.client, addr: 'first', token: 't' })
+    await ws.restore({ startEmpty: false })
+    ws.connectRemote(sup.s)
+    await flush()
+    // the connection is registered and the set posted; the engine finds the host away and answers with the copies. Nothing else is asked of the host or the user
+    expect(eng.calls.map((c) => `${c.method} ${c.path}`).filter((c) => !c.startsWith('GET'))).toEqual(['POST /engine/sessions'])
+    eng.sessions.set('s1', offlineInfo('s1'))
+    events.emit('session', { id: 's1', state: 'ready', rev: 1 } as never)
+    await flush()
+    expect(ws.getSnapshot().tabs.map((t) => [t.state, !!t.offline])).toEqual([['ready', true]])
+  })
+
+  it('Try the host again opens the set again, keeps the copy on screen meanwhile and closes the replaced session once the new one is in', async () => {
+    const { eng, events, ws, key } = await opened()
+    eng.sessions.set('s1', offlineInfo('s1'))
+    events.emit('session', { id: 's1', state: 'ready', rev: 1 } as never)
+    await flush()
+    const before = ws.tab(key)!
+    expect(before.session).not.toBeNull()
+    ws.tryHost(key)
+    await flush()
+    let t = ws.tab(key)!
+    expect(t.state).toBe('opening')
+    expect(t.session).toBe(before.session) // the views stay
+    expect(t.sessionId).toBe('s2')
+    expect(eng.calls.filter((c) => c.method === 'POST' && c.path === '/engine/sessions')).toHaveLength(2)
+    expect(eng.calls.some((c) => c.method === 'DELETE')).toBe(false) // the old session is still what the views read
+    // the host answered this time: the session is not offline
+    eng.sessions.set('s2', onlineInfo('s2'))
+    events.emit('session', { id: 's2', state: 'ready', rev: 1 } as never)
+    await flush()
+    t = ws.tab(key)!
+    expect(t.state).toBe('ready')
+    expect(t.offline).toBeUndefined()
+    expect(eng.calls.filter((c) => c.method === 'DELETE').map((c) => c.path)).toEqual(['/engine/sessions/s1'])
+  })
+
+  it('Try the host again with the host still away gives the same copies, and does nothing for a tab that is not offline or still opening', async () => {
+    const { eng, events, ws, key } = await opened()
+    ws.tryHost(key) // still copying
+    await flush()
+    expect(eng.calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    eng.sessions.set('s1', onlineInfo('s1'))
+    events.emit('session', { id: 's1', state: 'ready', rev: 1 } as never)
+    await flush()
+    ws.tryHost(key) // opened from the host
+    await flush()
+    expect(eng.calls.filter((c) => c.method === 'POST')).toHaveLength(1)
+    const local = ws.open(set(['/t/a.trc'], null))
+    ws.tryHost(local)
+    expect(eng.calls.filter((c) => c.method === 'POST' && (c.body as { paths: string[] }).paths[0] === '/t/a.trc').length).toBeLessThanOrEqual(1)
+  })
+
+  it('closing the tab closes the session a try left behind as well', async () => {
+    const { eng, events, ws, key } = await opened()
+    eng.sessions.set('s1', offlineInfo('s1'))
+    events.emit('session', { id: 's1', state: 'ready', rev: 1 } as never)
+    await flush()
+    ws.tryHost(key)
+    await flush()
+    ws.close(key)
+    await flush()
+    expect(eng.calls.filter((c) => c.method === 'DELETE').map((c) => c.path).sort()).toEqual(['/engine/sessions/s1', '/engine/sessions/s2'])
+  })
+})

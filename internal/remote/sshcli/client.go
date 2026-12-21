@@ -97,10 +97,96 @@ type Client struct {
 	NoMultiplex bool
 	// ControlDir holds the ControlMaster sockets ("" = /tmp/mtkprof-ssh-<uid>).
 	ControlDir string
+	// ConnectTimeout is ssh's ConnectTimeout: how long an unreachable host takes to
+	// be found so. 0 = DefaultConnectTimeout, unless ssh's own configuration for the
+	// host sets one or goes through a proxy (ProxyJump, ProxyCommand: see
+	// connectTimeoutOpts), then ssh's own; negative = ssh's own always (the
+	// system's TCP connect timeout).
+	ConnectTimeout time.Duration
 
 	mu      sync.Mutex
 	gzip    int  // 0 unknown, 1 the host has gzip, -1 it has not
 	spawned bool // a master may be running
+
+	ctOnce sync.Once
+	ctOpts []string // the ConnectTimeout option to add, once known
+}
+
+// DefaultConnectTimeout is the ConnectTimeout the cli transport gives ssh and
+// sftp when the configuration of the host does not say (the -o option is the
+// first of its kind, so it would win over ~/.ssh/config, which is why it is
+// left out when the configuration has one). Without it ssh waits for the
+// system's TCP connect timeout: an unreachable address kept ssh waiting for
+// more than 25 s when measured on macOS (its default is 75 s, Linux's about 130 s).
+// OpenSSH applies it to the TCP connection and the banner exchange, not to the
+// questions asked after (TestConnectTimeoutLeavesPrompts); through a proxy the
+// banner wait includes whatever the proxy's own ssh is asking, which is why a
+// proxied host is left alone (TestProxyCommandVsConnectTimeout).
+const DefaultConnectTimeout = 10 * time.Second
+
+// connectTimeoutOpts is the -o ConnectTimeout option of every run: the one set
+// in the Client; else DefaultConnectTimeout when `ssh -G` (the configuration
+// ssh resolves for the host, nothing is connected) shows no ConnectTimeout and
+// no ProxyJump or ProxyCommand; none when it does, or when ssh cannot say
+// (OpenSSH before 6.8 has no -G).
+func (c *Client) connectTimeoutOpts() []string {
+	opt := func(d time.Duration) []string {
+		return []string{"-o", "ConnectTimeout=" + strconv.Itoa(max(int(d.Round(time.Second)/time.Second), 1))}
+	}
+	switch {
+	case c.ConnectTimeout < 0:
+		return nil
+	case c.ConnectTimeout > 0:
+		return opt(c.ConnectTimeout)
+	}
+	c.ctOnce.Do(func() {
+		sshBin, _, err := c.binaries()
+		if err != nil || c.Target.Check() != nil {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		args := []string{"-o", "BatchMode=no"}
+		if c.Target.User != "" {
+			args = append(args, "-o", "User="+c.Target.User)
+		}
+		if c.Target.Port > 0 {
+			args = append(args, "-o", "Port="+strconv.Itoa(c.Target.Port))
+		}
+		args = append(append(args, c.Args...), "-G", "-T", "--", c.Target.Host)
+		cmd := exec.CommandContext(ctx, sshBin, args...)
+		cmd.SysProcAttr = sysProcAttr()
+		cmd.WaitDelay = time.Second
+		out, err := cmd.Output()
+		if err != nil {
+			return
+		}
+		if !ownTimeout(string(out)) {
+			c.ctOpts = opt(DefaultConnectTimeout)
+		}
+	})
+	return c.ctOpts
+}
+
+// ownTimeout reports whether the output of `ssh -G` shows that ssh should
+// keep its own connect timeout: one is configured, or the host is reached
+// through a proxy.
+func ownTimeout(g string) bool {
+	for _, l := range strings.Split(g, "\n") {
+		k, v, _ := strings.Cut(strings.TrimSpace(l), " ")
+		v = strings.TrimSpace(v)
+		switch strings.ToLower(k) {
+		case "connecttimeout":
+			if v != "none" && v != "0" {
+				return true
+			}
+		case "proxyjump", "proxycommand":
+			if v != "none" && v != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Transport implements remote.SSH.
@@ -120,6 +206,13 @@ func (e *Error) Error() string {
 	}
 	return msg
 }
+
+// ExitStatus and StderrText implement remote.StderrError: remote.Unreachable
+// reads ssh's own words from them.
+func (e *Error) ExitStatus() int { return e.Code }
+
+// StderrText is the stderr of the run, its lines joined by " | ".
+func (e *Error) StderrText() string { return e.Stderr }
 
 func (c *Client) binaries() (string, string, error) {
 	s, f := c.SSH, c.SFTP
@@ -147,6 +240,7 @@ func (c *Client) options() []string {
 	if c.Target.Port > 0 {
 		o = append(o, "-o", "Port="+strconv.Itoa(c.Target.Port))
 	}
+	o = append(o, c.connectTimeoutOpts()...)
 	if dir := c.controlDir(); dir != "" {
 		o = append(o, "-o", "ControlMaster=auto", "-o", "ControlPath="+filepath.Join(dir, "%C"), "-o", "ControlPersist=60")
 	}
@@ -301,7 +395,8 @@ func (sp *spawn) wait(ctx context.Context) error {
 	} else {
 		return nil // exited 0; a background master kept the pipes open
 	}
-	if fi, serr := os.Stat(sp.mark); serr == nil && fi.Size() == 0 && askpassIgnoredRe.MatchString(msg) {
+	// a host that could not be reached never asked for anything: whatever the text mentions, it is not the askpass failure
+	if fi, serr := os.Stat(sp.mark); serr == nil && fi.Size() == 0 && askpassIgnoredRe.MatchString(msg) && !remote.UnreachableText(msg) {
 		return fmt.Errorf("%w: %s", ErrAskpassIgnored, msg)
 	}
 	return &Error{Op: sp.op, Code: code, Stderr: msg}
@@ -402,33 +497,46 @@ func readScript(path string, from int64, follow, gz bool) string {
 }
 
 // Fetch implements remote.SSH: ssh host 'tail -c +N -- path' (| gzip -1 -c
-// when the host has gzip), gunzipped here.
+// when the host has gzip), gunzipped here. With o.Length it is a ranged read
+// instead: one command that stops by itself (rangeScript), never compressed.
 func (c *Client) Fetch(ctx context.Context, path string, w io.Writer, o remote.FetchOptions) error {
 	gz := false
-	if !o.NoGzip {
-		var err error
-		if gz, err = c.hasGzip(ctx); err != nil {
-			return err
+	script := ""
+	var rw *rangeWriter
+	pw := &progressWriter{w: w, pos: o.From, fn: o.Progress}
+	var dst io.Writer = pw
+	if o.Length > 0 {
+		var drop int64
+		script, drop = rangeScript(path, o.From, o.Length)
+		rw = &rangeWriter{w: pw, drop: drop, left: o.Length}
+		dst = rw
+	} else {
+		if !o.NoGzip {
+			var err error
+			if gz, err = c.hasGzip(ctx); err != nil {
+				return err
+			}
 		}
+		script = readScript(path, o.From, false, gz)
 	}
 	parent := ctx
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	sp, out, err := c.start(ctx, "fetch", false, remote.ShCommand(readScript(path, o.From, false, gz)), nil, nil)
+	pw.ctx = ctx
+	sp, out, err := c.start(ctx, "fetch", false, remote.ShCommand(script), nil, nil)
 	if err != nil {
 		return err
 	}
-	pw := &progressWriter{ctx: ctx, w: w, pos: o.From, fn: o.Progress}
 	var cerr error
 	if gz {
 		var zr *gzip.Reader
 		if zr, cerr = gzip.NewReader(out); cerr == nil {
-			_, cerr = io.Copy(pw, zr)
+			_, cerr = io.Copy(dst, zr)
 		} else if errors.Is(cerr, io.EOF) {
 			cerr = nil // no gzip stream at all: the script failed (wait says why)
 		}
 	} else {
-		_, cerr = io.Copy(pw, out)
+		_, cerr = io.Copy(dst, out)
 	}
 	if cerr != nil {
 		cancel() // stop ssh
@@ -446,6 +554,75 @@ func (c *Client) Fetch(ctx context.Context, path string, w io.Writer, o remote.F
 		return fmt.Errorf("fetch %s: %w", path, cerr)
 	}
 	return nil
+}
+
+// rangeBlock is the block size dd reads a range of the given length in: the
+// blocks that hold the range are all that crosses the wire, so a short range
+// is read in short blocks (a 1 KiB peek does not ship 8 KiB), a long one in
+// long blocks (fewer reads on the host).
+func rangeBlock(length int64) int64 {
+	switch {
+	case length < 16<<10:
+		return 512
+	case length < 8<<20:
+		return 4096
+	}
+	return 64 << 10
+}
+
+// rangeScript is the script that prints the bytes [from, from+length) of
+// path, and the number of bytes at its start that are not wanted (the range
+// starts inside its first block; rangeWriter drops them, and what follows
+// the range in its last block). POSIX only: dd with bs, skip and count, which
+// stops by itself after count blocks, so nothing past the range is read
+// on the host or sent (tail -c +N | head -c N would need head -c, which
+// Solaris 10 and AIX do not have). A file that is shorter just ends early.
+// Solaris dd reads and discards the blocks skip= names unless the file is
+// seekable, and says that can be incredibly slow for a disk file: its
+// iseek= seeks. dd's own statistics go to stderr, which is hidden; a dd that
+// fails (a directory, a read error) is answered like an unreadable file.
+func rangeScript(path string, from, length int64) (script string, drop int64) {
+	q := remote.ShQuote(path)
+	bs := rangeBlock(length)
+	skip := from / bs
+	drop = from - skip*bs
+	count := (drop + length + bs - 1) / bs
+	s := "[ -r " + q + " ] || { echo 'mtkprof: cannot read the file' >&2; exit 3; }; "
+	seek := ""
+	if skip > 0 {
+		s += "case `uname -s` in SunOS) o=iseek;; *) o=skip;; esac; "
+		seek = " $o=" + strconv.FormatInt(skip, 10)
+	}
+	return s + "dd if=" + q + " bs=" + strconv.FormatInt(bs, 10) + seek + " count=" + strconv.FormatInt(count, 10) +
+		" 2>/dev/null || { echo 'mtkprof: cannot read the file' >&2; exit 3; }", drop
+}
+
+// rangeWriter passes on the wanted part of what rangeScript printed: it
+// drops the first `drop` bytes and stops after `left` more. It always
+// reports the whole write as consumed, so the copy goes on to the end of the
+// output (a few blocks at most) and ssh exits by itself.
+type rangeWriter struct {
+	w    io.Writer
+	drop int64
+	left int64
+}
+
+func (r *rangeWriter) Write(b []byte) (int, error) {
+	n := len(b)
+	if r.drop > 0 {
+		k := min(r.drop, int64(len(b)))
+		b, r.drop = b[k:], r.drop-k
+	}
+	if r.left < int64(len(b)) {
+		b = b[:r.left]
+	}
+	if len(b) > 0 {
+		if _, err := r.w.Write(b); err != nil {
+			return 0, err
+		}
+		r.left -= int64(len(b))
+	}
+	return n, nil
 }
 
 // wrapRead names the file in a "cannot read" failure.

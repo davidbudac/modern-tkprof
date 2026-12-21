@@ -9,7 +9,7 @@ import { closeChat } from '../assist/conversation'
 import { libraryFor } from '../library/library'
 import { mergePanes, parsePanes, type Panes, type PanesPatch } from './panes'
 import { dirsOf, heldPaths, titleOf, baseName } from './traceSet'
-import { cleanRemote, filesOf, type RemoteRef } from './remoteSet'
+import { cleanRemote, filesOf, offlineOf, type Offline, type RemoteRef } from './remoteSet'
 import { diagDumpNote, diagTabs, dumpIndexOf, dumpTabs, isFollowRefusal, leftOutFile, optDumpNote, optionsFor, pathNamed, pickJumpTab, splitByKind, sqlIdsOf, statementTabs, tabKindOf, tabKindOfView, traceTabs, type DiagKey as JumpKey, type PeekOpt, type SessionViewName, type TabKind } from './optTabs'
 import { LiveFollower } from './liveFollow'
 import { OpenQueue } from './openQueue'
@@ -121,6 +121,8 @@ export interface Tab {
   diagSessions?: string[]
   /** a jump to a dump that arrived before the tab's document did: the sql_id whose dump opens when it is in */
   openDump?: string
+  /** a remote tab whose session was opened from the copies in the engine's cache because the host could not be reached (the engine's `remote.offline`); not stored: opening again tries the host again */
+  offline?: Offline
   /** the lib session (store + client), once the first document is in; the store survives engine restarts and live updates */
   session: Session | null
   /** an adopted session's way to open again after an engine restart; without it the tab fails */
@@ -235,6 +237,8 @@ export class Workspace {
   private engine: EngineRef | null = null
   private loading = new Set<string>()
   private again = new Set<string>()
+  /** a tab opened again to try its host (`tryHost`): the session it replaces, closed once the new one has its document (the views read the old one until then) */
+  private superseded = new Map<string, string>()
   private annotationPauses = new Set<string>()
   private cancelAnnotationTimers = new Map<string, () => void>()
   private flushAnnotationTimers = new Map<string, () => Promise<unknown>>()
@@ -429,6 +433,7 @@ export class Workspace {
       if (held && held.length < t.set.paths.length) patch.title = titleOf(held)
       this.noteFiles(t.set, dirs, files.length)
     }
+    if (t.set.remote) patch.offline = offlineOf(info) // a session still opening does not say yet; an open that reached the host again clears it
     if (info.state === 'failed') {
       patch.state = 'failed'
       patch.error = info.error || 'the session failed'
@@ -520,6 +525,11 @@ export class Workspace {
       ...(cur.openDump ? { openDump: undefined } : null),
     })
     if (first) logInfo(`session ready: ${cur.title} (${id}${cur.hit ? ', cache hit' : ''})`)
+    const replaced = this.superseded.get(key)
+    if (replaced && replaced !== id) {
+      this.superseded.delete(key)
+      void send(e.client, 'DELETE', `/engine/sessions/${encodeURIComponent(replaced)}`).catch(() => {})
+    }
     // a live session: from this snapshot on the long poll (api/doc?rev=) keeps the document current, until the engine stops it
     if (live && cur.state !== 'failed' && this.tab(key)?.sessionId === id && !this.released && r.headers.get('X-Live') === 'live' && Number.isFinite(xrev)) {
       this.follower.follow(key, session, xrev, {
@@ -1012,6 +1022,18 @@ export class Workspace {
     void this.start(key)
   }
 
+  /**
+   * "Try the host again" on a remote tab that was opened from its copies because the host was unreachable: the set is opened again, and the
+   * engine goes to the host first (a host that is back gives the current bytes; one that is still away gives the same copies again). The tab
+   * keeps showing the copy while that runs.
+   */
+  tryHost(key: string) {
+    const t = this.tab(key)
+    if (!t?.set.remote || !t.offline || !t.sessionId || t.state === 'opening') return
+    this.superseded.set(key, t.sessionId)
+    void this.start(key)
+  }
+
   /** Cancels the tab's open job (`DELETE /engine/jobs/{id}`); the session fails with "cancelled". */
   async cancel(key: string) {
     const t = this.tab(key)
@@ -1042,7 +1064,9 @@ export class Workspace {
     this.set({ tabs: rest, route })
     this.persistOpen()
     const e = this.engine
-    if (t.sessionId && e) void send(e.client, 'DELETE', `/engine/sessions/${encodeURIComponent(t.sessionId)}`).catch(() => {})
+    const replaced = this.superseded.get(key)
+    this.superseded.delete(key)
+    if (e) for (const id of [t.sessionId, replaced]) if (id) void send(e.client, 'DELETE', `/engine/sessions/${encodeURIComponent(id)}`).catch(() => {})
   }
 
   /** Undoes `releaseSessions` (React StrictMode runs an effect's cleanup and setup again on the same workspace). */
@@ -1061,8 +1085,9 @@ export class Workspace {
     this.released = true
     this.follower.stopAll()
     if (!e) return
-    for (const t of this.snap.tabs)
-      if (t.sessionId) void e.client.fetch(`/engine/sessions/${encodeURIComponent(t.sessionId)}`, { method: 'DELETE', keepalive: true }).catch(() => {})
+    const ids = [...this.snap.tabs.map((t) => t.sessionId), ...this.superseded.values()]
+    for (const id of ids)
+      if (id) void e.client.fetch(`/engine/sessions/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true }).catch(() => {})
   }
 
   /** Changes the tab's pane state (a field set to `undefined` goes back to its default) and keeps it in `workspace.json`; a dragged width is written once it settles. */

@@ -57,6 +57,7 @@ export type ConnectionInfo = Schemas['ConnectionInfo']
 export type ConnectionTest = Schemas['ConnectionTest']
 export type RemoteListing = Schemas['RemoteListing']
 export type RemoteEntry = Schemas['RemoteEntry']
+export type RemotePeek = Schemas['TracePeek']
 export type DBSession = Schemas['DBSession']
 export type DBTraceFile = Schemas['DBTraceFile']
 export type PlanStat = 'never' | 'first_execution' | 'all_executions'
@@ -79,6 +80,9 @@ export const remoteApi = {
   test: (cl: ApiClient, id: string) => call<ConnectionTest>(cl, 'POST', `${c(id)}/test`),
   ls: (cl: ApiClient, id: string, path: string, signal?: AbortSignal) =>
     call<RemoteListing>(cl, 'GET', `${c(id)}/ls?path=${encodeURIComponent(path)}`, undefined, signal),
+  /** A quick read of the start and end of trace files on the host (a summary per path, in order; a file that cannot be read has `error`). */
+  peek: (cl: ApiClient, id: string, paths: string[], signal?: AbortSignal) =>
+    call<{ files: RemotePeek[] }>(cl, 'POST', `${c(id)}/peek`, { paths }, signal),
   diag: (cl: ApiClient, id: string) => call<{ dirs: string[]; adrHome?: string }>(cl, 'GET', `${c(id)}/diag`),
   fetchSsh: (cl: ApiClient, id: string, paths: string[], gzip = true) =>
     call<{ job: JobInfo; localPaths: string[] }>(cl, 'POST', `${c(id)}/fetch`, { paths, gzip }),

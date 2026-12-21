@@ -128,3 +128,38 @@ func TestCLIBridgeForTerminalUse(t *testing.T) {
 		t.Errorf("prompts %v: want one password, then the bridge's cache", k)
 	}
 }
+
+// A host that cannot be reached is not the askpass failure that moves an auto
+// connection to the library for good: ssh never got as far as asking.
+func TestAutoUnreachableIsNotAskpassFailure(t *testing.T) {
+	fakes(t)
+	for name, text := range map[string]string{
+		"refused":  "ssh: connect to host db1 port 22: Connection refused",
+		"resolver": "ssh: Could not resolve hostname db1: Name or service not known",
+		// stderr that also holds a word the askpass detection looks for: the host is still not asking
+		"with a password word": "ssh: connect to host db1 port 22: Connection timed out | (password: not asked)",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("FAKE_SSH_UNREACHABLE", text)
+			var switched error
+			c, err := New(remote.Target{Host: "db1", User: "oracle"}, Options{Conn: "c1", Prompter: &remote.FakePrompter{},
+				Lib: &sshlib.Options{Home: t.TempDir()}, OnSwitch: func(err error) { switched = err }, CLI: &sshcli.Client{NoMultiplex: true}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer c.Close()
+			for _, op := range []func() error{
+				func() error { _, err := c.Test(context.Background()); return err },
+				func() error { _, err := c.Ls(context.Background(), "/u01"); return err },
+			} {
+				err := op()
+				if err == nil || !remote.Unreachable(err) || errors.Is(err, sshcli.ErrAskpassIgnored) {
+					t.Fatalf("unreachable host: %v", err)
+				}
+			}
+			if switched != nil || c.Transport() != CLI {
+				t.Errorf("moved to %s (%v) because the host was away", c.Transport(), switched)
+			}
+		})
+	}
+}

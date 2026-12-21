@@ -27,6 +27,24 @@ describe('jobsReducer', () => {
     expect(s.list[0].job.state).toBe('done')
     expect(toAutoOpen(s).map((t) => t.job.id)).toEqual(['1'])
   })
+  it('keeps what the tab is opened with', () => {
+    const opts = { binds: 'redact' as const, salt: 'x' }
+    const s = run([
+      { type: 'track', job: j('1'), label: 'fetch a.trc.gz, then open', autoOpen: true, openOptions: opts },
+      { type: 'event', job: j('1', { state: 'done', localPaths: ['/c/a.trc.gz'] }) },
+    ])
+    expect(toAutoOpen(s).map((t) => [t.job.id, t.openOptions])).toEqual([['1', opts]])
+  })
+  it('opens nothing for a job that failed or was cancelled', () => {
+    const s = run([
+      { type: 'track', job: j('1'), label: 'x', autoOpen: true },
+      { type: 'track', job: j('2'), label: 'y', autoOpen: true },
+      { type: 'event', job: j('1', { state: 'failed', message: 'ssh: connection reset', localPaths: ['/c/a.trc.gz'] }) },
+      { type: 'event', job: j('2', { state: 'cancelled', localPaths: ['/c/b.trc.gz'] }) },
+    ])
+    expect(toAutoOpen(s)).toEqual([])
+    expect(s.list.map((t) => t.job.state).sort()).toEqual(['cancelled', 'failed'])
+  })
   it('auto-opens once', () => {
     const s = run([
       { type: 'track', job: j('1'), label: 'x', autoOpen: true },
