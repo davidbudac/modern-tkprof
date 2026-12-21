@@ -1292,6 +1292,16 @@ the standalone `/api/lines`.
   that row's `error`; a failure of the connection (`peekFatal`: cancelled
   prompt, refused login, rejected host key, unreachable host, handshake) fails
   the request with the usual 409/502. No cache format: nothing is persisted.
+  A compressed file (`remote.IsCompressedName`) has `compressed` set: an
+  `x.trc.gz` is read from its first 64 KiB through `peek.CappedGzip` (partial, no
+  end), any other `.gz` and every `.zip` is answered from the listing alone.
+* One login per ssh connection (`internal/remote/sshconn`, `login`): the first
+  operation logs in (lib: `Connect`, cli: `Test`, which starts the ControlMaster),
+  concurrent first operations wait for it and share its error; afterwards every
+  operation runs at once. The askpass `Answerer` (`internal/remote/sshcli`)
+  remembers a cancelled question for the rest of one ssh run. A path that goes
+  through a `.zip` file of the host is refused in `remote.StatInput` (used by
+  `CopySet`), by what a listing of the archive's path says.
 * A session with archives (`Session.packed`) unpacks in its open job, phase
   `unpack`, to `unpack/` beside the index cache's directory; the files go when
   the session closes, and `unpack.Sweep` clears a crashed engine's at start.

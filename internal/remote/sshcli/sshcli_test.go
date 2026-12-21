@@ -383,3 +383,41 @@ func TestDiagScript(t *testing.T) {
 		t.Errorf("diag %v, want %v first", dirs, want)
 	}
 }
+
+// A cancelled prompt fails the rest of that ssh run's questions the same way
+// without asking: ssh takes a failed askpass for an empty answer and asks
+// again, up to three times. Another run asks again.
+func TestAnswererCancelledOncePerRun(t *testing.T) {
+	cancelled := errors.New("prompt cancelled")
+	fp := &remote.FakePrompter{Err: cancelled}
+	a := &Answerer{Prompter: fp}
+	req := AskpassRequest{Connection: "c1", Kind: remote.KindPassword, Text: "oracle@h's password: ", Spawn: "run1"}
+	for i := 0; i < 3; i++ {
+		if _, err := a.Answer(context.Background(), req); !errors.Is(err, cancelled) {
+			t.Fatalf("question %d: %v", i, err)
+		}
+	}
+	if n := len(fp.Prompts()); n != 1 {
+		t.Errorf("%d prompts for 3 questions of one run: want 1", n)
+	}
+	req.Spawn = "run2"
+	if _, err := a.Answer(context.Background(), req); !errors.Is(err, cancelled) || len(fp.Prompts()) != 2 {
+		t.Errorf("another run: %v, %d prompts: want it to ask", err, len(fp.Prompts()))
+	}
+	// without a run id (a caller that has none) every question is asked
+	req.Spawn = ""
+	a.Answer(context.Background(), req)
+	a.Answer(context.Background(), req)
+	if n := len(fp.Prompts()); n != 4 {
+		t.Errorf("%d prompts: want 4 (no run id: nothing is remembered)", n)
+	}
+	// a wrong answer is not a failure: ssh's retry in the same run asks again
+	fp.Err, fp.Answers = nil, []string{"bad", "good"}
+	req.Spawn = "run3"
+	if ans, err := a.Answer(context.Background(), req); err != nil || ans != "bad" {
+		t.Fatal(ans, err)
+	}
+	if ans, err := a.Answer(context.Background(), req); err != nil || ans != "good" {
+		t.Errorf("asked again in the same run: %q %v", ans, err)
+	}
+}

@@ -2,8 +2,10 @@ package peek
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 )
 
@@ -49,22 +51,10 @@ func Capped(ctx context.Context, r io.ReaderAt, size int64, c Caps, s *Summary) 
 	if err != nil {
 		return err
 	}
-	// whole lines only: a line cut by the end of the head would be read as a shorter one
-	if i := bytes.LastIndexByte(head, '\n'); i >= 0 {
-		head = head[:i+1]
-	}
-	p := newPeeker(s)
-	if err := p.scan(ctx, bytes.NewReader(head), int64(len(head))); err != nil {
+	p, err := scanHead(ctx, head, s)
+	if err != nil {
 		return err
 	}
-	// a file of dumps and nothing else: the sections of the head say it is one
-	if p.diagHit && !p.record && !p.s.SQLTrace && p.s.OptDumps == 0 {
-		if err := p.sections(ctx, bytes.NewReader(head), int64(len(head))); err != nil {
-			p.setKind()
-			return err
-		}
-	}
-	p.setKind()
 	tail, err := readAt(r, size-c.Tail, c.Tail)
 	if err != nil {
 		return err
@@ -74,6 +64,77 @@ func Capped(ctx context.Context, r io.ReaderAt, size int64, c Caps, s *Summary) 
 	}
 	p.endOf(tail, size-int64(len(tail)))
 	p.times()
+	return nil
+}
+
+// scanHead looks at the start of a file the way Read scans a whole one, up to
+// the last whole line of head: the prologue, the sessions' attributes, the
+// first tim= and the anchor of the wall clock, Kind as far as the head shows it.
+// The peeker is returned for the caller to read the end into, and times() is
+// not called.
+func scanHead(ctx context.Context, head []byte, s *Summary) (*peeker, error) {
+	// whole lines only: a line cut by the end of the head would be read as a shorter one
+	if i := bytes.LastIndexByte(head, '\n'); i >= 0 {
+		head = head[:i+1]
+	}
+	p := newPeeker(s)
+	if err := p.scan(ctx, bytes.NewReader(head), int64(len(head))); err != nil {
+		return nil, err
+	}
+	// a file of dumps and nothing else: the sections of the head say it is one
+	if p.diagHit && !p.record && !p.s.SQLTrace && p.s.OptDumps == 0 {
+		if err := p.sections(ctx, bytes.NewReader(head), int64(len(head))); err != nil {
+			p.setKind()
+			return nil, err
+		}
+	}
+	p.setKind()
+	return p, nil
+}
+
+// CappedGzip is Capped for a gzip-compressed trace (x.trc.gz) read through a
+// narrow pipe: it reads the first c.Head bytes of the compressed file and
+// unpacks them, so that is all the wire carries whatever the file's size. The
+// end of a gzip stream cannot be reached without reading all of it, so the
+// summary of a file that does not end inside those bytes is Partial and has
+// no end: Kind, the prologue, the first session and Start are those of the
+// first c.Head bytes of the trace, SessionCount a lower bound, End and
+// ElapsedUs unset. A file whose compressed bytes fit in c.Head and unpack to
+// at most c.Head bytes is read whole, and the summary is exactly Read's.
+// Size and Modified are the caller's (the compressed file's).
+func CappedGzip(ctx context.Context, r io.ReaderAt, size int64, c Caps, s *Summary) error {
+	if s.Sessions == nil {
+		s.Sessions = []Session{}
+	}
+	n := min(size, c.Head)
+	raw, err := readAt(r, 0, n)
+	if err != nil {
+		return err
+	}
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		return fmt.Errorf("not a gzip file (%v)", err)
+	}
+	var out bytes.Buffer
+	_, err = io.Copy(&out, io.LimitReader(zr, c.Head+1))
+	truncated := errors.Is(err, io.ErrUnexpectedEOF) // the compressed bytes ended inside the stream: what came out is the start
+	if err != nil && !(truncated && out.Len() > 0) {
+		return fmt.Errorf("gzip: %v", err)
+	}
+	if !truncated && n == size && int64(out.Len()) <= c.Head {
+		return Read(ctx, bytes.NewReader(out.Bytes()), int64(out.Len()), s)
+	}
+	s.Partial = true
+	b := out.Bytes()
+	if int64(len(b)) > c.Head {
+		b = b[:c.Head]
+	}
+	p, err := scanHead(ctx, b, s)
+	if err != nil {
+		return err
+	}
+	p.times()
+	s.End, s.ElapsedUs = nil, 0 // the end of the head is not the end of the file
 	return nil
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EngineError, type RemoteEntry } from './api'
 import { PEEK_TICKED, PeekQueue, peekable, stampOf, stopText, wantedPaths, type PeekCall } from './remotePeek'
-import { noTrace, peekSessions, type Peek } from '../workspace/folderPick'
+import { PARTIAL_GZ_TITLE, PARTIAL_TITLE, noTrace, partialTitle, peekSessions, type Peek } from '../workspace/folderPick'
 
 const file = (name: string, size = 100, extra: Partial<RemoteEntry> = {}): RemoteEntry => ({
   name,
@@ -32,6 +32,11 @@ describe('which files are read', () => {
   it('reads trace files, not directories, links or other files', () => {
     expect(peekable(file('a.trc'))).toBe(true)
     expect(peekable(file('A.TRC'))).toBe(true)
+    expect(peekable(file('a.trc.gz'))).toBe(true) // read from its first bytes
+    expect(peekable(file('A.TRC.GZ'))).toBe(true)
+    expect(peekable(file('set.zip'))).toBe(false) // a compressed file that is not a gzipped trace is not asked for
+    expect(peekable(file('alert.log.gz'))).toBe(false)
+    expect(peekable(file('a.trc.gz.bak'))).toBe(false)
     expect(peekable(file('a.trm'))).toBe(false)
     expect(peekable(file('alert.log'))).toBe(false)
     expect(peekable(file('b.trc', 1, { link: true }))).toBe(false)
@@ -186,5 +191,17 @@ describe('a partial summary', () => {
     expect(peekSessions({ ...one, partial: true })).toBe('51.1 SQL*Plus …')
     expect(peekSessions({ ...two, partial: true })).toBe('≥2 sessions: 51.1, 52.2')
     expect(peekSessions({ ...one, sessions: [], sessionCount: 0, partial: true })).toBe('–')
+  })
+})
+
+describe('the peek of a gzipped trace', () => {
+  it('has the start only: partial, with its own words for what that leaves open', () => {
+    const e = file('a.trc.gz')
+    const p = peek(e, { partial: true, compressed: true, kind: '10046', sessions: [{ id: '51.1' }], sessionCount: 1 })
+    expect(noTrace(p)).toBe(false)
+    expect(partialTitle(p)).toBe(PARTIAL_GZ_TITLE)
+    expect(partialTitle({ ...p, compressed: undefined })).toBe(PARTIAL_TITLE)
+    expect(PARTIAL_GZ_TITLE).toContain('compressed')
+    expect(peekSessions(p)).toBe('51.1 …')
   })
 })

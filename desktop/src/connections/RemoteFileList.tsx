@@ -4,8 +4,9 @@ import { useConnections } from './ConnectionsProvider'
 import { errorText, remoteApi, type RemoteEntry, type RemoteListing } from './api'
 import type { Entry } from './model'
 import { PeekSub } from '../workspace/PeekSub'
-import { PARTIAL_TITLE, fmtEnd, fmtSpan, fmtStamp, peekSessions, sessionsTitle } from '../workspace/folderPick'
+import { fmtEnd, fmtSpan, fmtStamp, partialTitle, peekSessions, sessionsTitle } from '../workspace/folderPick'
 import { PEEK_SETTLE_MS, PeekQueue, peekable, wantedPaths } from './remotePeek'
+import { COMPRESSED_TITLE, compressedKind } from './remoteActions'
 import './connections.css'
 
 type SortKey = 'name' | 'size' | 'modTime'
@@ -27,7 +28,7 @@ const lastPaths = {
     localStorage.setItem(LAST_KEY, JSON.stringify({ ...this.all(), [id]: path }))
   },
 }
-const isTrace = (e: RemoteEntry) => !e.dir && /\.trc$/i.test(e.name)
+const isTrace = (e: RemoteEntry) => !e.dir && /\.trc(\.gz)?$/i.test(e.name)
 
 function fmtTime(iso: string): string {
   const d = new Date(iso)
@@ -349,15 +350,17 @@ export function RemoteFileList({ conn, footer, onEnter, onActivate, peeks = true
                   <span className="ico" aria-hidden>{e.dir ? '▸' : e.link ? '↪' : ''}</span>
                   {/* a folder is a button so that the keyboard reaches it; the click of the row does the same for the mouse */}
                   {e.dir ? <button type="button" className="link" onClick={(ev) => { ev.stopPropagation(); void open(e.path) }}>{e.name}/</button> : e.name}
+                  {/* a compressed file is copied whole and the copy opened (it is not read on the host): the tag says so before it is chosen */}
+                  {!e.dir && compressedKind(e.name) && <span className="fp-tag rb-gz" title={COMPRESSED_TITLE}>{compressedKind(e.name)}</span>}
                   {/* the line is always there for a trace file, so that a row does not grow when what it holds is read */}
                   {reads && <span className="fp-sub rb-sub muted"><PeekSub p={pk} /></span>}
                 </td>
                 {peeks && (pk && !pk.error ? (
                   <>
-                    <td className="mono" title={pk.partial ? PARTIAL_TITLE : pk.start}>{fmtStamp(pk.start) || '–'}</td>
-                    <td className="mono" title={pk.partial ? PARTIAL_TITLE : pk.end}>{fmtEnd(pk.start, pk.end) || '–'}</td>
-                    <td className="num" title={pk.partial ? PARTIAL_TITLE : undefined}>{fmtSpan(pk.elapsedUs)}</td>
-                    <td className="fp-sessions" title={(pk.partial ? PARTIAL_TITLE + '\n\n' : '') + sessionsTitle(pk)}>{peekSessions(pk)}</td>
+                    <td className="mono" title={pk.partial ? partialTitle(pk) : pk.start}>{fmtStamp(pk.start) || '–'}</td>
+                    <td className="mono" title={pk.partial ? partialTitle(pk) : pk.end}>{fmtEnd(pk.start, pk.end) || '–'}</td>
+                    <td className="num" title={pk.partial ? partialTitle(pk) : undefined}>{fmtSpan(pk.elapsedUs)}</td>
+                    <td className="fp-sessions" title={(pk.partial ? partialTitle(pk) + '\n\n' : '') + sessionsTitle(pk)}>{peekSessions(pk)}</td>
                   </>
                 ) : (
                   <td colSpan={4} className="muted rb-reading">{reads && !pk && queue.reading(e.path) ? 'reading…' : ''}</td>

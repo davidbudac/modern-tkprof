@@ -98,6 +98,11 @@ type Summary struct {
 	// and Sections hold what the first bytes show and can be incomplete. Kind
 	// "" then means "not seen", not "no SQL trace": SQLTrace is the same.
 	Partial bool `json:"partial,omitempty"`
+	// the file on an ssh host is compressed (.gz, .zip): Size is the compressed
+	// file's, and what it holds was read only for an x.trc.gz, from its first
+	// bytes (Partial, no End); any other has no content fields, which is not
+	// "no trace" (POST /engine/connections/{id}/peek; the local peek unpacks)
+	Compressed bool `json:"compressed,omitempty"`
 	// the file could not be read (the other fields hold what was read)
 	Error string `json:"error,omitempty"`
 }

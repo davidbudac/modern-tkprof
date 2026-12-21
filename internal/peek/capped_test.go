@@ -2,7 +2,9 @@ package peek
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -274,5 +276,149 @@ func TestCappedLargeFile(t *testing.T) {
 	const slack = int64(5 * time.Millisecond / time.Microsecond)
 	if !got.Partial || got.Kind != want.Kind || !got.Start.Equal(*want.Start) || got.End.UnixMicro()-want.End.UnixMicro() > slack || want.End.UnixMicro()-got.End.UnixMicro() > slack {
 		t.Errorf("capped %v %v..%v, whole %v %v..%v", got.Kind, got.Start, got.End, want.Kind, want.Start, want.End)
+	}
+}
+
+// jsonOf is a summary without the fields that depend on where it was read (the path, the time of the file).
+func jsonOf(t testing.TB, s Summary) string {
+	t.Helper()
+	s.Path, s.Modified = "", time.Time{}
+	b, err := json.Marshal(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func gzipped(t testing.TB, b []byte) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	w := gzip.NewWriter(&out)
+	if _, err := w.Write(b); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+// The peek of an x.trc.gz reads the first Head bytes of the compressed file, once, and nothing else. A file whose compressed bytes fit in the head and unpack to at most
+// Head bytes is summarised whole, exactly as the unpacked file is; any other is partial and has no end (the end of a gzip stream is not reachable without reading it),
+// and what it shows of the start is what the unpacked file's head shows.
+func TestCappedGzip(t *testing.T) {
+	whole, partial := 0, 0
+	for _, f := range fixtures(t) {
+		raw, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gz := gzipped(t, raw)
+		want, err := File(context.Background(), f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lr := &logReader{r: bytes.NewReader(gz)}
+		got := Summary{Path: f, Size: int64(len(gz)), Modified: want.Modified}
+		if err := CappedGzip(context.Background(), lr, int64(len(gz)), DefaultCaps, &got); err != nil {
+			t.Fatalf("%s: %v", f, err)
+		}
+		if len(lr.reads) != 1 || lr.reads[0][0] != 0 || lr.reads[0][1] != min(int64(len(gz)), DefaultCaps.Head) {
+			t.Errorf("%s: reads %v for %d compressed bytes", f, lr.reads, len(gz))
+		}
+		if int64(len(gz)) <= DefaultCaps.Head && int64(len(raw)) <= DefaultCaps.Head {
+			whole++
+			want.Size = got.Size
+			if got.Partial || jsonOf(t, got) != jsonOf(t, want) {
+				t.Errorf("%s: read whole (partial %v)\n%s\nthe file\n%s", f, got.Partial, jsonOf(t, got), jsonOf(t, want))
+			}
+			continue
+		}
+		partial++
+		if !got.Partial || got.End != nil || got.ElapsedUs != 0 {
+			t.Errorf("%s: partial %v end %v elapsed %d, want a partial summary without an end", f, got.Partial, got.End, got.ElapsedUs)
+		}
+		if got.TraceFile != want.TraceFile || got.Version != want.Version || got.Instance != want.Instance || got.Node != want.Node || got.Process != want.Process {
+			t.Errorf("%s: prologue %q %q %q, the file's %q %q %q", f, got.TraceFile, got.Version, got.Instance, want.TraceFile, want.Version, want.Instance)
+		}
+		if (got.Start == nil) != (want.Start == nil) || got.Start != nil && !got.Start.Equal(*want.Start) {
+			t.Errorf("%s: start %v, the file's %v", f, got.Start, want.Start)
+		}
+		if len(got.Sessions) == 0 != (len(want.Sessions) == 0) || len(got.Sessions) > 0 && !sameSession(got.Sessions[0], want.Sessions[0]) {
+			t.Errorf("%s: first session %+v, the file's %+v", f, got.Sessions, want.Sessions)
+		}
+		if len(raw) > int(2*DefaultCaps.Head) { // the head of the unpacked file is the head Capped reads: the same kind
+			var c Summary
+			if err := Capped(context.Background(), bytes.NewReader(raw), int64(len(raw)), DefaultCaps, &c); err != nil {
+				t.Fatal(err)
+			}
+			if got.Kind != c.Kind || got.SQLTrace != c.SQLTrace {
+				t.Errorf("%s: kind %q %v, the head's %q %v", f, got.Kind, got.SQLTrace, c.Kind, c.SQLTrace)
+			}
+		}
+	}
+	if whole < 20 || partial < 20 {
+		t.Errorf("%d whole and %d partial cases: too few to say", whole, partial)
+	}
+}
+
+// A trace of megabytes that compresses to less than the head (a repeated one) is still partial, and a trace that does not (compressed far past the head) costs the one read
+// of the head too.
+func TestCappedGzipLarge(t *testing.T) {
+	one, _ := os.ReadFile(filepath.Join("..", "..", "testdata", "traces", "19c", "level_1.trc"))
+	repeated := bytes.Repeat(one, 400) // about 3 MB that packs into a few KiB
+	gz := gzipped(t, repeated)
+	if len(gz) >= int(DefaultCaps.Head) {
+		t.Fatalf("the repeated trace packs to %d bytes: the case does not test what it says", len(gz))
+	}
+	var s Summary
+	if err := CappedGzip(context.Background(), bytes.NewReader(gz), int64(len(gz)), DefaultCaps, &s); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Partial || s.End != nil || s.Kind != "10046" || s.Start == nil {
+		t.Errorf("repeated trace: partial %v end %v kind %q start %v", s.Partial, s.End, s.Kind, s.Start)
+	}
+	big, _ := os.ReadFile(filepath.Join("..", "..", "testdata", "traces", "19c", "io_waits.trc"))
+	gz = gzipped(t, big)
+	if len(gz) <= int(DefaultCaps.Head) {
+		t.Fatalf("io_waits packs to %d bytes: the case does not test what it says", len(gz))
+	}
+	lr := &logReader{r: bytes.NewReader(gz)}
+	var b Summary
+	if err := CappedGzip(context.Background(), lr, int64(len(gz)), DefaultCaps, &b); err != nil {
+		t.Fatal(err)
+	}
+	if !b.Partial || b.End != nil || b.Kind != "10046" || len(lr.reads) != 1 || lr.reads[0][1] != DefaultCaps.Head {
+		t.Errorf("io_waits: partial %v end %v kind %q reads %v", b.Partial, b.End, b.Kind, lr.reads)
+	}
+}
+
+func TestCappedGzipErrors(t *testing.T) {
+	raw, _ := os.ReadFile(filepath.Join("..", "..", "testdata", "traces", "19c", "level_1.trc"))
+	gz := gzipped(t, raw)
+	// not a gzip file at all
+	var s Summary
+	if err := CappedGzip(context.Background(), bytes.NewReader(raw), int64(len(raw)), DefaultCaps, &s); err == nil || !strings.Contains(err.Error(), "gzip") {
+		t.Errorf("a plain file: %v", err)
+	}
+	// a gzip file cut short: what it holds so far is shown, as a partial summary
+	cut := gz[:len(gz)/2]
+	var c Summary
+	if err := CappedGzip(context.Background(), bytes.NewReader(cut), int64(len(cut)), DefaultCaps, &c); err != nil {
+		t.Errorf("a cut file: %v", err)
+	} else if !c.Partial || c.End != nil {
+		t.Errorf("a cut file: partial %v end %v", c.Partial, c.End)
+	}
+	// a read that fails, and a cancelled request
+	boom := errors.New("connection reset")
+	var f Summary
+	if err := CappedGzip(context.Background(), failAt{bytes.NewReader(gz), 0, boom}, int64(len(gz)), DefaultCaps, &f); !errors.Is(err, boom) {
+		t.Errorf("failing read: %v", err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var k Summary
+	if err := CappedGzip(ctx, bytes.NewReader(gz), int64(len(gz)), DefaultCaps, &k); !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled: %v", err)
 	}
 }

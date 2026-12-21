@@ -18,6 +18,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/peek"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
+	"github.com/davidbudac/modern-tkprof/internal/unpack/packtest"
 )
 
 type peekAnswer struct {
@@ -414,4 +415,79 @@ func TestPeekConnectionCLI(t *testing.T) {
 	if dd != 3 || tail != 0 { // the head and the tail of the large file, the whole of the small one
 		t.Errorf("%d ranged reads, %d whole-file reads: want 3 and none", dd, tail)
 	}
+}
+
+// TestPeekConnectionCompressed: a compressed file is not unpacked on the host and not read whole. An x.trc.gz is read from its first 64 KiB (partial, no end; whole when it is
+// small), any other .gz and every .zip is answered from the listing alone with `compressed` set and no read; none of them is an error.
+func TestPeekConnectionCompressed(t *testing.T) {
+	l := newRemoteLab(t)
+	dir := filepath.Join(l.host, "d")
+	small := l.copyTo("traces/19c/level_1.trc", "d", "small.trc") // 7 KB
+	big := l.copyTo("traces/19c/io_waits.trc", "d", "io_waits.trc")
+	smallGz := packtest.Gzip(t, dir, small)
+	bigGz := packtest.Gzip(t, dir, big)
+	otherGz := filepath.Join(dir, "alert.log.gz")
+	os.WriteFile(otherGz, []byte("not read"), 0o640)
+	arch := packtest.Zip(t, filepath.Join(dir, "set.zip"), packtest.Member{Name: "a.trc", Src: small}, packtest.Member{Name: "b.trc", Src: big})
+	fakeGz := filepath.Join(dir, "fake.trc.gz")
+	os.WriteFile(fakeGz, []byte("this is not gzip data at all"), 0o640)
+	paths := []string{smallGz, bigGz, otherGz, arch, fakeGz}
+	before := traffic(l)
+	a, r := l.peek("lab", paths...)
+	if r.code != 200 {
+		t.Fatalf("%d %s", r.code, r.body)
+	}
+	moved := traffic(l) - before
+	for i, p := range paths {
+		f := a.Files[i]
+		if f.Path != p || !f.Compressed {
+			t.Errorf("%s: path %q compressed %v", p, f.Path, f.Compressed)
+		}
+		if fi, _ := os.Stat(p); f.Size != fi.Size() {
+			t.Errorf("%s: size %d, the compressed file's is %d", p, f.Size, fi.Size())
+		}
+	}
+	whole, _ := peek.File(context.Background(), small)
+	if g := a.Files[0]; g.Error != "" || g.Partial || g.Kind != "10046" || g.End == nil || g.SessionCount != whole.SessionCount {
+		t.Errorf("small .trc.gz: %s", jsonOf(t, g))
+	}
+	if g := a.Files[1]; g.Error != "" || !g.Partial || g.End != nil || g.Kind != "10046" || g.Start == nil || len(g.Sessions) == 0 {
+		t.Errorf("large .trc.gz: want a partial summary of the start: %s", jsonOf(t, g))
+	}
+	for _, i := range []int{2, 3} { // listing facts only: no content, no error
+		if g := a.Files[i]; g.Error != "" || g.Partial || g.Kind != "" || g.Start != nil || g.Sessions == nil || len(g.Sessions) != 0 {
+			t.Errorf("%s: want the listing facts only: %s", paths[i], jsonOf(t, g))
+		}
+	}
+	if g := a.Files[4]; !strings.Contains(g.Error, "gzip") {
+		t.Errorf("a .trc.gz that is not gzip: error %q", g.Error)
+	}
+	// the wire carries the first 64 KiB of the large one and the small one, and nothing of the others
+	if limit := peek.DefaultCaps.Head + int64(smallFileSize(t, smallGz)) + 16<<10; moved > limit {
+		t.Errorf("%d bytes moved, want at most %d (the head of one .gz, a small one, the listing)", moved, limit)
+	}
+	// a repeat is answered from what the connection keeps, the listing-only rows included
+	before = traffic(l)
+	b, r := l.peek("lab", smallGz, bigGz, otherGz, arch)
+	if r.code != 200 || traffic(l) != before {
+		t.Errorf("repeat: %d, %d more bytes", r.code, traffic(l)-before)
+	}
+	for i := range b.Files {
+		if jsonOf(t, a.Files[i]) != jsonOf(t, b.Files[i]) {
+			t.Errorf("repeat: %s differs", paths[i])
+		}
+	}
+	// the whole file is not what the peek stands for: a plain trace and its copy compressed agree on what the start shows
+	if got, want := a.Files[1], func() peek.Summary { s, _ := peek.File(context.Background(), big); return s }(); got.Instance != want.Instance || got.TraceFile != want.TraceFile || !got.Start.Equal(*want.Start) {
+		t.Errorf("large .trc.gz: instance %q file %q start %v, the plain file's %q %q %v", got.Instance, got.TraceFile, got.Start, want.Instance, want.TraceFile, want.Start)
+	}
+}
+
+func smallFileSize(t *testing.T, p string) int64 {
+	t.Helper()
+	fi, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Size()
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
+	"github.com/davidbudac/modern-tkprof/internal/unpack/packtest"
 )
 
 // remoteLab is an engine with the ssh connection "lab" to an in-process ssh
@@ -369,6 +371,82 @@ func TestOpenRemoteRefused(t *testing.T) {
 		}
 		if j := waitJob(t, l.ts, si.Job); j.State != JobFailed || j.Message != si.Error {
 			t.Errorf("%s: job %+v", name, j)
+		}
+	}
+}
+
+// TestOpenRemoteInsideArchive: x.zip/a.trc, the local form of a file of a zip, goes through an archive file of
+// the host. The host says so (the open's fetch phase), and the session fails with a message that names the
+// archive and where the file is once the archive is fetched; the fetch route copies the archive there, and the
+// local open of that path works. A real directory called x.zip is no archive. The system ssh's listing says the
+// same as the library's.
+func TestOpenRemoteInsideArchive(t *testing.T) {
+	l := newRemoteLab(t)
+	plain := l.put("level_1.trc", "t", "a.trc")
+	arch := filepath.Join(l.host, "arch", "x.zip")
+	os.MkdirAll(filepath.Dir(arch), 0o755)
+	packtest.Zip(t, arch, packtest.Member{Name: "a.trc", Src: plain}, packtest.Member{Name: "sub/b.trc", Src: plain})
+	real := l.put("level_1.trc", "real/x.zip", "c.trc") // a real directory called x.zip
+
+	for _, member := range []string{"a.trc", "sub/b.trc"} {
+		si, _ := l.openFailed(arch + "/" + member)
+		copied := filepath.Join(l.e.srv.remoteDir("lab"), "x.zip", filepath.FromSlash(member))
+		for _, want := range []string{arch + "/" + member, "inside the archive " + arch, "an archive is not opened from a host", "fetch the archive", "open the file in the copy, " + copied} {
+			if !strings.Contains(si.Error, want) {
+				t.Errorf("%s: %q: want it to hold %q", member, si.Error, want)
+			}
+		}
+	}
+	if r := call(t, l.ts, "POST", "/engine/sessions", map[string]any{"paths": []string{arch + "/a.trc"}, "remote": map[string]any{"connection": "lab"}}); r.code != 202 {
+		t.Errorf("the refusal is the host's: the open is accepted (%d) and fails in the job, got %s", r.code, r.body)
+	}
+
+	// the system ssh (real ssh against the same server) reaches the same verdicts
+	if _, err := exec.LookPath("ssh"); err == nil && runtime.GOOS != "windows" {
+		privateSSH(t) // not the user's known_hosts (see there)
+		l.connect("sys", map[string]any{"host": l.srv.Host, "port": l.srv.Port, "user": "oracle", "transport": "cli"})
+		o := l.openOn("sys", arch+"/a.trc")
+		if si := l.e.wait(o.Session.ID); si.State != SessionFailed || !strings.Contains(si.Error, "inside the archive "+arch) {
+			t.Errorf("system ssh: %s %q", si.State, si.Error)
+		}
+		o = l.openOn("sys", filepath.Join(l.host, "real", "x.zip", "gone.trc"))
+		if si := l.e.wait(o.Session.ID); si.State != SessionFailed || strings.Contains(si.Error, "inside the archive") {
+			t.Errorf("system ssh, a real directory x.zip: %s %q", si.State, si.Error)
+		}
+	}
+
+	// the way the message gives works: fetch the archive, open the member in the copy
+	fr := call(t, l.ts, "POST", "/engine/connections/lab/fetch", map[string]any{"paths": []string{arch}})
+	if fr.code != 202 && fr.code != 200 {
+		t.Fatalf("fetch: %d %s", fr.code, fr.body)
+	}
+	fetched := decode[struct {
+		Job        JobInfo
+		LocalPaths []string `json:"localPaths"`
+	}](t, fr.body)
+	if j := waitJob(t, l.ts, fetched.Job.ID); j.State != JobDone {
+		t.Fatalf("fetch job: %+v", j)
+	}
+	local := filepath.Join(l.e.srv.remoteDir("lab"), "x.zip")
+	if len(fetched.LocalPaths) != 1 || fetched.LocalPaths[0] != local {
+		t.Fatalf("fetched to %v, want %s", fetched.LocalPaths, local)
+	}
+	lo := call(t, l.ts, "POST", "/engine/sessions", map[string]any{"paths": []string{local + "/a.trc"}})
+	if lo.code != 202 {
+		t.Fatalf("open the member in the copy: %d %s", lo.code, lo.body)
+	}
+	if si := l.e.wait(decode[openResp](t, lo.body).Session.ID); si.State != SessionReady {
+		t.Errorf("the member in the copy: %s %s", si.State, si.Error)
+	}
+
+	// a real directory called x.zip: the file in it opens like any other, and a file missing from it is missing
+	if si := l.ready(real); len(si.Paths) != 1 || !strings.HasSuffix(si.Paths[0], "c.trc") {
+		t.Errorf("a file in a directory named x.zip: %+v", si)
+	}
+	for _, p := range []string{filepath.Join(l.host, "real", "x.zip", "gone.trc"), filepath.Join(l.host, "real", "none.zip", "a.trc")} {
+		si, _ := l.openFailed(p)
+		if !strings.Contains(si.Error, p) || strings.Contains(si.Error, "inside the archive") {
+			t.Errorf("%s: %q: want a missing file", p, si.Error)
 		}
 	}
 }

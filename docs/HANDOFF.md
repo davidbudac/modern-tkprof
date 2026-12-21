@@ -49,7 +49,15 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
   unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
   the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
-  `.trc.gz` files, archives on remote hosts (refused; needs a copy that does not resume by size).
+  `.trc.gz` files. From a host (second cut, 2026-12-21, REMOTE § Remote inputs "A compressed file", DESKTOP
+  § Compressed files on a host): the picker, the Connections page and pasted `user@host:/path` lines fetch a
+  `.trc.gz`, `.gz` or `.zip` whole and open the copy as a local tab that does not follow the host (mixed with plain
+  files, and Follow, are disabled with the reason shown); the peek route answers `compressed` and reads the head of
+  a `.trc.gz` (`peek.CappedGzip`, 66,184 bytes on the wire for a 95,207-byte file). A file inside an archive on a
+  host (`.../x.zip/member`) is refused with the commands that work (CLI, engine, desktop). Still not done: a
+  fetched archive is resumed by size like every fetch, so a cancelled copy of an archive that was rewritten longer
+  can resume into a corrupt copy (documented in REMOTE); same-named files from two directories share
+  `remote/<connection>/<name>` (the desktop says so and opens neither).
 - **Remote inputs** (2026-12-21, unreleased; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
   desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
   command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
@@ -84,6 +92,27 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
   partial copy is never read offline (the explicit *Fetch* keeps its copies elsewhere, `remote/<connection>/`, and
   writes no marker).
+  Third round (2026-12-21, three rough spots; REMOTE § Security stance "One login per connection", § Remote inputs,
+  DESIGN § Remote inputs/Compressed traces): (1) a file inside a remote archive is refused clearly
+  (`remote.StatInput`, the CLI's and the engine's message with the commands that work); the host decides (a real
+  directory named `x.zip` is not refused). (2) compressed files from a host, see Compressed traces above.
+  (3) one authentication per connection for concurrent first uses: `internal/remote/sshconn` has a login gate (the
+  first operation logs in, the others wait; a failure is shared once, the next operation logs in again; afterwards
+  operations run concurrently), `sshlib.Client.Connect`, and `sshcli.Answerer` remembers a cancelled or failed
+  prompt for one run of ssh. The cause was not the peek of three files (one first use already asked once): it was
+  concurrent first operations on the system ssh (four parallel `ls` gave four host-key and four password prompts
+  before a master existed), a cancelled prompt asked again by every waiter (3 on lib, 9 on cli), and a wrong
+  password tried by every request (9). The tests are in `internal/engine/prompt_once_test.go` and
+  `internal/remote/sshconn/login_test.go` (each fails with the gate disabled). Not covered: a second login after
+  the cli master expires (ControlPersist 60 s) or a lib redial with a one-time password; the cli's cancelled
+  prompt comes out as 502 `remote` (message says cancelled), lib's as 409 `cancelled`. Driven in dev browser mode
+  against the in-process server with `transport: lib` only: one host-key and one password prompt when the
+  picker's listing and peeks start together; the packaged app, native dialogs, a real host and the cli transport
+  in the desktop flow were not driven. **macOS: OpenSSH reads `~` from the password database, not `$HOME`, so a
+  test or run that uses the system ssh writes to the real `~/.ssh/known_hosts` whatever `HOME` is** (my cli tests
+  did, 57 to 89 lines, until `privateSSH` in `prompt_once_test.go` put a wrapper `ssh` first on the PATH with
+  `-F /dev/null` and a private `UserKnownHostsFile`; the 32 test entries were removed). Use `transport: lib` or
+  that wrapper for any engine run against a test host.
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):

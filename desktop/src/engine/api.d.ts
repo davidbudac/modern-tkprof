@@ -686,6 +686,11 @@ export interface paths {
          *     crosses the wire). A file of at most 128 KiB is read whole and its summary is what `POST /engine/peek` gives;
          *     a larger file's has `partial` set (see TracePeek for what it leaves open).
          *
+         *     A compressed file (`.gz`, `.zip`) is not unpacked on the host: its summary has `compressed` set and `size` is the compressed
+         *     file's. An `x.trc.gz` is read from its first 64 KiB (compressed) only: the summary is `partial` and has no `end`; a file
+         *     that is small enough to be read whole is complete. Any other `.gz` and every `.zip` has the listing facts only, no read
+         *     (`kind` absent), which means "not looked at". The desktop does not ask for them.
+         *
          *     ssh connections only (db: 400). The paths are absolute paths on the host. The size and time of each file come
          *     from one listing of its directory per request (kept for 20 seconds, and filled by `GET .../ls`), not one per
          *     file; summaries are kept in memory per connection, path, size and time. At most four files of a connection are
@@ -5364,6 +5369,12 @@ export interface components {
              *     first bytes show and can be incomplete. A `kind` that is absent then means "not seen": `sqlTrace` is false for the same reason.
              */
             partial?: boolean;
+            /**
+             * @description the file is on an ssh host and compressed (`.gz`, `.zip`; see `POST /engine/connections/{id}/peek`); `size` is the
+             *     compressed file's. For an `x.trc.gz` the content fields come from its first bytes (`partial`, no `end`); for any other
+             *     file they are absent and `kind` absent means "not looked at". Never set by `POST /engine/peek`, which unpacks.
+             */
+            compressed?: boolean;
             /** @description the file could not be read; the other fields hold what was read */
             error?: string;
             /**

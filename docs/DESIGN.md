@@ -526,6 +526,19 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   ever stored: every credential is prompted through one prompt mechanism.
   Connection definitions (no secrets) are an import/export file plus a
   watched team file.
+- **A connection logs in once, however its first requests arrive** (decided
+  2026-12-21): the first operation on an ssh connection is the login and the
+  others that arrive meanwhile wait for it and share its result (one gate in
+  `internal/remote/sshconn`, so lib and cli behave alike; after it succeeds the
+  operations run at once, nothing is serialised). A failed or cancelled login
+  is one error for everyone waiting and the next operation tries again. Not at
+  the prompt layer: the prompt cannot tell two questions of one login from the
+  same question asked for two requests. Found with a picker whose first listing and
+  peeks arrive together: lib was already serial (one dial under a lock), the
+  system ssh was not (each request started its own ssh before a master existed,
+  and each asked) and a cancelled question was asked again by every waiter.
+  Not covered: a login after the cli master has expired, or a lib redial that
+  needs a one-time code.
 - **Remote inputs are a copy, not a stream** (decided 2026-12-21): the
   commands that read traces take a remote file as an argument, and the engine
   opens one with `POST /engine/sessions {remote: {connection}, paths}`; both
@@ -566,7 +579,9 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   loads (identity, files and kind exist only after the copy). The open queue
   still counts a remote tab like any other (two at a time), so a long copy
   or a pending prompt delays the tabs behind it at a restore; accepted for now.
-  The desktop's own command line and Finder opens stay local paths.
+  The desktop's own command line and Finder opens stay local paths. *Open* on
+  compressed files is the exception to "read from the host": it is a fetch and a
+  local tab (§ Compressed traces).
 - **A copy is read when the host is away only if it says it was complete**
   (decided 2026-12-21): an open of a remote file used to ask the host for
   the size first, so with the host unreachable it failed even when the copy was
@@ -1780,8 +1795,32 @@ A gzip file or a zip archive opens wherever a trace file does: the CLI, the desk
 - **Refused with a reason**: password-protected zips, packing methods Go's library lacks (Deflate64, LZMA, ...), a tar
   inside a gzip, a damaged archive, no room on the disk. One bad member fails the open: half a set would be wrong
   numbers without a sign.
-- **Not from a host**: `user@host:/x.trc.gz` is refused with "fetch it and open the copy" (`remote.CopyPath`). Remote
-  copies resume by size, which is right for a trace, that only grows, and mixes two versions of an archive.
+- **Not read on a host; fetched, and the copy opens** (decided 2026-12-21, the second cut): `user@host:/x.trc.gz` is
+  refused by the CLI and the engine (`remote.CopyPath`) with the two commands that work (`mtkprof fetch`, then
+  `mtkprof report` on the copy). The desktop does both: *Open* on compressed files is the fetch of
+  `POST /engine/connections/{id}/fetch` (gzip in transit off, it is compressed already) and a tab over the copy when
+  the job is done, a pasted `.trc.gz` line and the Connections page's *Open* the same. The tab is a **local** one: the
+  copy under `remote/<connection>/` is what it shows, it does not follow the host and does not remember the connection
+  (a plain remote tab is read from the host and keeps its origin; a copy is a file of this computer, and the app says
+  so on the button). Compressed and plain files are not opened in one go: they would be two kinds of tab for one
+  *Open*, so the button is disabled with the reason. *Follow* is disabled for a compressed file. Failed and cancelled
+  fetches open nothing and say so once, in the jobs panel; the copy goes on when the screen is left. Two files of one
+  name (the copies are kept by name) are refused before anything starts. What was not done: a compressed copy is kept
+  by the name alone, so a file of the same name and size from another directory is taken for the copy that is there,
+  and a cancelled copy of an archive that was written anew longer on the host resumes into a file that does not
+  unpack (the fetch route keeps no marker; the remote open's copies do). Left as the fetch always was; the way out is
+  to delete the copy.
+- **A file inside an archive on a host is refused, by what the host says** (decided 2026-12-21):
+  `user@host:/dir/x.zip/a.trc` names a member of a zip in the local syntax, which a host cannot serve. A refusal
+  decided by the name alone would turn away a real directory called `x.zip`, so for every proper ancestor of the path
+  whose name ends in `.zip` the host is asked (`remote.StatInput`, one listing each, outermost first): a file means
+  an archive and the path is refused naming it, with the commands that work (the CLI prints them, and a test runs
+  them as printed); a directory means an ordinary path; anything else is that error. The extra listings are
+  asked only for paths that have such an ancestor.
+- **The peek of a compressed file on a host** (decided 2026-12-21): an `x.trc.gz` is read from its first 64 KiB
+  (compressed) and shown as `partial` with no end; other `.gz` files and `.zip` files are answered from the listing
+  alone with `compressed: true` and the picker does not ask for them. The end of a gzip stream cannot be reached
+  without reading it all, and unpacking a zip needs its directory at the far end.
 - **Not done**: *Follow* (a compressed file does not grow), `.bz2`, and registering the app
   for `.zip` and `.gz` with the operating system. A single `x.trc.gz` whose chain continues in another compressed file
   is not followed there; name both, or open the folder.

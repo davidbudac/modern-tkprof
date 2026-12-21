@@ -236,11 +236,24 @@ func peekRemote(ctx context.Context, cl remote.SSH, cache *remotePeeks, p string
 		return sum, nil
 	}
 	sum.Size, sum.Modified = e.Size, e.ModTime
+	// a compressed file (.gz, .zip) is not unpacked on the host: an x.trc.gz is read from its first bytes (peek.CappedGzip), any other is
+	// answered from the listing alone with `compressed` set, so that the row says what it is and that it was not read
+	var gz bool
+	if remote.IsCompressedName(path.Base(p)) {
+		sum.Compressed = true
+		if gz = strings.HasSuffix(strings.ToLower(path.Base(p)), ".trc.gz"); !gz {
+			return sum, nil
+		}
+	}
 	key := peekKey(p, e)
 	if hit, ok := cache.get(key); ok {
 		return hit, nil
 	}
-	err := peek.Capped(ctx, &rangeReader{ctx: ctx, cl: cl, path: p}, e.Size, peek.DefaultCaps, &sum)
+	read := peek.Capped
+	if gz {
+		read = peek.CappedGzip
+	}
+	err := read(ctx, &rangeReader{ctx: ctx, cl: cl, path: p}, e.Size, peek.DefaultCaps, &sum)
 	if err != nil {
 		if peekFatal(ctx, err) {
 			return sum, err

@@ -14,8 +14,11 @@ export const PEEK_TICKED = 48
 /** The wait after the rows in view change before the new ones are asked for: scrolling past a row does not read it. */
 export const PEEK_SETTLE_MS = 120
 
-/** Only trace files are read: a directory holds mostly other files (.trm, .log, .xml, ...), and a link is not followed. */
-export const peekable = (e: RemoteEntry): boolean => !e.dir && !e.link && /\.trc$/i.test(e.name)
+/**
+ * Only trace files are read: a directory holds mostly other files (.trm, .log, .xml, ...), and a link is not followed. A gzipped trace
+ * (x.trc.gz) is read from its first bytes; any other compressed file (.zip, x.log.gz) is not asked for: the engine answers it from the listing alone.
+ */
+export const peekable = (e: RemoteEntry): boolean => !e.dir && !e.link && /\.trc(\.gz)?$/i.test(e.name)
 
 /** What a summary was read for: the size and time the listing gave, so a file that has changed is read again. */
 export const stampOf = (e: Pick<RemoteEntry, 'size' | 'modTime'>): string => `${e.size}\u0000${e.modTime}`

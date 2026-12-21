@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -117,6 +118,10 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 		if ctx.Err() != nil {
 			return errCancelled
 		}
+		var am *remote.ArchiveMemberError
+		if errors.As(err, &am) {
+			return s.archiveMemberRefusal(rem.def, am)
+		}
 		return err
 	}
 	named := make([]inputs.File, len(rem.paths))
@@ -181,6 +186,17 @@ func (s *Server) fetchRemote(job *Job, ss *Session) error {
 	ss.rem = nil
 	job.SetPhase("open", "", 0, 0) // cache lookup, as for a local open
 	return nil
+}
+
+// archiveMemberRefusal is the failure of an open whose path goes through an
+// archive file on the host (/dir/x.zip/a.trc, the local form of one file of a
+// zip): the archive is fetched whole (the picker's Open on it, the Connections
+// page's Fetch, POST /engine/connections/{id}/fetch), and the file is opened
+// in the copy, which lies at <cache>/remote/<connection>/x.zip/a.trc.
+func (s *Server) archiveMemberRefusal(def ConnectionDef, am *remote.ArchiveMemberError) error {
+	copied := filepath.Join(s.remoteDir(def.ID), path.Base(am.Archive), filepath.FromSlash(am.Member))
+	return fmt.Errorf("%s is inside the archive %s, and an archive is not opened from a host: fetch the archive (select it in the picker and Open, or Fetch on the Connections page) and open the file in the copy, %s",
+		am.Path, am.Archive, copied)
 }
 
 // openOffline is the part of fetchRemote for a host that could not be reached

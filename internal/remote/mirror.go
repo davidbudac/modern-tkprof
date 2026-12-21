@@ -183,7 +183,7 @@ func CopySet(ctx context.Context, s SSH, paths, locals []string, o CopyOptions) 
 	ents := make([]Entry, len(paths))
 	var total, done int64
 	for i, p := range paths {
-		e, err := Stat(ctx, s, p)
+		e, err := StatInput(ctx, s, p)
 		if err != nil {
 			if o.Offline && o.Marks && ctx.Err() == nil && Unreachable(err) {
 				return offlineSet(paths, locals, err)

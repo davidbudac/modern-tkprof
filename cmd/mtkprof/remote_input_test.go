@@ -20,6 +20,7 @@ import (
 
 	"github.com/davidbudac/modern-tkprof/internal/remote"
 	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
+	"github.com/davidbudac/modern-tkprof/internal/unpack/packtest"
 )
 
 // remoteInputs is a host (the in-process ssh server serves the test's own file
@@ -788,4 +789,76 @@ func namesOf(fs []struct{ Name, Path string }) []string {
 		out = append(out, f.Name)
 	}
 	return out
+}
+
+// TestRemoteInputInsideArchive: x.zip/a.trc, the local form of one file of a
+// zip, names a file inside an archive when the host has x.zip as a file. The
+// refusal names the archive and gives the two commands that work (fetch the
+// archive, read the member in the copy), and they are run here as printed; a
+// real directory called x.zip is no archive (the host says so), and a
+// missing file below one is a missing file; a compressed file named as such
+// gets the same commands.
+func TestRemoteInputInsideArchive(t *testing.T) {
+	r := newRemoteInputs(t)
+	plain := r.put("basic_binds.trc", "src", "a.trc")
+	arch := filepath.Join(r.host, "arch", "x.zip")
+	os.MkdirAll(filepath.Dir(arch), 0o755)
+	packtest.Zip(t, arch, packtest.Member{Name: "a.trc", Src: plain}, packtest.Member{Name: "sub/b.trc", Src: plain})
+	out := filepath.Join(t.TempDir(), "o.txt")
+	target := "oracle@" + r.srv.Host + ":" + strconv.Itoa(r.srv.Port)
+
+	for _, member := range []string{"a.trc", "sub/b.trc"} {
+		r.log.Reset()
+		err := cmdReport([]string{r.spec(arch + "/" + member), "-transport", "lib", "-o", out})
+		want := []string{r.spec(arch + "/" + member), "is inside the archive " + r.spec(arch), "an archive is not opened from a host",
+			"mtkprof fetch " + target + " " + arch + " -o dir, then mtkprof report dir/x.zip/" + member}
+		for _, w := range want {
+			if err == nil || !strings.Contains(err.Error(), w) {
+				t.Errorf("%s: %v\nwant it to hold %q", member, err, w)
+			}
+		}
+		if es, _ := os.ReadDir(r.copyDir()); len(es) != 0 {
+			t.Errorf("the refusal left %v in the cache", es)
+		}
+	}
+
+	// the commands the message gives work as printed: fetch the archive, report the member in the copy
+	dir := t.TempDir()
+	if err := fetchMain([]string{target, arch, "-o", dir, "-transport", "lib"}, &bytes.Buffer{}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	local, direct := filepath.Join(t.TempDir(), "local.txt"), filepath.Join(t.TempDir(), "direct.txt")
+	if err := cmdReport([]string{filepath.Join(dir, "x.zip", "a.trc"), "-o", local}); err != nil {
+		t.Fatal(err)
+	}
+	if err := cmdReport([]string{plain, "-o", direct}); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := readFile(t, local), readFile(t, direct); a != b {
+		t.Errorf("the member read in the fetched copy differs from the file it was made of (%d and %d bytes)", len(a), len(b))
+	}
+
+	// a real directory called x.zip: the file in it opens like any other
+	real := r.put("basic_binds.trc", "real/x.zip", "c.trc")
+	if err := cmdReport([]string{r.spec(real), "-transport", "lib", "-o", out}); err != nil {
+		t.Errorf("a file in a directory named x.zip: %v", err)
+	}
+	if _, err := os.Stat(r.copyOf(real)); err != nil {
+		t.Errorf("no copy of the file in the directory x.zip: %v", err)
+	}
+	// a file that is not there, below a real directory x.zip and below a name that does not exist
+	for _, p := range []string{filepath.Join(r.host, "real", "x.zip", "gone.trc"), filepath.Join(r.host, "real", "none.zip", "a.trc")} {
+		err := cmdReport([]string{r.spec(p), "-transport", "lib", "-o", out})
+		if err == nil || !strings.Contains(err.Error(), p) || strings.Contains(err.Error(), "is inside the archive") {
+			t.Errorf("%s: %v: want a missing file", p, err)
+		}
+	}
+
+	// a compressed file named as the input: the same two commands
+	gz := packtest.Gzip(t, filepath.Dir(plain), plain)
+	err := cmdReport([]string{r.spec(gz), "-transport", "lib", "-o", out})
+	if err == nil || !strings.Contains(err.Error(), "a compressed file is not opened from a host") ||
+		!strings.Contains(err.Error(), "mtkprof fetch "+target+" "+gz+" -o dir, then mtkprof report dir/a.trc.gz") {
+		t.Errorf("a.trc.gz: %v", err)
+	}
 }

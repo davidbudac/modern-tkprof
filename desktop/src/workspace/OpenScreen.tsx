@@ -3,7 +3,7 @@ import { useEngine } from '../engine'
 import { isMac } from '@lib'
 import { useConnections } from '../connections/ConnectionsProvider'
 import { proposeConnection } from '../connections/draft'
-import { followRemote } from '../connections/remoteActions'
+import { duplicateName, fetchAndOpen, followRemote, isCompressed } from '../connections/remoteActions'
 import { inApp, pickPaths } from '../platform'
 import { BindSeg } from '../settings/BindSeg'
 import { useSettings } from '../settings/settings'
@@ -70,10 +70,27 @@ function OpenChoices() {
     const notes: string[] = []
     if (p.local.length) openPaths(p.local)
     for (const g of p.remote) {
-      if (o.follow && g.paths.length === 1) void followRemote(cx, g.connection, { path: g.paths[0], name: baseName(g.paths[0]) })
+      // a compressed file is not read from the host: it is copied whole and the copy opens as a local tab (the picker's Open does the same), in a tab of
+      // its own when plain files are named with it; it does not grow, so there is nothing to follow
+      const packed = g.paths.filter(isCompressed)
+      const plain = g.paths.filter((x) => !isCompressed(x))
+      if (packed.length) {
+        const files = packed.map((path) => ({ path, name: baseName(path) }))
+        const dup = duplicateName(files)
+        if (dup) notes.push(`${g.connection.name}: the compressed files were not opened, two of them are named ${dup} and the copies are kept by name. Open them one at a time.`)
+        else {
+          void fetchAndOpen(cx, g.connection, files, { ...o, follow: undefined })
+          notes.push(
+            `${g.connection.name}: ${packed.length === 1 ? files[0].name : `${packed.length} compressed files`} copied first, then opened as a local tab` +
+              (plain.length ? ' of its own' : o.follow ? ' (a compressed file does not grow: no follow)' : '') + '.',
+          )
+        }
+      }
+      if (!plain.length) continue
+      if (o.follow && plain.length === 1) void followRemote(cx, g.connection, { path: plain[0], name: baseName(plain[0]) })
       else {
         if (o.follow) notes.push(`Follow needs one file: ${g.connection.name} opened without it.`)
-        ws.open({ paths: g.paths, options: { ...o, follow: undefined }, remote: { connection: g.connection.id } })
+        ws.open({ paths: plain, options: { ...o, follow: undefined }, remote: { connection: g.connection.id } })
       }
     }
     setIssues(p.unmatched.length || p.errors.length || notes.length ? { unmatched: p.unmatched, errors: p.errors, notes } : null)

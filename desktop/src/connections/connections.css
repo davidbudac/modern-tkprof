@@ -187,7 +187,9 @@
 .rb-table .rb-sub > * { flex: none; }
 .rb-table .rb-sub .fp-tag.err { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rb-table .rb-reading { font-style: italic; }
+.rb-table .rb-gz { margin-inline-start: var(--sp-2); font-size: var(--text-xs); }
 .rb-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
+.rb-actions .rb-hint { flex: 1 0 100%; margin: 0; text-align: end; }
 
 /* db panel */
 .dbp { display: grid; gap: var(--sp-4); }

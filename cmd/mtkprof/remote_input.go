@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/engine"
@@ -144,6 +145,10 @@ func resolveInputs(args []string, noFollow bool) ([]string, error) {
 		for _, it := range groups[t] {
 			l, err := remote.CopyPath(filepath.Join(root, "remote", t.DirName()), it.spec.Path)
 			if err != nil {
+				var ce *remote.CompressedError
+				if errors.As(err, &ce) {
+					return nil, fmt.Errorf("%s: a compressed file is not opened from a host; fetch it and open the copy: %s", args[it.idx], fetchThenOpen(t, it.spec.Path, path.Base(it.spec.Path)))
+				}
 				return nil, fmt.Errorf("%s: %w", args[it.idx], err)
 			}
 			out[it.idx] = l
@@ -176,9 +181,13 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 	prog.end()
 	if err != nil {
 		var nf *remote.NotFileError
+		var am *remote.ArchiveMemberError
 		switch {
 		case ctx.Err() != nil:
 			return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
+		case errors.As(err, &am):
+			return fmt.Errorf("%s is inside the archive %s, and an archive is not opened from a host: fetch the archive and open the file in the copy: %s",
+				spec(am.Path), spec(am.Archive), fetchThenOpen(t, am.Archive, path.Join(path.Base(am.Archive), am.Member)))
 		case errors.As(err, &nf):
 			return fmt.Errorf("%s is a directory, not a trace file: name the trace files (a remote directory or pattern is not expanded)", spec(nf.Path))
 		}
@@ -221,6 +230,24 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 		fmt.Fprintf(resolveLog, "mtkprof: note: %s\n", n)
 	}
 	return nil
+}
+
+// fetchThenOpen is the two commands that open what a host's path names but
+// resumed copies cannot give: fetch the file (an archive, or the compressed
+// file) into dir, then read it there. For a file inside a zip the second is
+// the local form dir/x.zip/a.trc (internal/unpack reads one member of an
+// archive named that way). The file given to open is relative to dir.
+func fetchThenOpen(t remote.Target, remotePath, open string) string {
+	return fmt.Sprintf("mtkprof fetch %s %s -o dir, then mtkprof report %s", t, quoteArg(remotePath), quoteArg("dir/"+open))
+}
+
+// quoteArg is s as one shell word: as it is when it has only plain characters,
+// else in single quotes.
+func quoteArg(s string) string {
+	if s != "" && strings.Trim(s, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_./@:+,=-") == "" {
+		return s
+	}
+	return remote.ShQuote(s)
 }
 
 // progress writes the bytes copied on one line when w is a terminal.

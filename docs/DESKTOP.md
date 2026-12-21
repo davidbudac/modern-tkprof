@@ -116,6 +116,31 @@ back). The selection opens as one trace set in one tab, with the Options of the 
 *Follow as it grows* ticked starts the live tab of the Connections page's *Follow* instead. Without an
 ssh connection the screen says so and has a button to the Connections page.
 
+**Compressed files on a host.** A `.gz` or `.zip` row carries a small tag (*gzip*, *zip*). Such a file
+is not read on the host: *Open* on a selection of compressed files only is a fetch and the copy opens
+when it is done. The button reads *Fetch and open the copy* (*Fetch and open 3 copies as one trace
+set*) and a line under it says what happens: *Copied whole into the app's cache (kept under
+remote/<connection>/), then the copy opens as a tab that does not follow the host.* A double-click on a
+compressed row and Enter on a selection do the same. The copy is the ordinary fetch (the jobs panel shows
+it, with its progress and *Cancel*, and the copy resumes by size), and the picker is left once the copy
+has started; when it is done the copy opens as a local tab with the Options of the screen (a `.zip` is
+a set of its members, a `.gz` one trace), and the tab does not say it came from the host. It opens
+nothing if the copy fails or is cancelled: the jobs panel says *failed* with the reason, or *cancelled*,
+once. The copy goes on if you leave the picker or the screen meanwhile, and the tab is added when it is
+done (on the open screen it is shown; from another page it joins the tab strip and the page's way back
+names it). Compressed and plain files do not open together: with both selected *Open* is disabled and
+the line under it says to open them separately. *Follow as it grows* is disabled while a compressed file
+is selected (*a compressed file does not grow*). Files of the same name from two directories (possible
+with pasted lines) are not fetched together: the screen says so and nothing is started. Rows of `.trc.gz`
+files are read like `.trc` rows but only from the first 64 KiB of the compressed file, so their *To* and
+*Traced* cells are empty, the *partial* tag says why and the sessions count is a minimum; `.zip` rows and
+other `.gz` rows (`alert.log.gz`) are not read. The Connections page's *Open* does the same, and its
+*Follow* is disabled for a compressed file. A pasted line `user@host:/dir/x.trc.gz` (or several, of one
+connection) is copied and opened the same way, in a tab of its own when plain files are pasted with it,
+and a note under the box says so; *Follow as it grows* is ignored for it. A line that names a file inside
+an archive on the host, `user@host:/dir/x.zip/a.trc`, opens a tab that fails with the archive named and
+the way out: fetch the archive and open the member in the copy (`<cache>/remote/<connection>/x.zip/a.trc`).
+
 **Remote picker columns.** The list of a remote directory (here and on the Connections page) has the
 columns of the local folder picker for its trace files (`*.trc`): *From*, *To*, *Traced* and *Sessions*,
 and under the name the instance, process and Oracle version and tags (the kind of file: *10053*,
@@ -126,7 +151,7 @@ read (a directory can hold thousands of files), a few at a time, a moment after 
 reading stops when you leave the directory, change the filter or leave the screen; scrolling fast past
 a hundred rows reads none of them. Until a row's summary is in, its cells say *reading…*; the widths
 and the row height are fixed, so nothing moves when it arrives. Files that are not `.trc` files, folders and
-links are not read. A **partial** file (over 128 KiB) carries a *partial* tag and its cells a tooltip: its
+links are not read (the `.trc.gz` ones are: "Compressed files on a host"). A **partial** file (over 128 KiB) carries a *partial* tag and its cells a tooltip: its
 sessions and dumps are counted from its start only (*≥2 sessions*, a trailing *…*), and its end time can be
 missing. A file the host will not let the app read shows its error under the name. If the host stops
 answering (a refused login, a cancelled password question, a host that went away) the reading stops with one
@@ -1129,7 +1154,10 @@ accepted it, so a failed delivery stores nothing.
   Traced, Sessions: "Remote picker columns" above).
 - Select files and *Open*: opens them in a tab, as *Open from ssh host…* on the open screen does (both
   use this listing); the tab remembers the connection and the remote paths, so it opens again after a
-  restart. Several files are one trace set. The files are copied into the index cache first.
+  restart. Several files are one trace set. The files are copied into the index cache first. For
+  compressed files (`.gz`, `.zip`) *Open* reads *Fetch and open the copy*: the copy is made as for
+  *Fetch* and opens as a local tab when it is done (open screen, "Compressed files on a host");
+  compressed and plain files together cannot be opened, and *Follow* is disabled for a compressed file.
 - *Fetch* copies files and keeps the copy, opening nothing (gzip in transit with the checkbox, resumes a
   partial local copy). Files go to `remote/<connection>/` next to the index cache folder (see "Files"),
   and the jobs panel's *Open* on a finished copy opens it as a local file: that tab does not say it came

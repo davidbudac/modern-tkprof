@@ -45,7 +45,7 @@ export function JobsPanel() {
   const open = async (t: TrackedJob) => {
     dispatchJobs({ type: 'opened', id: t.job.id })
     try {
-      await bridge.openPaths(t.job.localPaths ?? [])
+      await bridge.openPaths(t.job.localPaths ?? [], t.openOptions)
     } catch (e) {
       notify(`Opening failed: ${(e as Error).message}`, 'error')
     }

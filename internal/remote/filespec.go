@@ -1,8 +1,10 @@
 package remote
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/url"
 	"path"
@@ -148,20 +150,86 @@ func DirHash(p string) string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+// CompressedError is the error of CopyPath for a compressed file (.gz, .zip).
+type CompressedError struct{ Path string }
+
+func (e *CompressedError) Error() string {
+	return e.Path + ": a compressed file is not opened from a host; fetch it and open the copy"
+}
+
+// IsCompressedName reports whether the file name is one the picker and the
+// open treat as compressed: .gz (x.trc.gz) or .zip, in any case.
+func IsCompressedName(name string) bool {
+	ext := strings.ToLower(path.Ext(name))
+	return ext == ".gz" || ext == ".zip"
+}
+
 // CopyPath is where the local copy of the remote file p goes below dir:
 // <dir>/<DirHash(p)>/<base name>. FetchFile resumes by size, so two files
 // of one name must never share a copy: that would append one trace to the
-// other. Compressed files are refused for the same reason: a trace only grows,
-// an archive is written anew, and its new end behind the old start is garbage.
+// other. Compressed files are refused for the same reason (a *CompressedError):
+// a trace only grows, an archive is written anew, and its new end behind the
+// old start is garbage. A compressed file is fetched (it is kept under its own
+// name, not in the folder of this function) and the copy is opened as a local file.
 func CopyPath(dir, p string) (string, error) {
 	base, err := LocalBase(p)
 	if err != nil {
 		return "", err
 	}
-	if ext := strings.ToLower(path.Ext(base)); ext == ".gz" || ext == ".zip" {
-		return "", fmt.Errorf("%s: a compressed file is not opened from a host; fetch it and open the copy", p)
+	if IsCompressedName(base) {
+		return "", &CompressedError{Path: p}
 	}
 	return filepath.Join(dir, DirHash(p), base), nil
+}
+
+// ArchiveMemberError is the error of StatInput for a path that goes through
+// an archive file on the host (/dir/x.zip/a.trc: the local form of one file
+// of a zip): the file is not there as the host sees it, and an archive is not
+// opened from a host.
+type ArchiveMemberError struct {
+	Path    string // the path as given
+	Archive string // the archive file on the host
+	Member  string // the rest of the path, below the archive
+}
+
+func (e *ArchiveMemberError) Error() string {
+	return fmt.Sprintf("%s is inside the archive %s, and an archive is not opened from a host", e.Path, e.Archive)
+}
+
+// zipAncestors are the proper ancestors of p whose names end in .zip, the
+// outermost first.
+func zipAncestors(p string) []string {
+	var out []string
+	for d := path.Dir(path.Clean(p)); d != "/" && d != "." && d != ""; d = path.Dir(d) {
+		if strings.EqualFold(path.Ext(d), ".zip") {
+			out = append([]string{d}, out...)
+		}
+	}
+	return out
+}
+
+// StatInput is Stat for the remote file p named as an input. A path with an
+// ancestor named *.zip is looked at first: the host decides whether that name
+// is an archive file (then p is a file inside it, the local form of a zip
+// member, and the error is an *ArchiveMemberError) or a real directory (then
+// p is looked for in it as any other path). The ancestors are listed from the
+// outermost in, each only when the one before is a directory, so a path
+// without such an ancestor costs nothing more than Stat, and one that has
+// costs a listing for each; an ancestor that cannot be listed (not there, no
+// permission) fails the path with that error, and a connection that fails does
+// so once.
+func StatInput(ctx context.Context, s SSH, p string) (Entry, error) {
+	for _, a := range zipAncestors(p) {
+		_, err := Stat(ctx, s, a)
+		switch {
+		case err == nil:
+			return Entry{}, &ArchiveMemberError{Path: p, Archive: a, Member: strings.TrimPrefix(path.Clean(p), a+"/")}
+		case errors.Is(err, ErrNotFile): // a directory that is called x.zip: a real path
+		default:
+			return Entry{}, err
+		}
+	}
+	return Stat(ctx, s, p)
 }
 
 // DirName is the name of the folder that keeps the copies of this target

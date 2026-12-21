@@ -34,6 +34,32 @@ Both kinds of connection:
   host-key answers are never cached. Nothing from a prompt is logged.
 - A password is never a flag or an environment variable of the CLI; a
   password in a db spec is refused.
+- **One login per connection, however the first requests arrive.** The first
+  operation on an ssh connection logs in (lib: the dial and handshake; cli: a
+  `uname -sr`, which starts the ControlMaster); operations that arrive while it
+  runs wait for it (`internal/remote/sshconn`, `login`), so the host-key
+  question and the password prompt are asked once, not once per request. When the
+  login succeeds the waiting operations go on together, and every later operation
+  runs at once (nothing is serialised after the login). When it fails or the user
+  cancels the prompt, every waiter gets that one error and no further prompt: the
+  next operation after that logs in again. A wrong password is asked again as
+  before, by the login itself (two or three prompts in the tests, for all the
+  requests that waited together, not that many per request); the cli askpass
+  bridge also remembers a cancelled question for the rest of one ssh run, because
+  ssh asks a failed askpass up to three times. The answer to the requests of a
+  cancelled prompt is 409 `cancelled` on lib and 502 `remote` on cli (the message
+  is ssh's own and says the prompt was cancelled).
+  Measured by the tests of `internal/engine/prompt_once_test.go` (the picker's
+  first requests, concurrent first uses, a cancelled and a wrong password, lib and
+  the system ssh): one `hostkey` and one `password` prompt with `state: open`. A
+  `prompt` event is also sent with `state: closed` when the question ends, so a
+  count of events is not a count of questions. Before this, concurrent first uses of a
+  cli connection each started their own ssh (4 parallel listings asked 4 host-key
+  questions and 4 password prompts), and a cancelled question was asked again by
+  every waiting request (lib 3 prompts for 3 requests; cli 9). Not covered: the login
+  after the cli master has expired (`ControlPersist=60`) or after a lib redial when
+  the host asks for a one-time code is not gated; two requests that arrive then
+  can each ask.
 
 ssh:
 
@@ -122,6 +148,14 @@ event and holds the request until the user answers, and prints the answer
   2026-12-21, OpenSSH 10.6). OpenSSH applies it to the TCP connection and the
   banner exchange, not to questions asked after (`TestConnectTimeoutLeavesPrompts`).
   A negative `Client.ConnectTimeout` leaves ssh's own. lib's dial timeout is 15 s.
+
+OpenSSH takes `~` from the password database, not from `$HOME`: a test or a check by
+hand that runs the system ssh against a test server writes that server's key into
+the user's real `~/.ssh/known_hosts` whatever `$HOME` is set to (lib does follow
+`$HOME`). The engine tests that run the real ssh (`privateSSH` in
+`internal/engine/prompt_once_test.go`) put an `ssh` first on `PATH` that adds `-F
+/dev/null -o UserKnownHostsFile=<temp> -o GlobalKnownHostsFile=/dev/null`; a
+check by hand does the same, or uses `transport: lib` with a scratch `$HOME`.
 
 Tested locally with OpenSSH 9.6 against the in-process test server
 (`internal/remote/sshtest`): host-key prompt through the bridge, ssh
@@ -326,10 +360,41 @@ host.
 **What is refused.** A remote directory (`remote.Stat` says so): `<user@host:/path>
 is a directory, not a trace file: name the trace files (a remote directory or
 pattern is not expanded)`. No remote glob or
-directory expansion in this version. A compressed file (`.gz`, `.zip`):
-fetch it and open the copy (a copy resumes by size, and an archive written
-anew does not continue the old one). `-follow` of a remote input is not a
+directory expansion in this version. A compressed file (`.gz`, `.zip`): it is
+not read on the host, so it is refused with the two commands that work
+(`mtkprof fetch <target> <path> -o dir`, then `mtkprof report dir/<file>`), and
+the desktop does the two for you (below, "A compressed file"). A file inside an
+archive on the host, `user@host:/dir/x.zip/a.trc`: refused, naming the archive:
+`user@host:/dir/x.zip/a.trc is inside the archive user@host:/dir/x.zip, and an
+archive is not opened from a host: fetch the archive and open the file in the
+copy: mtkprof fetch <target> /dir/x.zip -o dir, then mtkprof report
+dir/x.zip/a.trc`. The CLI prints exactly those commands (the local form
+`dir/x.zip/a.trc` opens a member of a zip, DESIGN § Compressed traces), and the
+test runs them as printed. The host decides what a path is: for every proper
+ancestor of the path whose name ends in `.zip` (outermost first) one listing of
+that path is asked (`remote.StatInput`); if it names a file the path goes
+through an archive and is refused, if it is a directory (a real directory that
+happens to be called `x.zip`) the path is an ordinary one and opens, and a
+failure of the listing is returned as it is (a missing file below a real
+directory `x.zip` is "no such file", not an archive error). A path with no `.zip`
+ancestor costs no extra listing. The engine refuses the same way: `POST
+/engine/sessions` with `remote` is accepted (the host is asked in the job) and the
+session fails with the archive named; `POST /engine/connections/{id}/fetch` fails
+its job the same way. `-follow` of a remote input is not a
 flag of any trace command (`follow -serve` is the live view).
+
+**A compressed file.** `POST /engine/connections/{id}/fetch` copies it whole
+under `<cache>/remote/<connection>/<basename>` (no gzip in transit: it is
+compressed already; resumes by size), and the desktop opens that copy as a
+local tab when the job is done (docs/DESKTOP.md, "Compressed files on a
+host"). The tab is local: it does not follow the host and does not remember
+the connection. Two paths with the same base name cannot be fetched together
+(`two paths named X`, 400), and a copy of the same name from another directory
+is taken for the file already there when the size is the same (a copy resumes by
+size and the fetch route keeps no marker): delete the copy under
+`remote/<connection>/` first. A compressed copy that was cancelled and whose archive
+was then written anew longer can resume into a file that does not unpack; delete it
+the same way. A failed or cancelled fetch opens nothing.
 
 **Engine.** `POST /engine/sessions` takes `remote: {connection}`: the
 `paths` are absolute paths on that ssh connection (all of them, or none
@@ -462,6 +527,20 @@ connections; 400 for a db one) answers with the summaries of `POST /engine/peek`
   are those of the head, so lower bounds. A `kind` that is empty on a partial
   summary means "not seen" (a SQL trace whose first record lies past the head
   reads as `sqlTrace: false`), not "no SQL trace": the picker does not tag it.
+- *A compressed file* is not unpacked on the host. The answer has `compressed:
+  true` and `size` is the compressed file's. An `x.trc.gz` (the name ends in
+  `.trc.gz`, in either case) is read with one ranged read of its first 64 KiB
+  (`peek.CappedGzip`, whatever its size) and unpacked there: kind, prologue, first
+  session and start are those of the first 64 KiB of the trace, `partial: true`, and no `end` or
+  `elapsedUs` (the end of a gzip stream is not reachable without reading it). A
+  gzipped file of at most 64 KiB compressed that unpacks to at most 64 KiB is
+  read whole, and the summary is the unpacked file's (tested on every fixture). A
+  `.trc.gz` that is not gzip data is that file's `error` (`not a gzip file`).
+  Any other `.gz` (`alert.log.gz`) and every `.zip` has the listing facts only: no
+  read, no error, no kind, `compressed: true`; the picker does not ask for them
+  (`peekable` is `.trc` and `.trc.gz`). Measured through the route (loopback, lib, the
+  listing and login not counted): `io_waits.trc.gz`, 95 KB compressed (1.6 MB
+  unpacked), 66,184 bytes on the wire; a `.zip`, none.
 - *How much is enough*, measured on the 131 fixtures of `testdata/traces`,
   `testdata/opt` and `testdata/diag` (70 of them are larger than 128 KiB, so
   partial at the defaults; a scratch harness comparing `Capped` with `File`,

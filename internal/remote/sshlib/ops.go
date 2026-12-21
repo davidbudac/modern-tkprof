@@ -42,6 +42,14 @@ func (c *Client) run(ctx context.Context, cmd string) (string, error) {
 	return out.String(), nil
 }
 
+// Connect logs in (dials, authenticates, starts SFTP) without running a
+// command, so the first of several operations can do that on its own
+// (sshconn's login gate).
+func (c *Client) Connect(ctx context.Context) error {
+	_, _, err := c.connect(ctx)
+	return err
+}
+
 // Test implements remote.SSH: the host's uname -sr and the server version.
 func (c *Client) Test(ctx context.Context) (string, error) {
 	out, err := c.run(ctx, remote.ShCommand("uname -sr"))

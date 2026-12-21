@@ -1,6 +1,6 @@
 import { dumpsLabel, kindLabel, kindTitle } from './optTabs'
 import { baseName } from './traceSet'
-import { PARTIAL_TITLE, noTrace, type Peek } from './folderPick'
+import { noTrace, partialTitle, type Peek } from './folderPick'
 
 /**
  * What a peek found beside the file's name, as the small line under it: the instance, process and version, then tags (the error, "partial", the kind
@@ -14,7 +14,7 @@ export function PeekSub({ p }: { p: Peek | null }) {
     <>
       {facts}
       {error && <span className="fp-tag err" title={p?.error}>{error}</span>}
-      {p?.partial && <span className="fp-tag" title={PARTIAL_TITLE}>partial</span>}
+      {p?.partial && <span className="fp-tag" title={partialTitle(p)}>partial</span>}
       {p && !p.error && kindLabel(p) && <span className="fp-tag fp-kind" title={kindTitle(p)}>{kindLabel(p)}{dumpsLabel(p) && <> · {dumpsLabel(p)}</>}</span>}
       {noTrace(p) && <span className="fp-tag">no SQL trace</span>}
       {p?.continuedFrom && <span className="fp-tag" title={p.continuedFrom}>continued from {baseName(p.continuedFrom)}</span>}

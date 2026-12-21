@@ -172,6 +172,13 @@ export function sessionsText(p: TracePeek): string {
 export const PARTIAL_TITLE =
   'Read from the start and the end of the file only (it is large): the sessions and dumps in between are not counted, and the end time may be missing'
 
+/** What the peek of a gzipped trace (read from the first bytes of the compressed file) leaves open. */
+export const PARTIAL_GZ_TITLE =
+  'Read from the start of the compressed file only: the end time, and the sessions and dumps after the start, are not known until it is opened'
+
+/** The tooltip of a partial peek's cells: what that peek leaves open. */
+export const partialTitle = (p: TracePeek): string => (p.compressed ? PARTIAL_GZ_TITLE : PARTIAL_TITLE)
+
 /** `sessionsText` of a partial peek: it has only the sessions at the start of the file, so a count is "at least" and the list may go on. */
 export function peekSessions(p: TracePeek): string {
   const t = sessionsText(p)
