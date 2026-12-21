@@ -248,3 +248,10 @@ A next round would need another null (one that does not grow with the episodes i
 rotating each session's stalls only against sessions outside the co-stall, or a baseline from stretches of the set
 with no co-stall) and a new pre-registered run; the gate and K stay frozen until then.
 
+## Video (2026-12-21)
+
+`video/session-lanes.mp4` (60 s): the lanes and the strip in the real app (`mtkprof serve`) on `lock_episodes_big` and
+its control. The pink bands are drawn by the video from the holder's raw trace (`video/truth.py`: UPDATE to COMMIT, and
+the workers' lock waits). All 15 holds with 3 or more waiters reach the line; the control is at 3 or more for 34 ms,
+the hot run for 6,038 ms. The strip's peak in a hold is its lock waiters or up to 2 more, as it counts every stall.
+`video/record.mjs` records it from two running servers (arguments in its header).
