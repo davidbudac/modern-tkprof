@@ -4,12 +4,15 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"io"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -22,7 +25,7 @@ import (
 // openssh is a client running this machine's real ssh and sftp against the
 // in-process server (password auth, unknown host key), asking through a
 // bridge answered by fp. Skipped without OpenSSH.
-func openssh(t *testing.T, fp *remote.FakePrompter) (*Client, *sshtest.Server, string) {
+func openssh(t *testing.T, fp remote.Prompter) (*Client, *sshtest.Server, string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("ControlMaster and setsid paths are tested on Unix")
@@ -191,5 +194,164 @@ func TestOpenSSHFollowAndThroughput(t *testing.T) {
 			t.Errorf("sha256 differs (noGzip %v)", noGzip)
 		}
 		t.Logf("fetch 64 MB, OpenSSH over loopback, gzip=%v: %s, %.0f MB/s", !noGzip, el.Round(time.Millisecond), float64(src.Len())/1e6/el.Seconds())
+	}
+}
+
+// slowPrompter answers like fp after waiting: a user typing a password.
+type slowPrompter struct {
+	fp remote.Prompter
+	d  time.Duration
+}
+
+func (s slowPrompter) Ask(ctx context.Context, p remote.Prompt) (string, error) {
+	select {
+	case <-time.After(s.d):
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	return s.fp.Ask(ctx, p)
+}
+
+// ConnectTimeout bounds the TCP connection and the banner, not the questions
+// ssh asks afterwards: a user may take longer than the timeout to accept a host
+// key or type a password (measured with OpenSSH 10.6; other versions are not
+// verified).
+func TestConnectTimeoutLeavesPrompts(t *testing.T) {
+	fp := &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "s3cret"}}
+	c, _, _ := openssh(t, slowPrompter{fp, 1600 * time.Millisecond})
+	c.NoMultiplex = true
+	c.ConnectTimeout = time.Second
+	start := time.Now()
+	out, err := c.Test(context.Background())
+	if err != nil {
+		t.Fatalf("Test with ConnectTimeout=1 and two answers of 1.6 s: %v", err)
+	}
+	t.Logf("opened after %s (%q): ConnectTimeout=1 did not cut the prompts", time.Since(start).Round(100*time.Millisecond), out)
+	if len(fp.Kinds()) != 2 {
+		t.Errorf("prompts %v", fp.Kinds())
+	}
+}
+
+// Through a proxy ConnectTimeout also covers the wait for the banner, which
+// includes whatever the proxy's own ssh is asking (a bastion's OTP): a run that
+// takes longer than the timeout fails as "timed out during banner exchange",
+// which is not an unreachable host. That is why the default timeout is left out
+// for a host the configuration proxies, and why this text is not Unreachable.
+func TestProxyCommandVsConnectTimeout(t *testing.T) {
+	fp := &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "s3cret"}}
+	c, srv, _ := openssh(t, fp)
+	c.NoMultiplex = true
+	proxy := "ProxyCommand=sh -c 'sleep 2; exec nc " + srv.Host + " " + strconv.Itoa(srv.Port) + "'"
+	c.Args = append(c.Args, "-o", proxy)
+	c.ConnectTimeout = time.Second // explicit: used as it is
+	_, err := c.Test(context.Background())
+	var e *Error
+	if !errors.As(err, &e) || !strings.Contains(e.Stderr, "timed out during banner exchange") {
+		t.Fatalf("a proxy slower than ConnectTimeout: %v", err)
+	}
+	if remote.Unreachable(err) {
+		t.Errorf("a banner exchange that timed out is not an unreachable host: %v", err)
+	}
+	// the default leaves the proxied host's own timeout alone (and asks `ssh -G` once)
+	c.ConnectTimeout = 0
+	if o := c.connectTimeoutOpts(); o != nil {
+		t.Errorf("proxied host: %v, want no ConnectTimeout", o)
+	}
+	if _, err := c.Test(context.Background()); err != nil {
+		t.Errorf("proxied host with the default: %v", err)
+	}
+}
+
+func TestConnectTimeoutOpts(t *testing.T) {
+	if _, _, err := Locate(); err != nil {
+		t.Skip("no OpenSSH client:", err)
+	}
+	cases := []struct {
+		name    string
+		timeout time.Duration
+		args    []string
+		want    []string
+	}{
+		{"plain host: the default", 0, []string{"-F", "/dev/null"}, []string{"-o", "ConnectTimeout=10"}},
+		{"set in the client", 3 * time.Second, []string{"-F", "/dev/null"}, []string{"-o", "ConnectTimeout=3"}},
+		{"never", -1, []string{"-F", "/dev/null"}, nil},
+		{"configured by the user", 0, []string{"-F", "/dev/null", "-o", "ConnectTimeout=30"}, nil},
+		{"ProxyJump", 0, []string{"-F", "/dev/null", "-o", "ProxyJump=bastion"}, nil},
+		{"ProxyCommand", 0, []string{"-F", "/dev/null", "-o", "ProxyCommand=nc %h %p"}, nil},
+	}
+	for _, tc := range cases {
+		c := &Client{Target: remote.Target{Host: "db.example.invalid", User: "oracle"}, ConnectTimeout: tc.timeout, Args: tc.args}
+		if got := c.connectTimeoutOpts(); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)
+		}
+	}
+	for g, want := range map[string]bool{
+		"connecttimeout none\n":                  false,
+		"connecttimeout 0\nproxyjump none\n":     false,
+		"user x\nconnecttimeout 30\n":            true,
+		"proxyjump bastion\nconnecttimeout none": true,
+		"proxycommand nc %h %p\n":                true,
+		"":                                       false,
+	} {
+		if ownTimeout(g) != want {
+			t.Errorf("ownTimeout(%q) != %v", g, want)
+		}
+	}
+}
+
+// remote.Unreachable on what the system's ssh and sftp really print for a host
+// that is away (the text is the one the table of remote's tests holds), and not
+// for hosts that answered.
+func TestOpenSSHUnreachable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("ControlMaster and setsid paths are tested on Unix")
+	}
+	sshBin, sftpBin, err := Locate()
+	if err != nil {
+		t.Skip("no OpenSSH client:", err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dead := ln.Addr().(*net.TCPAddr).Port
+	ln.Close()
+	b, err := StartBridge(&remote.FakePrompter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { b.Close() })
+	mk := func(host string, port int) *Client {
+		return &Client{Target: remote.Target{Host: host, Port: port, User: "oracle"}, SSH: sshBin, SFTP: sftpBin, Askpass: b.Env("c1"), NoMultiplex: true,
+			Args: []string{"-F", "/dev/null", "-o", "UserKnownHostsFile=/dev/null"}}
+	}
+	ctx := context.Background()
+	for name, c := range map[string]*Client{"a closed port": mk("127.0.0.1", dead), "a name that does not resolve": mk("nosuchhost.invalid", 22)} {
+		_, err := c.Test(ctx) // ssh
+		var e *Error
+		if !errors.As(err, &e) || e.Code != 255 || !remote.Unreachable(err) {
+			t.Errorf("%s, ssh: %v", name, err)
+		}
+		_, err = c.Ls(ctx, "/tmp") // sftp
+		if !errors.As(err, &e) || e.Code != 255 || !remote.Unreachable(err) {
+			t.Errorf("%s, sftp: %v", name, err)
+		}
+		t.Logf("%s: %v", name, err)
+		if errors.Is(err, ErrAskpassIgnored) {
+			t.Errorf("%s: taken for the askpass failure", name)
+		}
+	}
+	// a host that answers and refuses the login
+	fp := &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "wrong"}}
+	c, _, _ := openssh(t, fp)
+	c.NoMultiplex = true
+	if _, err := c.Test(ctx); err == nil || remote.Unreachable(err) {
+		t.Errorf("a refused login: %v", err)
+	}
+	fp2 := &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "no"}}
+	c2, _, _ := openssh(t, fp2)
+	c2.NoMultiplex = true
+	if _, err := c2.Test(ctx); err == nil || remote.Unreachable(err) {
+		t.Errorf("a host key that was not accepted: %v", err)
 	}
 }

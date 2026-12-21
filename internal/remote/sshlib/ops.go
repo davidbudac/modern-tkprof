@@ -105,7 +105,9 @@ func entry(p string, fi os.FileInfo) remote.Entry {
 }
 
 // Fetch implements remote.SSH: an SFTP read from o.From (NoGzip does not
-// apply: SFTP is not compressed).
+// apply: SFTP is not compressed). With o.Length the read is ranged: ReadAt
+// asks the server for exactly those bytes (see fetchRange); WriteTo, which
+// the whole-file read uses, reads ahead past what the caller wants.
 func (c *Client) Fetch(ctx context.Context, p string, w io.Writer, o remote.FetchOptions) error {
 	_, sf, err := c.connect(ctx)
 	if err != nil {
@@ -116,13 +118,17 @@ func (c *Client) Fetch(ctx context.Context, p string, w io.Writer, o remote.Fetc
 		return fmt.Errorf("%s: %w", p, err)
 	}
 	defer f.Close()
-	if _, err := f.Seek(o.From, io.SeekStart); err != nil {
-		return err
-	}
 	stop := context.AfterFunc(ctx, func() { f.Close() })
 	defer stop()
 	pw := &progressWriter{ctx: ctx, w: w, pos: o.From, fn: o.Progress}
-	_, err = f.WriteTo(pw) // concurrent reads from the offset on
+	if o.Length > 0 {
+		err = fetchRange(f, pw, o.From, o.Length)
+	} else {
+		if _, err := f.Seek(o.From, io.SeekStart); err != nil {
+			return err
+		}
+		_, err = f.WriteTo(pw) // concurrent reads from the offset on
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -131,6 +137,38 @@ func (c *Client) Fetch(ctx context.Context, p string, w io.Writer, o remote.Fetc
 	}
 	if err != nil {
 		return fmt.Errorf("fetch %s: %w", p, err)
+	}
+	return nil
+}
+
+// rangeChunk is the most one ReadAt asks for in a ranged read (pkg/sftp
+// splits it into packets of at most 32 KiB, up to 64 in flight): a range of
+// this size or less is one burst, a longer one is read in several.
+const rangeChunk = 256 << 10
+
+// fetchRange writes [off, off+n) of f to w, less at the end of the file. It
+// asks the server for no byte outside the range: every ReadAt is as long as
+// what is still wanted (at most rangeChunk), never longer (a ReadAt of a
+// full buffer would ask for the buffer).
+func fetchRange(f *sftp.File, w io.Writer, off, n int64) error {
+	buf := make([]byte, min(n, rangeChunk))
+	for n > 0 {
+		k, err := f.ReadAt(buf[:min(int64(len(buf)), n)], off)
+		if k > 0 {
+			if _, werr := w.Write(buf[:k]); werr != nil {
+				return werr
+			}
+			off += int64(k)
+			n -= int64(k)
+		}
+		switch {
+		case err == io.EOF:
+			return nil
+		case err != nil:
+			return err
+		case k == 0:
+			return io.ErrNoProgress
+		}
 	}
 	return nil
 }

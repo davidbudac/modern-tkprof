@@ -54,13 +54,24 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   lib`): `report` of a 10.4 MB remote trace equals the report of its scp copy, the copy is byte-equal, a second run
   copies nothing, a directory is refused; the engine opened the same file through a `lab` connection (`active:
   cli`) and its document shows the origin. The desktop flow was driven in dev browser mode against the in-process
-  test server only (lib transport). Open: no peek of remote files in the picker (needs a length-bounded fetch in
-  both transports first; `peek.Read` reads whole files); PX slave traces are not found for a remote coordinator
-  (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by another of
-  the same size is not noticed (resume compares sizes); re-registration after an engine restart has a unit test
-  only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under `remote/` are
-  never removed and are outside the cache limit, and a reopen needs the host even with a complete copy (REMOTE §
-  Remote inputs, "Lifetime of the copies"; whether to open the copy when the host is away is the owner's call).
+  test server only (lib transport). Two follow-ups, same day (not committed when this was written, REMOTE §
+  Remote inputs "When the host is away" and § Peeking at remote files; DESIGN has both decisions):
+  (1) a copy is opened when the host cannot be reached at all, if every file has a completeness marker
+  (`<copy>.mtkprof-complete`); the session, the job, the CLI line and the desktop (badge *ssh · copy*, popover
+  line, *Try the host again*, a restored workspace with the host away) say so; a set with a file without a complete
+  copy fails and names it; copies from before have no marker. (2) the remote picker and the Connections listing
+  show From, To, Traced, Sessions and the file facts of each `.trc` file, read from its first and last 64 KiB
+  (`POST /engine/connections/{id}/peek`, `peek.Capped`, ranged `Fetch` in both transports, `partial` on the
+  summary), only for the rows in view and the ticked ones. Open: PX slave traces are not found for a remote
+  coordinator (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by
+  another of the same size is not noticed (resume compares sizes); re-registration after an engine restart has a
+  unit test only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under
+  `remote/` are never removed and are outside the cache limit (REMOTE § Remote inputs, "Lifetime of the copies");
+  the offline fallback and the peek were run against the in-process server (lib, and OpenSSH 10.6 on macOS for
+  the cli transport) and never against a real host or with an AIX or Solaris `dd`; the peek's sort and filter are
+  on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
+  partial copy is never read offline (the explicit *Fetch* keeps its copies elsewhere, `remote/<connection>/`, and
+  writes no marker).
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):

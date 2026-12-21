@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"os"
@@ -277,7 +278,7 @@ func TestRemoteInputOutputNames(t *testing.T) {
 		}
 		return nil
 	})
-	if es, _ := os.ReadDir(filepath.Dir(r.copyOf(host))); len(es) != 1 || es[0].Name() != "basic_binds.trc" {
+	if es := copiesIn(filepath.Dir(r.copyOf(host))); len(es) != 1 || es[0] != "basic_binds.trc" {
 		t.Errorf("the folder of the copy holds %v, want the copy only", es)
 	}
 	if outBase([]string{spec}) != "basic_binds" || defaultOut([]string{spec}) != "basic_binds.trc" {
@@ -496,7 +497,7 @@ func TestRemoteInputChain(t *testing.T) {
 	if err := cmdJSON([]string{other.spec(p1), "-transport", "lib", "-facts=false", "-no-follow", "-o", out}); err != nil {
 		t.Fatal(err)
 	}
-	if es, _ := os.ReadDir(filepath.Dir(other.copyOf(p1))); len(es) != 1 {
+	if es := copiesIn(filepath.Dir(other.copyOf(p1))); len(es) != 1 {
 		t.Errorf("-no-follow copied %v", es)
 	}
 
@@ -651,4 +652,140 @@ func TestRemoteInputOtherCommands(t *testing.T) {
 			t.Errorf("%s of the remote file: %d bytes, of the file %d", name, len(got), len(want))
 		}
 	}
+}
+
+// copiesIn are the names of the copies in dir: its files without their completeness markers.
+func copiesIn(dir string) []string {
+	var out []string
+	es, _ := os.ReadDir(dir)
+	for _, e := range es {
+		if !strings.HasSuffix(e.Name(), remote.MarkSuffix) {
+			out = append(out, e.Name())
+		}
+	}
+	return out
+}
+
+// TestRemoteInputOffline: with the host away and a complete copy from an
+// earlier run, the command reads the copy: one stderr line says so, stdout and
+// the exit status are those of a run that copied it. A set with a file that has
+// no complete copy fails with the connection error and names the file.
+func TestRemoteInputOffline(t *testing.T) {
+	r := newRemoteInputs(t)
+	a := r.put("basic_binds.trc", "u01/trace", "a.trc")
+	b := r.put("io_waits.trc", "u01/trace", "b.trc")
+	c := r.put("level_1.trc", "u01/trace", "c.trc") // never copied
+	run := func(args ...string) (string, string, error) {
+		t.Helper()
+		cmd := mtkprof(t, nil, append(args, "-transport", "lib")...)
+		cmd.Stdin = strings.NewReader("yes\npw\n")
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err := cmd.Run()
+		return stdout.String(), stderr.String(), err
+	}
+	online, onlineErr, err := run("report", r.spec(a), r.spec(b))
+	if err != nil {
+		t.Fatalf("online: %v %s", err, onlineErr)
+	}
+	for _, p := range []string{a, b} {
+		if mk, ok := remote.ReadMark(r.copyOf(p)); !ok || mk.Size != int64(len(readFile(t, p))) {
+			t.Fatalf("no marker on the copy of %s: %+v", p, mk)
+		}
+	}
+	r.srv.Close()
+
+	stdout, stderr, err := run("report", r.spec(a), r.spec(b))
+	if err != nil {
+		t.Fatalf("offline: %v\n%s", err, stderr)
+	}
+	// the report reads the same bytes: same stdout; the only change is the stderr
+	if stdout != online || stdout == "" {
+		t.Errorf("stdout differs from the online run (%d and %d bytes)", len(stdout), len(online))
+	}
+	if strings.Contains(stderr, " -> ") {
+		t.Errorf("a copy was said to be made: %q", stderr)
+	}
+	for _, p := range []string{a, b} {
+		mk, _ := remote.ReadMark(r.copyOf(p))
+		re := regexp.MustCompile(`(?m)^mtkprof: ` + regexp.QuoteMeta(remote.Target{User: "oracle", Host: r.srv.Host, Port: r.srv.Port}.String()) +
+			` is unreachable \([^)\n]*(refused|dial)[^\n]*\); reading the copy of ` + regexp.QuoteMeta(mk.CopiedAt.Local().Format("2006-01-02 15:04")) + `: ` + regexp.QuoteMeta(r.copyOf(p)) + `$`)
+		if !re.MatchString(stderr) {
+			t.Errorf("stderr %q lacks the line of %s", stderr, p)
+		}
+	}
+	if n := strings.Count(stderr, "mtkprof: "); n != 2 {
+		t.Errorf("%d lines on stderr, want one per file: %q", n, stderr)
+	}
+	// the same in process, with the document showing the remote names
+	out := filepath.Join(t.TempDir(), "o.json")
+	r.log.Reset()
+	if err := cmdJSON([]string{r.spec(a), "-transport", "lib", "-facts=false", "-o", out}); err != nil {
+		t.Fatal(err)
+	}
+	var d struct {
+		File struct{ Path string }
+	}
+	if err := json.Unmarshal([]byte(readFile(t, out)), &d); err != nil || d.File.Path != r.spec(a) {
+		t.Errorf("document path %q (%v), want %s", d.File.Path, err, r.spec(a))
+	}
+
+	// a set with a file that was never copied: the connection error and the file's name, exit 1
+	_, stderr, err = run("report", r.spec(a), r.spec(c))
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.ExitCode() != 1 || !strings.Contains(stderr, "no complete copy") || !strings.Contains(stderr, c) || strings.Contains(stderr, "reading the copy") {
+		t.Errorf("a set with a file never copied: %v %q", err, stderr)
+	}
+	if !strings.Contains(stderr, "refused") && !strings.Contains(stderr, "dial") {
+		t.Errorf("the connection error is missing: %q", stderr)
+	}
+	// a copy cancelled halfway
+	os.Truncate(r.copyOf(b), 5000)
+	os.Remove(remote.MarkPath(r.copyOf(b)))
+	_, stderr, err = run("report", r.spec(b))
+	if !errors.As(err, &ee) || !strings.Contains(stderr, "no complete copy") || !strings.Contains(stderr, b) {
+		t.Errorf("a partial copy: %v %q", err, stderr)
+	}
+}
+
+// TestRemoteInputOfflineChain: the chain parts an earlier run copied are read
+// when the host is away.
+func TestRemoteInputOfflineChain(t *testing.T) {
+	r := newRemoteInputs(t)
+	part1 := r.put("midtrace_start_part1.trc", "u01/trace", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
+	r.put("midtrace_start.trc", "u01/trace", "cdb1_ora_134416_mtk_midtrace_start.trc")
+	onlineOut := filepath.Join(t.TempDir(), "on.json")
+	if err := cmdJSON([]string{r.spec(part1), "-transport", "lib", "-facts=false", "-o", onlineOut}); err != nil {
+		t.Fatal(err)
+	}
+	r.srv.Close()
+	r.log.Reset()
+	out := filepath.Join(t.TempDir(), "off.json")
+	if err := cmdJSON([]string{r.spec(part1), "-transport", "lib", "-facts=false", "-o", out}); err != nil {
+		t.Fatal(err)
+	}
+	var on, off struct {
+		File struct {
+			Files []struct{ Name, Path string }
+		}
+	}
+	json.Unmarshal([]byte(readFile(t, onlineOut)), &on)
+	json.Unmarshal([]byte(readFile(t, out)), &off)
+	if len(off.File.Files) != 2 || !slices.Equal(namesOf(on.File.Files), namesOf(off.File.Files)) {
+		t.Errorf("offline files %+v, online %+v", off.File.Files, on.File.Files)
+	}
+	if !strings.Contains(r.log.String(), "is unreachable") || strings.Contains(r.log.String(), "note:") {
+		t.Errorf("stderr %q", r.log.String())
+	}
+	if want := r.spec(filepath.Join(filepath.Dir(part1), "cdb1_ora_134416_mtk_midtrace_start.trc")); off.File.Files[1].Path != want {
+		t.Errorf("the part is shown as %q, want %q", off.File.Files[1].Path, want)
+	}
+}
+
+func namesOf(fs []struct{ Name, Path string }) []string {
+	var out []string
+	for _, f := range fs {
+		out = append(out, f.Name)
+	}
+	return out
 }

@@ -131,10 +131,10 @@ func buildSpec(arg, user, host, port, p string) (FileSpec, error) {
 
 // LocalBase is the base name of the remote file p, checked to be safe as a
 // local file name (no separators or drive colons of the local system, not
-// "." or "..").
+// "." or "..", not a name that ends in MarkSuffix: the marker of another copy).
 func LocalBase(p string) (string, error) {
 	base := path.Base(p)
-	if p == "" || strings.ContainsAny(p, "\x00\r\n") || base == "/" || base == "." || base == ".." || strings.ContainsAny(base, `\:`) {
+	if p == "" || strings.ContainsAny(p, "\x00\r\n") || base == "/" || base == "." || base == ".." || strings.ContainsAny(base, `\:`) || strings.HasSuffix(base, MarkSuffix) {
 		return "", fmt.Errorf("path %q: want a remote file", p)
 	}
 	return base, nil

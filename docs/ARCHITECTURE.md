@@ -1257,6 +1257,32 @@ the standalone `/api/lines`.
   remote names, `user@host[:port]:/path`, set after the fetch), so a remote
   session's `file.path` is the remote name and never the cache's copy; the
   model, the caches and `SessionInfo.paths` are not touched.
+  When the host cannot be reached at all (`remote.Unreachable`: refused,
+  timed out, no route, no such host) and every file has a valid completeness
+  marker (`<copy>.mtkprof-complete`, `internal/remote/copymark.go`, written by
+  `remote.CopySet` when a copy reaches the size the host listed, after the sync,
+  by write-then-rename; cleared before the copy is written to again), the fetch
+  phase does not fetch: `openOffline` sets the job's phase `offline`, the
+  session's `remote.offline`, `copiedAt` and `offlineError` (replaced under
+  `Session.mu`, after the first answer) and a note, and finds the chain parts
+  next to the copies with `inputs.LocalChain`. The files are then the same
+  bytes as an online open's, so identity and cache entry are too. Otherwise the
+  open fails with a `*remote.NoCopyError` that names the files without a
+  complete copy. Any other failure fails as before.
+* Remote peek (`peek_remote.go`, DESIGN § Peeking at remote files): `POST
+  /engine/connections/{id}/peek {paths}` (ssh connections, at most 64 absolute
+  paths) answers the `TracePeek` of `/engine/peek` plus `partial`, reading a
+  large file's first and last 64 KiB with two ranged `Fetch` calls
+  (`remote.FetchOptions.Length`; lib: SFTP `ReadAt`, cli: `dd`, docs/REMOTE.md
+  § Remote commands) through `peek.Capped`, and a file of up to 128 KiB whole
+  (the summary then equals `peek.File`'s). Per connection (`connection.peeks`):
+  directory listings from one `Ls` each (20 s, 8 directories; `lsConnection`
+  feeds them), summaries by path, size and time (5000, errors not kept), and a
+  semaphore of four reads across requests; the requests' contexts end the
+  reads. Row problems (a directory, a link, a file that cannot be read) are
+  that row's `error`; a failure of the connection (`peekFatal`: cancelled
+  prompt, refused login, rejected host key, unreachable host, handshake) fails
+  the request with the usual 409/502. No cache format: nothing is persisted.
 * Folder picker (`peek.go`, DESIGN § Opening a folder): `POST /engine/files
   {paths}` lists the requested files and the `*.trc` files directly in the
   requested folders (size, time; `dirs` says which paths are folders);

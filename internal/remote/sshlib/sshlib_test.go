@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -452,4 +453,174 @@ func (b *blockingPrompter) Ask(ctx context.Context, p remote.Prompt) (string, er
 	b.asked <- struct{}{}
 	<-ctx.Done()
 	return "", ctx.Err()
+}
+
+// freePort is a loopback port nothing listens on.
+func freePort(t *testing.T) (string, int) {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	return "127.0.0.1", ln.Addr().(*net.TCPAddr).Port
+}
+
+// remote.Unreachable on the errors this transport really produces: the dial
+// errors of a host that is away, and the errors of a host that answered.
+func TestUnreachableErrors(t *testing.T) {
+	home := t.TempDir()
+	mk := func(t *testing.T, tg remote.Target, fp remote.Prompter) *Client {
+		t.Helper()
+		t.Setenv("SSH_AUTH_SOCK", "")
+		c := New(Options{Target: tg, Prompter: fp, Conn: "c9", Home: home, Timeout: 2 * time.Second})
+		t.Cleanup(func() { c.Close() })
+		return c
+	}
+	ctx := context.Background()
+	check := func(name string, err error, want bool) {
+		t.Helper()
+		if err == nil {
+			t.Errorf("%s: no error", name)
+			return
+		}
+		if got := remote.Unreachable(err); got != want {
+			t.Errorf("%s: Unreachable(%q) = %v, want %v", name, err, got, want)
+		}
+	}
+
+	host, port := freePort(t)
+	_, err := mk(t, remote.Target{Host: host, Port: port, User: "u"}, nil).Test(ctx)
+	check("connection refused", err, true)
+	var nl error
+	_, nl = mk(t, remote.Target{Host: "nosuchhost.invalid", Port: 22, User: "u"}, nil).Ls(ctx, "/")
+	check("no such host", nl, true)
+	_, err = remote.Stat(ctx, mk(t, remote.Target{Host: host, Port: port, User: "u"}, nil), "/u01/x.trc")
+	check("through remote.Stat", remote.WithPath("/u01/x.trc", err), true)
+
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	_, err = mk(t, remote.Target{Host: host, Port: port, User: "u"}, nil).Test(cctx)
+	check("a cancelled job", err, false)
+
+	// a host that answered
+	srv := sshtest.Start(t, sshtest.Options{User: "oracle", Password: "pw"})
+	tg := remote.Target{Host: srv.Host, Port: srv.Port, User: "oracle"}
+	_, err = mk(t, tg, &remote.FakePrompter{Answers: []string{"yes", "wrong", "wrong", "wrong"}}).Test(ctx)
+	check("a wrong password", err, false)
+	_, err = mk(t, tg, &remote.FakePrompter{Answers: []string{"no"}}).Test(ctx)
+	check("a host key that was not accepted", err, false)
+	_, err = mk(t, tg, &remote.FakePrompter{Err: errors.New("cancelled")}).Test(ctx)
+	check("a prompt that was cancelled", err, false)
+	c := mk(t, tg, &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"}})
+	_, err = remote.Stat(ctx, c, filepath.Join(t.TempDir(), "gone.trc"))
+	check("a file that is gone", err, false)
+	_, err = remote.Stat(ctx, c, t.TempDir())
+	check("a directory", err, false)
+	if err := c.Fetch(ctx, filepath.Join(t.TempDir(), "gone.trc"), io.Discard, remote.FetchOptions{}); err == nil || remote.Unreachable(err) {
+		t.Errorf("fetch of a missing file: %v", err)
+	}
+	// the host goes away after the connection was made: the next call redials, and the dial is refused
+	if _, err := c.Test(ctx); err != nil {
+		t.Fatal(err)
+	}
+	srv.Close()
+	time.Sleep(50 * time.Millisecond)
+	_, err = c.Test(ctx)
+	check("the host went away", err, true)
+}
+
+// Callers that wait for a dial that fails get its failure: a restored
+// workspace with the host away must not wait for the connect timeout once per tab.
+func TestDialFailureIsShared(t *testing.T) {
+	t.Setenv("SSH_AUTH_SOCK", "")
+	// 192.0.2.1 (TEST-NET-1) is not routed: the dial times out where packets are dropped
+	const timeout = 600 * time.Millisecond
+	c := New(Options{Target: remote.Target{Host: "192.0.2.1", Port: 22, User: "u"}, Home: t.TempDir(), Timeout: timeout})
+	t.Cleanup(func() { c.Close() })
+	start := time.Now()
+	if _, err := c.Test(context.Background()); err == nil {
+		t.Fatal("dialled 192.0.2.1")
+	}
+	if one := time.Since(start); one < timeout/2 {
+		t.Skipf("this network answers %s at once (%v), so there is no slow dial to share", "192.0.2.1", one.Round(time.Millisecond))
+	}
+	var wg sync.WaitGroup
+	errs := make([]error, 4)
+	start = time.Now()
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = c.Test(context.Background())
+		}()
+	}
+	wg.Wait()
+	el := time.Since(start)
+	for i, err := range errs {
+		if err == nil || !remote.Unreachable(err) {
+			t.Errorf("call %d: %v", i, err)
+		}
+	}
+	if el > timeout*2 {
+		t.Errorf("4 callers took %s: each waited for its own %s dial", el.Round(time.Millisecond), timeout)
+	}
+	// the sharing is for callers that were waiting: a later call dials again
+	start = time.Now()
+	if _, err := c.Test(context.Background()); err == nil || time.Since(start) < timeout/2 {
+		t.Errorf("a later call did not dial: %v after %s", err, time.Since(start).Round(time.Millisecond))
+	}
+}
+
+// TestRangedFetchWire is the proof behind the peek of remote files: a read
+// with a Length moves the range and not the file. It counts the bytes the
+// server sends and receives (SSH packets, both directions) around reads of
+// io_waits.trc and of a large file, at offsets that are not a multiple of
+// anything, at the end of the file and past it, and checks the bytes read.
+func TestRangedFetchWire(t *testing.T) {
+	srv := sshtest.Start(t, sshtest.Options{})
+	c := client(t, srv, t.TempDir(), &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes"}})
+	for _, f := range []struct{ name, path string }{
+		{"io_waits.trc", sshtest.Fixture("traces/19c/io_waits.trc")},
+		{"large file", sshtest.BigTrace(t)},
+	} {
+		t.Run(f.name, func(t *testing.T) {
+			rs := sshtest.ProveRanges(t, c, srv, f.path)
+			t.Logf("lib, %s (%d bytes):\n%s", f.name, mustSize(t, f.path), sshtest.FormatRanges(rs))
+		})
+	}
+	// the counter counts: a whole-file read of the same file moves the file
+	p := sshtest.Fixture("traces/19c/io_waits.trc")
+	in0, out0 := srv.Traffic()
+	if err := c.Fetch(context.Background(), p, io.Discard, remote.FetchOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	in1, out1 := srv.Traffic()
+	if moved := (in1 - in0) + (out1 - out0); moved < mustSize(t, p) {
+		t.Errorf("a whole fetch of %d bytes moved %d on the wire: the counter is not counting", mustSize(t, p), moved)
+	}
+}
+
+func mustSize(t *testing.T, p string) int64 {
+	t.Helper()
+	fi, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fi.Size()
+}
+
+// A ranged read that is cancelled stops, and a missing file is an error.
+func TestRangedFetchErrors(t *testing.T) {
+	srv := sshtest.Start(t, sshtest.Options{})
+	c := client(t, srv, t.TempDir(), &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes"}})
+	ctx := context.Background()
+	if err := c.Fetch(ctx, "/no/such/file.trc", io.Discard, remote.FetchOptions{From: 10, Length: 100}); err == nil {
+		t.Error("a ranged read of a missing file succeeded")
+	}
+	cctx, cancel := context.WithCancel(ctx)
+	err := c.Fetch(cctx, sshtest.BigTrace(t), io.Discard, remote.FetchOptions{Length: 4 << 20, Progress: func(int64) { cancel() }})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled ranged fetch: %v", err)
+	}
 }

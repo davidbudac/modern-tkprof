@@ -159,7 +159,11 @@ func resolveInputs(args []string, noFollow bool) ([]string, error) {
 }
 
 // fetchInputs copies the remote files paths of t to locals over one
-// connection, then their chain parts, and says so on resolveLog.
+// connection, then their chain parts, and says so on resolveLog. When t cannot
+// be reached at all and every file has a complete copy from an earlier run
+// (remote.CopyMark), it reads the copies as they are and says so, one line
+// each, on resolveLog: the exit status and stdout are those of a run that
+// copied them (docs/REMOTE.md § Remote inputs, "When the host is away").
 func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, noFollow bool) error {
 	s, err := cliSSHTarget(t, remoteTransport)
 	if err != nil {
@@ -168,7 +172,7 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 	defer s.Close()
 	spec := func(p string) string { return remote.FileSpec{Target: t, Path: p}.String() }
 	prog := newProgress(resolveLog, t.String())
-	err = remote.FetchSet(ctx, s, paths, locals, false, prog.update)
+	res, err := remote.CopySet(ctx, s, paths, locals, remote.CopyOptions{Marks: true, Offline: true, Progress: prog.update})
 	prog.end()
 	if err != nil {
 		var nf *remote.NotFileError
@@ -186,18 +190,32 @@ func fetchInputs(ctx context.Context, t remote.Target, paths, locals []string, n
 	}
 	named := make([]inputs.File, len(paths))
 	for i, p := range paths {
-		say(p, locals[i])
 		named[i] = inputs.File{Remote: p, Local: locals[i]}
+		if res.Offline {
+			remoteOrigins[locals[i]] = spec(p)
+			fmt.Fprintf(resolveLog, "mtkprof: %s is unreachable (%v); reading the copy of %s: %s\n", t, res.Cause, res.Marks[i].CopiedAt.Local().Format("2006-01-02 15:04"), locals[i])
+		} else {
+			say(p, locals[i])
+		}
 	}
 	if noFollow {
 		return nil
 	}
-	parts, notes, err := inputs.FetchChain(ctx, s, named, inputs.ChainOptions{})
-	if err != nil {
-		return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
-	}
-	for _, p := range parts {
-		say(p.Remote, p.Local)
+	var parts []inputs.File
+	var notes []string
+	if res.Offline { // the parts an earlier run copied are next to the copies
+		parts, notes = inputs.LocalChain(named)
+		for _, p := range parts {
+			remoteOrigins[p.Local] = spec(p.Remote)
+		}
+	} else {
+		parts, notes, err = inputs.FetchChain(ctx, s, named, inputs.ChainOptions{})
+		if err != nil {
+			return fmt.Errorf("interrupted while copying from %s (run again to resume)", t)
+		}
+		for _, p := range parts {
+			say(p.Remote, p.Local)
+		}
 	}
 	for _, n := range notes {
 		fmt.Fprintf(resolveLog, "mtkprof: note: %s\n", n)

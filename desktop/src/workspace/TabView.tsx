@@ -14,6 +14,7 @@ import { Shimmer } from '@lib/components/motion'
 
 const phaseLabel: Record<string, string> = {
   fetch: 'Copying from the host',
+  offline: 'The host is unreachable: reading the copy',
   open: 'Looking up the index cache',
   parse: 'Parsing',
   index: 'Writing the index cache',
@@ -70,7 +71,7 @@ function TabBody({ tab }: { tab: Tab }) {
     if (tab.state === 'opening')
       banner = (
         <div className="tab-banner" role="status">
-          Re-opening after an engine restart… <Progress tab={tab} compact />
+          {tab.offline ? 'Trying the host again…' : 'Re-opening after an engine restart…'} <Progress tab={tab} compact />
         </div>
       )
     else if (tab.state === 'failed')
@@ -115,7 +116,7 @@ function Progress({ tab, compact }: { tab: Tab; compact?: boolean }) {
   const j = tab.job
   const origin = useOrigin(tab)
   const p = j && byteCount(j) ? pct(j) : null
-  const label = j ? (j.phase === 'fetch' && origin ? `Copying from ${origin.name}` : (phaseLabel[j.phase] ?? j.phase)) : origin ? `Connecting to ${origin.name}` : 'Starting'
+  const label = j ? (j.phase === 'fetch' && origin ? `Copying from ${origin.name}` : j.phase === 'offline' && origin ? `${origin.name} is unreachable: reading the copy` : (phaseLabel[j.phase] ?? j.phase)) : origin ? `Connecting to ${origin.name}` : 'Starting'
   return (
     <span className={'progress' + (compact ? ' compact' : '')}>
       <span key={label} className="progress-phase"><Shimmer>{`${label}…`}</Shimmer></span>

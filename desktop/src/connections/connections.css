@@ -171,6 +171,22 @@
 .rb-table .empty-row { text-align: center; padding: var(--sp-4); }
 .rb-table td.act { text-align: end; }
 .rb-table td.act button { font-size: var(--text-xs); padding-block: 0; }
+/* the peek columns (what a quick read of each trace file found): fixed widths, so that a row does not move when its summary comes in */
+.rb-table.peeks { table-layout: fixed; min-inline-size: 58rem; }
+.rb-table.peeks col.c-cb { inline-size: 1.75rem; }
+.rb-table.peeks col.c-from { inline-size: 10.5rem; }
+.rb-table.peeks col.c-to { inline-size: 5rem; }
+.rb-table.peeks col.c-span { inline-size: 4.75rem; }
+.rb-table.peeks col.c-sess { inline-size: 10rem; }
+.rb-table.peeks col.c-size { inline-size: 5rem; }
+.rb-table.peeks col.c-mod { inline-size: 8.5rem; }
+.rb-table.peeks td { overflow: hidden; text-overflow: ellipsis; }
+.rb-table.peeks td.name { overflow: visible; }
+.rb-table .num { text-align: end; font-variant-numeric: tabular-nums; }
+.rb-table .rb-sub { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; min-block-size: 1.3em; }
+.rb-table .rb-sub > * { flex: none; }
+.rb-table .rb-sub .fp-tag.err { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-table .rb-reading { font-style: italic; }
 .rb-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2); }
 
 /* db panel */

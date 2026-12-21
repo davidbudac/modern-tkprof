@@ -98,6 +98,14 @@ type SessionInfo struct {
 type SessionRemote struct {
 	Connection string   `json:"connection"`
 	Paths      []string `json:"paths"` // absolute paths on the host, in request order
+	// Offline: the host could not be reached at all, so the session was opened from the complete copies an
+	// earlier open made (docs/REMOTE.md § Remote inputs, "When the host is away"). Set once the open has
+	// found out, so a session still opening says nothing yet; a reopen tries the host again.
+	Offline bool `json:"offline,omitempty"`
+	// CopiedAt (RFC 3339) is when the oldest of those copies was made: the trace is what the host had then.
+	CopiedAt string `json:"copiedAt,omitempty"`
+	// OfflineError is the connection error that sent the open to the copies.
+	OfflineError string `json:"offlineError,omitempty"`
 }
 
 // SessionEvent is the payload of a session event.
@@ -128,7 +136,7 @@ type Session struct {
 	th       *analyze.Thresholds
 	job      *Job
 	done     chan struct{}     // closed when the open job's goroutine has ended
-	remote   *SessionRemote    // the origin of a session opened from an ssh connection; immutable
+	remote   *SessionRemote    // the origin of a session opened from an ssh connection; replaced (never changed) under mu when the open finds the host away
 	rem      *remoteOpen       // what the open job fetches (remote sessions; nil once it has)
 	display  map[string]string // remote sessions: the origin each local copy is shown as in the documents (under mu; set by the open job)
 

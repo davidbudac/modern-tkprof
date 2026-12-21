@@ -204,6 +204,19 @@ paths:
         refused (`POST /engine/connections/{id}/follow` follows a remote
         file).
 
+        When the host cannot be reached at all (the name does not resolve,
+        the connection is refused or times out, there is no route; not a
+        failed login, a cancelled prompt or job, nor a file that is gone or a
+        directory) and every file has a complete copy (each copy has a
+        marker, written when it reached the size the host listed, and valid
+        only while the copy still has that size), the session opens the
+        copies as they are: the job passes through the phase `offline` (its
+        `message` says so), `remote.offline` is true with `remote.copiedAt`
+        (the oldest copy) and `remote.offlineError`, and the document carries
+        a note. The chain parts copied earlier are used as they are. If one
+        file has no complete copy the open fails with the connection error
+        and names the files without one. Opening again tries the host again.
+
         With `options.follow` (one file) the session is a live session over
         a growing file (not cached; spilled to a temporary directory under
         `<cache>/live/`): its job (kind `live`, phase `follow`, unit bytes,
@@ -820,7 +833,8 @@ paths:
       summary: List a remote directory (or one file)
       description: |
         ssh connections only (db: 400). ssh: `sftp -b -` running `ls -ln path` (cli) or SFTP ReadDir (lib).
-        Hidden files are not listed; symbolic links are not followed.
+        Hidden files are not listed; symbolic links are not followed. The listing of a directory is kept for
+        20 seconds: `POST /engine/connections/{id}/peek` takes the size and time of the files from it.
       parameters:
         - $ref: "#/components/parameters/ConnectionID"
         - name: path
@@ -836,6 +850,65 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RemoteListing"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "502":
+          $ref: "#/components/responses/Remote"
+  /engine/connections/{id}/peek:
+    post:
+      operationId: peekConnection
+      summary: A quick summary of trace files on an ssh host, without copying them
+      description: |
+        `POST /engine/peek` for files on an ssh host: the same summary of each, from the first 64 KiB and the last
+        64 KiB of the file (a ranged read of exactly those bytes, whatever the transport; nothing else of the file
+        crosses the wire). A file of at most 128 KiB is read whole and its summary is what `POST /engine/peek` gives;
+        a larger file's has `partial` set (see TracePeek for what it leaves open).
+
+        ssh connections only (db: 400). The paths are absolute paths on the host. The size and time of each file come
+        from one listing of its directory per request (kept for 20 seconds, and filled by `GET .../ls`), not one per
+        file; summaries are kept in memory per connection, path, size and time. At most four files of a connection are
+        read at once, across requests; the request's context stops the reads.
+
+        A file that cannot be peeked at (gone since the listing, a directory, a symbolic link, not readable) has its
+        `error` in its own summary (still 200). A failure of the connection fails the request instead: a prompt that
+        was cancelled (`cancelled`, 409), a host that cannot be reached, a refused login or host key (`remote`, 502), so one
+        screen of rows is one error and one prompt.
+      parameters:
+        - $ref: "#/components/parameters/ConnectionID"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [paths]
+              additionalProperties: false
+              properties:
+                paths:
+                  type: array
+                  minItems: 1
+                  maxItems: 64
+                  items:
+                    type: string
+      responses:
+        "200":
+          description: one summary per path, in order
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [files]
+                properties:
+                  files:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TracePeek"
         "400":
           $ref: "#/components/responses/BadRequest"
         "401":
@@ -8805,8 +8878,8 @@ components:
           enum: [running, done, failed, cancelled]
         phase:
           type: string
-          description: "open: open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply"
-          enum: [open, parse, index, ready, fetch, follow, ref, apply]
+          description: "open: open (cache lookup), parse (miss only), index (miss only), ready, and fetch first for a remote source (offline for a moment instead, when the host is away and the copies are read as they are); fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply"
+          enum: [open, parse, index, ready, fetch, offline, follow, ref, apply]
         done:
           type: integer
         total:
@@ -8969,6 +9042,13 @@ components:
         truncated:
           type: boolean
           description: a DUMP FILE SIZE IS LIMITED marker
+        partial:
+          type: boolean
+          description: |
+            the summary was made from the first and the last bytes of the file only (a file on an ssh host larger than the peek reads, see
+            `POST /engine/connections/{id}/peek`); never set by `POST /engine/peek`. The prologue, the first session, `start` and
+            the end are as for a whole read; `kind`, `sessions`, `sessionCount`, `optDumps`, `optSqlIds` and `sections` hold what the
+            first bytes show and can be incomplete. A `kind` that is absent then means "not seen": `sqlTrace` is false for the same reason.
         error:
           type: string
           description: the file could not be read; the other fields hold what was read
@@ -9075,6 +9155,16 @@ components:
           items:
             type: string
           description: the absolute paths on the host, in request order
+        offline:
+          type: boolean
+          description: the host could not be reached at all, so the session was opened from the complete copies an earlier open made. Set when the open has found out (a session still opening does not say). Opening it again tries the host again
+        copiedAt:
+          type: string
+          format: date-time
+          description: with `offline`, when the oldest of the copies was made; the trace is what the host had then
+        offlineError:
+          type: string
+          description: with `offline`, the connection error that sent the open to the copies
     SessionList:
       type: object
       required: [sessions]

@@ -565,6 +565,54 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   still counts a remote tab like any other (two at a time), so a long copy
   or a pending prompt delays the tabs behind it at a restore; accepted for now.
   The desktop's own command line and Finder opens stay local paths.
+- **A copy is read when the host is away only if it says it was complete**
+  (decided 2026-12-21): an open of a remote file used to ask the host for
+  the size first, so with the host unreachable it failed even when the copy was
+  whole. Reading the copy then was the owner's call (2026-12-21: yes),
+  but a copy that was cancelled or broken halfway has the same name and looks
+  like a whole one (resume compares sizes), so a copy is read without the host
+  only when a marker beside it says it was complete: `<copy>.mtkprof-complete`
+  (size, the host's size and time, when it was copied), written after the data
+  is synced, cleared before the copy is written to again, valid only while the
+  copy has the recorded size. A sidecar and not a field of the session or the
+  index cache: it has to survive an engine that lost its sessions, and no
+  persisted cache structure may change for it. The fallback is for a host that
+  could not be reached at all (name, refused, timed out, no route): a failed
+  login, an unknown host key or a missing file are the host answering, and
+  reading an old copy then would hide a problem the user has to fix; in doubt
+  an error is not "unreachable". All or nothing per open: a set with one file
+  without a complete copy fails and names it, rather than showing part of a
+  trace set as the whole. The copy is shown for what it is (the job's phase,
+  `SessionInfo.remote.offline`, a note, one stderr line in the CLI, a badge and
+  a popover line with *Try the host again* in the app) and is quiet: no dialog,
+  so a restored workspace with the host away opens without asking. Copies made
+  before the marker existed are not read offline (they could be partial); the
+  next online open writes the marker.
+- **A peek of remote files reads their ends** (decided 2026-12-21): the
+  remote picker shows what is in each trace file (the local picker's columns)
+  without copying it. The local peek reads the whole file; over ssh that would
+  move a gigabyte for a row, so `remote.FetchOptions` gained a length (lib: SFTP
+  reads of exactly the range; cli: `dd` with a block count, never a `tail` or
+  `head -c` pipe that leaves a process on the host) and a large file is read at
+  its first and last 64 KiB (`peek.Capped`), `partial: true` on the summary; a
+  file of up to 128 KiB is read whole and equals the local peek. Measured on
+  the fixtures (docs/REMOTE.md § Peeking at remote files): 4 KiB of head gives
+  the kind, prologue, first session and start of every file, a 1 KiB tail gives
+  the end of every 10046 file, a 10053 or dump file needs more or has no end in
+  its tail; the 64 KiB defaults were chosen over smaller for the 10053 ends and
+  the counts, at 130 KB a large file. A partial summary is never read as "not
+  there": an absent kind is "not seen", the counts are "at least", the end may
+  be missing, and the UI says so in a tag and tooltip. The route is the
+  engine's, per connection, bounded (64 paths, four reads at once, one listing
+  per directory, summaries kept by size and time) and cancelled with the
+  request, so a directory of thousands of files cannot be read by scrolling it:
+  the list asks only for the rows in view (after they have stayed for a moment)
+  and the ticked ones (at most 48 out of view), a few at a time, aborts what no
+  longer shows, and stops at the first failure of the connection with one line
+  and a retry. Sort and filter stay on the listing's own fields, not the peek's
+  (a summary exists only for rows that were in view, so ordering by it would move
+  rows as it arrives), and only `.trc` files are read. The mode column makes
+  room for the new columns (it is in the tooltip of the name).
 - `web/` stays the single source of the views: split into `lib` (shared) and
   `app` (standalone shell); `mtkprof html` and `serve` keep working; views
   that need the engine (Lines, connections, annotations) are desktop-only.

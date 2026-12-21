@@ -67,6 +67,12 @@ type Client struct {
 
 	abortMu sync.Mutex
 	abort   chan struct{} // closed by Close: ends a dial waiting on a prompt
+
+	// the last dial that found the host unreachable, and when it failed: a call
+	// that was waiting for the connection meanwhile gets that failure instead of
+	// dialling (and timing out) again; under mu
+	dialErr   error
+	dialErrAt time.Time
 }
 
 // New returns a client; nothing is dialled yet.
@@ -172,6 +178,7 @@ func (c *Client) ask(ctx context.Context, p remote.Prompt) (string, error) {
 
 // connect returns the live connection, dialling it if needed.
 func (c *Client) connect(ctx context.Context) (*ssh.Client, *sftp.Client, error) {
+	asked := time.Now()
 	c.abortMu.Lock()
 	abort := c.abort
 	c.abortMu.Unlock()
@@ -195,6 +202,11 @@ func (c *Client) connect(ctx context.Context) (*ssh.Client, *sftp.Client, error)
 		default:
 			return c.sc, c.sf, nil
 		}
+	}
+	if c.dialErr != nil && asked.Before(c.dialErrAt) {
+		// the dial this call waited for failed: the host is away, and waiting for the connect timeout once
+		// more for every caller (the tabs of a restored workspace, say) would be a minute for nothing
+		return nil, nil, c.dialErr
 	}
 	e, err := c.endpoint()
 	if err != nil {
@@ -259,6 +271,9 @@ func (c *Client) connect(ctx context.Context) (*ssh.Client, *sftp.Client, error)
 	d := net.Dialer{Timeout: timeout}
 	nc, err := d.DialContext(ctx, "tcp", addr)
 	if err != nil {
+		if remote.Unreachable(err) && ctx.Err() == nil {
+			c.dialErr, c.dialErrAt = err, time.Now()
+		}
 		return nil, nil, err
 	}
 	stop := context.AfterFunc(ctx, func() { nc.Close() }) // a prompt may be waiting

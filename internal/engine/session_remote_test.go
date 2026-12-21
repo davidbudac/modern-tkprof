@@ -27,6 +27,7 @@ type remoteLab struct {
 	ts   *httptest.Server
 	host string // the host's trace directory
 	jobs *jobWatch
+	srv  *sshtest.Server
 }
 
 func newRemoteLab(t *testing.T) *remoteLab {
@@ -35,7 +36,7 @@ func newRemoteLab(t *testing.T) *remoteLab {
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)
 	autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
-	l := &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts)}
+	l := &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts), srv: srv}
 	l.connect("lab", map[string]any{"host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
 	return l
 }
@@ -539,9 +540,10 @@ func TestOpenRemoteTwice(t *testing.T) {
 	if got := read(t, sa.Paths[0]); !bytes.Equal(got, want) {
 		t.Errorf("the copy holds %d bytes, want %d", len(got), len(want))
 	}
-	// the first open copied from the start; the second only asked for what comes after the copy
-	if tl := tails(l.logs); len(tl) < 3 || !slices.Contains(tl, 1) || !slices.Contains(tl, len(want)+1) {
-		t.Errorf("fetches at %v", tl)
+	// the first open copied from the start (and the plain fetch); the second found the copy complete and asked the
+	// host for nothing but the size
+	if tl := tails(l.logs); len(tl) != 2 || tl[0] != 1 || tl[1] != 1 {
+		t.Errorf("fetches at %v, want the first open's and the plain fetch's, both from the start", tl)
 	}
 	for _, id := range []string{a.Job.ID, b.Job.ID} {
 		if j := waitJob(t, l.ts, id); j.State != JobDone {
@@ -657,5 +659,218 @@ func TestOpenRemoteShowsOrigin(t *testing.T) {
 	loc := l.e.openReady([]string{si.Paths[0]}, nil)
 	if got := doc(t, l.ts, loc).File.Files[0].Path; got != si.Paths[0] {
 		t.Errorf("a local open shows %s, want its path %s", got, si.Paths[0])
+	}
+}
+
+// openFailed posts the open of remote paths and returns the failed session and its job's last event.
+func (l *remoteLab) openFailed(paths ...string) (SessionInfo, JobInfo) {
+	l.t.Helper()
+	o := l.open(paths...)
+	si := l.e.wait(o.Session.ID)
+	if si.State != SessionFailed {
+		l.t.Fatalf("session %s (%s), want failed", si.State, si.Error)
+	}
+	evs := l.jobs.of(l.t, o.Job.ID)
+	return si, evs[len(evs)-1]
+}
+
+// TestOpenRemoteOffline: the host is away (here the ssh server is stopped, so the dial is refused) and the file
+// has a complete copy from an earlier open: the open reads the copy. It says so (the session's remote, the job's
+// phase, a note in the document), its identities are those of the online open of the same bytes (a cache hit),
+// and the host is asked for nothing more.
+func TestOpenRemoteOffline(t *testing.T) {
+	l := newRemoteLab(t)
+	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
+	online := l.ready(src)
+	if online.Remote == nil || online.Remote.Offline || online.Remote.CopiedAt != "" || online.Remote.OfflineError != "" {
+		t.Fatalf("an open with the host there: remote %+v", online.Remote)
+	}
+	local := online.Paths[0]
+	mk, ok := remote.ReadMark(local)
+	if !ok || mk.Size != int64(len(read(t, src))) {
+		t.Fatalf("the open left no marker on its copy: %+v %v", mk, ok)
+	}
+
+	l.srv.Close()
+	o := l.open(src)
+	si := l.e.wait(o.Session.ID)
+	if si.State != SessionReady {
+		t.Fatalf("offline open: %s (%s)", si.State, si.Error)
+	}
+	r := si.Remote
+	if r == nil || !r.Offline || r.Connection != "lab" || !slices.Equal(r.Paths, []string{src}) {
+		t.Fatalf("remote %+v", r)
+	}
+	copied, err := time.Parse(time.RFC3339, r.CopiedAt)
+	if err != nil || copied.Unix() != mk.CopiedAt.Unix() {
+		t.Errorf("copiedAt %q, want the copy's time %s (%v)", r.CopiedAt, mk.CopiedAt.UTC().Format(time.RFC3339), err)
+	}
+	if !strings.Contains(r.OfflineError, "refused") && !strings.Contains(r.OfflineError, "dial") {
+		t.Errorf("offlineError %q", r.OfflineError)
+	}
+	if !si.Hit || si.Identity != online.Identity || si.CacheIdentity != online.CacheIdentity || si.Identity == "" {
+		t.Errorf("offline %+v vs online identity %s cache %s: want the same, from the cache", si, online.Identity, online.CacheIdentity)
+	}
+	if !slices.Equal(si.Paths, online.Paths) {
+		t.Errorf("paths %v, want the copy %v", si.Paths, online.Paths)
+	}
+	// the job: the phase says so, then the usual ones; its message names the host and the copy
+	evs := l.jobs.of(t, o.Job.ID)
+	if ph := phases(evs); !slices.Equal(ph, []string{"fetch", "offline", "open", "ready"}) {
+		t.Errorf("phases %v", ph)
+	}
+	for _, j := range evs {
+		if j.Phase == "offline" && (!strings.Contains(j.Message, "unreachable") || !strings.Contains(j.Message, "copy made")) {
+			t.Errorf("offline event %+v", j)
+		}
+	}
+	// the document shows the origin as ever and carries a note
+	d := doc(t, l.ts, si.ID)
+	if len(d.File.Files) != 1 || !strings.HasSuffix(d.File.Files[0].Path, ":"+src) || strings.Contains(d.File.Files[0].Path, l.e.cache) {
+		t.Errorf("document files %+v", d.File.Files)
+	}
+	found := false
+	for _, n := range d.Diag.Notes {
+		found = found || (strings.Contains(n, "is unreachable") && strings.Contains(n, "the copy made"))
+	}
+	if !found {
+		t.Errorf("notes %q", d.Diag.Notes)
+	}
+	// the answers are those of the online open
+	if a, b := reportText(t, l.ts, si.ID), reportText(t, l.ts, online.ID); a != b || a == "" {
+		t.Errorf("the offline report differs (%d, %d bytes)", len(a), len(b))
+	}
+	if !bytes.Equal(read(t, local), read(t, src)) {
+		t.Errorf("the copy changed")
+	}
+	// the session reads as it did when the host was there once the host is back: a reopen is online again
+	if got := decode[SessionInfo](t, call(t, l.ts, "GET", "/engine/sessions/"+si.ID, nil).body); got.Remote == nil || !got.Remote.Offline {
+		t.Errorf("session info %+v", got.Remote)
+	}
+}
+
+// TestOpenRemoteOfflineNeedsEveryCopy: all or nothing. One file of the request without a complete copy (never
+// copied, cancelled halfway, changed since) fails the open with the connection error and names the file; a
+// failed login is not "away", whatever copies there are.
+func TestOpenRemoteOfflineNeedsEveryCopy(t *testing.T) {
+	l := newRemoteLab(t)
+	a := l.put("basic_binds.trc", "trace", "a.trc")
+	b := l.put("io_waits.trc", "trace", "b.trc")
+	c := l.put("level_1.trc", "trace", "c.trc") // never opened
+	on := l.ready(a, b)
+	la, lb := on.Paths[0], on.Paths[1]
+	l.srv.Close()
+
+	if si := l.e.wait(l.open(a, b).Session.ID); si.State != SessionReady || !si.Remote.Offline || !si.Hit {
+		t.Fatalf("both copies complete: %+v %+v", si, si.Remote)
+	}
+	// a file never copied
+	si, _ := l.openFailed(a, b, c)
+	if !strings.Contains(si.Error, c) || strings.Contains(si.Error, a+",") || !strings.Contains(si.Error, "no complete copy") || !(strings.Contains(si.Error, "refused") || strings.Contains(si.Error, "dial")) {
+		t.Errorf("error %q: want the connection error and %s", si.Error, c)
+	}
+	// a copy cancelled halfway (its marker is gone, whatever its size)
+	os.Remove(remote.MarkPath(lb))
+	os.Truncate(lb, 1000)
+	si, j := l.openFailed(a, b)
+	if !strings.Contains(si.Error, b) || strings.Contains(si.Error, "a.trc") || j.State != JobFailed || !strings.Contains(j.Message, b) {
+		t.Errorf("a partial copy: error %q, job %+v", si.Error, j)
+	}
+	if fi, _ := os.Stat(lb); fi.Size() != 1000 {
+		t.Errorf("a failed offline open changed the copy")
+	}
+	// a copy whose marker is there but whose size is not the recorded one
+	mk, _ := os.ReadFile(remote.MarkPath(la))
+	os.WriteFile(la, append(read(t, la), '\n'), 0o600)
+	os.WriteFile(remote.MarkPath(lb), mk, 0o600) // a marker copied over another file's: not its size
+	si, _ = l.openFailed(a)
+	if !strings.Contains(si.Error, a) {
+		t.Errorf("a copy that grew: %q", si.Error)
+	}
+}
+
+// TestOpenRemoteNotAway: what is not "the host could not be reached" fails as it did, with copies or not.
+func TestOpenRemoteNotAway(t *testing.T) {
+	l := newRemoteLab(t)
+	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
+	l.ready(src)
+	// a refused login: another host answers on the connection's name, and wants another password
+	other := sshtest.Start(t, sshtest.Options{Password: "other"})
+	l.connect("lab", map[string]any{"host": other.Host, "port": other.Port, "user": "oracle", "transport": "lib"})
+	si, _ := l.openFailed(src)
+	if !strings.Contains(si.Error, "authenticate") && !strings.Contains(si.Error, "password") {
+		t.Errorf("a wrong password: %q", si.Error)
+	}
+	if strings.Contains(si.Error, "no complete copy") {
+		t.Errorf("the copy was looked at for a refused login: %q", si.Error)
+	}
+	// a file that is gone from the host (the host answers: no such file)
+	l.connect("lab", map[string]any{"host": l.srv.Host, "port": l.srv.Port, "user": "oracle", "transport": "lib"})
+	os.Remove(src)
+	si, _ = l.openFailed(src)
+	if !strings.Contains(si.Error, src) || strings.Contains(si.Error, "no complete copy") {
+		t.Errorf("a file that is gone: %q", si.Error)
+	}
+	// a directory
+	si, _ = l.openFailed(filepath.Dir(src))
+	if strings.Contains(si.Error, "no complete copy") {
+		t.Errorf("a directory: %q", si.Error)
+	}
+}
+
+// TestOpenRemoteOfflineChain: the parts an online open copied are used as they are when the host is away, shown
+// under their remote names; a part without a marker is read too, with a note; the same identities as online.
+func TestOpenRemoteOfflineChain(t *testing.T) {
+	l := newRemoteLab(t)
+	part1 := l.put("midtrace_start_part1.trc", "t", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
+	part2 := l.put("midtrace_start.trc", "t", "cdb1_ora_134416_mtk_midtrace_start.trc")
+	on := l.ready(part1)
+	if len(on.Files) != 2 {
+		t.Fatalf("online files %+v", on.Files)
+	}
+	copy2 := on.Files[1].Path
+	if _, ok := remote.ReadMark(copy2); !ok {
+		t.Fatalf("the chain part has no marker")
+	}
+	lone := l.put("midtrace_start.trc", "lone", "cdb1_ora_134416_mtk_midtrace_start.trc")
+	lo := l.ready(lone)
+	srvNote := false
+	for _, n := range doc(t, l.ts, lo.ID).Diag.Notes {
+		srvNote = srvNote || strings.Contains(n, "not found on the host")
+	}
+	l.srv.Close()
+	si := l.e.wait(l.open(part1).Session.ID)
+	if si.State != SessionReady || !si.Remote.Offline || len(si.Files) != 2 || si.Files[1].Path != copy2 || !si.Hit || si.Identity != on.Identity || si.CacheIdentity != on.CacheIdentity {
+		t.Fatalf("offline chain: %+v (remote %+v), online %+v", si, si.Remote, on)
+	}
+	d := doc(t, l.ts, si.ID)
+	if len(d.File.Files) != 2 || !strings.HasSuffix(d.File.Files[1].Path, ":"+part2) {
+		t.Errorf("document files %+v, want the part under its remote name", d.File.Files)
+	}
+	for _, n := range d.Diag.Notes {
+		if strings.Contains(n, "not known to be complete") {
+			t.Errorf("a part with a marker is noted as incomplete: %q", n)
+		}
+	}
+	// a part whose copy was cancelled halfway: it is read as it is, and the note says so
+	os.Remove(remote.MarkPath(copy2))
+	si = l.e.wait(l.open(part1).Session.ID)
+	d = doc(t, l.ts, si.ID)
+	found := false
+	for _, n := range d.Diag.Notes {
+		found = found || strings.Contains(n, "not known to be complete")
+	}
+	if si.State != SessionReady || len(si.Files) != 2 || !found {
+		t.Errorf("part without a marker: %s files %+v notes %q", si.State, si.Files, d.Diag.Notes)
+	}
+	// the part that was never copied (the first file of the pair alone on the host): read without it, with a note
+	si = l.e.wait(l.open(lone).Session.ID)
+	d = doc(t, l.ts, si.ID)
+	found = false
+	for _, n := range d.Diag.Notes {
+		found = found || strings.Contains(n, "no copy of it here")
+	}
+	if si.State != SessionReady || !si.Remote.Offline || len(si.Files) != 1 || !found || !srvNote {
+		t.Errorf("part never copied: %s files %+v notes %q (online note %v)", si.State, si.Files, d.Diag.Notes, srvNote)
 	}
 }

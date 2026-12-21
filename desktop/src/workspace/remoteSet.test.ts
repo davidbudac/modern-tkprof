@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Entry } from '../connections/model'
-import { cleanRemote, connectionsFor, filesOf, originLabel, parseRemoteSpec, remotePathOf, remoteSummary, remoteTooltip, specText, splitPasted } from './remoteSet'
+import { cleanRemote, connectionsFor, copyStamp, filesOf, offlineOf, offlineText, originLabel, parseRemoteSpec, remotePathOf, remoteSummary, remoteTooltip, specText, splitPasted } from './remoteSet'
 
 const ssh = (id: string, user: string, host: string, port = 0): Entry => ({ id, name: id.toUpperCase(), kind: 'ssh', host, port, user, transport: 'lib' }) as Entry
 const db = (id: string): Entry => ({ id, name: id, kind: 'db', host: 'dbhost', port: 1521, user: 'system', service: 'x' }) as Entry
@@ -141,5 +141,29 @@ describe('local copies back to remote paths', () => {
   it('gives the files of a remote session under their remote paths', () => {
     const files = [{ path: `${cache}/a.trc`, name: 'a.trc', size: 5 }, { path: `${cache}/c.trc`, name: 'c.trc', size: 6 }]
     expect(filesOf({ ...info, files }).map((f) => [f.path, f.size])).toEqual([['/u01/trace/a.trc', 5], ['/u01/trace/c.trc', 6]])
+  })
+})
+
+describe('a session read from its copies because the host was unreachable', () => {
+  const remote = { connection: 'lab', paths: ['/u01/a.trc'] }
+  it('is read from what the engine says, and only when it says so', () => {
+    expect(offlineOf({ remote: { ...remote, offline: true, copiedAt: '2026-12-21T13:03:09Z', offlineError: 'ssh: connect to host lab port 22: Connection refused' } }))
+      .toEqual({ copiedAt: '2026-12-21T13:03:09Z', error: 'ssh: connect to host lab port 22: Connection refused' })
+    expect(offlineOf({ remote: { ...remote, offline: true } })).toEqual({ copiedAt: '', error: '' }) // an engine that says no more still says it
+    expect(offlineOf({ remote })).toBeUndefined()
+    expect(offlineOf({ remote: { ...remote, offline: false } })).toBeUndefined()
+    expect(offlineOf({})).toBeUndefined() // a local session
+  })
+
+  it('names the time of the copy the way the command line does (local time, to the minute)', () => {
+    const d = new Date(2026, 11, 21, 9, 5, 59) // local time: the zone of the machine that runs the test does not matter
+    expect(copyStamp(d.toISOString())).toBe('2026-12-21 09:05')
+    expect(copyStamp('')).toBe('')
+    expect(copyStamp('yesterday')).toBe('')
+  })
+
+  it('says what the trace is, and does not invent a time', () => {
+    expect(offlineText({ copiedAt: new Date(2026, 11, 21, 13, 3).toISOString(), error: 'x' })).toBe('copy of 2026-12-21 13:03, because the host was unreachable')
+    expect(offlineText({ copiedAt: '', error: '' })).toBe('an earlier copy, because the host was unreachable')
   })
 })

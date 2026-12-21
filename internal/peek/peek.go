@@ -91,6 +91,13 @@ type Summary struct {
 	ContinuedFrom string `json:"continuedFrom,omitempty"`
 	ContinuesIn   string `json:"continuesIn,omitempty"`
 	Truncated     bool   `json:"truncated,omitempty"`
+	// Partial: the summary comes from the first and the last bytes of the file
+	// only (Capped: a file on an ssh host that is larger than the peek reads).
+	// The prologue, the first session, the start and (from the tail) the end
+	// are as for a whole read; Kind, Sessions, SessionCount, OptDumps, OptSQLIDs
+	// and Sections hold what the first bytes show and can be incomplete. Kind
+	// "" then means "not seen", not "no SQL trace": SQLTrace is the same.
+	Partial bool `json:"partial,omitempty"`
 	// the file could not be read (the other fields hold what was read)
 	Error string `json:"error,omitempty"`
 }
@@ -125,7 +132,28 @@ func Read(ctx context.Context, r io.ReaderAt, size int64, s *Summary) error {
 	if s.Sessions == nil {
 		s.Sessions = []Session{}
 	}
-	p := &peeker{s: s, cls: trace.NewClassifier(true), header: true, sessions: map[string]int{}, cur: -1}
+	p := newPeeker(s)
+	if err := p.scan(ctx, r, size); err != nil {
+		return err
+	}
+	// Sections is for a file that is neither a 10046 nor a 10053 trace (see sectionKeys)
+	if p.diagHit && !p.record && !p.s.SQLTrace && p.s.OptDumps == 0 {
+		if err := p.sections(ctx, r, size); err != nil {
+			p.setKind()
+			return err
+		}
+	}
+	p.setKind()
+	p.finish(ctx, r, size)
+	return nil
+}
+
+func newPeeker(s *Summary) *peeker {
+	return &peeker{s: s, cls: trace.NewClassifier(true), header: true, sessions: map[string]int{}, cur: -1}
+}
+
+// scan reads r (size bytes) forward in chunks and looks at what it holds.
+func (p *peeker) scan(ctx context.Context, r io.ReaderAt, size int64) error {
 	buf := make([]byte, chunk)
 	var base int64 // file offset of buf[0]
 	carry := 0
@@ -155,15 +183,6 @@ func Read(ctx context.Context, r io.ReaderAt, size int64, s *Summary) error {
 		carry = copy(buf, data[end:])
 		base += int64(end)
 	}
-	// Sections is for a file that is neither a 10046 nor a 10053 trace (see sectionKeys)
-	if p.diagHit && !p.record && !p.s.SQLTrace && p.s.OptDumps == 0 {
-		if err := p.sections(ctx, r, size); err != nil {
-			p.setKind()
-			return err
-		}
-	}
-	p.setKind()
-	p.finish(ctx, r, size)
 	return nil
 }
 
@@ -475,7 +494,6 @@ func (p *peeker) findFirstTim(b []byte) {
 
 // finish reads the last tim from the end of the file and sets the times.
 func (p *peeker) finish(ctx context.Context, r io.ReaderAt, size int64) {
-	s := p.s
 	if p.hasFirst {
 		for n := int64(1 << 20); ; n *= 4 {
 			if n > size {
@@ -494,6 +512,12 @@ func (p *peeker) finish(ctx context.Context, r io.ReaderAt, size int64) {
 			}
 		}
 	}
+	p.times()
+}
+
+// times sets the start, the end and the elapsed time from what was seen.
+func (p *peeker) times() {
+	s := p.s
 	if !p.hasLast && p.hasFirst {
 		p.lastTim, p.hasLast = p.firstTim, true
 	}

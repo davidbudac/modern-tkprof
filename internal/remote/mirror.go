@@ -42,76 +42,205 @@ func Stat(ctx context.Context, s SSH, p string) (Entry, error) {
 // local, resuming at the local file's size; a local file longer than the
 // remote one (replaced or rotated on the host) is fetched again from the
 // start. progress gets the local size. It returns the local size at the end
-// (also on error: the partial file stays for the next resume).
+// (also on error: the partial file stays for the next resume). It leaves no
+// completeness marker (CopySet does, CopyMark).
 func FetchFile(ctx context.Context, s SSH, p, local string, remoteSize int64, noGzip bool, progress func(int64)) (int64, error) {
+	end, _, err := copyFile(ctx, s, p, local, Entry{Path: p, Size: remoteSize}, noGzip, false, progress)
+	return end, err
+}
+
+// copyFile is FetchFile for the listed entry e. With marks it also keeps the
+// completeness marker of the copy (CopyMark): removed before anything is
+// written, written once the copy has reached the size the host listed (the
+// data is synced first), and written for a copy that already has that size
+// but no valid marker (one made before markers existed, or whose marker was
+// lost: the copy is complete by the same test a resume uses). A copy that is
+// already complete with a valid marker is not asked of the host again. The
+// mark returned is the one the copy has at the end (ok false: none).
+func copyFile(ctx context.Context, s SSH, p, local string, e Entry, noGzip, marks bool, progress func(int64)) (end int64, mark CopyMark, err error) {
 	f, err := os.OpenFile(local, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
-		return 0, err
+		return 0, mark, err
 	}
+	defer func() {
+		if f != nil {
+			f.Close()
+		}
+	}()
 	from, err := f.Seek(0, io.SeekEnd)
-	if err == nil && from > remoteSize {
+	if err != nil {
+		return 0, mark, err
+	}
+	if marks && from != e.Size {
+		// the copy is about to be written to: whatever it was, it is not known to be complete now
+		if err := ClearMark(local); err != nil {
+			return from, mark, err
+		}
+	}
+	if from > e.Size {
 		if err = f.Truncate(0); err == nil {
 			from, err = f.Seek(0, io.SeekStart)
 		}
-	}
-	if err != nil {
-		f.Close()
-		return 0, err
+		if err != nil {
+			return 0, mark, err
+		}
 	}
 	if progress != nil {
 		progress(from)
 	}
-	err = s.Fetch(ctx, p, f, FetchOptions{From: from, NoGzip: noGzip, Progress: progress})
-	end, _ := f.Seek(0, io.SeekCurrent)
+	if !marks || from < e.Size {
+		err = s.Fetch(ctx, p, f, FetchOptions{From: from, NoGzip: noGzip, Progress: progress})
+	}
+	end, _ = f.Seek(0, io.SeekCurrent)
+	if err != nil || !marks || end < e.Size {
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+		f = nil
+		return end, mark, err
+	}
+	// the copy has the size the host listed (or more: the file grew while it was copied)
+	if m, ok := ReadMark(local); ok && from == end {
+		f.Close()
+		f = nil
+		return end, m, nil
+	}
+	copied := time.Now()
+	if from == end { // nothing was written: the copy is as old as its file
+		if fi, serr := f.Stat(); serr == nil {
+			copied = fi.ModTime()
+		}
+	}
+	err = f.Sync()
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}
-	return end, err
+	f = nil
+	if err != nil {
+		return end, mark, err
+	}
+	m := CopyMark{RemoteSize: e.Size, RemoteModified: e.ModTime, CopiedAt: copied}
+	if werr := WriteMark(local, m); werr == nil { // the copy is complete either way; without the marker it is just not read offline
+		m.Version, m.Size = markVersion, end
+		mark = m
+	}
+	return end, mark, nil
 }
 
-// FetchSet copies the remote files paths to locals (the same index), as
+// CopyOptions are the options of CopySet.
+type CopyOptions struct {
+	NoGzip bool
+	// Marks keeps the completeness marker of every copy (CopyMark).
+	Marks bool
+	// Offline lets CopySet read the copies as they are when the host cannot be
+	// reached at all (Unreachable) and every copy has a valid marker. It needs
+	// Marks.
+	Offline bool
+	// Progress gets the bytes done and the total over all files; see FetchSet.
+	Progress func(done, total int64, force bool)
+}
+
+// CopyResult is what CopySet did.
+type CopyResult struct {
+	// Offline: the host could not be reached (Cause says why) and the files
+	// are the complete copies made earlier; nothing was fetched.
+	Offline bool
+	Cause   error
+	// Marks are the markers of the copies read offline, in the order of the
+	// paths.
+	Marks []CopyMark
+}
+
+// NoCopyError is the error of a CopySet that found the host unreachable and
+// could not read the copies as they are: Missing are the remote paths that
+// have no complete copy on this computer. Its cause is the connection error
+// (Unreachable of it is true).
+type NoCopyError struct {
+	Cause   error
+	Missing []string
+}
+
+func (e *NoCopyError) Error() string {
+	return fmt.Sprintf("%v (the host cannot be reached, and there is no complete copy here of %s)", e.Cause, strings.Join(e.Missing, ", "))
+}
+
+func (e *NoCopyError) Unwrap() error { return e.Cause }
+
+// CopySet copies the remote files paths to locals (the same index), as
 // FetchFile does one: every file is listed first (an error names the remote
 // path), the local directories are made (0700), and progress gets the bytes
 // done and the total over all files (a local copy that is not longer than
 // its remote file counts as done up to its size) at the start, after every
 // write and, with force set, after every file. A file that stopped halfway
-// stays for the next resume.
-func FetchSet(ctx context.Context, s SSH, paths, locals []string, noGzip bool, progress func(done, total int64, force bool)) error {
-	sizes := make([]int64, len(paths))
+// stays for the next resume. With Marks every copy that is complete has its
+// marker (CopyMark). With Offline, when the first listing finds the host
+// unreachable (and ctx is alive) the files are not fetched: if every local
+// copy has a valid marker the result is Offline and the copies are to be
+// read as they are, else the error is a *NoCopyError naming the files that
+// have none.
+func CopySet(ctx context.Context, s SSH, paths, locals []string, o CopyOptions) (CopyResult, error) {
+	var res CopyResult
+	ents := make([]Entry, len(paths))
 	var total, done int64
 	for i, p := range paths {
 		e, err := Stat(ctx, s, p)
 		if err != nil {
-			return WithPath(p, err)
+			if o.Offline && o.Marks && ctx.Err() == nil && Unreachable(err) {
+				return offlineSet(paths, locals, err)
+			}
+			return res, WithPath(p, err)
 		}
-		sizes[i] = e.Size
+		ents[i] = e
 		total += e.Size
 		if fi, err := os.Stat(locals[i]); err == nil && fi.Size() <= e.Size {
 			done += fi.Size()
 		}
 		if err := os.MkdirAll(filepath.Dir(locals[i]), 0o700); err != nil {
-			return err
+			return res, err
 		}
 	}
 	report := func(n int64, force bool) {
-		if progress != nil {
-			progress(n, total, force)
+		if o.Progress != nil {
+			o.Progress(n, total, force)
 		}
 	}
 	report(done, true)
 	for i, p := range paths {
 		base := done
-		if fi, err := os.Stat(locals[i]); err == nil && fi.Size() <= sizes[i] {
+		if fi, err := os.Stat(locals[i]); err == nil && fi.Size() <= ents[i].Size {
 			base -= fi.Size()
 		}
-		end, err := FetchFile(ctx, s, p, locals[i], sizes[i], noGzip, func(pos int64) { report(base+pos, false) })
+		end, _, err := copyFile(ctx, s, p, locals[i], ents[i], o.NoGzip, o.Marks, func(pos int64) { report(base+pos, false) })
 		done = base + end
 		report(done, true)
 		if err != nil {
-			return WithPath(p, err)
+			return res, WithPath(p, err)
 		}
 	}
-	return nil
+	return res, nil
+}
+
+// offlineSet is the result of a CopySet whose host cannot be reached.
+func offlineSet(paths, locals []string, cause error) (CopyResult, error) {
+	res := CopyResult{Offline: true, Cause: cause}
+	var missing []string
+	for i := range paths {
+		m, ok := ReadMark(locals[i])
+		if !ok {
+			missing = append(missing, paths[i])
+		}
+		res.Marks = append(res.Marks, m)
+	}
+	if len(missing) > 0 {
+		return CopyResult{}, &NoCopyError{Cause: cause, Missing: missing}
+	}
+	return res, nil
+}
+
+// FetchSet is CopySet without markers and without the offline reading.
+func FetchSet(ctx context.Context, s SSH, paths, locals []string, noGzip bool, progress func(done, total int64, force bool)) error {
+	_, err := CopySet(ctx, s, paths, locals, CopyOptions{NoGzip: noGzip, Progress: progress})
+	return err
 }
 
 // WithPath makes sure the error of an operation on the remote path p names

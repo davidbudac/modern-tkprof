@@ -99,7 +99,8 @@ type Entry struct {
 // FetchOptions are the options of SSH.Fetch.
 type FetchOptions struct {
 	From     int64           // first byte to read (the local partial file's size when resuming)
-	NoGzip   bool            // sshcli: do not compress on the host even when it has gzip
+	Length   int64           // when > 0, read at most this many bytes, [From, From+Length): fewer at the end of the file. Nothing else crosses the wire (see Ranged); 0 = to the end of the file
+	NoGzip   bool            // sshcli: do not compress on the host even when it has gzip (a ranged read never does)
 	Progress func(pos int64) // the absolute offset reached (From + bytes written); may be nil
 }
 
@@ -118,7 +119,10 @@ type SSH interface {
 	// Diag returns candidate trace directories of the host
 	// ($ORACLE_BASE/diag/rdbms/*/*/trace and the ones derived from oratab).
 	Diag(ctx context.Context) ([]string, error)
-	// Fetch writes the remote file from byte o.From on to w.
+	// Fetch writes the remote file from byte o.From on to w (at most
+	// o.Length bytes when that is set: a ranged read for a peek of a
+	// large file; it never writes past the end of the file, and a range
+	// that starts at or after it writes nothing).
 	Fetch(ctx context.Context, path string, w io.Writer, o FetchOptions) error
 	// Follow streams the remote file from byte from on and keeps reading
 	// what is appended (tail -f) until ctx ends or the reader is closed.
