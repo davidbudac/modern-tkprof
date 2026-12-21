@@ -113,6 +113,10 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   did, 57 to 89 lines, until `privateSSH` in `prompt_once_test.go` put a wrapper `ssh` first on the PATH with
   `-F /dev/null` and a private `UserKnownHostsFile`; the 32 test entries were removed). Use `transport: lib` or
   that wrapper for any engine run against a test host.
+  Seen on dbmint (2026-12-21): listing the trace directory (8,661 entries) takes 16 s with plain `sftp` (`ls -ln`),
+  19 s through the engine with either transport, while `ssh … ls | wc -l` takes 1.7 s; the remote picker waits
+  that long for a big directory. Not caused by this work (SFTP's listing); a listing by one remote command is the
+  way out, not built.
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
