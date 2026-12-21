@@ -54,7 +54,7 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   lib`): `report` of a 10.4 MB remote trace equals the report of its scp copy, the copy is byte-equal, a second run
   copies nothing, a directory is refused; the engine opened the same file through a `lab` connection (`active:
   cli`) and its document shows the origin. The desktop flow was driven in dev browser mode against the in-process
-  test server only (lib transport). Two follow-ups, same day (not committed when this was written, REMOTE §
+  test server only (lib transport). Two follow-ups, same day (REMOTE §
   Remote inputs "When the host is away" and § Peeking at remote files; DESIGN has both decisions):
   (1) a copy is opened when the host cannot be reached at all, if every file has a completeness marker
   (`<copy>.mtkprof-complete`); the session, the job, the CLI line and the desktop (badge *ssh · copy*, popover
@@ -67,8 +67,10 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   another of the same size is not noticed (resume compares sizes); re-registration after an engine restart has a
   unit test only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under
   `remote/` are never removed and are outside the cache limit (REMOTE § Remote inputs, "Lifetime of the copies");
-  the offline fallback and the peek were run against the in-process server (lib, and OpenSSH 10.6 on macOS for
-  the cli transport) and never against a real host or with an AIX or Solaris `dd`; the peek's sort and filter are
+  on dbmint (2026-12-21) the peek route read eight files of the trace directory (4,308 `.trc`), among them the
+  2.35 GB demo batch, in 2.7 s (system ssh, Linux `dd`) and 3.6 s (lib) with the same summaries, and the CLI read
+  a marked copy for a name that does not resolve (both transports; a truncated copy and an unmarked one failed);
+  the desktop side of both ran against the in-process server only, and no AIX or Solaris `dd` was run; the peek's sort and filter are
   on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
   partial copy is never read offline (the explicit *Fetch* keeps its copies elsewhere, `remote/<connection>/`, and
   writes no marker).
