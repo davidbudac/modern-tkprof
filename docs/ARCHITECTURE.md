@@ -2524,8 +2524,8 @@ How the parts are decided:
 
 - **SGA memory summary** (`sga.go`; outline `sgaoutline.go`, text `sgatext.go`). One pass; the tables are told apart by
   their titles. `Names` is the exact list (at most `SGARowCap` = 5,000), most bytes first. Two checks: `sga-names` (names
-  and smaller allocations against extents × granule size, the size from the reserved totals where the dump prints no
-  granule size) and `sga-extents`. In an incident the 4031 block and the `ksm_4036_dump` block are heads of the table of
+  and smaller allocations against the total memory of the reserved table; without that table against extents × granule
+  size) and `sga-extents`. In an incident the 4031 block and the `ksm_4036_dump` block are heads of the table of
   contents part they stand in (`memory()`); `walker.nest` keeps the banners inside from closing them. `CallStack.Links`
   lists them first, and the text digest prints their reading (`deep`), however deep they are.
 - **The error of a memory dump** (`memErrorAbove`): the nearest ORA-04031, 04030 or 04036 line at most 40 lines above
