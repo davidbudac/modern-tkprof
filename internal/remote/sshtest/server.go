@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -39,7 +40,27 @@ type Options struct {
 	Keys                []ssh.PublicKey // publickey authentication
 	KeyboardInteractive []KIQuestion    // keyboard-interactive authentication when set
 	Env                 []string        // extra environment of exec'd commands
+	// NoExec refuses every exec request (the channel request fails), as a
+	// server that runs nothing for this user does; the sftp subsystem works.
+	NoExec bool
+	// ForceCommand runs this instead of what an exec request asks for, as
+	// sshd's ForceCommand does (the request's command is in
+	// $SSH_ORIGINAL_COMMAND): a restricted account.
+	ForceCommand string
+	// Ls sets the ls exec'd commands find: "" this machine's; LsGNU one that
+	// takes GNU's `--time-style=+%s` and `--quoting-style=` (this machine's
+	// own when that is GNU's, else a wrapper over it: macOS's `ls -D %s`);
+	// LsPOSIX one that refuses long options as BSD, AIX and Solaris do; "none"
+	// none ("ls: not found").
+	Ls string
 }
+
+// Values of Options.Ls.
+const (
+	LsGNU   = "gnu"
+	LsPOSIX = "posix"
+	LsNone  = "none"
+)
 
 // Server is an in-process SSH server on 127.0.0.1. Exec requests run with
 // `sh -c` on this machine; the sftp subsystem serves the local file system.
@@ -54,11 +75,14 @@ type Server struct {
 	ln  net.Listener
 	wg  sync.WaitGroup
 
-	in, out atomic.Int64 // bytes of every connection: read from the clients, written to them
+	in, out  atomic.Int64 // bytes of every connection: read from the clients, written to them
+	sftpReqs atomic.Int64 // SFTP requests the clients sent (the handshake's init not counted)
 
 	mu       sync.Mutex
 	execs    []string
+	refused  []string
 	lingered []string
+	lsDir    string // the directory of the ls wrapper, when Options.Ls asks for one
 	logins   int
 	conns    map[net.Conn]bool
 }
@@ -85,6 +109,9 @@ func NewServer(o Options) (*Server, error) {
 		return nil, err
 	}
 	s := &Server{o: o, HostKey: hk.PublicKey(), conns: map[net.Conn]bool{}}
+	if err := s.setupLs(); err != nil {
+		return nil, err
+	}
 	cfg := &ssh.ServerConfig{}
 	userOK := func(c ssh.ConnMetadata) bool { return o.User == "" || c.User() == o.User }
 	open := o.Password == "" && len(o.Keys) == 0 && len(o.KeyboardInteractive) == 0
@@ -147,6 +174,9 @@ func NewServer(o Options) (*Server, error) {
 
 // Close stops the server and drops every connection.
 func (s *Server) Close() {
+	if s.lsDir != "" {
+		defer os.RemoveAll(s.lsDir)
+	}
 	s.ln.Close()
 	s.mu.Lock()
 	for c := range s.conns {
@@ -163,11 +193,56 @@ func (s *Server) Execs() []string {
 	return append([]string(nil), s.execs...)
 }
 
+// Refused are the commands of the exec requests that Options.NoExec refused.
+func (s *Server) Refused() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]string(nil), s.refused...)
+}
+
 // Logins is the number of authenticated connections so far.
 func (s *Server) Logins() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.logins
+}
+
+// SFTPRequests is the number of SFTP requests (stat, opendir, read, ...) the
+// clients have sent: what a test of "this did not go through SFTP" counts. The
+// handshake (SSH_FXP_INIT) is not one.
+func (s *Server) SFTPRequests() int { return int(s.sftpReqs.Load()) }
+
+// sftpCounter counts the packets a client sends to the sftp subsystem: each
+// is a 4-byte length, a type byte and the rest.
+type sftpCounter struct {
+	io.ReadWriteCloser
+	s    *Server
+	hdr  [5]byte
+	have int
+	skip int64
+}
+
+func (c *sftpCounter) Read(p []byte) (int, error) {
+	n, err := c.ReadWriteCloser.Read(p)
+	for b := p[:n]; len(b) > 0; {
+		if c.skip > 0 {
+			k := min(int64(len(b)), c.skip)
+			c.skip -= k
+			b = b[k:]
+			continue
+		}
+		k := copy(c.hdr[c.have:], b)
+		c.have += k
+		b = b[k:]
+		if c.have == len(c.hdr) {
+			c.have = 0
+			c.skip = max(int64(binary.BigEndian.Uint32(c.hdr[:4]))-1, 0)
+			if c.hdr[4] != 1 { // SSH_FXP_INIT
+				c.s.sftpReqs.Add(1)
+			}
+		}
+	}
+	return n, err
 }
 
 // Traffic is the number of bytes the server has read from its clients and
@@ -267,6 +342,13 @@ func (s *Server) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 				req.Reply(false, nil)
 				continue
 			}
+			if s.o.NoExec {
+				s.mu.Lock()
+				s.refused = append(s.refused, p.Command)
+				s.mu.Unlock()
+				req.Reply(false, nil)
+				continue
+			}
 			req.Reply(true, nil)
 			s.mu.Lock()
 			s.execs = append(s.execs, p.Command)
@@ -281,7 +363,7 @@ func (s *Server) session(ch ssh.Channel, reqs <-chan *ssh.Request) {
 			}
 			req.Reply(true, nil)
 			go ssh.DiscardRequests(reqs)
-			srv, err := sftp.NewServer(ch)
+			srv, err := sftp.NewServer(&sftpCounter{ReadWriteCloser: ch, s: s})
 			if err != nil {
 				return
 			}
@@ -305,8 +387,18 @@ func (s *Server) exec(ch ssh.Channel, reqs <-chan *ssh.Request, cmd string) {
 		// as sshd: a default PATH, whatever the test set
 		shell, env = "/bin/sh", append(env, "PATH=/usr/local/bin:/usr/bin:/bin")
 	}
-	p := exec.Command(shell, "-c", cmd)
+	run := cmd
+	if s.o.ForceCommand != "" {
+		run, env = s.o.ForceCommand, append(env, "SSH_ORIGINAL_COMMAND="+cmd)
+	}
+	p := exec.Command(shell, "-c", run)
 	p.Env = append(env, s.o.Env...)
+	if s.lsDir != "" {
+		p.Env = append(p.Env, "PATH="+s.lsDir+string(os.PathListSeparator)+pathOf(p.Env))
+		if s.o.Ls == LsNone {
+			p.Env = append(p.Env, "PATH="+s.lsDir)
+		}
+	}
 	newGroup(p)
 	stdin, err1 := p.StdinPipe()
 	stdout, err2 := p.StdoutPipe()

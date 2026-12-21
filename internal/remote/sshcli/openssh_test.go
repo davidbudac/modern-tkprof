@@ -27,6 +27,14 @@ import (
 // bridge answered by fp. Skipped without OpenSSH.
 func openssh(t *testing.T, fp remote.Prompter) (*Client, *sshtest.Server, string) {
 	t.Helper()
+	return opensshWith(t, fp, sshtest.Options{})
+}
+
+// opensshWith is openssh with the options of the server (its password is s3cret). The known_hosts file is
+// private (-F /dev/null -o UserKnownHostsFile=...: OpenSSH reads "~" from the password database, not $HOME,
+// so a test that did not do this would write the server's key into the user's own known_hosts).
+func opensshWith(t *testing.T, fp remote.Prompter, o sshtest.Options) (*Client, *sshtest.Server, string) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("ControlMaster and setsid paths are tested on Unix")
 	}
@@ -34,7 +42,8 @@ func openssh(t *testing.T, fp remote.Prompter) (*Client, *sshtest.Server, string
 	if err != nil {
 		t.Skip("no OpenSSH client:", err)
 	}
-	srv := sshtest.Start(t, sshtest.Options{Password: "s3cret"})
+	o.Password = "s3cret"
+	srv := sshtest.Start(t, o)
 	b, err := StartBridge(fp)
 	if err != nil {
 		t.Fatal(err)

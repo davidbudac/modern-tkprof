@@ -20,7 +20,10 @@ import (
 //	                        SSH_ASKPASS: print the password prompt and
 //	                        "Permission denied" on stderr, exit 255
 //	FAKE_SSH_NO_GZIP=1      the host has no gzip (`command -v gzip` fails)
-//	FAKE_SFTP_LS=file       what sftp prints for `ls -ln ...`
+//	FAKE_SFTP_LS=file       what sftp prints for `ls -ln ...`; the host is then an sftp-only
+//	                        account: ssh refuses the listing script (remote.LsScript) with
+//	                        "This service allows sftp connections only." and exit 1, so the
+//	                        listing goes through sftp as it does for such an account
 //	FAKE_SSH_SLOW=seconds   the remote output goes out one line per interval
 //	FAKE_SSH_UNREACHABLE=text  the connection fails before anything is asked: text on stderr, exit 255
 //	FAKE_SSH_G=text         what `ssh -G` prints (default "connecttimeout none"); -G is not recorded
@@ -80,6 +83,7 @@ host=$1; shift
 cmd="$*"
 case "$cmd" in
   *"command -v gzip"*) [ -n "$FAKE_SSH_NO_GZIP" ] && exit 1 ;;
+  *mtkprof-ls*) [ -n "$FAKE_SFTP_LS" ] && { echo "This service allows sftp connections only." >&2; exit 1; } ;;
 esac
 if [ -n "$FAKE_SSH_SLOW" ]; then
   sh -c "$cmd" | while IFS= read -r l; do printf '%s\n' "$l"; sleep "$FAKE_SSH_SLOW"; done

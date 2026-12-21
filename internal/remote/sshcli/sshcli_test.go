@@ -338,6 +338,8 @@ func TestFollow(t *testing.T) {
 	}
 }
 
+// TestLsFake: the host is an sftp-only account (the fake ssh refuses the listing script, as FAKE_SFTP_LS
+// makes it do): the listing is the sftp client's, and the host is not asked to run the script again.
 func TestLsFake(t *testing.T) {
 	logs := fakeEnv(t)
 	canned := filepath.Join(t.TempDir(), "ls.txt")
@@ -352,13 +354,23 @@ func TestLsFake(t *testing.T) {
 		t.Errorf("entries %+v", ents)
 	}
 	calls := sshtest.Calls(logs)
-	args := strings.Join(calls[0].Args, " ")
+	if len(calls) != 2 || !strings.Contains(calls[0].Args[len(calls[0].Args)-1], "mtkprof-ls") || len(calls[0].Batch) != 0 {
+		t.Fatalf("calls %+v: want the listing script by ssh, then sftp", calls)
+	}
+	args := strings.Join(calls[1].Args, " ")
 	if !strings.Contains(args, "-o BatchMode=no") || !strings.HasSuffix(args, "-b - dbmint") ||
 		strings.Index(args, "BatchMode=no") > strings.Index(args, "-b -") {
 		t.Errorf("sftp argv %q (BatchMode=no must precede -b, which implies BatchMode=yes)", args)
 	}
-	if !slices.Equal(calls[0].Batch, []string{`ls -ln "/tmp/TestZZSample268708101/001"`}) {
-		t.Errorf("batch %q", calls[0].Batch)
+	if !slices.Equal(calls[1].Batch, []string{`ls -ln "/tmp/TestZZSample268708101/001"`}) {
+		t.Errorf("batch %q", calls[1].Batch)
+	}
+	// remembered: the next listing goes straight to sftp
+	if _, err := c.Ls(context.Background(), `/tmp/TestZZSample268708101/001`); err != nil {
+		t.Fatal(err)
+	}
+	if calls = sshtest.Calls(logs); len(calls) != 3 || len(calls[2].Batch) != 1 {
+		t.Errorf("second listing: %d calls, want one more, by sftp", len(calls))
 	}
 	t.Setenv("FAKE_SFTP_LS", "")
 	if _, err := c.Ls(context.Background(), "/nope"); err == nil || !strings.Contains(err.Error(), "Can't ls") {

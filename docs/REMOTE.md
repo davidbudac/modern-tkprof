@@ -192,9 +192,10 @@ prompts with the server's echo flag). `~/.ssh/config` is read minimally:
 and the rest are ignored: use the cli transport for those. known_hosts:
 `~/.ssh/known_hosts` (hashed entries are read; new entries are written in
 plain form); the server is asked for the key types known for the host so a
-known host does not trip over another algorithm. Listing is SFTP
-`ReadDir` (dotfiles hidden as in sftp's `ls`), fetch an SFTP read from the
-offset (concurrent reads), follow a `Stat` poll every 500 ms.
+known host does not trip over another algorithm. Listing is one `ls` on the
+host with SFTP `ReadDir` behind it (§ Listing a directory; dotfiles hidden as
+in sftp's `ls`), fetch an SFTP read from the offset (concurrent reads),
+follow a `Stat` poll every 500 ms.
 
 ### Remote commands and shell portability
 
@@ -210,6 +211,7 @@ inside quotes), paths single-quoted with the `'\''` escape
 | `gzip -1 -c` | compressed fetch | probed once per connection with `command -v gzip >/dev/null 2>&1`; Solaris 10's Bourne `/bin/sh` has no `command`, so the probe fails and the fetch is plain |
 | `[ -r F ]`, `[ -d D ]`, `for/do/done`, backquotes | checks, diag | no `$(...)`, no `local`, no arrays (Bourne shell) |
 | `uname -sr` | test | |
+| `ls -ln --time-style=+%s --quoting-style=literal`, else `ls -ln` | listing | one script, in § Listing a directory. `LC_ALL=C TZ=UTC0`; it runs `ls` inside the directory (`cd`), without `-a` |
 | `dd if=F bs=B skip=K count=M 2>/dev/null` | ranged read (`FetchOptions.Length`; the peek's head and tail) | `skip` counts blocks of `bs`; `iseek=` replaces it on SunOS (`case \`uname -s\``): its man page says `skip=` "can be incredibly slow" on a disk file because it reads through, `iseek=` seeks. AIX's man page lists `skip=` only, so AIX uses it. Block size 512 for a range under 16 KiB, 4096 under 8 MiB, 64 KiB beyond; the bytes of the first block before the range and of the last after it are dropped by the client (`rangeWriter`), so at most one block is read over at each end. No gzip, no `tail`/`head -c` in a pipe (a pipe closed early leaves a process behind on the host). The `[ -r F ]` guard stays; a failed `dd` prints `mtkprof: cannot read the file`, exit 3 |
 
 `Diag` (`remote.DiagScript`): `$ORACLE_BASE/diag/rdbms/*/*/trace` (rarely
@@ -217,13 +219,117 @@ set in a non-interactive ssh session), then for every home in
 `/etc/oratab` or `/var/opt/oracle/oratab` (Solaris) the trace directories
 under its ORACLE_BASE (`$ORACLE_HOME/bin/orabase`, else the home cut at
 `/product/`), then `/u01/app/oracle/diag/rdbms/*/*/trace`; existing
-directories only, duplicates removed. Listing uses sftp's client-side
-`ls -ln` format (`sshcli.ParseLs`), the same whatever the server's OS.
+directories only, duplicates removed. The cli transport's SFTP listing (the
+fallback) uses sftp's client-side `ls -ln` format (`sshcli.ParseLs`), the same
+whatever the server's OS.
 
 Checked: GNU coreutils/dash locally (tests run the scripts with the local
 `sh`, `sh -n` parses `DiagScript`) and the lab's Linux host. AIX and Solaris
-syntax: read from the man pages, not run ("Open"). A Windows OpenSSH server is not supported by the cli scripts (lib's
-SFTP listing and fetch would work; diag and follow would not).
+syntax: read from the man pages, not run ("Open"). A Windows OpenSSH server is not supported by the cli scripts (the SFTP
+listing and fetch of lib would work; diag and follow would not).
+
+### Listing a directory
+
+`Ls` (the remote picker, the peek, `remote.Stat`, remote inputs) runs one `ls`
+on the host and reads its output, on both transports. SFTP is the fallback.
+SFTP lists a big directory slowly. On dbmint the trace directory (8,661
+entries) took 16 s with plain `sftp` and 19 s through the engine, and `ssh ...
+ls -ln` took 1.7 s. Measured again for this change (8,376 entries, the build
+before it) the engine took 7.7 to 9.7 s; why the first figures were higher is
+not established.
+
+The script and the parser are shared (`internal/remote/lscmd.go`: `LsScript`,
+`ParseLsOutput`, `Lister`). A transport supplies one function, "run this
+command, give me stdout, the exit status and, on failure, what failed"
+(`sshcli.runListing`, `sshlib.runListing`), and its SFTP listing (the code that
+was `Ls` before, unchanged).
+
+Variants, tried in this order; the one that worked is remembered per client
+(as `hasGzip` is):
+
+| variant | command | mtime |
+|---|---|---|
+| GNU | `ls -ln --time-style=+%s --quoting-style=literal` | epoch seconds |
+| POSIX | `ls -ln` (flags every `ls` has: AIX, Solaris, HP-UX, the BSDs, macOS) | `Oct 25 09:11` for the last six months, `Mar  5  2023` before that and for the future: minutes, days |
+| SFTP | what `Ls` did before | lib: seconds; cli: minutes, days (`sftp`'s own `ls -ln`) |
+
+The script runs as `sh -c '<one line>'` (`remote.ShCommand`, so a csh login
+shell and a path with spaces or quotes work), with `LC_ALL=C` and `TZ=UTC0`
+and `TIME_STYLE` and `QUOTING_STYLE` unset. It tries the GNU flags on `/`
+inside the same run (one round trip) and takes the POSIX ones if `ls` refuses
+them; once the style is known the probe is left out. Output:
+
+```
+mtkprof-ls <dir|file|missing|denied> <gnu|posix>
+<the ls output>
+mtkprof-ls-end <exit status of ls> <names counted by ls -1q | wc -l>
+```
+
+The parser reads between the two lines only, so a login banner, an empty
+directory and an output cut short are told apart from a listing.
+
+What happens when:
+
+| situation | result |
+|---|---|
+| the host refuses the command (sshd fails the exec request: `ForceCommand internal-sftp`, no commands for this user), or the script printed no header (restricted shell, Windows sshd, no `ls`, status 126 or 127) | SFTP. "No commands" is remembered once SFTP has worked, so the next listing goes straight to SFTP |
+| `ls` does not know the GNU flags | POSIX, remembered |
+| output the parser cannot read (an `ls` that ignores `--time-style`, garbage, a name with a newline, a link that leads nowhere named as the file) | SFTP for this directory only; nothing is remembered. A count that disagrees is run once more first (below) |
+| the directory is not there, or not readable | the error SFTP gave, in the shape of the transport (cli: `ssh ls: exit 1: Can't ls: "P" not found` and `... remote readdir("P/"): Permission denied`; lib: `ls P: file does not exist`, `ls P: permission denied`); the engine says 502 `remote`. No SFTP attempt and nothing is remembered, so a typo does not demote the client or run the other variants |
+| the connection fails (a cancelled prompt, an unreachable host, a refused login, ssh exit 255 with a message, a dropped lib connection, a cancelled request) | that error as it is (`classify.go`, `unreachable.go`), no SFTP attempt: it would only repeat it |
+| the listing is larger than `remote.MaxListing` (64 MB, about 500,000 entries) | the error `ls: the listing is larger than 64 MB`; never a cut-short listing |
+
+Detecting a refused command: lib sees the exec request fail and asks the
+connection for a keepalive; if it answers, the host refuses commands, else the
+original error is returned. cli: OpenSSH exits 255 and prints `exec request
+failed on channel 0` without ControlMaster and nothing at all with it (the
+default here), so exit 255 with an empty stderr (or that text, and not one of
+`UnreachableText`'s) means refused.
+
+The entries are the ones SFTP gave (tests compare them on both transports):
+
+- Dotfiles are not listed, `.` and `..` and the `total` line are skipped,
+  names may contain spaces; `Name` is the base name, `Path` is
+  `path.Join(p, name)`, absolute when `p` is.
+- A symbolic link is an entry with `Link` true and mode `l...`; `Dir` is false
+  (not followed). The ` -> target` is cut by the target's length from the size
+  field, so a plain name that contains ` -> ` survives.
+- `p` a link to a directory lists the target (the script `cd`s into it); `p` a
+  file, or a link to one, is one entry with the target's size and time, `Path`
+  = `p` as given (callers rely on that).
+- A relative path gets `./` in front. `~` is not expanded, as in today's sftp
+  on the lab.
+- A name with a newline cannot be told from two lines of output. The script
+  counts the names with `ls -1q | wc -l` and the parser compares the count
+  with the entries it read; a difference (also a name made to look like a
+  line) sends this one directory through SFTP. `ls -q` is not used for the
+  listing itself: in the C locale it would turn UTF-8 names into `?`. The two
+  passes are not atomic, and a busy directory changes between them (a trace
+  file created): so a disagreeing count is run once more, and only a second
+  disagreement goes to SFTP. Measured with the local `ls`, 8,000 entries, a
+  file created or removed every 50 ms: 3 of 100 runs disagreed once, so about
+  1 in 1,000 would fall back to SFTP.
+- GNU's `-?????????` lines (an entry that vanished while `ls` ran) are
+  skipped; device files (`1, 3` instead of a size) are read.
+
+Mtime precision: GNU seconds, POSIX minutes (days past six months), both read
+as UTC. On lib that is the same as SFTP's seconds when the host's `ls` is
+GNU's, and less on any other host. On cli it is more than before (sftp's text:
+minutes and days, in the client's zone), now in UTC. Nothing persisted
+compares a listing's time: `RemoteModified` in `.mtkprof-complete` is written
+and never compared (`mirror.go`), the peek's summary key (path, size, time) and
+the listing cache (20 s) are in memory per connection. So a precision change
+invalidates no copy and breaks no offline open. Two small consequences: lib's
+entries now come in `ls`'s name order, not the server's (`ChainFile` sorts
+stably by time, so equal times follow the name order), and cli's modification
+times of old files are midnight UTC, not midnight of the client's zone.
+
+`MTKPROF_REMOTE_LS=sftp` (never run the command) and `=posix` (skip the GNU
+flags) are for diagnosing and for timing the variants against each other.
+
+While testing this, `sshcli`'s `limitBuffer` turned out never to stop at its
+limit (it embedded `bytes.Buffer`, so `io.Copy` used its `ReadFrom`); it does
+now: output of a command over 4 MB and an sftp batch over 64 MB are errors.
 
 ### Fetch and follow
 
@@ -926,6 +1032,53 @@ Key authentication; transport `auto` chose cli.
 | Prompts | none (key auth); the password round trip is covered by the in-process server (Part 1) |
 | Cleanup | deleting the session left no `tail` on the host (`pgrep -a tail` empty) |
 
+### Listing by command (2026-12-21)
+
+The engine's `GET /engine/connections/lab/ls?path=` on a fresh engine with a
+private cache, key authentication, transport `cli` and `lib`; seconds, one
+request each. "Before" is the build of `HEAD` (SFTP listing), "after" the one
+with the listing command. The first request of a run includes the login. The
+trace directory held 8,376 entries (it changes: the alert log, `drccdb1.log`).
+
+| path | cli before | cli after | lib before | lib after |
+|---|---|---|---|---|
+| trace directory, 1st | 9.67 | 1.93 | 8.87 | 1.73 |
+| trace directory, 2nd | 8.38 | 0.41 | 7.74 | 0.41 |
+| trace directory, 3rd | 8.45 | 0.45 | 7.74 | 0.46 |
+| `/etc` (202 entries) | 1.14 | 0.23 | 0.54 | 0.25 |
+| `/bin` (930 entries; a link to `usr/bin`) | 1.68 | 0.25 | 1.11 | 0.24 |
+| `/usr/bin/python3` (a link to a file) | 0.71 | 0.27 | 0.09 | 0.24 |
+| `/etc/mtab` (a link to a file) | 0.76 | 0.28 | 0.09 | 0.23 |
+| `/nonexistent`, `/root`, `/etc/passwd/x` (502) | 0.62-0.65 | 0.26-0.28 | 0.08-0.17 | 0.22-0.25 |
+
+The after build with the variants forced (`MTKPROF_REMOTE_LS`), trace
+directory 1st, 2nd, 3rd: SFTP cli 9.40, 8.70, 9.51 and lib 8.97, 7.63, 8.01
+(the old numbers again); POSIX cli 2.12, 0.68, 0.64 and lib 2.03, 0.71, 0.62.
+The host's own `ssh ... ls -ln --time-style=+%s` of that directory takes about
+1.9 s from a cold start. Any command costs about 0.23 s here; an SFTP request
+on a warm lib connection costs 0.09 s. So a single file or a missing directory
+on lib is 0.15 s slower than before, and a directory of 200 entries or more
+is faster.
+
+Entries, command listing against SFTP on the same transport (the runs are
+minutes apart, so a file that grows differs): the trace directory 8,376 against
+8,376, no name on one side only, sizes, modes and the directory and link flags
+equal. The time of every file equal to the second on lib (GNU against lib's
+SFTP), the one exception `drccdb1.log`, which was written between the runs
+(size and time differ). On cli SFTP gives minutes and, for files older than six
+months, days: every GNU time falls in that minute (8,375 of the 8,376 entries of
+the trace directory, the rest being `drccdb1.log`) or on that day (167 of the 202
+entries of `/etc` and 917 of the 930 of `/bin` are day-only in SFTP's listing).
+
+POSIX forced against SFTP: the same entries, the same names, sizes, modes and
+flags; the times equal at minute precision (day precision past six months) on
+lib, and on cli the same too except that the day of an old file is midnight UTC
+in one and midnight of the client's zone in the other (67 of `/etc`'s 202).
+`/etc/mtab` differs by its own time (it is `/proc/self/mounts`). The three
+error paths gave the same message and a 502 `remote` before and after, on
+both transports; `/bin` listed its target and `python3` one entry with the
+target's size and time on both, before and after.
+
 ### Oracle (E8)
 
 Through an ssh tunnel (`-L 15210`). Gated test `TestDBMint` plus CLI runs.
@@ -984,6 +1137,22 @@ Not verified yet:
 - **TCPS**: dbmint has no TCPS listener; the certificate and
   `-tls-skip-verify` paths are untested, as are native network encryption and
   old password verifiers.
+- **Listing by command** (§ Listing a directory): run on the lab host (Oracle
+  Linux 9, GNU `ls`) and on this Mac (BSD `ls`, so the POSIX branch; the GNU
+  branch through a wrapper over `ls -D %s`), with the in-process server and the
+  real `ssh`. Not run: AIX, Solaris, HP-UX and a Windows OpenSSH server (the
+  POSIX flags are the ones their manuals list); an `ls` that accepts
+  `--time-style` and prints something else; a real sshd with
+  `ForceCommand internal-sftp` or a restricted shell (the test server's
+  forced commands stand in: `true`, `exit 1`, `cat >/dev/null`); a dangling
+  link as the path itself (it goes to SFTP by the parser's rules, tested with
+  the local `ls` only); more than about nine listings at once on lib (each is
+  a session channel, sshd's default `MaxSessions` is 10, and a refused channel
+  is returned as the error, not met by SFTP: the peek lists one directory at
+  a time, so the engine does not come near it). On the cli
+  transport the engine's login test (`uname -sr`) needs a command, so an
+  account that may not run commands at all fails there before listing; only
+  lib (and a forced command that exits quietly) reaches the SFTP fallback.
 - AIX and Solaris remote scripts (read from the man pages, not run), the
   ranged read's `dd` among them: `skip=` on AIX (its page does not say whether
   it seeks or reads through; `iseek=` is not listed there) and `iseek=` on

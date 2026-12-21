@@ -68,6 +68,8 @@ type Client struct {
 	abortMu sync.Mutex
 	abort   chan struct{} // closed by Close: ends a dial waiting on a prompt
 
+	ls remote.Lister // what listing the host has: the style of its ls, or none
+
 	// the last dial that found the host unreachable, and when it failed: a call
 	// that was waiting for the connection meanwhile gets that failure instead of
 	// dialling (and timing out) again; under mu

@@ -91,7 +91,7 @@ type Entry struct {
 	Path    string    `json:"path"`
 	Size    int64     `json:"size"`
 	Mode    string    `json:"mode"`    // as ls -l prints it: -rw-r-----, drwxr-x---, lrwxrwxrwx
-	ModTime time.Time `json:"modTime"` // minute precision from sftp ls -l (day precision for older files)
+	ModTime time.Time `json:"modTime"` // seconds from a GNU ls or the library's SFTP; a POSIX ls and the ssh client's sftp give minutes (days past six months). UTC when listed by command
 	Dir     bool      `json:"dir"`
 	Link    bool      `json:"link"` // a symbolic link (not followed)
 }

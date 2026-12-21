@@ -113,10 +113,22 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   did, 57 to 89 lines, until `privateSSH` in `prompt_once_test.go` put a wrapper `ssh` first on the PATH with
   `-F /dev/null` and a private `UserKnownHostsFile`; the 32 test entries were removed). Use `transport: lib` or
   that wrapper for any engine run against a test host.
-  Seen on dbmint (2026-12-21): listing the trace directory (8,661 entries) takes 16 s with plain `sftp` (`ls -ln`),
-  19 s through the engine with either transport, while `ssh … ls | wc -l` takes 1.7 s; the remote picker waits
-  that long for a big directory. Not caused by this work (SFTP's listing); a listing by one remote command is the
-  way out, not built.
+  Listing by command (2026-12-21; REMOTE § Listing a directory): the slow SFTP listing of the lab's trace directory
+  (16 s with `sftp`, 19 s through the engine when first seen; 7.7-9.7 s through the engine with the unmodified
+  build when measured again, for a reason not found) is gone. Both transports run one `ls` on the host (GNU flags with
+  `--time-style=+%s`, else POSIX `ls -ln`, else the old SFTP code), one script and one parser in `internal/remote`
+  (`lscmd.go`), each transport only runs the command. Measured on dbmint through `GET .../ls` (8,376 entries): cli
+  8.4 s -> 0.4 s, lib 7.7 s -> 0.4 s once logged in (9.7 -> 1.9 s and 8.9 -> 1.7 s with the login); `/bin` and `/etc`
+  1.1-1.7 s -> 0.25 s. A missing or unreadable directory, an unreachable host and a refused login are not sent on to
+  SFTP and read as before. Costs: a command is 0.23 s on that host, an SFTP stat on a warm lib connection 0.09 s, so a
+  single file or a missing directory on lib is 0.15 s slower; lib entries come in name order, not the server's;
+  times are UTC, seconds on a GNU `ls`, minutes (days past six months) on a POSIX one (the cli's SFTP times were
+  client-zone minutes). No stored value compares a listing time (`RemoteModified` is only written). Names with a
+  newline send that directory through SFTP (a count that disagrees is run once more first, for a busy directory). Not run: AIX, Solaris, HP-UX, a Windows OpenSSH server (REMOTE "Open").
+  The cli transport cannot be used by an account that may not run commands at all, for its login test is a command
+  (older than this work). `MTKPROF_REMOTE_LS=sftp|posix` forces a variant. Found on the way: `sshcli.limitBuffer`
+  never enforced its limit (fixed). Tests: `internal/remote/lscmd_test.go`, `sshlib/ls_test.go`,
+  `sshcli/ls_cmd_test.go` (real OpenSSH, private known_hosts), `internal/engine/listing_cmd_test.go`.
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):

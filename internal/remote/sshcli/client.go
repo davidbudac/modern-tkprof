@@ -15,8 +15,10 @@
 //     /bin/sh) lacks: the probe then fails and the fetch is uncompressed.
 //   - [ -r FILE ], [ -d DIR ], for/do/done, backquotes instead of $(...).
 //
-// Listing uses sftp's own `ls -ln` (formatted by the client, the same on
-// every server OS) instead of the remote ls.
+// Listing runs one `ls` on the host (remote.LsScript, read by
+// remote.ParseLsOutput; the SFTP server's listing of a big directory is slow)
+// and falls back to sftp's own `ls -ln` (formatted by the client, the same on
+// every server OS) when the host does not run commands for us.
 package sshcli
 
 import (
@@ -107,6 +109,8 @@ type Client struct {
 	mu      sync.Mutex
 	gzip    int  // 0 unknown, 1 the host has gzip, -1 it has not
 	spawned bool // a master may be running
+
+	ls remote.Lister // what listing the host has: the style of its ls, or none
 
 	ctOnce sync.Once
 	ctOpts []string // the ConnectTimeout option to add, once known
@@ -431,11 +435,65 @@ func (c *Client) Diag(ctx context.Context) ([]string, error) {
 	return remote.ParseDiag(out), nil
 }
 
-// Ls implements remote.SSH with sftp -b - and `ls -ln path`.
+// Ls implements remote.SSH: one `ls` on the host (remote.Lister), else sftp -b - and
+// `ls -ln path`.
 func (c *Client) Ls(ctx context.Context, path string) ([]remote.Entry, error) {
 	if strings.ContainsAny(path, "\r\n") {
 		return nil, fmt.Errorf("ls: bad path %q", path)
 	}
+	return c.ls.Ls(ctx, path, &remote.LsHost{
+		Run:  c.runListing,
+		SFTP: c.sftpLs,
+		// the words of sftp's own failures (OpenSSH's sftp.c), which callers see when the host is asked by SFTP
+		Missing: func(p string) error {
+			return &Error{Op: "ls", Code: 1, Stderr: fmt.Sprintf("Can't ls: %q not found", p)}
+		},
+		Denied: func(p string) error {
+			return &Error{Op: "ls", Code: 1, Stderr: fmt.Sprintf("remote readdir(%q): Permission denied", strings.TrimSuffix(p, "/")+"/")}
+		},
+	})
+}
+
+// execRefusedRe: ssh's report that the server did not accept the command
+// ("exec request failed on channel N"). Through a ControlMaster (the default)
+// ssh says nothing at all and exits 255 (OpenSSH 10.6 against the test server,
+// whose exec requests fail), so 255 with no text is read the same way:
+// whatever else goes wrong with ssh (no route, a refused login, a lost
+// connection, a stale socket) it says why, and those are not turned into a
+// listing by sftp (which would wait for the same failure again).
+var execRefusedRe = regexp.MustCompile(`(?i)(exec request failed|session request failed)`)
+
+// runListing runs a listing script (the output of at most remote.MaxListing
+// bytes) and returns what it printed and its exit status. ssh's own failures
+// (exit 255: no route, a refused login, a host key) and a killed ssh are
+// errors, so that they reach the caller as they are; 255 with the words of a
+// refused exec request is remote.ErrExecRefused.
+func (c *Client) runListing(ctx context.Context, script string) (remote.CmdOutput, error) {
+	var out limitBuffer
+	out.max = remote.MaxListing
+	sp, _, err := c.start(ctx, "ls", false, remote.ShCommand(script), nil, &out)
+	if err != nil {
+		return remote.CmdOutput{}, err
+	}
+	err = sp.wait(ctx)
+	if out.over && ctx.Err() == nil { // ssh was killed by the closed pipe: say why, not "exit -1"
+		return remote.CmdOutput{}, remote.ListingTooLarge()
+	}
+	var e *Error
+	switch {
+	case err == nil:
+		return remote.CmdOutput{Stdout: out.String()}, nil
+	case errors.As(err, &e) && e.Code >= 0 && e.Code < 255:
+		return remote.CmdOutput{Stdout: out.String(), Status: e.Code}, nil
+	case errors.As(err, &e) && e.Code == 255 && (e.Stderr == "" || execRefusedRe.MatchString(e.Stderr)) && !remote.UnreachableText(e.Stderr):
+		return remote.CmdOutput{}, fmt.Errorf("%w: ssh exit 255 %s", remote.ErrExecRefused, e.Stderr)
+	}
+	return remote.CmdOutput{}, err
+}
+
+// sftpLs lists path with sftp -b - and `ls -ln path` (sftp's client formats
+// the lines, the same whatever the host).
+func (c *Client) sftpLs(ctx context.Context, path string) ([]remote.Entry, error) {
 	var out limitBuffer
 	out.max = 64 << 20
 	sp, _, err := c.start(ctx, "ls", true, "", strings.NewReader("ls -ln "+sftpQuote(path)+"\n"), &out)
@@ -784,15 +842,22 @@ func (t *tailBuffer) clean() string {
 	return strings.Join(keep, " | ")
 }
 
-// limitBuffer is a bytes.Buffer that fails past max bytes.
+// limitBuffer is a buffer that fails a write that would take it past max bytes.
+// It does not embed bytes.Buffer: exec copies a command's output with io.Copy,
+// which would use the embedded ReadFrom and never call Write, and the limit
+// would not apply.
 type limitBuffer struct {
-	bytes.Buffer
-	max int
+	b    bytes.Buffer
+	max  int
+	over bool // a write went past max (and failed)
 }
 
 func (l *limitBuffer) Write(p []byte) (int, error) {
-	if l.Len()+len(p) > l.max {
+	if l.b.Len()+len(p) > l.max {
+		l.over = true
 		return 0, errors.New("output too large")
 	}
-	return l.Buffer.Write(p)
+	return l.b.Write(p)
 }
+
+func (l *limitBuffer) String() string { return l.b.String() }

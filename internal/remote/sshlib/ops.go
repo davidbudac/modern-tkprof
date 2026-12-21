@@ -3,6 +3,7 @@ package sshlib
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -79,8 +80,21 @@ func (c *Client) Diag(ctx context.Context) ([]string, error) {
 }
 
 // Ls implements remote.SSH: the directory's entries (symbolic links not
-// followed), or the one file p names.
+// followed), or the one file p names. One `ls` on the host (remote.Lister);
+// SFTP when the host does not run commands for us.
 func (c *Client) Ls(ctx context.Context, p string) ([]remote.Entry, error) {
+	return c.ls.Ls(ctx, p, &remote.LsHost{
+		Run:  c.runListing,
+		SFTP: c.sftpLs,
+		// the errors SFTP gives here (pkg/sftp maps the server's status to these)
+		Missing: func(p string) error { return fmt.Errorf("ls %s: %w", p, os.ErrNotExist) },
+		Denied:  func(p string) error { return fmt.Errorf("ls %s: %w", p, os.ErrPermission) },
+	})
+}
+
+// sftpLs lists p through SFTP: the directory's entries (dotfiles hidden as
+// in sftp's ls), or the one file p names.
+func (c *Client) sftpLs(ctx context.Context, p string) ([]remote.Entry, error) {
 	_, sf, err := c.connect(ctx)
 	if err != nil {
 		return nil, err
@@ -104,6 +118,85 @@ func (c *Client) Ls(ctx context.Context, p string) ([]remote.Entry, error) {
 		out = append(out, entry(path.Join(p, fi.Name()), fi))
 	}
 	return out, nil
+}
+
+// runListing runs a listing script (remote.LsScript) and returns what it
+// printed and its exit status. Only a host that does not run the command is
+// remote.ErrExecRefused (the exec request is answered with a failure, or the
+// command ends without a status while the connection is still up); a
+// dropped connection, a cancelled context and the rest are the caller's.
+// Output past remote.MaxListing is an error, not a short listing: the writer
+// goes on reading the channel so that the host does not stall, and the
+// session is closed.
+func (c *Client) runListing(ctx context.Context, script string) (remote.CmdOutput, error) {
+	sc, _, err := c.connect(ctx)
+	if err != nil {
+		return remote.CmdOutput{}, err
+	}
+	s, err := sc.NewSession()
+	if err != nil {
+		return remote.CmdOutput{}, err
+	}
+	defer s.Close()
+	var out bytes.Buffer
+	ow := &capWriter{w: &out, n: remote.MaxListing, full: func() { go s.Close() }}
+	s.Stdout, s.Stderr = ow, io.Discard
+	stop := context.AfterFunc(ctx, func() { s.Close() })
+	defer stop()
+	refused := func(err error) error {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// is the connection still there? then it is the host that does not run the command
+		if _, _, kerr := sc.SendRequest("keepalive@openssh.com", true, nil); kerr == nil {
+			return fmt.Errorf("%w: %v", remote.ErrExecRefused, err)
+		}
+		return err
+	}
+	if err := s.Start(remote.ShCommand(script)); err != nil {
+		return remote.CmdOutput{}, refused(err)
+	}
+	err = s.Wait()
+	var ee *ssh.ExitError
+	var missing *ssh.ExitMissingError
+	switch {
+	case ctx.Err() != nil:
+		return remote.CmdOutput{}, ctx.Err()
+	case ow.over:
+		return remote.CmdOutput{}, remote.ListingTooLarge()
+	case err == nil:
+		return remote.CmdOutput{Stdout: out.String()}, nil
+	case errors.As(err, &ee) && ee.ExitStatus() >= 0:
+		return remote.CmdOutput{Stdout: out.String(), Status: ee.ExitStatus()}, nil
+	case errors.As(err, &missing):
+		return remote.CmdOutput{}, refused(err)
+	}
+	return remote.CmdOutput{}, err
+}
+
+// capWriter keeps the first n bytes written; a write that would pass n sets
+// over, calls full once and from then on discards what it is given (it never
+// fails: a failed copy would leave the channel unread and the host blocked).
+type capWriter struct {
+	w    io.Writer
+	n    int
+	over bool
+	full func()
+}
+
+func (c *capWriter) Write(p []byte) (int, error) {
+	if c.over {
+		return len(p), nil
+	}
+	if len(p) > c.n {
+		c.over = true
+		if c.full != nil {
+			c.full()
+		}
+		return len(p), nil
+	}
+	c.n -= len(p)
+	return c.w.Write(p)
 }
 
 func entry(p string, fi os.FileInfo) remote.Entry {
