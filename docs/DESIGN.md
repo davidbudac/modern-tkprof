@@ -39,6 +39,15 @@ Comparison of two traces or two executions is v2.
   and action (done 2026-10-24, milestone 4: see ARCHITECTURE § Trace sets;
   slave work is shown per statement as `PX slaves: N sessions, X s` and kept
   out of the coordinator's response time).
+- An input may be **compressed**: `.trc.gz`, or a `.zip` of traces (decided
+  2026-12-21, § Compressed traces).
+- **A remote file is an input too** (decided 2026-12-21): a file argument
+  written `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
+  (an existing local file of that name wins), and the `paths` of a session
+  opened with `remote: {connection}`, name a trace file on an ssh host. It
+  is copied first (resuming) into the cache and the copy is read; see
+  Desktop engine, "Remote inputs are a copy" below, and `docs/REMOTE.md`
+  § Remote inputs.
 - **The set check** (decided 2026-12-16): a set is checked when it opens and
   says what it mixes, as facts (`set: ` notes in `Diag.Notes`, the text
   report's Notes line, a callout at the head of the Overview): tim clocks,
@@ -517,6 +526,47 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   ever stored: every credential is prompted through one prompt mechanism.
   Connection definitions (no secrets) are an import/export file plus a
   watched team file.
+- **Remote inputs are a copy, not a stream** (decided 2026-12-21): the
+  commands that read traces take a remote file as an argument, and the engine
+  opens one with `POST /engine/sessions {remote: {connection}, paths}`; both
+  copy it to `<cache>/remote/<target>/<hash of the remote directory>/<name>`
+  and read the copy. Why a copy: the parser, the line index, the spill, the
+  10053 and diag readers and the cache identity (content identity of local
+  files) all work on files, and a copy is what `fetch` already does, resumes
+  and cancels. So the cache formats do not change: the origin is session
+  metadata (`SessionInfo.remote`), not part of any cache structure. The open
+  is one job with a `fetch` phase counting bytes, then the usual phases.
+  The hash of the directory keeps two files of one name in two directories
+  apart (resume is by size: a shared copy would append one trace to the
+  other). The chain parts a trace continues in are copied next to it from the
+  same remote directory only (a note otherwise); PX slave traces and any
+  other file must be named; a remote directory or pattern is refused in this
+  version, not expanded. Live files stay `follow`: `follow` takes the target
+  and the path apart, and the file form given to it or to `fetch` is answered
+  with the command that works. Documents show the remote name, the model
+  keeps the path of the copy. `mcp` and `open` refuse a remote file (stdin is
+  the MCP protocol; the desktop has its own Connections view). The cache root
+  can be moved with `MTKPROF_CACHE` (the engine's `-cache` default too).
+- **Remote inputs in the desktop** (decided 2026-12-21): a trace set the app
+  holds (`TraceSet`) has an optional `remote: {connection}` and then its paths
+  are paths on that host. It is part of the set's identity (`setKey`; a local
+  set's key is unchanged, so an old `workspace.json`, Recent and the
+  already-open check still match), so the same paths on two connections or on
+  this computer are different sets. Opening goes through the connections
+  (the registry registers the connection on the engine before every open:
+  first open, Recent, restore, a new engine), through an injected
+  `RemoteSupport`, because the workspace provider sits outside the
+  connections provider. The origin is shown by the engine in the document
+  (`DisplayPaths`, per-open, nothing persisted) and by the app in titles,
+  tooltips and Recent; the cache path is never shown for a remote tab. *Open*
+  replaces the Connections page's *open when done* (removed): that opened the
+  `remote/<connection>/` copy as a local tab without its origin, and left a
+  second copy next to the one the engine keeps per remote directory. *Fetch*
+  stays for keeping a copy. The session is read again before its document
+  loads (identity, files and kind exist only after the copy). The open queue
+  still counts a remote tab like any other (two at a time), so a long copy
+  or a pending prompt delays the tabs behind it at a restore; accepted for now.
+  The desktop's own command line and Finder opens stay local paths.
 - `web/` stays the single source of the views: split into `lib` (shared) and
   `app` (standalone shell); `mtkprof html` and `serve` keep working; views
   that need the engine (Lines, connections, annotations) are desktop-only.
@@ -1655,6 +1705,38 @@ real cut of io_waits.trc.
   leaves the picker.
 - **Next: cut from the picker** (the user's plan, not built): select a file and cut it before
   loading, for files too big to open whole, without reading the whole file into memory.
+
+## Compressed traces (decided 2026-12-21)
+
+A gzip file or a zip archive opens wherever a trace file does: the CLI, the desktop app, the MCP tools.
+
+- **Unpacked at open, to a plain temporary file** (`internal/unpack`). The line index, the search, the cuts and the
+  spill read at byte offsets, which a deflate stream does not have; everything after the unpacking is unchanged. It
+  costs little: 284 MB in 0.34 s; the text report of that trace
+  takes 4.4 s from the `.gz` and 3.6 s from the plain file.
+- **The copy lives as long as the trace is open**: until the command ends, the tab closes or the MCP client opens
+  another trace. What a crash leaves is swept by the next start (the directory name carries the process id). The CLI
+  and MCP use the system's temporary directory, the engine `unpack/` beside its index cache. The copies are **not
+  kept** between opens: a second copy of every trace would cost more disk than the unpacking costs time. The index
+  cache is hit as always, but the unpacking comes before it.
+- **Told by the first bytes**, not by the name. A pipe is never looked into.
+- **A zip is a set, like a folder**: its `*.trc` files (also `*.trc.gz`), in every folder of it, sorted; other files are
+  passed over, and so are the `__MACOSX` doubles. A 10053 file among them is left out with the usual note, and the
+  note's button opens it. `x.zip/dir/name.trc` names one file of it (`x.zip/name.trc` when the name is unique).
+- **A folder contributes `*.trc.gz` as well as `*.trc`, not `*.zip`**: an archive in a trace directory is as often a
+  copy of the files beside it. `a.trc.gz` next to `a.trc` is left out, with a note.
+- **The same trace**: identity is computed from the unpacked file, so the index cache, notes, bookmarks and marks are
+  those of the plain trace. What is shown and kept (tab, Recent, `file:line`, reports) is the archive's path, never the
+  temporary one: `FileEntry.Path` is the label, `FileEntry.Src()` the file that is read. Outputs are named after the
+  archive and go beside it.
+- **Refused with a reason**: password-protected zips, packing methods Go's library lacks (Deflate64, LZMA, ...), a tar
+  inside a gzip, a damaged archive, no room on the disk. One bad member fails the open: half a set would be wrong
+  numbers without a sign.
+- **Not from a host**: `user@host:/x.trc.gz` is refused with "fetch it and open the copy" (`remote.CopyPath`). Remote
+  copies resume by size, which is right for a trace, that only grows, and mixes two versions of an archive.
+- **Not done**: *Follow* (a compressed file does not grow), `.bz2`, and registering the app
+  for `.zip` and `.gz` with the operating system. A single `x.trc.gz` whose chain continues in another compressed file
+  is not followed there; name both, or open the folder.
 
 ## The 10053 reader (decided 2026-11-11, `docs/PLAN-10053.md`)
 

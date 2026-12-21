@@ -56,9 +56,15 @@ mtkprof serve  a.trc b.trc -compare      # the UI with a Compare tab (also html,
 mtkprof lint   trace.trc                 # what the parser saw: line kinds, events, unknown lines, optimizer (10053) dumps
 mtkprof report opt.trc                   # a file of optimizer (event 10053) dumps: the digest; html opens the 10053 view
 mtkprof report heapdump.trc              # a file of diagnostic dumps: its digest (outline, heap totals checked, call stack, ...)
+mtkprof report trace.trc.gz              # compressed traces open as they are; also traces.zip (its *.trc files = one trace set)
 mtkprof serve  -view diag trace.trc      # open a file another way: -view 10046, 10053 (also an interleaved trace) or diag
 mtkprof report a.trc b.trc dir/          # several files / directories = one trace set (see "Trace sets")
+mtkprof report oracle@dbhost:/u01/.../cdb1_ora_4711.trc   # a file on a host: copied over ssh (resumes), then read; same for ssh://oracle@dbhost:2200/u01/...
 ```
+
+### Remote trace files as arguments
+
+Every command that reads traces (`report`, `html`, `json`, `export`, `serve`, `pivot`, `brief`, `plan`, `compare`, `lint`, `refscript`, `ref -db`, and `mtkprof <trace>`) takes a file on an ssh host written `user@host[:port]:/absolute/path` or `ssh://user@host[:port]/absolute/path`. A local file of that name wins. The file is copied first, resuming a partial copy, into `<cache>/remote/<user@host[@port]>/<hash of its directory>/<name>` (`$MTKPROF_CACHE`, else the user cache directory + `/mtkprof`) and read there. One line on stderr says where it went; passwords and host-key questions are asked on the terminal; `-transport auto|cli|lib` as for `fetch`. Outputs (`<name>.txt`, `<name>.html`, `ref`'s `<name>.ref`) are named after the remote file and written to the current directory. The files a trace continues in are copied next to it unless `-no-follow`. A directory or a pattern is not expanded: name the files. A growing trace is `mtkprof follow`. Details: `docs/REMOTE.md` § Remote inputs.
 
 ### Following a growing trace
 
@@ -138,8 +144,8 @@ notes, reports and saved pivots. Install, unsigned-build steps and a guide:
 ### Trace sets
 
 A trace can be several files. Every command that takes a trace accepts any
-number of files and directories (a directory contributes its `*.trc`, not
-recursive, sorted):
+number of files and directories (a directory contributes its `*.trc` and
+`*.trc.gz`, not recursive, sorted):
 
 ```
 mtkprof report trace_part1.trc trace_part2.trc      # one logical trace
@@ -148,6 +154,10 @@ mtkprof report qc.trc cdb1_p000_8505.trc            # query coordinator + PX sla
 mtkprof report start.trc -no-follow                 # do not follow split-file chains
 ```
 
+* **Compressed traces**: `x.trc.gz`, and `x.zip`, whose `*.trc` files (in every
+  folder of it) are one set; `x.zip/name.trc` is one of them. They are unpacked
+  to the system's temporary directory (`$TMPDIR`) and removed when the command
+  ends. Zips with a password are refused.
 * **Split traces** (`*** TRACE CONTINUES IN FILE x ***` at the end of a file,
   `*** TRACE CONTINUED FROM FILE x ***` at the start of the next) are followed
   automatically, even from one end only: the named path, else its name next to

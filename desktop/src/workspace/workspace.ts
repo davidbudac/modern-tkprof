@@ -9,6 +9,7 @@ import { closeChat } from '../assist/conversation'
 import { libraryFor } from '../library/library'
 import { mergePanes, parsePanes, type Panes, type PanesPatch } from './panes'
 import { dirsOf, heldPaths, titleOf, baseName } from './traceSet'
+import { cleanRemote, filesOf, type RemoteRef } from './remoteSet'
 import { diagDumpNote, diagTabs, dumpIndexOf, dumpTabs, isFollowRefusal, leftOutFile, optDumpNote, optionsFor, pathNamed, pickJumpTab, splitByKind, sqlIdsOf, statementTabs, tabKindOf, tabKindOfView, traceTabs, type DiagKey as JumpKey, type PeekOpt, type SessionViewName, type TabKind } from './optTabs'
 import { LiveFollower } from './liveFollow'
 import { OpenQueue } from './openQueue'
@@ -62,6 +63,23 @@ export function dropOverlayText(route: Route, openOptions: OpenOptions, settings
 export interface TraceSet {
   paths: string[]
   options: OpenOptions
+  /** the files are on an ssh host: `paths` are absolute paths there, and the engine copies them into its cache when the set opens (`POST /engine/sessions` with `remote`). Absent: local paths */
+  remote?: RemoteRef
+}
+
+/**
+ * What the workspace needs from the connections to open a remote set (`Workspace.connectRemote`; the connections are a
+ * provider inside the workspace's, like follow's `reopen`, so they hand this to it): the connection is registered on the
+ * engine before the call, whatever the engine run (a first open, Recent, a restore at start, an engine restart).
+ */
+export interface RemoteSupport {
+  /**
+   * Runs `fn` with the ssh connection registered on `engine`'s client. Waits until the connections have been read (the
+   * saved ones and the team file's); rejects with a plain message when the connection no longer exists.
+   */
+  run<T>(engine: ApiClient, connection: string, fn: (client: ApiClient) => Promise<T>): Promise<T>
+  /** The connection's name, or undefined when it is not (or no longer) there. */
+  describe(connection: string): string | undefined
 }
 
 /** `opening`: the open job runs (or the document loads); `live`: a following session with snapshots. */
@@ -150,6 +168,17 @@ export interface FolderPick {
   list: FileList
 }
 
+/**
+ * The open screen is choosing files on an ssh host (`RemotePicker`): which connection and what to open them with.
+ * The browsing state lives in the picker; the workspace only says that it is showing (so the "+" tab comes back to it).
+ */
+export interface RemotePick {
+  /** a new one for every start (the picker starts afresh) */
+  id: number
+  /** the options the chosen files open with (the open screen's, when the picker was started) */
+  options: OpenOptions
+}
+
 export interface Snapshot {
   tabs: Tab[]
   route: Route
@@ -160,6 +189,8 @@ export interface Snapshot {
   openOptions: OpenOptions
   /** the folders the open screen lists to choose from; not persisted */
   pick: FolderPick | null
+  /** the ssh host the open screen is choosing files on; not persisted */
+  remotePick: RemotePick | null
 }
 
 export interface EngineRef {
@@ -174,9 +205,11 @@ const RECENT_MAX = 20
 
 let seq = 0
 let pickSeq = 0
+let remotePickSeq = 0
 const newKey = () => `t${Date.now().toString(36)}${(seq++).toString(36)}`
 
-const setKey = (s: TraceSet) => JSON.stringify([s.paths, s.options.binds, s.options.salt ?? '', !!s.options.follow, ...(s.options.view ? [s.options.view] : [])]) // (the same file open in two views is two sets)
+/** What makes two sets one: the paths, the options, and where the files are (the same paths on two connections, or on one and on this machine, are different sets). A local set's key is what it always was. */
+export const setKey = (s: TraceSet) => JSON.stringify([s.paths, s.options.binds, s.options.salt ?? '', !!s.options.follow, ...(s.options.view ? [s.options.view] : []), ...(s.remote ? [{ remote: s.remote.connection }] : [])]) // (the same file open in two views is two sets)
 
 function bodyOptions(o: OpenOptions): Partial<SessionOptions> {
   const b: Partial<SessionOptions> = { binds: o.binds }
@@ -197,7 +230,7 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
  * only carry its state changes (failed, closed). A plain external store for `useSyncExternalStore`.
  */
 export class Workspace {
-  private snap: Snapshot = { tabs: [], route: { kind: 'open' }, recent: [], openOptions: { binds: 'keep', salt: '', follow: false }, pick: null }
+  private snap: Snapshot = { tabs: [], route: { kind: 'open' }, recent: [], openOptions: { binds: 'keep', salt: '', follow: false }, pick: null, remotePick: null }
   private listeners = new Set<() => void>()
   private engine: EngineRef | null = null
   private loading = new Set<string>()
@@ -215,6 +248,8 @@ export class Workspace {
   /** when each tab was last shown, as a count of the times any tab was (a tie-free clock): the jumps between a 10046 trace and a 10053 dump take the most recently used candidate */
   private used = new Map<string, number>()
   private useSeq = 0
+  private remoteSupport: RemoteSupport | null = null
+  private remoteWaiters: ((s: RemoteSupport) => void)[] = []
 
   /** called once, with the first engine: re-open last run's tabs (see WorkspaceProvider) */
   onFirstEngine: (() => void) | null = null
@@ -233,6 +268,22 @@ export class Workspace {
 
   setOpenOptions(openOptions: OpenOptions) {
     this.set({ openOptions })
+  }
+
+  /**
+   * The connections' side of opening remote sets (see `RemoteSupport`). Remote tabs wait for it: a restore can start before the
+   * connections provider has mounted. Returns the call that takes it away again (a provider that unmounts).
+   */
+  connectRemote(support: RemoteSupport): () => void {
+    this.remoteSupport = support
+    for (const w of this.remoteWaiters.splice(0)) w(support)
+    return () => {
+      if (this.remoteSupport === support) this.remoteSupport = null
+    }
+  }
+
+  private whenRemote(): Promise<RemoteSupport> {
+    return this.remoteSupport ? Promise.resolve(this.remoteSupport) : new Promise((resolve) => this.remoteWaiters.push(resolve))
   }
 
   tab(key: string): Tab | undefined {
@@ -333,7 +384,12 @@ export class Workspace {
       return
     }
     if (this.follower.has(t.key)) return // the long poll brings the snapshots
-    if ((ev.state === 'ready' || ev.state === 'live') && (ev.rev > t.rev || t.state === 'opening')) void this.load(t.key, ev.rev)
+    if ((ev.state === 'ready' || ev.state === 'live') && (ev.rev > t.rev || t.state === 'opening')) {
+      // an archive (unpacked by the open) and a remote session (copied by it) learn their identity, files and kind only
+      // now: read the session before its document, the notes and marks are kept by the identity
+      if (ev.state === 'ready' && !t.identity) void this.refresh(t.key)
+      else void this.load(t.key, ev.rev)
+    }
   }
 
   private resync() {
@@ -362,14 +418,16 @@ export class Workspace {
     else if (tabKindOfView(info.view) === 'dump') patch.kind = 'dump' // a file opened by default (or asked to open) in the dump reader
     if (info.diagSqlIds) patch.diagSqlIds = info.diagSqlIds // present only for a diag session once it is ready
     if (info.diagSessions) patch.diagSessions = info.diagSessions
-    if (info.files?.length && !t.live) {
-      const dirs = dirsOf(t.set.paths, info.files)
-      patch.files = info.files
+    // a remote session's files are the copies in the engine's cache: the tab keeps them under their remote paths (the set's paths are those)
+    const files = filesOf(info)
+    if (files.length && !t.live) {
+      const dirs = dirsOf(t.set.paths, files)
+      patch.files = files
       patch.dirs = dirs
       // the title counts the files the session holds: the engine leaves a 10053 file out of a set of 10046 files, and opens the first of a set of 10053 files
-      const held = heldPaths(t.set.paths, info.files)
+      const held = heldPaths(t.set.paths, files)
       if (held && held.length < t.set.paths.length) patch.title = titleOf(held)
-      this.noteFiles(t.set, dirs, info.files.length)
+      this.noteFiles(t.set, dirs, files.length)
     }
     if (info.state === 'failed') {
       patch.state = 'failed'
@@ -588,6 +646,11 @@ export class Workspace {
 
   // ---- tabs ---------------------------------------------------------------------------------
 
+  /** Where a set's files are, in words: its paths, with the connection first for a remote set. */
+  originText(set: TraceSet): string {
+    return set.remote ? `${this.remoteSupport?.describe(set.remote.connection) ?? set.remote.connection}: ${set.paths.join(', ')}` : set.paths.join(', ')
+  }
+
   /** Whole-trace comparison snapshot; independently retained until closed, never persisted. */
   async compare(aKey: string, bKey: string): Promise<string> {
     const a = this.tab(aKey), b = this.tab(bKey), e = this.engine
@@ -601,7 +664,7 @@ export class Workspace {
     const key = newKey()
     const tab: Tab = {
       key, title: `${b.title} vs ${a.title}`, set: { paths: [], options: { binds: 'keep' } },
-      origin: 'comparison', comparison: { a: aKey, b: bKey, labelA: `${a.title} · ${a.set.paths.join(', ')}`, labelB: `${b.title} · ${b.set.paths.join(', ')}`, identityA: a.identity, identityB: b.identity }, live: false,
+      origin: 'comparison', comparison: { a: aKey, b: bKey, labelA: `${a.title} · ${this.originText(a.set)}`, labelB: `${b.title} · ${this.originText(b.set)}`, identityA: a.identity, identityB: b.identity }, live: false,
       sessionId: null, state: 'ready', job: null, error: null, identity: '', rev: 0,
       hit: false, files: [], dirs: [], session,
     }
@@ -652,6 +715,12 @@ export class Workspace {
    * that is gone), the set opens as before and its tab shows the error.
    */
   async openOrPick(set: TraceSet, show = false): Promise<void> {
+    if (set.remote) {
+      // the files are on a host: no local folder to list, and the dialogs' folder memory is about this machine's folders
+      if (show) this.openOrShow(set)
+      else this.open(set)
+      return
+    }
     noteOpened(set.paths)
     const e = this.engine
     let list: FileList | null = null
@@ -668,14 +737,19 @@ export class Workspace {
       else this.open(set)
       return
     }
-    this.set({ pick: { id: ++pickSeq, paths: set.paths, options: set.options, list }, route: { kind: 'open' } })
+    this.set({ pick: { id: ++pickSeq, paths: set.paths, options: set.options, list }, remotePick: null, route: { kind: 'open' } })
     this.addRecent(titleOf(set.paths), set)
     this.noteFiles(set, list.dirs, list.files.length)
   }
 
-  /** Leaves the folder picker for the plain open screen. */
+  /** Leaves the folder picker (or the picker of an ssh host) for the plain open screen. */
   closePick() {
-    if (this.snap.pick) this.set({ pick: null })
+    if (this.snap.pick || this.snap.remotePick) this.set({ pick: null, remotePick: null })
+  }
+
+  /** The open screen shows the files of an ssh host to choose from (`RemotePicker`), to open with the options of the screen. */
+  startRemotePick(options: OpenOptions) {
+    this.set({ remotePick: { id: ++remotePickSeq, options }, pick: null, route: { kind: 'open' } })
   }
 
   /** Shows the tab that already has this trace set (a file opened from the Finder or the CLI a second time), else opens one. */
@@ -798,7 +872,7 @@ export class Workspace {
     if (dumps !== null && tab.kind !== 'dump') return this.openAsAction(tab, dumps, 'diag', 'Open in the dump reader', 'Open this file in a new tab, read as diagnostic dumps: an outline of the file, its text and search')
     const opt = optDumpNote(note)
     if (opt !== null && tab.kind !== '10053') return this.openAsAction(tab, opt, '10053', 'Open as 10053', 'Open this file in a new tab, read as optimizer (10053) dumps (the 10046 records inside it are left out)')
-    const opened = new Set(tab.files.map((f) => baseName(f.path)))
+    const opened = new Set(tab.files.flatMap((f) => [f.name, baseName(f.path)])) // both: the path of an unpacked x.trc ends in x.trc.gz
     const name = leftOutFile(note) ?? tab.set.paths.map(baseName).find((n) => !opened.has(n) && note.includes(n)) ?? null
     if (!name || opened.has(name)) return null
     return { label: `Open ${name}`, title: `Open ${name} in a tab of its own`, run: () => void this.openLeftOut(tab, name) }
@@ -806,7 +880,7 @@ export class Workspace {
 
   /** The path of the file of tab `tab` that a note names ('' for the tab's only file), or null when it cannot be told. */
   private fileOfNote(tab: Tab, name: string): string | null {
-    if (name) return tab.files.find((f) => baseName(f.path) === name)?.path ?? null
+    if (name) return tab.files.find((f) => f.name === name || baseName(f.path) === name)?.path ?? null
     if (tab.files.length === 1) return tab.files[0].path
     const only = tab.set.paths.length === 1 && !tab.dirs.includes(tab.set.paths[0]) ? tab.set.paths[0] : null
     return tab.files.length === 0 ? only : null
@@ -815,7 +889,7 @@ export class Workspace {
   private openAsAction(tab: Tab, name: string, view: SessionViewName, label: string, title: string): NoteAction | null {
     const path = this.fileOfNote(tab, name)
     if (!path) return null
-    return { label, title, run: () => void this.openOrShow({ paths: [path], options: { binds: tab.set.options.binds, salt: tab.set.options.salt, view } }) }
+    return { label, title, run: () => void this.openOrShow(this.derived(tab, [path], { view })) }
   }
 
   /**
@@ -824,29 +898,38 @@ export class Workspace {
    */
   openAs(key: string, view: SessionViewName): string | null {
     const tab = this.tab(key)
-    if (!tab || tab.origin !== 'paths' || tab.set.paths.length !== 1 || tab.dirs.length > 0) return null
+    if (!tab || tab.origin !== 'paths' || tab.set.paths.length !== 1 || (tab.dirs.length > 0 && tab.files.length !== 1)) return null
     // a tab that reads this file that way already (the SQL trace the dump tab was opened from, opened without a view because the file decided) is shown
     const want = tabKindOfView(view)
-    const same = this.snap.tabs.find((t) => t.key !== key && t.origin === 'paths' && !t.live && t.state !== 'failed' && t.set.paths.length === 1 && t.set.paths[0] === tab.set.paths[0] && t.kind === want)
+    const same = this.snap.tabs.find((t) => t.key !== key && t.origin === 'paths' && !t.live && t.state !== 'failed' && t.set.paths.length === 1 && t.set.paths[0] === tab.set.paths[0] && t.set.remote?.connection === tab.set.remote?.connection && t.kind === want)
     if (same) {
       this.go({ kind: 'tab', key: same.key })
       return same.key
     }
-    return this.openOrShow({ paths: tab.set.paths, options: { binds: tab.set.options.binds, salt: tab.set.options.salt, view } })
+    return this.openOrShow(this.derived(tab, tab.set.paths, { view }))
+  }
+
+  /** A set of other `paths` from the same place as `tab`'s (the same connection for a remote tab), with its bind options and, when given, the view. */
+  private derived(tab: Tab, paths: string[], extra?: { view?: SessionViewName }): TraceSet {
+    return { paths, options: { binds: tab.set.options.binds, salt: tab.set.options.salt, ...(extra?.view ? { view: extra.view } : null) }, ...(tab.set.remote ? { remote: tab.set.remote } : null) }
   }
 
   private async openLeftOut(tab: Tab, name: string) {
     let path = pathNamed(tab.set.paths, name)
     const e = this.engine
-    if (!path && e) {
+    if (!path && tab.set.remote) path = tab.files.find((f) => baseName(f.path) === name)?.path ?? null // a remote set has no folders to list: its files are the paths asked for and the chain parts copied with them
+    else if (!path && e) {
       try {
         const list = await send<FileList>(e.client, 'POST', '/engine/files', { paths: tab.dirs.length ? tab.dirs : tab.set.paths })
-        path = list.files.find((f) => baseName(f.path) === name)?.path ?? null
+        path = pathNamed(list.files.map((f) => f.path), name)
+        // a zip is listed as the one file it is: the engine finds the file in it by its name
+        const zips = tab.dirs.filter((d) => /\.zip$/i.test(d))
+        if (!path && zips.length === 1) path = `${zips[0]}/${name}`
       } catch (err) {
         console.warn('open the left-out file:', message(err))
       }
     }
-    if (path) this.openOrShow({ paths: [path], options: { binds: tab.set.options.binds, salt: tab.set.options.salt } })
+    if (path) this.openOrShow(this.derived(tab, [path]))
   }
 
   /**
@@ -891,12 +974,10 @@ export class Workspace {
     this.follower.stop(key)
     this.patchTab(key, { sessionId: null, state: 'opening', job: null, error: null, rev: 0 })
     try {
-      const r = t.reopen
-        ? await t.reopen(e)
-        : await send<OpenSessionResponse>(e.client, 'POST', '/engine/sessions', {
-            paths: t.set.paths,
-            options: bodyOptions(t.set.options),
-          })
+      const r = t.reopen ? await t.reopen(e) : t.set.remote ? await this.openRemoteSet(e, t.set, t.set.remote) : await send<OpenSessionResponse>(e.client, 'POST', '/engine/sessions', {
+        paths: t.set.paths,
+        options: bodyOptions(t.set.options),
+      })
       if (this.engine !== e) return // restarted meanwhile: bind() starts it again
       if (!this.tab(key) || this.released) {
         void send(e.client, 'DELETE', `/engine/sessions/${encodeURIComponent(r.session.id)}`).catch(() => {})
@@ -917,6 +998,14 @@ export class Workspace {
       }
       this.patchTab(key, { state: 'failed', error: message(err) })
     }
+  }
+
+  /** `POST /engine/sessions` of a remote set, with its connection registered on the engine first (a restore, Recent, a restarted engine: every open does). */
+  private async openRemoteSet(e: EngineRef, set: TraceSet, remote: RemoteRef): Promise<OpenSessionResponse> {
+    const support = await this.whenRemote()
+    return support.run(e.client, remote.connection, (client) =>
+      send<OpenSessionResponse>(client, 'POST', '/engine/sessions', { paths: set.paths, remote: { connection: remote.connection }, options: bodyOptions(set.options) }),
+    )
   }
 
   retry(key: string) {
@@ -1023,8 +1112,8 @@ export class Workspace {
   /** Last run's path tabs (live ones are not kept); `startEmpty` skips them. `extra` (a smoke run's trace) opens too. */
   async restore(opts: { startEmpty: boolean; extra?: TraceSet | null }) {
     const kv = await openKV(FILE)
-    this.set({ recent: (await kv.get<RecentEntry[]>('recent')) ?? [] })
-    const open = opts.startEmpty ? [] : ((await kv.get<(Panes & { title: string; set: TraceSet; files?: number[]; kind?: string })[]>('open')) ?? [])
+    this.set({ recent: keepValid((await kv.get<RecentEntry[]>('recent')) ?? []) })
+    const open = opts.startEmpty ? [] : keepValid((await kv.get<(Panes & { title: string; set: TraceSet; files?: number[]; kind?: string })[]>('open')) ?? [])
     const active = (await kv.get<number>('active')) ?? -1
     // the tabs are added at once and opened through the queue (the shown one first, two at a time)
     const keys = open.filter((o) => o?.set?.paths?.length).map((o) => this.open(o.set, false, false, Array.isArray(o.files) ? o.files.filter((f) => Number.isInteger(f) && f >= 0) : undefined, parsePanes(o), true, tabKindOf(o.kind)))
@@ -1084,6 +1173,14 @@ export class Workspace {
     this.set({ recent })
     void openKV(FILE).then((kv) => kv.set('recent', recent))
   }
+}
+
+/**
+ * The stored entries (open tabs, recent sets) that can be used: each has a set with paths, and a `remote` that is a connection id when there is one.
+ * A file written before sets could be remote has none, and loads as it is; an entry whose `remote` is not a connection id is dropped.
+ */
+export function keepValid<T extends { set: TraceSet }>(entries: readonly T[]): T[] {
+  return entries.filter((e) => Array.isArray(e?.set?.paths) && e.set.paths.length > 0 && (!('remote' in e.set) || cleanRemote(e.set.remote)))
 }
 
 /** Whether the tab's document has a statement with this sql_id (the sql_ids of a document are kept per document, not rebuilt for every ask). */

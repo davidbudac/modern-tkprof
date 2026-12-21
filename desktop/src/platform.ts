@@ -115,7 +115,7 @@ export async function pickPaths(directory: boolean): Promise<string[] | null> {
           title: 'Open trace files',
           place: 'traces',
           filters: [
-            { name: 'Oracle trace files', extensions: ['trc'] },
+            { name: 'Oracle trace files (.trc, .trc.gz, .zip)', extensions: ['trc', 'gz', 'zip'] },
             { name: 'All files', extensions: ['*'] },
           ],
         },

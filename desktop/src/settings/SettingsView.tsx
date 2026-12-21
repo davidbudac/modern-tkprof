@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fmtBytes } from '@lib'
-import { BACKUP_FILE_NAME, describeMerge, mergeBackup, parseBackup, serializeBackup } from '../backup'
+import { BACKUP_FILE_NAME, describeMerge, mergeBackup, parseBackup, refKey, serializeBackup, type WorkspaceRef } from '../backup'
 import { useConnections } from '../connections'
 import { pickTextFile, saveAs } from '../files'
 import { library } from '../library/library'
@@ -330,8 +330,8 @@ function BackupSection() {
   const { settings, update } = useSettings()
   const { tabs } = useWorkspaceState()
   const ws = useWorkspace()
-  const [references, setReferences] = useState<{ paths: string[] }[]>([])
-  useEffect(() => { void openKV('investigation-backup.json').then(async (kv) => setReferences((await kv.get<{ paths: string[] }[]>('references')) ?? [])) }, [])
+  const [references, setReferences] = useState<WorkspaceRef[]>([])
+  useEffect(() => { void openKV('investigation-backup.json').then(async (kv) => setReferences((await kv.get<WorkspaceRef[]>('references')) ?? [])) }, [])
   const [include, setInclude] = useState({ annotations: false, settings: false, workspace: false })
   const running = useRef(false)
   const [working, setWorking] = useState(false)
@@ -348,11 +348,11 @@ function BackupSection() {
   const exportAll = async () => {
     const lib = await library.all()
     const conns = cx.entries.map(({ source: _, ...c }) => c)
-    const archived = include.workspace ? (await (await openKV('investigation-backup.json')).get<{ paths: string[] }[]>('references')) ?? [] : []
+    const archived = include.workspace ? (await (await openKV('investigation-backup.json')).get<WorkspaceRef[]>('references')) ?? [] : []
     const investigation = Object.values(include).some(Boolean) ? {
       ...(include.annotations ? { annotations: await ws.exportInvestigationAnnotations() } : {}),
       ...(include.settings ? { settings: { theme: settings.theme, binds: settings.binds, startEmpty: settings.startEmpty } } : {}),
-      ...(include.workspace ? { workspace: [...archived, ...tabs.filter((t) => t.origin === 'paths').map((t) => ({ paths: t.set.paths }))] } : {}),
+      ...(include.workspace ? { workspace: [...archived, ...tabs.filter((t) => t.origin === 'paths').map((t): WorkspaceRef => ({ paths: t.set.paths, ...(t.set.remote ? { remote: t.set.remote } : null) }))] } : {}),
     } : undefined
     const to = await saveAs(BACKUP_FILE_NAME, serializeBackup(conns, lib, investigation), BACKUP_FILTER, 'Export backup')
     return to ? `Exported ${conns.length} connection${conns.length === 1 ? '' : 's'} and ${lib.length} saved pivot${lib.length === 1 ? '' : 's'}.` : null
@@ -370,8 +370,8 @@ function BackupSection() {
     if (include.settings && i?.settings) update(i.settings)
     if (include.workspace && i?.workspace) {
       const kv = await openKV('investigation-backup.json')
-      const existing = (await kv.get<{ paths: string[] }[]>('references')) ?? []
-      const unique = new Map([...existing, ...i.workspace].map((r) => [JSON.stringify(r.paths), r]))
+      const existing = (await kv.get<WorkspaceRef[]>('references')) ?? []
+      const unique = new Map([...existing, ...i.workspace].map((r) => [refKey(r), r]))
       const refs = [...unique.values()]
       await kv.set('references', refs)
       setReferences(refs)
@@ -397,9 +397,9 @@ function BackupSection() {
         <Row label="Imported workspace references" desc="Paths refer to the original computer. Open a reference explicitly using current bind defaults; missing files report an error" stack>
           <ul className="refs">
             {references.map((ref) => (
-              <li key={JSON.stringify(ref.paths)}>
-                <span className="mono small">{ref.paths.join(', ')}</span>
-                <button onClick={() => ws.open({ paths: ref.paths, options: { binds: settings.binds, salt: settings.salt || undefined } })}>Open reference</button>
+              <li key={refKey(ref)}>
+                <span className="mono small">{ref.remote ? `${cx.entries.find((c) => c.id === ref.remote!.connection)?.name ?? ref.remote.connection}: ` : ''}{ref.paths.join(', ')}</span>
+                <button onClick={() => ws.open({ paths: ref.paths, options: { binds: settings.binds, salt: settings.salt || undefined }, ...(ref.remote ? { remote: ref.remote } : null) })}>Open reference</button>
               </li>
             ))}
           </ul>

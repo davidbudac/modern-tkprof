@@ -84,6 +84,34 @@ type FileEntry struct {
 
 	offsetUs  int64 // wall µs - tim of the first anchor in this file
 	offsetSet bool
+
+	src string // the file to read when Path only names it (SetSources); not persisted: it lives as long as the open trace
+}
+
+// Src is the file to read the entry's lines from: Path, unless the trace was
+// unpacked from an archive (Path then names the archive, or archive/member).
+func (e *FileEntry) Src() string {
+	if e.src != "" {
+		return e.src
+	}
+	return e.Path
+}
+
+// SetSources gives the files unpacked from archives (internal/unpack) the
+// path to show, labels[path read] (unpack.Set.Labels). Src keeps answering
+// with the path to read.
+func (m *Model) SetSources(labels map[string]string) {
+	if len(labels) == 0 {
+		return
+	}
+	for i := range m.File.Files {
+		if fe := &m.File.Files[i]; labels[fe.Path] != "" {
+			fe.src, fe.Path = fe.Path, labels[fe.Path]
+		}
+	}
+	if len(m.File.Files) > 0 {
+		m.File.Path = m.File.Files[0].Path
+	}
 }
 
 // DumpRange is one optimizer (10053) dump in a trace file (trace.Dump).

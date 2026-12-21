@@ -2,12 +2,13 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyEvent
 import { isActivateKey, nextIndex } from '@lib/components/keyNav'
 import { useConnections } from './ConnectionsProvider'
 import { ConnectionForm, blankConnection } from './ConnectionForm'
+import { clearConnectionDraft, peekConnectionDraft } from './draft'
 import { DeskMenu } from '../ui/DeskMenu'
 import { PencilIcon, TrashIcon } from '../ui/icons'
 import { DbPanel } from './DbPanel'
 import { RemoteBrowser } from './RemoteBrowser'
 import { errorText, type ConnectionTest } from './api'
-import { address, type ConnKind, type Entry } from './model'
+import { address, newId, type Connection, type ConnKind, type Entry } from './model'
 import type { ConnStatus } from './persist'
 import './connections.css'
 
@@ -45,7 +46,7 @@ function StatusDot({ s }: { s?: ConnStatus }) {
 // the selection survives leaving the view (nav to the workspace and back)
 let lastSelected: string | null = null
 
-type Mode = { kind: 'view' } | { kind: 'edit' } | { kind: 'new'; connKind: ConnKind }
+type Mode = { kind: 'view' } | { kind: 'edit' } | { kind: 'new'; connKind: ConnKind; draft?: Partial<Connection> }
 
 /** The Connections nav entry: the list on the left, the selected connection on the right. */
 export function ConnectionsView() {
@@ -56,8 +57,13 @@ export function ConnectionsView() {
     lastSelected = id
     setSelIdState(id)
   }
-  const [mode, setMode] = useState<Mode>({ kind: 'view' })
+  // an ssh host proposed from the open screen (a pasted remote file no connection reaches) opens the add form, filled in
+  const [mode, setMode] = useState<Mode>(() => {
+    const draft = peekConnectionDraft()
+    return draft ? { kind: 'new', connKind: 'ssh', draft } : { kind: 'view' }
+  })
   const [addOpen, setAddOpen] = useState(false)
+  useEffect(() => clearConnectionDraft, [])
   const sel = entries.find((e) => e.id === selId) ?? null
   // the list is one tab stop; the selected option is the active descendant and the arrow keys move it (a click does the same)
   const listId = useId()
@@ -150,7 +156,7 @@ export function ConnectionsView() {
         {mode.kind === 'new' ? (
           <ConnectionForm
             key={`new-${mode.connKind}`}
-            initial={blankConnection(mode.connKind, taken)}
+            initial={mode.draft ? { ...blankConnection(mode.connKind, taken), ...mode.draft, id: newId(mode.draft.name ?? mode.draft.host ?? 'conn', taken) } : blankConnection(mode.connKind, taken)}
             isNew
             taken={taken}
             onCancel={() => setMode({ kind: 'view' })}

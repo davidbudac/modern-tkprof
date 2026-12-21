@@ -139,6 +139,15 @@ Rules that give the model its meaning:
 builds; `model.Build(path)` is the single-file case (`NoFollow`) and produces
 the same model as before. Steps:
 
+0. Compressed inputs are plain files by now (`internal/unpack`, DESIGN §
+   Compressed traces): `unpack.Inputs(ctx, base, paths, progress)` writes the
+   gzip files and zip members to `<base>/mtkprof-unpack-<pid>-*/<n>/` (one
+   directory per archive, so a chain is not looked for in another one) and
+   returns `Files` (what to read), `Labels` (what to call them) and `Notes`.
+   The model is built from `Files`; `Model.SetSources(Labels)` then turns
+   `FileEntry.Path` into the label. **Code that opens a file uses
+   `FileEntry.Src()`, code that shows one uses `Path`.** `src` is not
+   persisted: a cache entry read back gets its labels from the open.
 1. `ExpandInputs`: directories become their `*.trc` (non-recursive, sorted),
    duplicates (by absolute path) are dropped.
 2. Chains (`planFiles`): each file's head (64 KB) and tail are scanned for
@@ -1185,7 +1194,7 @@ CLI's.
 | ready line | one JSON line on stdout once the listener is up: `{"ready":true,"addr":"127.0.0.1:41233","version":"…","protocol":1}`. Logs go to stderr. |
 | exit | stdin EOF (parent gone) unless `-detach`; SIGINT/SIGTERM; `-idle-exit D` after D with no sessions and no requests. Sessions are closed, their cache entries stay. |
 | `-listen` | default `127.0.0.1:0` (any free port) |
-| `-cache DIR` | cache root, default `<os.UserCacheDir()>/mtkprof` |
+| `-cache DIR` | cache root, default `$MTKPROF_CACHE`, else `<os.UserCacheDir()>/mtkprof` |
 | `-cache-cap SIZE` | LRU limit, default `20G` (suffixes K, M, G, T = powers of 1024) |
 | `-allow-origin O,…` | CORS origins, exact match; none = no CORS headers |
 | `-idle-exit D` | default 0 (never) |
@@ -1239,9 +1248,32 @@ the standalone `/api/lines`.
   is accepted and ignored there; it will increment when a reference bundle
   is applied; a live session counts its snapshots, see "Live sessions").
   `options.follow=true` makes a live session. Directories in `paths` are
-  expanded as on the CLI, at most 1000 inputs.
+  expanded as on the CLI, at most 1000 inputs. With `remote: {connection}`
+  the `paths` are absolute paths on that ssh connection and the open is one
+  job whose first phase is `fetch` (bytes, `done` and `total` over all the
+  files; the job's `connection` is set): the files are copied resuming to
+  `<cache>/remote/<connection>/<hash of the remote directory>/<basename>`,
+  the chain parts they continue in next to them (`internal/remote/inputs`),
+  and then the usual phases run on the copies, so `paths` of the session are
+  the copies and `identity` and `cacheIdentity` those of their content. The
+  session's `remote` field (`{connection, paths}`, the remote paths in
+  request order, in `session.go`, not in a cache structure) says where it
+  came from. A second open of the same remote file waits for the first
+  one's copy (`copyLocks` in `session_remote.go`). `DELETE /engine/jobs/{id}`
+  cancels in the fetch and leaves the partial copy for the next open. The
+  documents built for the session (`docOptions`, the report routes, compare)
+  carry `report.DocOptions.DisplayPaths` from `Session.display` (the copies'
+  remote names, `user@host[:port]:/path`, set after the fetch), so a remote
+  session's `file.path` is the remote name and never the cache's copy; the
+  model, the caches and `SessionInfo.paths` are not touched.
+* A session with archives (`Session.packed`) unpacks in its open job, phase
+  `unpack`, to `unpack/` beside the index cache's directory; the files go when
+  the session closes, and `unpack.Sweep` clears a crashed engine's at start.
+  Until it has unpacked, `files`, `identity` and `cacheIdentity` are empty: a
+  client reads the session again when the job is ready, before it looks up
+  anything by identity (the desktop's `workspace.ts` does).
 * Folder picker (`peek.go`, DESIGN § Opening a folder): `POST /engine/files
-  {paths}` lists the requested files and the `*.trc` files directly in the
+  {paths}` lists the requested files and the `*.trc` and `*.trc.gz` files directly in the
   requested folders (size, time; `dirs` says which paths are folders);
   `POST /engine/peek {paths}` answers a `TracePeek` per file from
   `internal/peek`: one sequential 4 MB-buffered pass that looks only at the
@@ -1251,11 +1283,17 @@ the standalone `/api/lines`.
   first `tim=` after each timed marker (the wall-clock anchor, as
   `model.Builder` sets it); the last `tim=` is read backwards from the end
   (up to 16 MB). Summaries are kept in memory by path, size and time (5000).
+  An archive is unpacked for the pass and removed after it; its size is the
+  archive's, and a zip's summary spans all its files.
 * Job: a cancelable piece of work with its own `context.Context` (child of
-  the engine's). Kind `open`; phases `parse` (unit bytes, `done/total`, plus
+  the engine's). Kind `open`; phases `unpack` (compressed inputs only: bytes
+  of the archives) → `parse` (unit bytes, `done/total`, plus
   `lines` and `statements`; progress from `model.Options.OnProgress`) →
   `index` (persisting the entry; miss only) → `ready`. Finished jobs stay
-  listed (last 100). On a cache hit the job goes straight to `ready`.
+  listed (last 100). On a cache hit the job goes straight to `ready`. The
+  open of a remote session (`remote` on `POST /engine/sessions`) is the same
+  job with `fetch` in front (unit bytes, `done/total` over the files, the
+  job's `connection` set), and `localPaths` lists the copies.
 * Events (`GET /engine/events`, SSE, `: mtkprof engine` comment first,
   keepalive comment every 15 s): `job`, `session`, `prompt`, `log`. A new
   subscriber gets the open prompts first; there is no replay of anything
@@ -1749,6 +1787,7 @@ internal/model/     model + builder (+ persist.go: binary encoding of the dimens
                     optdump.go: the note for dumps in a 10046 file, DropOptFiles)
 internal/analyze/   aggregations (+ the streaming Accumulator of the aggregation-only mode, its persistence, the minimap; the I/O map's iomap.go IOMapOn / IOMapWith, iohot.go IOHotOn, iodensity.go IODensityOn, blockset.go blockSet / blockCounter, ioevents.go IOEvents)
 internal/report/    text / json / csv renderers
+internal/unpack/    compressed inputs (.trc.gz, .zip) to temporary plain files; packtest/ builds archives for the tests
 internal/slice/     server-side slicing: in-memory and spill (disk, persistable) FactSources, the /api endpoints (iomap.go: /api/io/map, /api/io/hot, /api/io/density)
 internal/engine/    `mtkprof engine`: control plane (sessions, jobs, SSE events, prompts), persistent index cache, content identity
 internal/binfmt/    explicit versioned binary reader/writer used by the persistence code

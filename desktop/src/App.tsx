@@ -1,6 +1,7 @@
 import { ConsoleLayoutContext } from '@lib/views/consoleLayout'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ConnectionsProvider, JobsPanel, type WorkspaceBridge } from './connections'
+import { ConnectionsProvider, JobsPanel, useConnections, type WorkspaceBridge } from './connections'
+import { ConnectionGone } from './connections/api'
 import { EngineProvider, useEngine } from './engine'
 import { StatusBar } from './StatusBar'
 import { pages } from './pages'
@@ -65,6 +66,8 @@ function WithConnections({ children }: { children: ReactNode }) {
     () => ({
       openPaths: (paths) =>
         void ws.open({ paths, options: { binds: settings.binds, salt: settings.binds === 'redact' && settings.salt ? settings.salt : undefined } }),
+      openRemote: (connection, paths) =>
+        void ws.open({ paths, options: { binds: settings.binds, salt: settings.binds === 'redact' && settings.salt ? settings.salt : undefined }, remote: { connection } }),
       attachSession: (r, { title, live, reopen }) => void ws.adopt(r, { title, live, reopen: reopen && ((e) => reopen(e.client)) }),
       activeSession: () => {
         const { route, tabs } = ws.getSnapshot()
@@ -73,7 +76,40 @@ function WithConnections({ children }: { children: ReactNode }) {
     }),
     [ws, settings.binds, settings.salt],
   )
-  return <ConnectionsProvider bridge={bridge}>{children}</ConnectionsProvider>
+  return (
+    <ConnectionsProvider bridge={bridge}>
+      <RemoteLink />
+      {children}
+    </ConnectionsProvider>
+  )
+}
+
+/**
+ * Gives the workspace the connections' side of opening remote trace sets: the connection is registered on the engine before the open
+ * (the connections are a provider inside the workspace's, so the workspace cannot reach them itself; follow's `reopen` does the same
+ * for a live tab), and a connection that is gone is said plainly.
+ */
+function RemoteLink() {
+  const ws = useWorkspace()
+  const cx = useConnections()
+  const now = useRef(cx)
+  now.current = cx
+  useEffect(
+    () =>
+      ws.connectRemote({
+        run: async (engine, id, fn) => {
+          try {
+            return await now.current.runOnEngine(engine, id, fn)
+          } catch (e) {
+            if (e instanceof ConnectionGone) throw new Error(`The connection "${id}" was removed. Add it again on the Connections page (with the same id) to open this trace from it, or close this tab.`)
+            throw e
+          }
+        },
+        describe: (id) => now.current.entries.find((e) => e.id === id)?.name,
+      }),
+    [ws],
+  )
+  return null
 }
 
 /** A desktop page with its way back: to the tab (or open screen) it was entered from; Esc does the same (see `useTabShortcuts`). */

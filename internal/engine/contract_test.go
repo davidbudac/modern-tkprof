@@ -246,7 +246,7 @@ func TestContractSchemas(t *testing.T) {
 	keys := readYAMLKeys(t)
 	for name, v := range map[string]any{
 		"Health": Health{}, "CacheHealth": CacheHealth{}, "JobInfo": JobInfo{}, "FileInfo": FileInfo{},
-		"SessionInfo": SessionInfo{}, "SessionEvent": SessionEvent{}, "PromptEvent": PromptEvent{}, "LogEvent": LogEvent{},
+		"SessionInfo": SessionInfo{}, "SessionRemote": SessionRemote{}, "SessionEvent": SessionEvent{}, "PromptEvent": PromptEvent{}, "LogEvent": LogEvent{},
 		"CacheItem": CacheItem{}, "CacheList": CacheList{}, "CacheWipe": CacheWipe{}, "SessionOptions": SessionOptions{},
 		"ToolInfo": assist.Info{}, "BackendInfo": assist.BackendInfo{}, "BriefRequest": BriefRequest{}, "BriefOptions": BriefOptions{}, "BriefScope": BriefScope{}, "Note": report.Note{}, "NoteStmt": report.NoteStmt{},
 		"ConversationRequest": ConversationRequest{}, "MessageRequest": MessageRequest{}, "Provider": assist.Provider{}, "View": assist.View{},

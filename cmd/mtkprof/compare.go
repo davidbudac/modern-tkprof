@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"github.com/davidbudac/modern-tkprof/internal/model"
@@ -17,6 +16,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // hasCompareFlag reports whether args contain the explicit -compare flag
@@ -71,15 +71,20 @@ func cmdCompare(args []string) error {
 	out := fs.String("o", "", "output file (default stdout)")
 	n := fs.Int("n", 30, "rows per table")
 	width := fs.Int("width", 120, "report width")
+	addRemoteFlags(fs)
 	fa, fb, err := parseTwo(fs, args)
 	if err != nil {
 		return err
 	}
-	a, err := buildTrace("nothing to compare", []string{fa}, false)
+	loc, err := resolveInputs([]string{fa, fb}, false) // one connection per host for both
 	if err != nil {
 		return err
 	}
-	b, err := buildTrace("nothing to compare", []string{fb}, false)
+	a, err := buildTrace("nothing to compare", loc[:1], false)
+	if err != nil {
+		return err
+	}
+	b, err := buildTrace("nothing to compare", loc[1:], false)
 	if err != nil {
 		return err
 	}
@@ -102,6 +107,7 @@ func cmdCompareDoc(kind string, args []string) error {
 	addr := fs.String("addr", "127.0.0.1:8046", "listen address (serve)")
 	pv := planVizFlag(fs)
 	bf := addBindFlags(fs)
+	addRemoteFlags(fs)
 	fa, fb, err := parseTwo(fs, args)
 	if err != nil {
 		return err
@@ -109,11 +115,15 @@ func cmdCompareDoc(kind string, args []string) error {
 	if kind == "html" && !ui.Built() {
 		return fmt.Errorf("built without the web UI (make web, then rebuild)")
 	}
-	a, b, err := buildPair(fa, fb, *rf, bf)
+	loc, err := resolveInputs([]string{fa, fb}, false) // one connection per host for both
 	if err != nil {
 		return err
 	}
-	opts := report.DocOptions{Facts: *facts, Packed: *packed || kind != "json", PlanVizURL: *pv}
+	a, b, err := buildPair(loc[0], loc[1], *rf, bf)
+	if err != nil {
+		return err
+	}
+	opts := report.DocOptions{Facts: *facts, Packed: *packed || kind != "json", PlanVizURL: *pv, DisplayPaths: displayPaths()}
 	switch kind {
 	case "json":
 		w, err := openOut(*out)
@@ -129,7 +139,7 @@ func cmdCompareDoc(kind string, args []string) error {
 		}
 		path := *out
 		if path == "" {
-			path = strings.TrimSuffix(fa, ".trc") + "-vs-" + strings.TrimSuffix(filepath.Base(fb), ".trc") + ".html"
+			path = unpack.Stem(unpack.Beside(argName(fa))) + "-vs-" + filepath.Base(unpack.Stem(argName(fb))) + ".html"
 		}
 		if err := os.WriteFile(path, []byte(ui.Standalone(doc)), 0o644); err != nil {
 			return err
@@ -142,8 +152,8 @@ func cmdCompareDoc(kind string, args []string) error {
 		return err
 	}
 	var lis [2]*trace.LineIndex
-	for i, f := range []string{fa, fb} {
-		if lis[i], err = trace.OpenLineIndex(f); err != nil {
+	for i, m := range []*model.Model{a, b} {
+		if lis[i], err = trace.OpenLineIndex(m.File.Files[0].Src()); err != nil {
 			return err
 		}
 		defer lis[i].Close()

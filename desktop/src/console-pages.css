@@ -161,7 +161,7 @@
 .cp-open .cp-hero-icon { inline-size: 2.25rem; block-size: 2.25rem; color: var(--cp-accent); }
 .cp-open .cp-hero h2 { margin: var(--sp-1) 0 0; font-size: 1.3rem; font-weight: 600; letter-spacing: -0.01em; }
 .cp-open .cp-hero p { margin: 0; color: var(--ink-2); max-inline-size: 46ch; }
-.cp-open .cp-hero .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin-block-start: var(--sp-4); }
+.cp-open .cp-hero .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); margin-block-start: var(--sp-4); max-inline-size: none; }
 .cp-open .cp-hero .cp-wait { color: var(--ink-3); font-size: var(--text-sm); }
 .cp-open .path-form { display: grid; gap: var(--sp-2); margin: 0; }
 .cp-open .path-form + .path-form { margin-block-start: var(--sp-3); }

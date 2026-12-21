@@ -153,7 +153,7 @@ export function FolderPicker({ pick }: { pick: FolderPick }) {
         <h2 id="fp-contents-h">Folder contents</h2>
         <span className="cp-ph-aside">
           {files.length === 0
-            ? 'No trace files (*.trc) in this folder.'
+            ? 'No trace files (*.trc, *.trc.gz) in this folder.'
             : <>{files.length} trace file{files.length === 1 ? '' : 's'} · {fmtBytes(total)}{peeked < files.length && <> · reading {peeked} of {files.length}…</>}</>}
         </span>
       </div>

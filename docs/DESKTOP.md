@@ -66,7 +66,7 @@ Parsed traces are kept in the **index cache**, so the same file opens again in a
 The **+** tab is the open screen. Use the buttons in the dashed drop zone, drag files onto
 the window, or paste paths in the panel below.
 
-- *Open files…* (one or more `.trc` files) or *Open folder…*. The files picked together open as one
+- *Open files…* (one or more `.trc` files), *Open folder…* or *Open from ssh host…* (below). The files picked together open as one
   trace set in one tab, like `mtkprof report a.trc b.trc`; the engine follows `TRACE CONTINUES IN
   FILE` chains, so a set can hold more files than you picked. A folder is not opened at once: see
   "Choosing from a folder" below. *Open files…* starts in the folder of the last trace opened,
@@ -74,6 +74,12 @@ the window, or paste paths in the panel below.
   counts as its own files' folder); *Open folder…* starts one level above the last folder opened,
   with its neighbours in view. The app remembers them over restarts; a folder that is gone is
   skipped and the system picks.
+- **Compressed traces** open as they are: `x.trc.gz`, and `x.zip`, whose `*.trc` files (in every folder of it) are
+  one trace set. *Unpacking* comes first in the progress. The app reads a temporary copy, in `unpack/` in the index
+  cache's folder, and deletes it when the tab closes, so it needs room for the unpacked trace while
+  the tab is open. Notes, bookmarks and the index cache are the same as for the plain file. A zip with a password, or
+  a damaged one, fails with the reason. *Follow* needs a plain file. Paths can name one file in a zip:
+  `/dir/x.zip/name.trc`.
 - Drop files or folders anywhere on the window (several at once: one set; a folder lists first). On this screen a drop
   opens with the **Options** shown below, exactly as the buttons and the paths box do; on any other
   screen (a tab, Settings, ...) it opens with the default options from Settings. The drop overlay
@@ -82,7 +88,14 @@ the window, or paste paths in the panel below.
   The options on this screen start from the Settings defaults every time the screen is shown, and
   are not saved. Files handed to the app from outside, and the Connections page, always use the
   Settings defaults.
-- *Or paths*: type or paste paths (one per line for several; a folder lists first).
+- *Or paths*: type or paste paths (one per line for several; a folder lists first). A line can also
+  name a file on an ssh host: `user@host:/abs/path`, `user@host:2200:/abs/path` or
+  `ssh://user@host[:port]/abs/path`. It opens through the saved ssh connection whose user, host and port
+  are those (a port left out is 22); a host no connection reaches is said under the box with *Add this
+  connection…*, which opens the Connections page with the user, host and port filled in. Local and
+  remote lines in one paste open as separate tabs, one tab per connection; several files of one
+  connection are one set. A line that has this form but cannot be used (a password in the URL, a bad
+  port) is said under the box and stays in it.
 - **Options** (a rollout under the drop zone, folded; its summary shows the choice, e.g.
   *Options · binds kept · follow*): bind values, a *keep · redact · none* button group: *keep*
   (default), *redact* (replaced by a salted hash; a *Salt* field appears, and the same salt gives
@@ -92,11 +105,38 @@ the window, or paste paths in the panel below.
   single file shows `1 file · <its folder>`, a folder `N files in <folder>`, a set the file count;
   a folder is marked with a folder icon, and clicking it lists the folder again.
 
+**Opening from an ssh host.** *Open from ssh host…* shows the files of a saved ssh connection in
+the **+** tab: pick the connection (the one used last is chosen), then browse as on the Connections
+page (the trace directories the host has, a path bar, a filter, sort by name, size or time). Tick
+the files and press *Open* (Enter does the same; a double-click on a file opens that one; Esc goes
+back). The selection opens as one trace set in one tab, with the Options of the screen; one file with
+*Follow as it grows* ticked starts the live tab of the Connections page's *Follow* instead. Without an
+ssh connection the screen says so and has a button to the Connections page.
+
+The files are copied into the app's cache first (a copy that was begun is continued, and a file already
+copied is not fetched again) and read from the copy, so a trace on a host opens like a local one afterwards. While it
+copies, the tab says *Copying from <connection>* with the bytes so far; *Cancel* stops the copy and
+keeps what arrived, and *Open again* continues it. A password, passphrase or host-key question appears
+over the tab as it does on the Connections page; cancelling it fails the tab with *prompt cancelled*.
+The tab, Recent and the tab's tooltip name the connection (and the paths on the host, never the cache's
+copy), the tab shows an *ssh* badge, and the file tooltips in *Files* read `user@host:port:/path`. The tab
+and the Recent entry remember the connection, so a restart opens them from the host again (the copy in
+the cache is used where it is complete). If the connection has been deleted the tab fails with *The
+connection "<id>" was removed*: add it again with the same id and press *Open again*. After an engine
+restart the connection is registered again before the files are opened.
+
+Two limits. A tab that is copying holds one of the two opening slots of a restore until its trace is
+loaded, so many remote tabs at start up (or one waiting for a password) delay the ones behind them.
+Opens from outside the app (its own command line, `mtkprof open`, the Finder) take local paths only: `mtkprof open`
+refuses a `user@host:/path` and says to fetch it first, and the app's command line reads it as a file name in the
+folder it was started from, so the tab fails with *no such file*.
+
 **Choosing from a folder.** A folder (from *Open folder…*, a drop, the paths box, Recent or from
-outside the app) shows its trace files (`*.trc` directly in it, not in subfolders) in a table
+outside the app) shows its trace files (`*.trc` and `*.trc.gz` directly in it, not in subfolders; a `.trc.gz` whose
+`.trc` is there too is left out, and a `.zip` is opened by itself) in a table
 instead of opening them, with what a quick read of each file found: *From* and *To* (the traced
 time, in the trace's own time zone), *Traced* (the span), *Sessions* (`sid.serial#` and module; the
-tooltip lists every session with module, action, client id and service), *Size*, and under the
+tooltip lists every session with module, action, client id and service), *Size* (on the disk), and under the
 name the instance, process id and version, plus tags for a chain (*continued from*, *continues
 in*), *truncated* and *no SQL trace*. The quick read looks only at the header, the `***` lines and
 the first and last `tim=`, at disk speed; rows say *reading…* until theirs is in. Nothing is opened
@@ -193,7 +233,9 @@ use the other destination.
 After its name, the active tab shows the file count, the file's status (`cut by
 max_dump_file_size`, `continues an earlier file`), the response time as a small colour strip and a
 ▾. Clicking the active tab again opens a popover with the trace's facts (Oracle version and
-instance, session, module, wall-clock span, the response profile) and the Files panel toggle. A
+instance, session, module, wall-clock span, the response profile) and the Files panel toggle. For a
+trace opened from an ssh host, the popover has a *host* row with the connection's name and
+`user@host[:port]` and the paths on that host (not the cache copies). A
 banner such as the re-open notice shows as a dismissable amber row under the header.
 
 Switching tabs keeps each trace's selection, filters, time window and Lines position. × (or a
@@ -1025,9 +1067,14 @@ accepted it, so a failed delivery stores nothing.
 - *Test* runs `uname -sr`.
 - The remote browser lists the trace directories it finds (`$ORACLE_BASE`, the homes in
   `oratab`) and any directory you type.
-- Select files and *Fetch*: gzip in transit, resumes a partial local copy; *open when done*
-  opens the result (a set as one tab). Files go to `remote/<connection>/` next to the index cache
-  folder (see "Files").
+- Select files and *Open*: opens them in a tab, as *Open from ssh host…* on the open screen does (both
+  use this listing); the tab remembers the connection and the remote paths, so it opens again after a
+  restart. Several files are one trace set. The files are copied into the index cache first.
+- *Fetch* copies files and keeps the copy, opening nothing (gzip in transit with the checkbox, resumes a
+  partial local copy). Files go to `remote/<connection>/` next to the index cache folder (see "Files"),
+  and the jobs panel's *Open* on a finished copy opens it as a local file: that tab does not say it came
+  from the host. There is no *open when done* any more: *Open* does it, keeps the origin, and does not
+  leave a second copy.
 - *Follow* one growing file: a **live** tab; closing the tab stops the follow.
 
 | Transport | What |
@@ -1150,7 +1197,9 @@ The optional checkboxes apply to both export and import. Selecting any writes ve
 - Notes and bookmarks for all trace identities; imports merge newer entries and update open tabs.
 - Appearance and opening defaults: theme, bind mode and start-empty preference.
 - Workspace path references. Imported references appear in Settings with an explicit
-  **Open reference** button; they never open automatically and use the current bind defaults.
+  **Open reference** button; they never open automatically and use the current bind defaults. A
+  reference to a file on an ssh host names its connection (by id); it opens through that connection and
+  is a different reference from the same path on another connection or on this computer.
 
 The default remains version 1 with just connections and pivots. Neither version includes raw
 traces or credentials; optional settings exclude redaction salts, cache paths, engine URLs,
@@ -1187,11 +1236,18 @@ kept).
 | standalone reports (`reports/`) | `%LOCALAPPDATA%\com.davidbudac.mtkprof\reports\` | `~/Library/Caches/com.davidbudac.mtkprof/reports/` | `~/.cache/com.davidbudac.mtkprof/reports/` |
 | index cache; fetched traces (`remote/`) and reference bundles (`ref/`) in the folder above it | see "Index cache" | | |
 
+Traces opened from an ssh host are copied next to the index cache folder, into
+`remote/<connection id>/<first 12 hex digits of the hash of the remote folder>/` (one copy per remote folder: two files of one name
+in two folders do not meet), and the Connections page's *Fetch* keeps its copies in `remote/<connection id>/`. An open
+continues or reuses a copy by its size.
+
 In the data folder: `settings.json` (the settings above), `workspace.json` (open tabs and the
 recent list), `annotations.json` (bookmarks and notes per trace, keyed by its content identity),
 `assist.json` (the assistant's chat and consents per trace; never in a backup), `library.json`
 (saved pivots), `connections.json` (connection definitions, the team file path, last test
-results), `dialog-dirs.json` (the folders the open and save dialogs start in). Nothing in them is secret: a remembered assistant key is in the OS keychain (service
+results), `dialog-dirs.json` (the folders the open and save dialogs start in). In `workspace.json` a trace set from an ssh host
+has `"remote": {"connection": "<id>"}` next to its `paths` (the paths on the host); a set from this computer has no
+such field, and a file written before it existed loads as it is. Nothing in them is secret: a remembered assistant key is in the OS keychain (service
 `com.davidbudac.mtkprof`), not here. Deleting them resets the app. *Settings → About* shows the
 exact data and log folders, *Settings → Engine* the engine binary. `reports/` can be deleted at
 any time.

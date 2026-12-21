@@ -20,6 +20,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/assist"
 	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // Protocol is the engine protocol version; it increments on a breaking change.
@@ -64,10 +65,11 @@ type Server struct {
 	prompts *prompts
 	wg      sync.WaitGroup // open goroutines
 
-	conns connRegistry  // connections.go
-	convs conversations // assist.go
-	peeks peekCache     // peek.go
-	keys  *assist.Keys  // the assistant providers' API keys, in memory
+	conns  connRegistry  // connections.go
+	copies copyLocks     // session_remote.go
+	convs  conversations // assist.go
+	peeks  peekCache     // peek.go
+	keys   *assist.Keys  // the assistant providers' API keys, in memory
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -109,6 +111,7 @@ func New(o Options) (*Server, error) {
 		}
 	}
 	s.lastActive.Store(time.Now().UnixNano())
+	unpack.Sweep(s.unpackDir())
 	if o.IdleEvict > 0 {
 		s.wg.Add(1)
 		go s.evictLoop(o.IdleEvict)

@@ -41,7 +41,7 @@ func TestLintDumps(t *testing.T) {
 			t.Skip(err)
 		}
 		var err error
-		out := captureStdout(t, func() { err = lintFile(c.file) })
+		out := captureStdout(t, func() { err = lintFile(c.file, c.file) })
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -86,7 +86,7 @@ func TestLintSections(t *testing.T) {
 		{"../../testdata/traces/19c/basic_binds.trc", "10046", nil, false},
 	} {
 		var err error
-		out := captureStdout(t, func() { err = lintFile(c.file) })
+		out := captureStdout(t, func() { err = lintFile(c.file, c.file) })
 		if err != nil {
 			t.Fatal(err)
 		}

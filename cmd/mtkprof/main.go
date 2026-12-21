@@ -18,8 +18,6 @@ import (
 
 	"net"
 	"net/http"
-	"os/signal"
-	"syscall"
 
 	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"github.com/davidbudac/modern-tkprof/internal/model"
@@ -28,6 +26,7 @@ import (
 	slicepkg "github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 var version = "0.1.0-dev"
@@ -81,12 +80,26 @@ Memory modes:
              the = form.
 
 Trace sets (<trace...>):
-  Files and/or directories (*.trc, not recursive) form one logical trace.
+  Files and/or directories (*.trc and *.trc.gz, not recursive) form one logical trace.
+  Compressed files open as they are: x.trc.gz, and x.zip (its *.trc files, in every folder
+  of it, are one set; x.zip/name.trc is one of them). They are unpacked to the system temp
+  dir ($TMPDIR) for the run.
   "TRACE CONTINUES IN FILE" / "TRACE CONTINUED FROM FILE" chains are followed (marker
   path, else same name next to the file, else among the inputs, else a sibling whose
   header names it) and parsed as one stream; -no-follow disables. Independent files:
   separate session contexts. PX slave traces (P000...) attach to their query
   coordinator by time window, client id, module and action.
+
+Remote trace files (every command that reads traces except open and mcp):
+  A <trace> written user@host[:port]:/abs/path or ssh://user@host[:port]/abs/path (a
+  local file of that name wins; the user and an absolute path are required) is copied
+  over SSH, resuming, to $MTKPROF_CACHE (default: the user cache directory + /mtkprof)
+  /remote/<user@host[@port]>/<hash of its directory>/<name>, and read there. Its
+  TRACE CONTINUES IN FILE parts are copied next to it unless -no-follow. -transport
+  auto|cli|lib as for fetch. Outputs (<name>.txt, <name>.html, ref's <name>.ref) take
+  the remote base name and go to the current directory. One argument is one file: a
+  remote directory or pattern is refused. Progress shows on a terminal; one line per
+  copy says where it went. A growing trace: mtkprof follow.
 
 Plans (plan):
   Output: STAT dumps as the ora-explain-plan-viz JSON row array. One plan: the array;
@@ -107,7 +120,7 @@ Remote (fetch, follow, trace, ref -db, askpass):
   stdin is a pipe), never a flag or an argument; nothing is stored. -tcps: TLS
   (-tls-skip-verify: do not check the certificate). fetch -db and fetch resume a partial
   file (-resume for -db with -o). Grants, transports, verification: docs/REMOTE.md. The
-  other commands stay offline.
+  other commands stay offline, except to copy a remote trace file named as an argument.
 
 Finding thresholds (report, html, serve, json):
   -findings-config file.json   any subset of the threshold keys (unknown keys: error);
@@ -188,6 +201,7 @@ func main() {
 		err = cmdDefault(os.Args[1:])
 	}
 	stopProf()
+	cleanUp()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
@@ -336,17 +350,19 @@ func useThresholds(th *analyze.Thresholds) {
 	}
 }
 
-// addFollowFlag registers -no-follow and -lowmem, shared by every command that
-// reads traces.
+// addFollowFlag registers -no-follow, -lowmem and -transport, shared by every
+// command that reads traces.
 func addFollowFlag(fs *flag.FlagSet) *bool {
+	addRemoteFlags(fs)
 	fs.BoolVar(&lowMem, "lowmem", false, "do not retain bind values (no BINDS sections, binds columns or binds.csv rows); other numbers unchanged")
 	return fs.Bool("no-follow", false, "do not follow TRACE CONTINUES IN / CONTINUED FROM to unnamed files")
 }
 
 // outBase is the default output name stem for a trace set: the first input
-// without its .trc extension (or the directory name).
+// without its .trc extension (or the directory name; x for x.trc.gz and x.zip);
+// for a remote file its base name, so the outputs land in the current directory.
 func outBase(files []string) string {
-	return strings.TrimSuffix(strings.TrimRight(files[0], "/\\"), ".trc")
+	return unpack.Stem(unpack.Beside(argName(files[0])))
 }
 
 func openOut(path string) (io.WriteCloser, error) {
@@ -663,8 +679,7 @@ func cmdServe(args []string) error {
 	// One line index per input file; ?file=i selects it (0 = first file).
 	var lis []*trace.LineIndex
 	for _, fe := range m.File.Files {
-		f := fe.Path
-		li, err := trace.OpenLineIndex(f)
+		li, err := trace.OpenLineIndex(fe.Src())
 		if err != nil {
 			return err
 		}
@@ -743,19 +758,17 @@ func closeSpill() {
 	}
 }
 
-// removeSpillOnSignal removes the spill files when the process is told to stop,
-// also while the trace is still being read.
-func removeSpillOnSignal(sp *slicepkg.Spill) {
-	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	go func() {
-		<-ch
-		sp.Close()
-		os.Exit(130)
-	}()
-}
-
 func buildModel(files []string, noFollow bool) (*model.Model, error) {
+	files, err := resolveInputs(files, noFollow) // remote files: their copies
+	if err != nil {
+		return nil, err
+	}
+	named := files
+	set, err := unpackInputs(files)
+	if err != nil {
+		return nil, err
+	}
+	files = set.Files
 	start := time.Now()
 	// A 10053 file is a run of its own: left out of a set of 10046 files, the
 	// first of a set of 10053 files (the others are named in a note).
@@ -794,12 +807,11 @@ func buildModel(files []string, noFollow bool) (*model.Model, error) {
 		}
 	}
 	if spillCfg.on {
-		var err error
-		spill, err = slicepkg.NewSpill(slicepkg.SpillOptions{Dir: spillCfg.dir, Key: slicepkg.SpillKey(files), BindMode: bindMode, Salt: bindSalt})
+		spill, err = slicepkg.NewSpill(slicepkg.SpillOptions{Dir: spillCfg.dir, Key: slicepkg.SpillKey(named), BindMode: bindMode, Salt: bindSalt})
 		if err != nil {
 			return nil, fmt.Errorf("spill: %w", err)
 		}
-		removeSpillOnSignal(spill)
+		atEnd(func() { spill.Close() })
 		opts.SpillBinds = !lowMem && bindMode != model.BindsNone
 		opts.NewTee = spill.Attach
 	}
@@ -807,8 +819,13 @@ func buildModel(files []string, noFollow bool) (*model.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.Diag.Notes = append(m.Diag.Notes, optNotes...)
+	m.SetSources(set.Labels)
+	m.Diag.Notes = append(append(m.Diag.Notes, set.Notes...), optNotes...)
 	what := files[0]
+	if l := set.Labels[what]; l != "" {
+		what = l
+	}
+	what = shown(what)
 	if n := len(m.File.Files); n > 1 {
 		what = fmt.Sprintf("%d files (%s ...)", n, m.File.Files[0].Name)
 	}
@@ -886,20 +903,33 @@ func orDash(s string) string {
 
 func cmdLint(args []string) error {
 	fs := flag.NewFlagSet("lint", flag.ExitOnError)
+	addRemoteFlags(fs)
 	files := parseArgs(fs, args)
-	paths, err := model.ExpandInputs(files)
+	files, err := resolveInputs(files, true) // lint reads the files it is given, not their chain parts
+	if err != nil {
+		return err
+	}
+	set, err := unpackInputs(files)
+	if err != nil {
+		return err
+	}
+	paths, err := model.ExpandInputs(set.Files)
 	if err != nil {
 		return err
 	}
 	for _, file := range paths {
-		if err := lintFile(file); err != nil {
+		name := file
+		if l := set.Labels[file]; l != "" {
+			name = l
+		}
+		if err := lintFile(file, name); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func lintFile(file string) error {
+func lintFile(file, name string) error {
 	h := &lintHandler{markers: map[string]int{}, calls: map[string]int{}, events: map[string]int{}, lobOps: map[string]int{}, bindDty: map[int]int{}, closeTyp: map[int]int{}}
 	start := time.Now()
 	st, err := trace.ParseFile(file, h)
@@ -907,7 +937,7 @@ func lintFile(file string) error {
 		return err
 	}
 	el := time.Since(start)
-	fmt.Printf("file: %s\nlines: %d  bytes: %d  max line: %d  time: %s (%.0f MB/s)\n", file, st.Lines, st.Bytes, st.MaxLine, el.Round(time.Millisecond), float64(st.Bytes)/1e6/el.Seconds())
+	fmt.Printf("file: %s\nlines: %d  bytes: %d  max line: %d  time: %s (%.0f MB/s)\n", shown(name), st.Lines, st.Bytes, st.MaxLine, el.Round(time.Millisecond), float64(st.Bytes)/1e6/el.Seconds())
 	fmt.Printf("file kind: %s\n", st.FileKind())
 	fmt.Println("line kinds:")
 	for k := trace.Kind(0); int(k) < len(st.Kinds); k++ {

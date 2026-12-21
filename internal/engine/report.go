@@ -18,6 +18,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // reportSorts are the statement orders of the text report (`mtkprof report -sort`).
@@ -44,7 +45,7 @@ type sessionReport struct {
 func newSessionReport(ss *Session, co *CacheOpened, planViz string, ot *slice.OptServer, dg *slice.DiagServer) *sessionReport {
 	base := "mtkprof"
 	if len(ss.paths) > 0 {
-		base = filepath.Base(strings.TrimSuffix(strings.TrimRight(ss.paths[0], "/\\"), ".trc"))
+		base = filepath.Base(unpack.Stem(ss.paths[0]))
 	}
 	docM := co.Model
 	if ot != nil || dg != nil {
@@ -71,7 +72,7 @@ func (sr *sessionReport) optInput() (*report.OptInput, func(), error) {
 	if in == nil {
 		return nil, nil, errorf(CodeInternal, "the 10053 file cannot be read")
 	}
-	line, closeFn, err := opt.FileLines(sr.m.File.Files[0].Path)
+	line, closeFn, err := opt.FileLines(sr.m.File.Files[0].Src())
 	if err != nil {
 		return nil, nil, errorf(CodeInternal, "%v", err)
 	}
@@ -142,7 +143,7 @@ func (sr *sessionReport) serve(w http.ResponseWriter, r *http.Request) {
 	case "json":
 		ctype, ext = "application/json", ".json"
 		write = func(w io.Writer) error {
-			do := report.DocOptions{Facts: false, Packed: false, PlanVizURL: sr.planViz, Thresholds: sr.th}
+			do := report.DocOptions{Facts: false, Packed: false, PlanVizURL: sr.planViz, Thresholds: sr.th, DisplayPaths: sr.ss.displayPaths()}
 			if sr.opt != nil {
 				in, done, err := sr.optInput()
 				if err != nil {
@@ -178,7 +179,7 @@ func (sr *sessionReport) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		ctype, ext = "text/html; charset=utf-8", ".html"
 		write = func(w io.Writer) error {
-			do := report.DocOptions{Facts: false, Packed: true, PlanVizURL: sr.planViz, Thresholds: sr.th}
+			do := report.DocOptions{Facts: false, Packed: true, PlanVizURL: sr.planViz, Thresholds: sr.th, DisplayPaths: sr.ss.displayPaths()}
 			if sr.opt != nil {
 				in, done, err := sr.optInput()
 				if err != nil {

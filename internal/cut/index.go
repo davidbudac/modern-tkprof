@@ -55,7 +55,7 @@ func newIndexes(m *model.Model, lis []*trace.LineIndex) *indexes {
 	return &indexes{m: m, lis: lis, files: map[int]*fileIndex{}}
 }
 
-func (x *indexes) path(f int) string { return x.m.File.Files[f].Path }
+func (x *indexes) path(f int) string { return x.m.File.Files[f].Src() }
 
 // file returns the index of file f, scanning it on first use.
 func (x *indexes) file(f int) (*fileIndex, error) {

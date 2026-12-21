@@ -30,10 +30,12 @@ type CompareBody struct {
 
 // BuildCompareDocument assembles the comparison document from two models.
 func BuildCompareDocument(a, b *model.Model, o DocOptions) *CompareDocument {
-	return &CompareDocument{
+	d := &CompareDocument{
 		Tool: "mtkprof", Version: Version, Generated: time.Now(), Format: 2,
 		Compare: CompareBody{A: BuildDocument(a, o), B: BuildDocument(b, o), Diff: analyze.Compare(a, b)},
 	}
+	d.Compare.Diff.A.Path, d.Compare.Diff.B.Path = o.shown(d.Compare.Diff.A.Path), o.shown(d.Compare.Diff.B.Path)
+	return d
 }
 
 // CompareJSON writes the comparison document to w.

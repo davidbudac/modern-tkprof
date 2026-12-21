@@ -1,6 +1,7 @@
 import { isTheme, type Theme } from './settings/themes'
 import { annotationsFile, cleanMarks, parseAnnotationsFile, type Annotation } from '@lib'
 import type { TraceAnnotations } from './workspace/annotations'
+import { cleanRemote, type RemoteRef } from './workspace/remoteSet'
 import { mergeLibrary, parseLibraryFile, type SavedPivot } from '@lib/data/pivotconfig'
 import { type Connection, importInto, parseConnectionsFile, serializeConnections, validateConnection } from './connections/model'
 
@@ -103,11 +104,21 @@ export function describeMerge(m: MergedBackup['counts'], p: Pick<ParsedBackup, '
 }
 
 
+/** A trace set kept by reference in a backup: its paths, and the ssh connection they are on (absent: this computer's). */
+export interface WorkspaceRef {
+  paths: string[]
+  remote?: RemoteRef
+}
+
+/** What makes two references one: the paths and the connection they are on (the same paths on two hosts are two traces). */
+export const refKey = (r: WorkspaceRef): string => JSON.stringify([r.paths, r.remote?.connection ?? null])
+
 /** Opt-in metadata only. Workspace references remain inert on import. */
 export interface InvestigationBackup {
   annotations?: Record<string, TraceAnnotations>
   settings?: { theme?: Theme; binds?: 'keep' | 'redact' | 'none'; startEmpty?: boolean }
-  workspace?: { paths: string[] }[]
+  /** the traces of a workspace, by path: `remote` names the ssh connection when the paths are on a host (a path means nothing without it) */
+  workspace?: WorkspaceRef[]
 }
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -160,7 +171,9 @@ export function validateInvestigation(value: unknown): InvestigationBackup {
     if (!Array.isArray(value.workspace)) throw new Error('workspace references must be an array')
     out.workspace = value.workspace.map((v: unknown) => {
       if (!record(v) || !Array.isArray(v.paths) || !v.paths.length || v.paths.some((p: unknown) => typeof p !== 'string' || !p || p.includes('\0'))) throw new Error('invalid workspace reference')
-      return { paths: [...v.paths] as string[] }
+      if ('remote' in v && !cleanRemote(v.remote)) throw new Error('invalid workspace reference')
+      const remote = cleanRemote(v.remote)
+      return { paths: [...v.paths] as string[], ...(remote ? { remote } : null) }
     })
   }
   return out
