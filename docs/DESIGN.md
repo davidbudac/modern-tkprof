@@ -170,8 +170,12 @@ in the UI is reachable from the CLI.
     plus waits when that is more. Idle of a statement is only the filtered events' waits between its calls, so a
     statement can have idle time and no calls. An execution counts when any of its EXEC or FETCH calls is kept. Errors
     and commits belong to no wait and are left out.
+  - *Adding an event.* The filtered tables list only the events of the kept calls, so Waits lists the rest below, dimmed
+    (*Other events*, with their numbers without the filter), each with its filter button (2026-12-21: before, an
+    unrelated event could be added only through a link).
   - *In the Trace view* the other lines are folded (`z` opens them), as with the statement filter; both together, and
-    with the Δ filter, show the lines that pass all.
+    with the Δ filter, show the lines that pass all. Until the engine has named the
+    lines to keep, no rows are shown rather than unfiltered ones.
   - *Not narrowed, and the page says so:* findings (the rules compare whole executions; only those of statements the
     filter leaves out are hidden), the Sessions tables, user experiences, the brief, the assistant, and a cut (which
     keeps whole calls; the engine refuses `events` there). The whole-trace strip stays the whole trace. Also not narrowed, without a

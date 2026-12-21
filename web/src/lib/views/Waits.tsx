@@ -26,11 +26,17 @@ export function Waits({ doc }: { doc: TraceDoc }) {
   const view = waitsView(scopeNarrows(scope), profile)
   const rows = useMemo<EventAgg[]>(() => {
     if (!view.profile) return view.loading ? [] : doc.stats.events
-    return view.profile.events.map((a) => { const ev = doc.events[a.key]; return { event: a.key, name: ev.name, class: ev.class, idle: ev.idle, count: a.count, us: a.sum, minUs: a.min, maxUs: a.max } })
+    return aggsOf(doc, view.profile)
   }, [doc, view.profile, view.loading])
   const total = rows.reduce((a, r) => a + r.us, 0)
+  // with the event filter on, the events it leaves out stay listed below, so that any of them can be added to it
+  const unfiltered = useMemo(() => ({ ...scope, events: null }), [scope])
+  const everything = useSourceQuery(source, scope.events ? `profile:${waitScopeKey(unfiltered)}` : 'none',
+    (signal) => (scope.events ? source.profile(unfiltered, signal) : null))
+  const others = useMemo(() => (scope.events && view.profile && everything.data && !everything.stale
+    ? leftOutEvents(aggsOf(doc, everything.data), rows) : []), [doc, scope.events, view.profile, everything.data, everything.stale, rows])
   const cols: Column<EventAgg>[] = [
-    { key: 'n', header: 'Event', render: (r) => <span className="ev-cell"><span className="evname" title={r.name}><i className="swatch" style={{ background: `var(--c-${roleOfClass(r.class, r.idle)})` }} /><span>{r.name}</span></span><EventFilterAction event={r.event} name={r.name} /></span>, sort: (r) => r.name, className: 'clip', width: '22rem' },
+    { key: 'n', header: 'Event', render: (r) => <EventCell r={r} />, sort: (r) => r.name, className: 'clip', width: '22rem' },
     { key: 'cls', header: 'Class', render: (r) => <span className="dim">{r.class || '?'}</span>, sort: (r) => r.class },
     { key: 'us', header: 'Time', align: 'end', render: (r) => fmtDur(r.us), sort: (r) => r.us, bar: true },
     { key: 'pct', header: consoleLayout ? '% waits' : '%', align: 'end', title: 'share of all wait time', render: (r) => fmtPct(r.us, total), sort: (r) => r.us },
@@ -40,6 +46,8 @@ export function Waits({ doc }: { doc: TraceDoc }) {
     { key: 'min', header: 'Min', align: 'end', render: (r) => fmtDur(r.minUs), sort: (r) => r.minUs },
     { key: 'max', header: 'Max', align: 'end', render: (r) => fmtDur(r.maxUs), sort: (r) => r.maxUs },
   ]
+  const outCols = cols.filter((c) => c.key !== 'pct' && c.key !== 'spct') // shares of the filtered total and span say nothing here
+    .map((c) => (c.key === 'n' ? { ...c, render: (r: EventAgg) => <EventCell r={r} shown /> } : c))
   const hint = view.loading ? "the selection's wait profile is on its way"
     : `${rows.length} events · ${fmtDur(total)} total${view.notice ? ' · whole trace' : ''}`
   const selected = rows.find((r) => r.event === sel)
@@ -52,8 +60,32 @@ export function Waits({ doc }: { doc: TraceDoc }) {
         <DataTable label="Wait events by event" columns={cols} rows={rows} rowKey={(r) => r.event} defaultSort={{ key: 'us', dir: 'desc' }} maxHeight="calc(100dvh - 12rem)"
           selectedKey={sel} onRowClick={(r) => actions.selectEvent(r.event)} empty={view.loading ? 'Loading the wait profile of the selection…' : undefined} />
       </section>
+      {others.length > 0 && (
+        <section className="section waits-out">
+          <header><h2>Other events</h2><span className="hint">{others.length} not in the filtered calls · numbers without the event filter</span></header>
+          <DataTable label="Events outside the event filter" columns={outCols} rows={others} rowKey={(r) => r.event} defaultSort={{ key: 'us', dir: 'desc' }} />
+        </section>
+      )}
       {consoleLayout && selected && source.ready && <EventStatements doc={doc} event={selected} scope={scope} fallback={!!view.notice} />}
     </>
+  )
+}
+
+/** A profile's events as the table's rows. */
+const aggsOf = (doc: TraceDoc, p: ScopeProfile): EventAgg[] =>
+  p.events.map((a) => { const ev = doc.events[a.key]; return { event: a.key, name: ev.name, class: ev.class, idle: ev.idle, count: a.count, us: a.sum, minUs: a.min, maxUs: a.max } })
+
+/** The events of the scope without the event filter that the filtered table (`kept`) does not list (pure). */
+export function leftOutEvents(all: readonly EventAgg[], kept: readonly Pick<EventAgg, 'event'>[]): EventAgg[] {
+  const has = new Set(kept.map((r) => r.event))
+  return all.filter((r) => !has.has(r.event))
+}
+
+/** An event's name with its filter button (`shown`: not only while the row is hovered). */
+function EventCell({ r, shown }: { r: EventAgg; shown?: boolean }) {
+  return (
+    <span className="ev-cell"><span className="evname" title={r.name}><i className="swatch" style={{ background: `var(--c-${roleOfClass(r.class, r.idle)})` }} /><span>{r.name}</span></span>
+      <EventFilterAction event={r.event} name={r.name} shown={shown} /></span>
   )
 }
 

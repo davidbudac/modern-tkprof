@@ -468,20 +468,23 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
   const stmtLoading = filterIds.length > 0 && !stmtFilter
   // ---- the app's event filter: the lines of the calls its wait events happened in (`api/lines/events`) ----
   const eventSet = useStore((s) => s.events)
-  const eventsFor = eventSet ? `${file}:${rev}:${eventsKey(eventSet)}` : ''
-  const [eventAns, setEventAns] = useState<({ key: string; error?: string } & EventLines) | null>(null)
+  const eventsOf = eventSet ? `${file}:${eventsKey(eventSet)}` : ''
+  const eventsFor = eventSet ? `${eventsOf}:${rev}` : ''
+  const [eventAns, setEventAns] = useState<({ key: string; of: string; error?: string } & EventLines) | null>(null)
   useEffect(() => {
     if (!eventSet) return
     const ac = new AbortController()
     fetchEventLines(client, file, [...eventSet], ac.signal).then(
-      (r) => { if (!ac.signal.aborted) setEventAns({ key: eventsFor, ...r }) },
-      (e: unknown) => { if (!aborted(e)) setEventAns({ key: eventsFor, total: 0, lines: 0, runs: [], truncated: false, matches: 0, calls: 0, error: e instanceof Error ? e.message : String(e) }) },
+      (r) => { if (!ac.signal.aborted) setEventAns({ key: eventsFor, of: eventsOf, ...r }) },
+      (e: unknown) => { if (!aborted(e)) setEventAns({ key: eventsFor, of: eventsOf, total: 0, lines: 0, runs: [], truncated: false, matches: 0, calls: 0, error: e instanceof Error ? e.message : String(e) }) },
     )
     return () => ac.abort()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, file, eventsFor])
-  const eventLines = eventSet && eventAns?.key === eventsFor ? eventAns : null
+  // a live refresh (`rev`) keeps the lines of the same events until the new ones are there
+  const eventLines = eventSet && eventAns?.of === eventsOf ? eventAns : null
   const eventFilter = eventLines && !eventLines.error ? eventLines : null
+  /** the lines to keep are not known yet: the rows are hidden meanwhile, never shown unfiltered under the filter's chip */
   const eventLoading = !!eventSet && !eventLines
   /** the runs the statement and the event filter keep (a line shown passes both) */
   const keptRuns = useMemo(() => {
@@ -1619,11 +1622,11 @@ function LinesOfFile({ doc, file, consoleLayout }: { doc: TraceDoc; file: number
         )
       })()}
       <div className={'lines-body' + (prefs.inspect ? ' with-inspect' : '')} style={prefs.inspect ? ({ '--w': `${prefs.inspectW}px` } as React.CSSProperties) : undefined}>
-        <div className={'lines-main' + (busy ? ' busy' : '') + (readable && prefs.laneColor !== 'stmt' ? ' lanes-by-line' : '')} aria-busy={busy || undefined} style={readable ? columnVars(prefs.cols) as React.CSSProperties : undefined}>
+        <div className={'lines-main' + (busy ? ' busy' : '') + (eventLoading ? ' unfiltered' : '') + (readable && prefs.laneColor !== 'stmt' ? ' lanes-by-line' : '')} aria-busy={busy || undefined} style={readable ? columnVars(prefs.cols) as React.CSSProperties : undefined}>
           <LineViewer cache={cache} readable={readableRows} hlColors={hlColors} tables={tables} bands={sqlBands} deltaCol={prefs.rdDelta} spanUs={fileSpan} onAct={onAct} top={readable ? <FormattedHead cols={prefs.cols} delta={prefs.rdDelta} spanUs={fileSpan} onCols={(cols) => setPrefs({ cols })} /> : undefined} bookmarks={bmSet} notes={noteSet} selected={selected} wrap={prefs.wrap} heat={prefs.heat} times={times} gap={gapOf} inlays={inlays} mutedKinds={mutedKinds} focusCursor={ui.focus ?? undefined} links={prefs.links} onRef={onRef} refTitle={refTitle} head={head} card={inspecting ? undefined : lineCard} folds={allFolds} deltaHits={deltaHits} foldable={foldable} onFold={onFold} highlight={highlight} range={winRange} selLines={ui.lines} onLines={(l) => set({ lines: l })} onHover={following ? setHover : undefined} apiRef={apiRef} topRef={topRef}
             onViewChange={onViewChange} side={prefs.strip && total > 0 ? <StripHost bus={viewBus} last={lastView} total={total} layers={stripLayers} shape={stripShape} selected={selected} hits={stripHits} bookmarks={bmSet} range={winRange} hot={readable ? hot?.lines : undefined} onJump={jump} onScrub={scrubTo} /> : undefined}
             onSelect={select} onBookmark={toggleBookmark} onError={setLoadError} />
-          {total === 0 && !loadError && <p className="lines-overlay muted"><Shimmer>Loading trace lines…</Shimmer></p>}
+          {(total === 0 || eventLoading) && !loadError && <p className="lines-overlay muted"><Shimmer>Loading trace lines…</Shimmer></p>}
           {loadError && <p className="lines-overlay lines-error" role="alert">Could not read the trace: {loadError}</p>}
         </div>
         {prefs.inspect && <>

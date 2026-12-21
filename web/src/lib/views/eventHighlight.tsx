@@ -52,8 +52,8 @@ function FilterEventButton({ event, name }: { event: number; name: string }) {
   )
 }
 
-/** The filter button alone, for a table of events (the Waits view), shown as the row's actions are. */
-export function EventFilterAction({ event, name }: { event: number; name: string }) {
+/** The filter button alone, for a table of events (the Waits view), shown as the row's actions are, or always (`shown`). */
+export function EventFilterAction({ event, name, shown }: { event: number; name: string; shown?: boolean }) {
   const on = useStore((s) => !!s.events?.has(event))
-  return <span className={'ev-acts' + (on ? ' on' : '')}><FilterEventButton event={event} name={name} /></span>
+  return <span className={'ev-acts' + (on || shown ? ' on' : '')}><FilterEventButton event={event} name={name} /></span>
 }

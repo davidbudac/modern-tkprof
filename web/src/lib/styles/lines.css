@@ -81,7 +81,9 @@
 .lines-body.with-inspect { grid-template-columns: minmax(0, 1fr) auto; }
 .resizer-lines-inspect { inset-inline-start: calc(100% - min(var(--w, 25rem), 50vw)); }
 .lines-main { position: relative; min-block-size: 0; min-inline-size: 0; }
-.lines-overlay { position: absolute; inset-block-start: var(--sp-4); inset-inline: var(--sp-4); pointer-events: none; }
+/* the event filter's lines are on their way: no unfiltered rows under its chip */
+.lines-main.unfiltered .lv-layer { visibility: hidden; }
+.lines-overlay { position: absolute; inset-block-start: calc(var(--sp-4) + 1.75rem); /* below the column heads */ inset-inline: var(--sp-4); pointer-events: none; }
 .lines-error { color: var(--s-critical); }
 
 /* the viewer: rows are laid out by the component (see components/LineViewer.tsx), the scroll bar stands for the whole file */

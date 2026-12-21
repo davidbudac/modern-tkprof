@@ -245,6 +245,9 @@ button[aria-pressed="true"] .cue { color: inherit; opacity: 0.7; }
 }
 @media not ((hover: hover) and (pointer: fine)) { .ev-acts, .ev-acts.on > button { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) { .ev-acts, .ev-acts > button { transition: opacity 120ms var(--ease-out); } }
+/* Waits: the events outside the event filter, there to be added to it */
+.waits-out .tbl td { color: var(--ink-2); }
+.waits-out .tbl .swatch { opacity: 0.55; }
 .ledger .ev-row.hl :is(dt, dd), tr.ev-row.hl td { background: var(--wash); }
 .ledger .ev-row.hl dt, tr.ev-row.hl td:first-child { color: var(--ink); }
 /* the highlight drawn out: the bar's segment, the lanes' strips, the chart's legend; the chip in the timeline's head clears it */

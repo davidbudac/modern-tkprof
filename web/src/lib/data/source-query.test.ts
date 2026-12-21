@@ -8,7 +8,7 @@ import type { ScopeProfile } from './derive'
 import type { Finding } from './types'
 import type { Scope } from '../state/store'
 import { scopedFindingsView } from './scopedfindings'
-import { waitsView } from '../views/Waits'
+import { leftOutEvents, waitsView } from '../views/Waits'
 
 describe('source query readiness', () => {
   it('marks a remote query pending before its first answer, rather than treating the initial key as answered', async () => {
@@ -251,5 +251,14 @@ describe('RemoteSource: concurrent identical requests share one transport call (
     expect(calls).toHaveLength(202)
     calls[201].answer(200, findingsOf(0))
     await first
+  })
+})
+
+describe('leftOutEvents: the events that can still be added to the event filter', () => {
+  const ev = (event: number) => ({ event, name: `e${event}`, class: '', idle: false, count: 1, us: 1, minUs: 1, maxUs: 1 })
+  it('lists what the filtered table does not', () => {
+    expect(leftOutEvents([ev(1), ev(2), ev(3)], [ev(2)]).map((r) => r.event)).toEqual([1, 3])
+    expect(leftOutEvents([ev(1)], [ev(1)])).toEqual([])
+    expect(leftOutEvents([ev(1), ev(2)], []).map((r) => r.event)).toEqual([1, 2]) // the events are outside the window: all can be added
   })
 })
