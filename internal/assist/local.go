@@ -16,6 +16,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/model"
 	"github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // The instructions `mtkprof mcp` gives an agent outside mtkprof (Claude Code,
@@ -46,9 +47,10 @@ type Local struct {
 }
 
 type localTrace struct {
-	paths []string
-	env   Env
-	lis   []*trace.LineIndex
+	paths    []string
+	env      Env
+	lis      []*trace.LineIndex
+	unpacked *unpack.Set // removed when the trace is closed
 }
 
 // OpenLater names the trace set the first tool call opens (the paths on the
@@ -74,15 +76,17 @@ func (t *localTrace) close() {
 	for _, li := range t.lis {
 		li.Close()
 	}
+	t.unpacked.Close()
 }
 
 var openTraceTool = Info{
 	Name: "open_trace",
 	Description: "Open Oracle SQL trace files (event 10046 .trc files, the input of tkprof) for the other tools, replacing the trace open before. " +
 		"Give one file, several files of one case, or a directory (its .trc files are read as one trace set, e.g. the traces of parallel slaves). " +
+		"Compressed files open as they are: .trc.gz, and .zip (the .trc files in it are one trace set). " +
 		"Use absolute paths. Answers with the overview of the opened trace, as the overview tool does.",
 	InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-		`"paths":{"type":"array","items":{"type":"string"},"minItems":1,"description":"absolute paths of trace files or directories"}` +
+		`"paths":{"type":"array","items":{"type":"string"},"minItems":1,"description":"absolute paths of trace files (also .trc.gz, .zip) or directories"}` +
 		`},"required":["paths"],"additionalProperties":false}`),
 }
 
@@ -111,7 +115,7 @@ func (l *Local) Call(ctx context.Context, name string, args json.RawMessage) (Re
 		if len(a.Paths) == 0 {
 			return Result{}, argErrorf("paths: give at least one trace file or directory")
 		}
-		if err := l.open(a.Paths); err != nil {
+		if err := l.open(ctx, a.Paths); err != nil {
 			return Result{}, err
 		}
 		return Call(ctx, l.cur.env, "overview", nil)
@@ -125,7 +129,7 @@ func (l *Local) Call(ctx context.Context, name string, args json.RawMessage) (Re
 	if l.cur == nil && l.pending != nil {
 		paths := l.pending
 		l.pending = nil
-		if err := l.open(paths); err != nil {
+		if err := l.open(ctx, paths); err != nil {
 			return Result{}, err
 		}
 	}
@@ -137,7 +141,7 @@ func (l *Local) Call(ctx context.Context, name string, args json.RawMessage) (Re
 
 // open parses paths into the open trace. On an error the trace open before
 // stays open.
-func (l *Local) open(paths []string) error {
+func (l *Local) open(ctx context.Context, paths []string) error {
 	abs := make([]string, len(paths))
 	for i, p := range paths {
 		if strings.HasPrefix(p, "~/") {
@@ -149,7 +153,7 @@ func (l *Local) open(paths []string) error {
 		if err != nil {
 			return argErrorf("%s: %v", p, err)
 		}
-		if _, err := os.Stat(a); err != nil {
+		if _, err := unpack.Stat(a); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				return argErrorf("%s: no such file or directory", a)
 			}
@@ -157,20 +161,32 @@ func (l *Local) open(paths []string) error {
 		}
 		abs[i] = a
 	}
-	if name, ok := model.AllOpt(abs); ok {
-		return argErrorf("%s is a 10053 (optimizer) trace file; the assistant reads 10046 traces only in this version", name)
-	}
-	if name, ok := model.AllDiag(abs); ok {
-		return argErrorf("%s holds diagnostic dumps only (a diag file); the assistant reads 10046 traces only in this version", name)
-	}
-	start := time.Now()
-	m, err := model.BuildFiles(abs, model.Options{})
+	set, err := unpack.Inputs(ctx, "", abs, nil)
 	if err != nil {
 		return argErrorf("%v", err)
 	}
-	t := &localTrace{paths: abs}
+	kept := false
+	defer func() {
+		if !kept {
+			set.Close()
+		}
+	}()
+	if name, ok := model.AllOpt(set.Files); ok {
+		return argErrorf("%s is a 10053 (optimizer) trace file; the assistant reads 10046 traces only in this version", name)
+	}
+	if name, ok := model.AllDiag(set.Files); ok {
+		return argErrorf("%s holds diagnostic dumps only (a diag file); the assistant reads 10046 traces only in this version", name)
+	}
+	start := time.Now()
+	m, err := model.BuildFiles(set.Files, model.Options{})
+	if err != nil {
+		return argErrorf("%v", err)
+	}
+	m.SetSources(set.Labels)
+	m.Diag.Notes = append(m.Diag.Notes, set.Notes...)
+	t := &localTrace{paths: abs, unpacked: set}
 	for _, fe := range m.File.Files {
-		li, err := trace.OpenLineIndex(fe.Path)
+		li, err := trace.OpenLineIndex(fe.Src())
 		if err != nil {
 			t.close()
 			return fmt.Errorf("%s: %v", fe.Path, err)
@@ -186,7 +202,7 @@ func (l *Local) open(paths []string) error {
 		t.env.Redact = l.redact
 	}
 	l.cur.close()
-	l.cur = t
+	l.cur, kept = t, true
 	if l.Log != nil {
 		fmt.Fprintf(l.Log, "mtkprof mcp: opened %s: %d file(s), %d lines in %s\n", strings.Join(abs, ", "), len(m.File.Files), m.Diag.Lines, time.Since(start).Round(time.Millisecond))
 	}

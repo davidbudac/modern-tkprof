@@ -25,7 +25,7 @@ type JobInfo struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`  // open, fetch, follow
 	State   string `json:"state"` // running, done, failed, cancelled
-	Phase   string `json:"phase"` // open: parse, index, ready; fetch; follow
+	Phase   string `json:"phase"` // open: unpack (archives), open, parse, index, ready; fetch; follow
 	Done    int64  `json:"done"`
 	Total   int64  `json:"total"`
 	Unit    string `json:"unit"` // bytes, files

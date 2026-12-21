@@ -1,16 +1,16 @@
 package engine
 
 import (
+	"context"
 	"net/http"
 	"os"
 	"path/filepath"
-	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/peek"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // The folder picker (DESIGN § Opening a folder): list the trace files of
@@ -50,8 +50,8 @@ type FileList struct {
 	Dirs []string `json:"dirs"`
 }
 
-// listFiles serves POST /engine/files: the requested files and the *.trc
-// files directly inside the requested folders (by name), as an open of
+// listFiles serves POST /engine/files: the requested files (an archive too) and
+// the *.trc and *.trc.gz files directly inside the requested folders (by name), as an open of
 // those paths would read them, with size and time.
 func (s *Server) listFiles(w http.ResponseWriter, r *http.Request) {
 	var body struct {
@@ -77,7 +77,7 @@ func (s *Server) listFiles(w http.ResponseWriter, r *http.Request) {
 		abs, err := filepath.Abs(p)
 		var fi os.FileInfo
 		if err == nil {
-			fi, err = os.Stat(abs)
+			fi, err = unpack.Stat(abs)
 		}
 		if err != nil {
 			writeError(w, errorf(CodeBadRequest, "paths: %v", err))
@@ -93,12 +93,15 @@ func (s *Server) listFiles(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		out.Dirs = append(out.Dirs, abs)
-		sort.Slice(ents, func(i, j int) bool { return ents[i].Name() < ents[j].Name() })
+		var names []string
 		for _, e := range ents {
-			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".trc") {
-				continue
+			if !e.IsDir() {
+				names = append(names, e.Name())
 			}
-			path := filepath.Join(abs, e.Name())
+		}
+		names, _ = unpack.TraceNames(names)
+		for _, n := range names {
+			path := filepath.Join(abs, n)
 			if fi, err := os.Stat(path); err == nil && !fi.IsDir() {
 				add(path, fi, abs)
 			}
@@ -134,7 +137,7 @@ func (s *Server) peekFiles(w http.ResponseWriter, r *http.Request) {
 			out.Files = append(out.Files, peek.Summary{Path: p, Sessions: []peek.Session{}, Error: err.Error()})
 			continue
 		}
-		out.Files = append(out.Files, s.peeks.get(r, abs))
+		out.Files = append(out.Files, s.peeks.get(r.Context(), s.unpackDir(), abs))
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -148,8 +151,8 @@ type peekCache struct {
 
 const peekCacheMax = 5000
 
-func (c *peekCache) get(r *http.Request, path string) peek.Summary {
-	fi, err := os.Stat(path)
+func (c *peekCache) get(ctx context.Context, unpackDir, path string) peek.Summary {
+	fi, err := unpack.Stat(path)
 	if err != nil {
 		return peek.Summary{Path: path, Sessions: []peek.Session{}, Error: err.Error()}
 	}
@@ -160,7 +163,7 @@ func (c *peekCache) get(r *http.Request, path string) peek.Summary {
 	if ok {
 		return sum
 	}
-	sum, err = peek.File(r.Context(), path)
+	sum, err = peekPath(ctx, unpackDir, path, fi)
 	if err != nil {
 		sum.Error = err.Error()
 		return sum
@@ -172,4 +175,58 @@ func (c *peekCache) get(r *http.Request, path string) peek.Summary {
 	c.m[key] = sum
 	c.mu.Unlock()
 	return sum
+}
+
+// peekPath is peek.File of a file, or of what an archive holds: it is unpacked
+// for the pass, and the summary has the archive's path, size and time. fi is
+// the file's.
+func peekPath(ctx context.Context, unpackDir, path string, fi os.FileInfo) (peek.Summary, error) {
+	out := peek.Summary{Path: path, Size: fi.Size(), Modified: fi.ModTime(), Sessions: []peek.Session{}}
+	if fi.IsDir() {
+		return peek.File(ctx, path)
+	}
+	set, err := unpack.Inputs(ctx, unpackDir, []string{path}, nil)
+	if err != nil {
+		return out, err
+	}
+	defer set.Close()
+	for i, f := range set.Files {
+		sum, err := peek.File(ctx, f)
+		if i == 0 {
+			sum.Path, sum.Size, sum.Modified = out.Path, out.Size, out.Modified
+			out = sum
+		} else {
+			mergePeek(&out, sum)
+		}
+		if err != nil {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// mergePeek adds the summary of another file of one archive: the traced time
+// of both, all sessions. An archive with a 10046 trace is a 10046 set (the
+// open leaves the files of dumps out of it); its prologue facts and chain
+// markers are the first file's.
+func mergePeek(s *peek.Summary, o peek.Summary) {
+	if o.Start != nil && (s.Start == nil || o.Start.Before(*s.Start)) {
+		s.Start = o.Start
+	}
+	if o.End != nil && (s.End == nil || o.End.After(*s.End)) {
+		s.End = o.End
+	}
+	if s.Start != nil && s.End != nil {
+		s.ElapsedUs = s.End.Sub(*s.Start).Microseconds()
+	}
+	s.SessionCount += o.SessionCount
+	s.Sessions = append(s.Sessions, o.Sessions...)
+	if len(s.Sessions) > peek.MaxSessions {
+		s.Sessions = s.Sessions[:peek.MaxSessions]
+	}
+	s.Truncated = s.Truncated || o.Truncated
+	if o.SQLTrace && !s.SQLTrace {
+		s.SQLTrace, s.Kind = true, o.Kind
+		s.Sections, s.OptDumps, s.OptSQLIDs = nil, 0, nil
+	}
 }

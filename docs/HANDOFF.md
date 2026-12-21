@@ -41,6 +41,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
+- **Compressed traces** (2026-12-21, branch `worktree-compressed-traces`; DESIGN § Compressed traces): `.trc.gz` and `.zip`
+  open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
+  unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
+  the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
+  `.trc.gz` files, archives on remote hosts.
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
   - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
     share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
@@ -175,6 +180,7 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 | Area | Location | Status |
 |---|---|---|
 | Streaming 10046 parser (every 19c line kind; 21c, 23ai) | `internal/trace` | 0 unknown lines on all fixtures |
+| Compressed inputs | `internal/unpack` | unit tests; `internal/engine/unpack_test.go`, `cmd/mtkprof/unpack_test.go` |
 | Dimensional model (statements, cursors, call hierarchy with self time, waits, binds, plans, contexts, wall clock); trace sets, chains, PX slaves | `internal/model` | unit tests |
 | Aggregations, findings (configurable thresholds), pivot, compare, IO map | `internal/analyze` | unit tests on fixtures |
 | tkprof parity | `internal/golden` | passes on every fixture with a tkprof output (34 in 19c, 19 in 21c, 19 in 23ai) |

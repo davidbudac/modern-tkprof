@@ -109,6 +109,16 @@ export interface paths {
         /**
          * Open a trace set (one file, several, or directories of them)
          * @description Answers at once with the new session (`opening`) and its `open` job.
+         *     A path can be a gzip file (`x.trc.gz`), a zip archive (its `*.trc` and
+         *     `*.trc.gz` files, in every folder of it, are the set) or a file in one
+         *     (`/dir/x.zip/trace/a.trc`; the file name alone will do when it is the
+         *     only one of that name). Archives are told by their content, not their
+         *     name. The job then starts with the phase `unpack` (unit bytes of the
+         *     archives): they are unpacked under `<cache>/unpack/` until the session
+         *     closes. Until that is done `identity`, `cacheIdentity` and `files` are
+         *     empty; `files` then name the archive (`x.trc.gz`) or the file in it
+         *     (`x.zip/trace/a.trc`). The identity is that of the unpacked trace.
+         *     An archive that cannot be read fails the job; `follow` refuses one.
          *     The job's phases are `open` (cache lookup), on a miss `parse`
          *     (unit bytes, with lines and statements) and `index` (writing the cache
          *     entry), then `ready`. A hit goes from `open` straight to `ready`. The
@@ -462,9 +472,10 @@ export interface paths {
         put?: never;
         /**
          * The trace files of folders, without opening them
-         * @description The requested files, and the `*.trc` files directly inside the
-         *     requested folders (by name; not recursive), as an open of those paths
-         *     would read them, with size and modification time. `dirs` names the
+         * @description The requested files, and the `*.trc` and `*.trc.gz` files directly
+         *     inside the requested folders (by name; not recursive; a `*.trc.gz`
+         *     next to its `*.trc` is left out), as an open of those paths would
+         *     read them, with size and modification time. An archive is one file. `dirs` names the
          *     requested paths that are folders, also those without trace files.
          *     The desktop's folder picker lists these and peeks at each
          *     (`POST /engine/peek`) before the user chooses what to open.
@@ -493,7 +504,9 @@ export interface paths {
          *     an open anchors it, the sessions with their first module, action,
          *     client id and service, the chain markers. About the disk's read
          *     speed (a few hundred MB a second cold, GB a second from the page
-         *     cache); summaries are kept in memory per path, size and time. A file
+         *     cache); an archive is unpacked for the pass and removed again (its
+         *     `size` is the archive's; a zip of several traces has the time and the
+         *     sessions of all of them). Summaries are kept in memory per path, size and time. A file
          *     that cannot be read has its `error` (still 200). The request's
          *     context cancels the pass.
          */
@@ -4818,15 +4831,15 @@ export interface components {
             /** @enum {string} */
             state: "running" | "done" | "failed" | "cancelled";
             /**
-             * @description open: open (cache lookup), parse (miss only), index (miss only), ready; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
+             * @description open: unpack (archives only), open (cache lookup), parse (miss only), index (miss only), ready; fetch: fetch; follow, live: follow; ref: ref (obtaining the bundle), apply
              * @enum {string}
              */
-            phase: "open" | "parse" | "index" | "ready" | "fetch" | "follow" | "ref" | "apply";
+            phase: "unpack" | "open" | "parse" | "index" | "ready" | "fetch" | "follow" | "ref" | "apply";
             done: number;
             /** @description 0 = unknown */
             total: number;
             /**
-             * @description bytes in phases parse, fetch (ssh) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise
+             * @description bytes in phases unpack, parse, fetch (ssh) and follow (live: bytes parsed at the last snapshot); lines in fetch of a db connection; files and queries in ref; empty otherwise
              * @enum {string}
              */
             unit: "bytes" | "lines" | "files" | "queries" | "";

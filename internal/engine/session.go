@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/model"
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/slice"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // Session states. "closed" only appears in the session event of a DELETE.
@@ -107,7 +109,7 @@ type SessionEvent struct {
 type Session struct {
 	id       string
 	paths    []string // absolute
-	inputs   []string // the trace files of paths (directories expanded)
+	inputs   []string // the trace files of paths (directories expanded, archives unpacked)
 	identity string   // TraceIdentity
 	cacheID  string   // CacheIdentity
 	opened   time.Time
@@ -127,6 +129,11 @@ type Session struct {
 	err   string
 	hit   bool
 	ref   refState // ref.go
+
+	// A set with archives (unpack): the open job unpacks them into a temporary directory, which stays until the session
+	// is closed, and only then inputs, identity, cacheID, files and notes are known (setInputs).
+	packed   bool
+	unpacked *unpack.Set
 
 	notes   []string // notes of the inputs (10053 files left out of the set), added to the document's notes
 	optIDs  []string // OptSQLIDs, under mu
@@ -231,9 +238,16 @@ func (ss *Session) close() {
 	if op != nil {
 		op.close()
 	}
+	ss.removeUnpacked()
 	ss.mu.Lock()
 	ss.state = SessionClosed
 	ss.mu.Unlock()
+}
+
+// removeUnpacked removes what the open job unpacked; the files are closed.
+func (ss *Session) removeUnpacked() {
+	ss.unpacked.Close()
+	ss.unpacked = nil
 }
 
 // parseBinds maps the binds option to a mode; a salt implies redact.
@@ -300,7 +314,7 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 	for i, p := range body.Paths {
 		abs, err := filepath.Abs(p)
 		if err == nil {
-			_, err = os.Stat(abs)
+			_, err = unpack.Stat(abs)
 		}
 		if err != nil {
 			writeError(w, errorf(CodeBadRequest, "paths: %v", err))
@@ -320,31 +334,17 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 		}{ss.Info(), ss.job.Info()})
 		return
 	}
-	inputs, err := model.ExpandInputs(paths)
+	packed, err := unpack.Needed(paths)
 	if err != nil {
 		writeError(w, errorf(CodeBadRequest, "paths: %v", err))
 		return
 	}
-	if view == model.ViewDiag || view == model.View10053 {
-		if len(inputs) != 1 {
-			writeError(w, errorf(CodeBadRequest, "view %s opens one file, not a set of %d", view, len(inputs)))
-			return
-		}
-	}
-	// A 10053 file (or a file of diagnostic dumps only) is a session of its own: in a set of 10046 files it
-	// is left out, of a set of such files the first is opened (the others are named in a note). Before the
-	// identities, so the cache entry and the line indexes are those of the files that stay.
-	inputs, notes := model.OptInputs(inputs)
-	ids, err := IdentityOfFiles(inputs)
-	if err != nil {
-		writeError(w, errorf(CodeBadRequest, "paths: %v", err))
-		return
-	}
-	ss := &Session{id: newID("s"), paths: paths, inputs: inputs, identity: TraceIdentity(ids), opened: time.Now(),
-		bindMode: mode, salt: o.Salt, th: th, done: make(chan struct{}), state: SessionOpening, rev: 1, files: fileInfos(inputs), notes: notes,
-		reqView: view}
-	if ss.cacheID, err = CacheIdentity(inputs, ss.cacheOptions(nil)); err != nil {
-		writeError(w, errorf(CodeBadRequest, "paths: %v", err))
+	ss := &Session{id: newID("s"), paths: paths, opened: time.Now(), bindMode: mode, salt: o.Salt, th: th, done: make(chan struct{}),
+		state: SessionOpening, rev: 1, reqView: view, packed: packed}
+	if packed {
+		ss.files = []FileInfo{} // the open job unpacks first
+	} else if err := s.setInputs(ss, paths, nil); err != nil {
+		writeError(w, errorf(CodeBadRequest, "%v", err))
 		return
 	}
 	s.mu.Lock()
@@ -365,6 +365,64 @@ func (s *Server) openSession(w http.ResponseWriter, r *http.Request) {
 		Session SessionInfo `json:"session"`
 		Job     JobInfo     `json:"job"`
 	}{ss.Info(), ss.job.Info()})
+}
+
+// setInputs settles the files the session reads: paths with the directories expanded, and what follows from
+// them (identity, cache entry, notes). notes are the ones unpacking left. The archives of a packed session
+// are unpacked by now; the session is then already listed, hence the locks.
+func (s *Server) setInputs(ss *Session, paths, notes []string) error {
+	inputs, err := model.ExpandInputs(paths)
+	if err != nil {
+		return fmt.Errorf("paths: %w", err)
+	}
+	if (ss.reqView == model.ViewDiag || ss.reqView == model.View10053) && len(inputs) != 1 {
+		return fmt.Errorf("view %s opens one file, not a set of %d", ss.reqView, len(inputs))
+	}
+	// A 10053 file (or a file of diagnostic dumps only) is a session of its own: in a set of 10046 files it
+	// is left out, of a set of such files the first is opened (the others are named in a note). Before the
+	// identities, so the cache entry and the line indexes are those of the files that stay.
+	inputs, optNotes := model.OptInputs(inputs)
+	ids, err := IdentityOfFiles(inputs)
+	if err != nil {
+		return fmt.Errorf("paths: %w", err)
+	}
+	cacheID, err := CacheIdentity(inputs, ss.cacheOptions(nil))
+	if err != nil {
+		return fmt.Errorf("paths: %w", err)
+	}
+	files := fileInfos(inputs)
+	if ss.unpacked != nil {
+		for i := range files {
+			if l := ss.unpacked.Labels[files[i].Path]; l != "" {
+				files[i].Path = l
+			}
+		}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	ss.mu.Lock()
+	defer ss.mu.Unlock()
+	ss.inputs, ss.identity, ss.cacheID, ss.files = inputs, TraceIdentity(ids), cacheID, files
+	ss.notes = append(slices.Clone(notes), optNotes...)
+	return nil
+}
+
+// unpackDir is where the archives of the open sessions are unpacked.
+func (s *Server) unpackDir() string { return filepath.Join(filepath.Dir(s.cache.Dir()), "unpack") }
+
+// unpackInputs is the first step of the open job of a session with archives.
+func (s *Server) unpackInputs(job *Job, ss *Session) error {
+	job.SetPhase("unpack", "bytes", 0, 0)
+	set, err := unpack.Inputs(job.Context(), s.unpackDir(), ss.paths, func(done, total int64) { job.SetPhase("unpack", "bytes", done, total) })
+	if err != nil {
+		return err
+	}
+	ss.unpacked = set
+	if err := s.setInputs(ss, set.Files, set.Notes); err != nil {
+		return err
+	}
+	job.SetPhase("open", "", 0, 0)
+	return nil
 }
 
 func fileInfos(paths []string) []FileInfo {
@@ -394,6 +452,7 @@ func (s *Server) runOpen(ss *Session) {
 		err = errCancelled
 	}
 	if err != nil {
+		ss.removeUnpacked()
 		if errors.Is(err, errCancelled) || errors.Is(err, context.Canceled) {
 			err = errCancelled
 		}
@@ -457,7 +516,11 @@ func (s *Server) evict() {
 
 // cacheOptions are the options of the session's cache entry.
 func (ss *Session) cacheOptions(build CacheBuildFunc) CacheOpenOptions {
-	return CacheOpenOptions{BindMode: ss.bindMode, Salt: ss.salt, Thresholds: ss.th, Build: build}
+	o := CacheOpenOptions{BindMode: ss.bindMode, Salt: ss.salt, Thresholds: ss.th, Build: build}
+	if ss.unpacked != nil {
+		o.Labels = ss.unpacked.Labels
+	}
+	return o
 }
 
 // sessionRoutes are the routes of a ready session, relative to /s/{id}.
@@ -485,6 +548,11 @@ func (s *Server) buildSession(job *Job, ss *Session) (_ *opened, err error) {
 	ctx := job.Context()
 	if ctx.Err() != nil {
 		return nil, errCancelled
+	}
+	if ss.packed {
+		if err := s.unpackInputs(job, ss); err != nil {
+			return nil, err
+		}
 	}
 	var total int64
 	for _, f := range ss.files {
@@ -536,7 +604,7 @@ func (s *Server) buildSession(job *Job, ss *Session) (_ *opened, err error) {
 			return nil, fmt.Errorf("%s: %w", m.File.Files[0].Name, err)
 		}
 		if sc != nil {
-			op.opt = slice.NewOptServer(m.File.Files[0].Path, sc, co.Lines[0])
+			op.opt = slice.NewOptServer(m.File.Files[0].Src(), sc, co.Lines[0])
 			op.opt.AllowOrigin = slice.NoCORS
 		} else if ss.reqView == "" {
 			view = model.View10046 // not a pure 10053 file after all: read as the 10046 trace it is
@@ -544,11 +612,11 @@ func (s *Server) buildSession(job *Job, ss *Session) (_ *opened, err error) {
 			return nil, fmt.Errorf("%s: no optimizer (10053) dump could be read", m.File.Files[0].Name)
 		}
 	case model.ViewDiag:
-		sc, err := diag.ScanFile(m.File.Files[0].Path)
+		sc, err := diag.ScanFile(m.File.Files[0].Src())
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m.File.Files[0].Name, err)
 		}
-		op.diag = slice.NewDiagServer(m.File.Files[0].Path, sc, co.Lines[0])
+		op.diag = slice.NewDiagServer(m.File.Files[0].Src(), sc, co.Lines[0])
 		op.diag.AllowOrigin = slice.NoCORS
 	}
 	op.view = view

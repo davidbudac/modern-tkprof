@@ -382,7 +382,7 @@ df -h .                                         # room left for traces`,
       ],
       notes: [
         <>Trace files belong to the oracle user and are readable by its group only (mode 640 on 19.27): copy as oracle or as a member of its group.</>,
-        <>Trace text compresses well: over a slow link, <C>gzip</C> a copy on the server and unpack it here (the app opens plain <C>.trc</C> files).</>,
+        <>Trace text compresses well: over a slow link, <C>gzip</C> a copy on the server and open the <C>.trc.gz</C> here as it is (a <C>.zip</C> of several files opens as one trace set).</>,
         <>This app does it for you: <b>Connections</b> → an ssh host → select the files → <i>Fetch</i> (compressed on the way, a broken copy resumes); <i>Follow</i> shows a file live while Oracle writes it.</>,
       ],
     },

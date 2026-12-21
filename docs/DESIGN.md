@@ -39,6 +39,8 @@ Comparison of two traces or two executions is v2.
   and action (done 2026-10-24, milestone 4: see ARCHITECTURE § Trace sets;
   slave work is shown per statement as `PX slaves: N sessions, X s` and kept
   out of the coordinator's response time).
+- An input may be **compressed**: `.trc.gz`, or a `.zip` of traces (decided
+  2026-12-21, § Compressed traces).
 - **The set check** (decided 2026-12-16): a set is checked when it opens and
   says what it mixes, as facts (`set: ` notes in `Diag.Notes`, the text
   report's Notes line, a callout at the head of the Overview): tim clocks,
@@ -1655,6 +1657,36 @@ real cut of io_waits.trc.
   leaves the picker.
 - **Next: cut from the picker** (the user's plan, not built): select a file and cut it before
   loading, for files too big to open whole, without reading the whole file into memory.
+
+## Compressed traces (decided 2026-12-21)
+
+A gzip file or a zip archive opens wherever a trace file does: the CLI, the desktop app, the MCP tools.
+
+- **Unpacked at open, to a plain temporary file** (`internal/unpack`). The line index, the search, the cuts and the
+  spill read at byte offsets, which a deflate stream does not have; everything after the unpacking is unchanged. It
+  costs little: 284 MB in 0.34 s; the text report of that trace
+  takes 4.4 s from the `.gz` and 3.6 s from the plain file.
+- **The copy lives as long as the trace is open**: until the command ends, the tab closes or the MCP client opens
+  another trace. What a crash leaves is swept by the next start (the directory name carries the process id). The CLI
+  and MCP use the system's temporary directory, the engine `unpack/` beside its index cache. The copies are **not
+  kept** between opens: a second copy of every trace would cost more disk than the unpacking costs time. The index
+  cache is hit as always, but the unpacking comes before it.
+- **Told by the first bytes**, not by the name. A pipe is never looked into.
+- **A zip is a set, like a folder**: its `*.trc` files (also `*.trc.gz`), in every folder of it, sorted; other files are
+  passed over, and so are the `__MACOSX` doubles. A 10053 file among them is left out with the usual note, and the
+  note's button opens it. `x.zip/dir/name.trc` names one file of it (`x.zip/name.trc` when the name is unique).
+- **A folder contributes `*.trc.gz` as well as `*.trc`, not `*.zip`**: an archive in a trace directory is as often a
+  copy of the files beside it. `a.trc.gz` next to `a.trc` is left out, with a note.
+- **The same trace**: identity is computed from the unpacked file, so the index cache, notes, bookmarks and marks are
+  those of the plain trace. What is shown and kept (tab, Recent, `file:line`, reports) is the archive's path, never the
+  temporary one: `FileEntry.Path` is the label, `FileEntry.Src()` the file that is read. Outputs are named after the
+  archive and go beside it.
+- **Refused with a reason**: password-protected zips, packing methods Go's library lacks (Deflate64, LZMA, ...), a tar
+  inside a gzip, a damaged archive, no room on the disk. One bad member fails the open: half a set would be wrong
+  numbers without a sign.
+- **Not done**: *Follow* (a compressed file does not grow), archives on a remote host, `.bz2`, and registering the app
+  for `.zip` and `.gz` with the operating system. A single `x.trc.gz` whose chain continues in another compressed file
+  is not followed there; name both, or open the folder.
 
 ## The 10053 reader (decided 2026-11-11, `docs/PLAN-10053.md`)
 

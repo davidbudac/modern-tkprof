@@ -707,6 +707,10 @@ type CacheOpenOptions struct {
 	Thresholds *analyze.Thresholds // nil: analyze.DefaultThresholds()
 	NoFollow   bool
 
+	// Labels are the paths to show for files unpacked from archives, by the path given to OpenTrace
+	// (unpack.Set.Labels): in the opened model and in the entry's list of sources. Not part of the identity.
+	Labels map[string]string
+
 	Build CacheBuildFunc // nil: model.BuildFiles
 }
 
@@ -771,7 +775,7 @@ func (c *Cache) OpenTrace(ctx context.Context, paths []string, o CacheOpenOption
 			return nil, err
 		}
 		if e, ok := c.Lookup(identity); ok && !failed {
-			opened, err := c.open(e, paths, true)
+			opened, err := c.open(e, paths, o.Labels, true)
 			if err == nil {
 				return opened, nil
 			}
@@ -807,14 +811,15 @@ func (c *Cache) OpenTrace(ctx context.Context, paths []string, o CacheOpenOption
 	if !ok {
 		return nil, fmt.Errorf("cache: entry %s vanished after its build", identity)
 	}
-	return c.open(e, paths, false)
+	return c.open(e, paths, o.Labels, false)
 }
 
-func (c *Cache) open(e *CacheEntry, paths []string, hit bool) (*CacheOpened, error) {
+func (c *Cache) open(e *CacheEntry, paths []string, labels map[string]string, hit bool) (*CacheOpened, error) {
 	m, src, lis, err := c.Load(e, paths...)
 	if err != nil {
 		return nil, err
 	}
+	m.SetSources(labels)
 	if hit {
 		c.Touch(e.Identity)
 	}
@@ -858,6 +863,7 @@ func (c *Cache) build(ctx context.Context, identity string, paths, ids []string,
 	if err := sp.Close(); err != nil {
 		return err
 	}
+	m.SetSources(o.Labels) // the entry outlives the unpacked files: it names the archives
 	if err := b.WriteModel(m); err != nil {
 		return err
 	}
@@ -869,12 +875,12 @@ func (c *Cache) build(ctx context.Context, identity string, paths, ids []string,
 		}
 	}()
 	for _, fe := range m.File.Files {
-		li, err := trace.OpenLineIndex(fe.Path)
+		li, err := trace.OpenLineIndex(fe.Src())
 		if err != nil {
 			return err
 		}
 		lis = append(lis, li)
-		id, err := IdentityOfFile(fe.Path)
+		id, err := IdentityOfFile(fe.Src())
 		if err != nil {
 			return err
 		}
@@ -883,7 +889,7 @@ func (c *Cache) build(ctx context.Context, identity string, paths, ids []string,
 			abs = fe.Path
 		}
 		s := ManifestSource{Path: abs, Identity: id, Named: slices.Contains(ids, id)}
-		if fi, err := os.Stat(fe.Path); err == nil {
+		if fi, err := os.Stat(fe.Src()); err == nil {
 			s.Size, s.Mtime = fi.Size(), fi.ModTime().UTC()
 		}
 		man.Sources = append(man.Sources, s)

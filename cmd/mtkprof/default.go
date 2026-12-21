@@ -9,6 +9,7 @@ import (
 
 	"github.com/davidbudac/modern-tkprof/internal/report"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 // isTraceArg tells whether the first argument starts the default command
@@ -29,7 +30,7 @@ func isTraceArg(a string) bool {
 // as given (trace.trc -> trace.trc.txt, trace.trc.html), a directory without
 // its trailing separator.
 func defaultOut(files []string) string {
-	return strings.TrimRight(files[0], `/\`)
+	return strings.TrimRight(unpack.Beside(files[0]), `/\`)
 }
 
 // cmdDefault is `mtkprof <trace...>`: one parse, the text report written to

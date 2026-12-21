@@ -34,7 +34,8 @@ Then ask Claude Code, for example:
 
 The assistant calls `open_trace` with the absolute path, reads the overview,
 then narrows its investigation to statements, executions, waits or a time
-window. You can give several files or a directory for one trace set. The
+window. You can give several files or a directory for one trace set, and
+compressed traces as they are (`.trc.gz`, or a `.zip` of a set). The
 paths must be readable on the machine where the MCP server runs.
 
 The server reads SQL traces (event 10046): it does not open optimizer (10053)
@@ -114,7 +115,7 @@ assistant can correct the call.
 
 | Tool | Purpose |
 |---|---|
-| `open_trace` | Open files or a directory as one trace set and return its overview. A successful open replaces the previous set; a failed open leaves it available. |
+| `open_trace` | Open files (also `.trc.gz` and `.zip`) or a directory as one trace set and return its overview. A successful open replaces the previous set; a failed open leaves it available. |
 | `overview` | Summarize files, sessions, response time, CPU, waits, top statements and findings. |
 | `statements`, `statement` | Rank statements or inspect one statement's SQL, calls, waits and plans. |
 | `executions` | Inspect executions, timings and bind values for a statement. |

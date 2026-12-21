@@ -198,8 +198,8 @@ export function diagDumpNote(note: string): string | null {
   return m && DUMP_NOUNS.test(t) ? m[1] ?? '' : null
 }
 
-/** The requested file or folder that holds `name`: a path whose last part is `name`, else null (a folder is looked into by the caller). */
+/** The requested file or folder that holds `name`: a path whose last part is `name` (or `name.gz`, unpacked), else null (a folder is looked into by the caller). */
 export function pathNamed(paths: readonly string[], name: string): string | null {
   const base = (p: string) => p.replace(/[\\/]+$/, '').split(/[\\/]/).pop()
-  return paths.find((p) => base(p) === name) ?? null
+  return paths.find((p) => base(p) === name || base(p) === `${name}.gz`) ?? null
 }

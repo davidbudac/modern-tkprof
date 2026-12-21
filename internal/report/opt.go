@@ -60,7 +60,7 @@ func OptScan(m *model.Model) (*opt.Scan, error) {
 	if m == nil || !m.OptOnly() {
 		return nil, nil
 	}
-	sc, err := opt.ScanFile(m.File.Files[0].Path)
+	sc, err := opt.ScanFile(m.File.Files[0].Src())
 	if err != nil {
 		return nil, err
 	}
@@ -81,7 +81,7 @@ func OptScanView(m *model.Model, explicit bool) (*opt.Scan, error) {
 	if m == nil || len(m.File.Files) == 0 || len(m.File.Files[0].Dumps) == 0 {
 		return nil, nil
 	}
-	sc, err := opt.ScanFile(m.File.Files[0].Path)
+	sc, err := opt.ScanFile(m.File.Files[0].Src())
 	if err != nil {
 		return nil, err
 	}

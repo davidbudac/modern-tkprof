@@ -139,6 +139,15 @@ Rules that give the model its meaning:
 builds; `model.Build(path)` is the single-file case (`NoFollow`) and produces
 the same model as before. Steps:
 
+0. Compressed inputs are plain files by now (`internal/unpack`, DESIGN §
+   Compressed traces): `unpack.Inputs(ctx, base, paths, progress)` writes the
+   gzip files and zip members to `<base>/mtkprof-unpack-<pid>-*/<n>/` (one
+   directory per archive, so a chain is not looked for in another one) and
+   returns `Files` (what to read), `Labels` (what to call them) and `Notes`.
+   The model is built from `Files`; `Model.SetSources(Labels)` then turns
+   `FileEntry.Path` into the label. **Code that opens a file uses
+   `FileEntry.Src()`, code that shows one uses `Path`.** `src` is not
+   persisted: a cache entry read back gets its labels from the open.
 1. `ExpandInputs`: directories become their `*.trc` (non-recursive, sorted),
    duplicates (by absolute path) are dropped.
 2. Chains (`planFiles`): each file's head (64 KB) and tail are scanned for
@@ -1240,8 +1249,14 @@ the standalone `/api/lines`.
   is applied; a live session counts its snapshots, see "Live sessions").
   `options.follow=true` makes a live session. Directories in `paths` are
   expanded as on the CLI, at most 1000 inputs.
+* A session with archives (`Session.packed`) unpacks in its open job, phase
+  `unpack`, to `unpack/` beside the index cache's directory; the files go when
+  the session closes, and `unpack.Sweep` clears a crashed engine's at start.
+  Until it has unpacked, `files`, `identity` and `cacheIdentity` are empty: a
+  client reads the session again when the job is ready, before it looks up
+  anything by identity (the desktop's `workspace.ts` does).
 * Folder picker (`peek.go`, DESIGN § Opening a folder): `POST /engine/files
-  {paths}` lists the requested files and the `*.trc` files directly in the
+  {paths}` lists the requested files and the `*.trc` and `*.trc.gz` files directly in the
   requested folders (size, time; `dirs` says which paths are folders);
   `POST /engine/peek {paths}` answers a `TracePeek` per file from
   `internal/peek`: one sequential 4 MB-buffered pass that looks only at the
@@ -1251,8 +1266,11 @@ the standalone `/api/lines`.
   first `tim=` after each timed marker (the wall-clock anchor, as
   `model.Builder` sets it); the last `tim=` is read backwards from the end
   (up to 16 MB). Summaries are kept in memory by path, size and time (5000).
+  An archive is unpacked for the pass and removed after it; its size is the
+  archive's, and a zip's summary spans all its files.
 * Job: a cancelable piece of work with its own `context.Context` (child of
-  the engine's). Kind `open`; phases `parse` (unit bytes, `done/total`, plus
+  the engine's). Kind `open`; phases `unpack` (compressed inputs only: bytes
+  of the archives) → `parse` (unit bytes, `done/total`, plus
   `lines` and `statements`; progress from `model.Options.OnProgress`) →
   `index` (persisting the entry; miss only) → `ready`. Finished jobs stay
   listed (last 100). On a cache hit the job goes straight to `ready`.
@@ -1749,6 +1767,7 @@ internal/model/     model + builder (+ persist.go: binary encoding of the dimens
                     optdump.go: the note for dumps in a 10046 file, DropOptFiles)
 internal/analyze/   aggregations (+ the streaming Accumulator of the aggregation-only mode, its persistence, the minimap; the I/O map's iomap.go IOMapOn / IOMapWith, iohot.go IOHotOn, iodensity.go IODensityOn, blockset.go blockSet / blockCounter, ioevents.go IOEvents)
 internal/report/    text / json / csv renderers
+internal/unpack/    compressed inputs (.trc.gz, .zip) to temporary plain files; packtest/ builds archives for the tests
 internal/slice/     server-side slicing: in-memory and spill (disk, persistable) FactSources, the /api endpoints (iomap.go: /api/io/map, /api/io/hot, /api/io/density)
 internal/engine/    `mtkprof engine`: control plane (sessions, jobs, SSE events, prompts), persistent index cache, content identity
 internal/binfmt/    explicit versioned binary reader/writer used by the persistence code

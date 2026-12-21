@@ -11,6 +11,7 @@ import type { Tab } from './workspace'
 import { Shimmer } from '@lib/components/motion'
 
 const phaseLabel: Record<string, string> = {
+  unpack: 'Unpacking',
   open: 'Looking up the index cache',
   parse: 'Parsing',
   index: 'Writing the index cache',
@@ -101,7 +102,7 @@ function TabBody({ tab }: { tab: Tab }) {
 
 function Progress({ tab, compact }: { tab: Tab; compact?: boolean }) {
   const j = tab.job
-  const p = j && (j.phase === 'parse' || j.phase === 'follow') ? pct(j) : null
+  const p = j && (j.phase === 'unpack' || j.phase === 'parse' || j.phase === 'follow') ? pct(j) : null
   const label = j ? (phaseLabel[j.phase] ?? j.phase) : 'Starting'
   return (
     <span className={'progress' + (compact ? ' compact' : '')}>

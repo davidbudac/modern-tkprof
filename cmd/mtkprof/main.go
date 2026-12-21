@@ -18,8 +18,6 @@ import (
 
 	"net"
 	"net/http"
-	"os/signal"
-	"syscall"
 
 	"github.com/davidbudac/modern-tkprof/internal/analyze"
 	"github.com/davidbudac/modern-tkprof/internal/model"
@@ -28,6 +26,7 @@ import (
 	slicepkg "github.com/davidbudac/modern-tkprof/internal/slice"
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 	"github.com/davidbudac/modern-tkprof/internal/ui"
+	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
 var version = "0.1.0-dev"
@@ -81,7 +80,10 @@ Memory modes:
              the = form.
 
 Trace sets (<trace...>):
-  Files and/or directories (*.trc, not recursive) form one logical trace.
+  Files and/or directories (*.trc and *.trc.gz, not recursive) form one logical trace.
+  Compressed files open as they are: x.trc.gz, and x.zip (its *.trc files, in every folder
+  of it, are one set; x.zip/name.trc is one of them). They are unpacked to the system temp
+  dir ($TMPDIR) for the run.
   "TRACE CONTINUES IN FILE" / "TRACE CONTINUED FROM FILE" chains are followed (marker
   path, else same name next to the file, else among the inputs, else a sibling whose
   header names it) and parsed as one stream; -no-follow disables. Independent files:
@@ -188,6 +190,7 @@ func main() {
 		err = cmdDefault(os.Args[1:])
 	}
 	stopProf()
+	cleanUp()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "error:", err)
 		os.Exit(1)
@@ -344,9 +347,9 @@ func addFollowFlag(fs *flag.FlagSet) *bool {
 }
 
 // outBase is the default output name stem for a trace set: the first input
-// without its .trc extension (or the directory name).
+// without its .trc extension (or the directory name; x for x.trc.gz and x.zip).
 func outBase(files []string) string {
-	return strings.TrimSuffix(strings.TrimRight(files[0], "/\\"), ".trc")
+	return unpack.Stem(unpack.Beside(files[0]))
 }
 
 func openOut(path string) (io.WriteCloser, error) {
@@ -663,8 +666,7 @@ func cmdServe(args []string) error {
 	// One line index per input file; ?file=i selects it (0 = first file).
 	var lis []*trace.LineIndex
 	for _, fe := range m.File.Files {
-		f := fe.Path
-		li, err := trace.OpenLineIndex(f)
+		li, err := trace.OpenLineIndex(fe.Src())
 		if err != nil {
 			return err
 		}
@@ -743,19 +745,13 @@ func closeSpill() {
 	}
 }
 
-// removeSpillOnSignal removes the spill files when the process is told to stop,
-// also while the trace is still being read.
-func removeSpillOnSignal(sp *slicepkg.Spill) {
-	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	go func() {
-		<-ch
-		sp.Close()
-		os.Exit(130)
-	}()
-}
-
 func buildModel(files []string, noFollow bool) (*model.Model, error) {
+	named := files
+	set, err := unpackInputs(files)
+	if err != nil {
+		return nil, err
+	}
+	files = set.Files
 	start := time.Now()
 	// A 10053 file is a run of its own: left out of a set of 10046 files, the
 	// first of a set of 10053 files (the others are named in a note).
@@ -794,12 +790,11 @@ func buildModel(files []string, noFollow bool) (*model.Model, error) {
 		}
 	}
 	if spillCfg.on {
-		var err error
-		spill, err = slicepkg.NewSpill(slicepkg.SpillOptions{Dir: spillCfg.dir, Key: slicepkg.SpillKey(files), BindMode: bindMode, Salt: bindSalt})
+		spill, err = slicepkg.NewSpill(slicepkg.SpillOptions{Dir: spillCfg.dir, Key: slicepkg.SpillKey(named), BindMode: bindMode, Salt: bindSalt})
 		if err != nil {
 			return nil, fmt.Errorf("spill: %w", err)
 		}
-		removeSpillOnSignal(spill)
+		atEnd(func() { spill.Close() })
 		opts.SpillBinds = !lowMem && bindMode != model.BindsNone
 		opts.NewTee = spill.Attach
 	}
@@ -807,8 +802,12 @@ func buildModel(files []string, noFollow bool) (*model.Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	m.Diag.Notes = append(m.Diag.Notes, optNotes...)
+	m.SetSources(set.Labels)
+	m.Diag.Notes = append(append(m.Diag.Notes, set.Notes...), optNotes...)
 	what := files[0]
+	if l := set.Labels[what]; l != "" {
+		what = l
+	}
 	if n := len(m.File.Files); n > 1 {
 		what = fmt.Sprintf("%d files (%s ...)", n, m.File.Files[0].Name)
 	}
@@ -887,19 +886,27 @@ func orDash(s string) string {
 func cmdLint(args []string) error {
 	fs := flag.NewFlagSet("lint", flag.ExitOnError)
 	files := parseArgs(fs, args)
-	paths, err := model.ExpandInputs(files)
+	set, err := unpackInputs(files)
+	if err != nil {
+		return err
+	}
+	paths, err := model.ExpandInputs(set.Files)
 	if err != nil {
 		return err
 	}
 	for _, file := range paths {
-		if err := lintFile(file); err != nil {
+		name := file
+		if l := set.Labels[file]; l != "" {
+			name = l
+		}
+		if err := lintFile(file, name); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func lintFile(file string) error {
+func lintFile(file, name string) error {
 	h := &lintHandler{markers: map[string]int{}, calls: map[string]int{}, events: map[string]int{}, lobOps: map[string]int{}, bindDty: map[int]int{}, closeTyp: map[int]int{}}
 	start := time.Now()
 	st, err := trace.ParseFile(file, h)
@@ -907,7 +914,7 @@ func lintFile(file string) error {
 		return err
 	}
 	el := time.Since(start)
-	fmt.Printf("file: %s\nlines: %d  bytes: %d  max line: %d  time: %s (%.0f MB/s)\n", file, st.Lines, st.Bytes, st.MaxLine, el.Round(time.Millisecond), float64(st.Bytes)/1e6/el.Seconds())
+	fmt.Printf("file: %s\nlines: %d  bytes: %d  max line: %d  time: %s (%.0f MB/s)\n", name, st.Lines, st.Bytes, st.MaxLine, el.Round(time.Millisecond), float64(st.Bytes)/1e6/el.Seconds())
 	fmt.Printf("file kind: %s\n", st.FileKind())
 	fmt.Println("line kinds:")
 	for k := trace.Kind(0); int(k) < len(st.Kinds); k++ {

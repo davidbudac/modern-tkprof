@@ -74,6 +74,12 @@ the window, or paste paths in the panel below.
   counts as its own files' folder); *Open folder…* starts one level above the last folder opened,
   with its neighbours in view. The app remembers them over restarts; a folder that is gone is
   skipped and the system picks.
+- **Compressed traces** open as they are: `x.trc.gz`, and `x.zip`, whose `*.trc` files (in every folder of it) are
+  one trace set. *Unpacking* comes first in the progress. The app reads a temporary copy, in `unpack/` in the index
+  cache's folder, and deletes it when the tab closes, so it needs room for the unpacked trace while
+  the tab is open. Notes, bookmarks and the index cache are the same as for the plain file. A zip with a password, or
+  a damaged one, fails with the reason. *Follow* needs a plain file. Paths can name one file in a zip:
+  `/dir/x.zip/name.trc`.
 - Drop files or folders anywhere on the window (several at once: one set; a folder lists first). On this screen a drop
   opens with the **Options** shown below, exactly as the buttons and the paths box do; on any other
   screen (a tab, Settings, ...) it opens with the default options from Settings. The drop overlay
@@ -93,10 +99,11 @@ the window, or paste paths in the panel below.
   a folder is marked with a folder icon, and clicking it lists the folder again.
 
 **Choosing from a folder.** A folder (from *Open folder…*, a drop, the paths box, Recent or from
-outside the app) shows its trace files (`*.trc` directly in it, not in subfolders) in a table
+outside the app) shows its trace files (`*.trc` and `*.trc.gz` directly in it, not in subfolders; a `.trc.gz` whose
+`.trc` is there too is left out, and a `.zip` is opened by itself) in a table
 instead of opening them, with what a quick read of each file found: *From* and *To* (the traced
 time, in the trace's own time zone), *Traced* (the span), *Sessions* (`sid.serial#` and module; the
-tooltip lists every session with module, action, client id and service), *Size*, and under the
+tooltip lists every session with module, action, client id and service), *Size* (on the disk), and under the
 name the instance, process id and version, plus tags for a chain (*continued from*, *continues
 in*), *truncated* and *no SQL trace*. The quick read looks only at the header, the `***` lines and
 the first and last `tim=`, at disk speed; rows say *reading…* until theirs is in. Nothing is opened

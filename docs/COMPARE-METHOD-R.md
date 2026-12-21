@@ -114,7 +114,7 @@ Their method is summarised from the product pages and manual pages that cite the
 | Area | Method R (WB) | mtkprof (mt) |
 |---|---|---|
 | Trace versions | 10046 from 11.1 on; older traces through `mr1011` [2][21]; Oracle 23c WAIT lines since 9.4.1.0, CLIENT IP / CONNECTION ID since 9.2.5.8 [11] | 10046 19c, 21c and 23ai, tested with tkprof parity; 12c "should work, untested"; older versions not claimed |
-| Compressed input, encodings | `.trc.gz`, `.trc.bz2`; `--encoding` (libiconv) [8] | plain files only (gzip only inside the ssh transport) |
+| Compressed input, encodings | `.trc.gz`, `.trc.bz2`; `--encoding` (libiconv) [8] | `.trc.gz`, and a `.zip` of traces as one set; no `.bz2`, no `--encoding` |
 | Huge single files | No throughput figures published. Vendor claim: "For some trace files it's over 100,000 times faster than Oracle's tkprof" [2]. Fixed: >2 GB files with mrskew/mrwhen on Windows (9.4.3.1) [11]. JVM heap via `MR_JVM_OPTS` [8] | ~350 MB/s parse; 1 GB to HTML in ~7 s. `-aggregate`: 10 GB in ~0.5 GB. `serve -spill`: 1 GB fully drillable in 66 MB RSS |
 | Many files | Made for it [2][14]: a files pane over thousands of files, with sortable CPU, LIO, PIO, response-time, rows and trace-level columns, tags and Move to Trash. 8.1 loaded "over 5,000 trace files (about 5GB) in just over five minutes". mrskew reads any number of files, with file lists in rc files [7]. mrprof and mrcrop take directories and `-R`; `mrprof --workers`; the profiler is multi-threaded since 9.0 [8][10][13] | Files and directories form one trace set (each file's sessions become contexts). Split chains are followed. The desktop folder picker reads each file quickly: times, sessions, size, kind. No per-file profile columns. Thousands of files: not measured |
 | Profile model | A "receipt for response time": each row is calls × mean duration, and R = t1 − t0 of the file. CPU split by call type ("CPU: FETCH dbcalls"). "Unaccounted-for between calls" and "unaccounted-for within dbcalls". Synthetic calls name the gaps, for example tracing switched off mid-run. Every row has a skew pictogram [8][17] | Response time is the sum of session spans. The profile has CPU, each wait event, idle time between calls, and one unaccounted-for remainder (`internal/analyze/analyze.go`). Available per trace, per statement and per window |
@@ -356,8 +356,7 @@ threshold. mrprof merges them by default [8]; mtkprof's hard-parse finding only 
 
 ### 7. Smaller items
 
-- **Read `.gz`/`.bz2` directly.** Both are in Go's standard library. The line index and spill need
-  byte offsets, so decompress into the cache on open.
+- **Read `.gz` directly**: done 2026-12-21, with `.zip` (DESIGN § Compressed traces). `.bz2` is open.
 - **A latency tolerance per event and block count** in `findings-config` (event pattern, p3 range,
   tolerance), shown as a highlight on the event's mean and in the I/O map.
 - **Checks for `tim` drift and negative counts**, reported by `lint`, like mrprof's `--trace=d` and

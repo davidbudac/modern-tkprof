@@ -120,7 +120,7 @@ function OpenChoices() {
                   setPath('')
                 }}
               >
-                <label htmlFor="open-path">{inApp ? 'Files or folders; a folder lists its trace files to choose from' : 'Paths (dev browser mode: one per line, files or folders)'}</label>
+                <label htmlFor="open-path">{inApp ? 'Files (.trc, .trc.gz, .zip) or folders; a folder lists its trace files to choose from' : 'Paths (dev browser mode: one per line, files or folders)'}</label>
                 <span className="row">
                   <textarea id="open-path" ref={pathInput} className="mono" rows={2} placeholder="/path/to/trace.trc" value={path} onChange={(e) => setPath(e.target.value)} spellCheck={false} />
                   <button type="submit" disabled={!ready || !path.trim()}>Open →</button>
