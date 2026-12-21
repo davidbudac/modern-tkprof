@@ -32,7 +32,7 @@
     <div class="hero-row">
       <div>
         <h1>Oracle SQL trace analyzer</h1>
-        <p class="lede">See when each SQL statement ran in an Oracle 10046 trace. Follow a slow sort down to the individual writes that held it up.</p>
+        <p class="lede">See when each SQL statement ran in an Oracle 10046 trace. Select a statement to explore its calls and waits in a real trace excerpt.</p>
       </div>
       <div class="hero-download">
         <a class="button primary" href="#download" id="quick-download">
@@ -43,51 +43,47 @@
       </div>
     </div>
 
-    <section class="sample" aria-label="Oracle 19c trace screenshots">
+    <section class="sample" hidden aria-label="Interactive Oracle 19c trace sample">
       <div class="sample-nav">
         <h2>Overview</h2>
-        <span>io_waits.trc · 6.459 s</span>
-        <div role="group" aria-label="Overview chart" hidden>
-          <button type="button" aria-controls="lanes" aria-pressed="true">Statement timeline</button>
-          <button type="button" aria-controls="response" aria-pressed="false">Response time</button>
+        <span>io_waits.trc · 19c · 6.459 s</span>
+        <div role="group" aria-label="Overview chart">
+          <button type="button" aria-pressed="true" data-view="time">Statement timeline</button>
+          <button type="button" aria-pressed="false" data-view="rank">Elapsed time</button>
         </div>
-        <a class="full-size" hidden target="_blank" rel="noopener">Full size ↗</a>
       </div>
-      <a id="lanes" class="capture" href="img/lanes-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="img/lanes-dark.webp">
-          <img src="img/lanes-light.webp" width="1920" height="786" alt="Statement timeline with one lane per SQL ID. Two full scans are followed by the sort on 52nzchs09dgn1, which spans most of the orange temporary writes, then a hash join. Waits and CPU are plotted below.">
-        </picture>
-      </a>
-      <a id="response" class="capture" href="img/response-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="img/response-dark.webp">
-          <img src="img/response-light.webp" width="1920" height="350" alt="Response time by event. Checkpoint waits take 2.957 s and direct path write temp takes 2.881 s, together accounting for 90.4% of the trace.">
-        </picture>
-      </a>
+      <div class="examples">
+        <span>Pick a SQL lane or jump to</span>
+        <button data-jump="4w3wvjbkvq24v">Checkpoint</button>
+        <button data-jump="52nzchs09dgn1">Sort spill</button>
+        <button data-jump="7r10y07tqpg98">Hash join</button>
+      </div>
+      <div id="chart" aria-label="Statement calls and elapsed times"></div>
       <div class="sample-nav">
         <h2>Trace</h2>
-        <span>SQL ID 52nzchs09dgn1 · Line 6,888</span>
-        <div role="group" aria-label="Trace format" hidden>
-          <button type="button" aria-controls="lines" aria-pressed="true">Formatted</button>
-          <button type="button" aria-controls="raw" aria-pressed="false">Raw</button>
+        <span id="statement" aria-live="polite"></span>
+        <div role="group" aria-label="Trace format">
+          <button type="button" aria-pressed="true" data-format="formatted">Formatted</button>
+          <button type="button" aria-pressed="false" data-format="raw">Raw</button>
         </div>
-        <a class="full-size" hidden target="_blank" rel="noopener">Full size ↗</a>
       </div>
-      <a id="lines" class="capture" href="img/lines-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="img/lines-dark.webp">
-          <img src="img/lines-light.webp" width="1920" height="851" alt="Formatted trace with cursor, SQL, hard parse, execution, waits, duration bars and wall clock. At 11:35:32.258992 a direct path write temp takes 3.38 ms for one block in file 203, block 756615.">
-        </picture>
-      </a>
-      <a id="raw" class="capture" href="img/raw-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
-        <picture>
-          <source media="(prefers-color-scheme: dark)" srcset="img/raw-dark.webp">
-          <img src="img/raw-light.webp" width="1920" height="851" alt="Raw trace at the same WAIT on line 6888. The direct path write temp entry records ela=3384, file number 203, first dba 756615 and block cnt=1.">
-        </picture>
-      </a>
-      <p class="sample-note">The sort on <code>mtk_orders</code> spills to temporary storage. Line 6,888 shows one of the 1,607 temporary writes in this trace. <a href="#report">View text report ↓</a></p>
+      <pre id="query"></pre>
+      <div class="trace-tools">
+        <input type="search" aria-label="Find text or a line number in this excerpt" placeholder="Find text or line number">
+        <button data-step="-1" aria-label="Previous matching line">↑</button>
+        <button data-step="1" aria-label="Next matching line">↓</button>
+        <span id="matches" role="status"></span>
+        <button id="pin" title="Measure time from the selected line" aria-pressed="false">Pin Δ</button>
+      </div>
+      <div class="trace-scroll" tabindex="0" role="region" aria-label="Trace excerpt">
+        <table><thead></thead><tbody></tbody></table>
+      </div>
+      <div class="sample-note">
+        <span id="selection" aria-live="polite"></span>
+        <a href="#report">Text report ↓</a>
+      </div>
     </section>
+    <noscript><p>Enable JavaScript for the interactive sample or <a href="#report">read the sample report</a>.</p></noscript>
   </div>
 </section>
 
@@ -165,6 +161,31 @@
   </dl>
 </section>
 
+<section class="section content-grid" id="features">
+  <div class="section-head"><h2>What can you find in a trace?</h2></div>
+  <dl class="tour">
+    <div><dt><a href="docs.html#experiences">Where did the user wait?</a></dt>
+      <dd>Split sessions at client think time. Select one user action or drag a time window to filter the report. Findings flag outliers, hard parses and small fetches with the evidence behind each flag.</dd></div>
+    <div><dt><a href="docs.html#report">Which plan step took the time?</a></dt>
+      <dd>Follow rows through the plan in Row flow. SQL heat colors the expensive parts of the query. Dialogue shows the calls and waits of the slowest execution in sequence.</dd></div>
+    <div><dt><a href="docs.html#ui">Which blocks kept coming back?</a></dt>
+      <dd>Jump from a wait to the I/O map. Plot physical reads and writes by file, object and block. Check the duration histogram for rare, slow waits.</dd></div>
+    <div><dt><a href="docs.html#compare">What changed after the fix?</a></dt>
+      <dd>Compare two executions and their bind values, or match SQL IDs across two traces to rank regressions. Add a <a href="docs.html#ref">reference bundle</a> for object names and captured plans.</dd></div>
+    <div><dt><a href="docs.html#desktop-views">What happened between two lines?</a></dt>
+      <dd>Pin a line to measure time from it. Jump to a timestamp, fold repeated waits, inspect bind and plan tables, or cut a smaller trace that preserves complete calls.</dd></div>
+    <div><dt><a href="docs.html#sets">How did the sessions interact?</a></dt>
+      <dd>Follow split files, combine a folder of traces and see parallel workers under their coordinator. Break calls and waits down by two dimensions and <a href="docs.html#library">save the pivot</a> for another trace.</dd></div>
+    <div><dt><a href="docs.html#connections">Can I follow a running session?</a></dt>
+      <dd>Enable tracing from the desktop, fetch files from Oracle’s diagnostic repository or follow a growing trace over SSH. Reopen indexed traces from the workspace.</dd></div>
+    <div><dt><a href="docs.html#opt">Why did Oracle choose that plan?</a></dt>
+      <dd>Explore join orders, costs and hints in a 10053 optimizer trace. For a stalled session, inspect wait chains, stacks and process state in <a href="docs.html#diag">diagnostic dumps</a>.</dd></div>
+    <div><dt><a href="docs.html#assistant">How do I share the evidence?</a></dt>
+      <dd>Ask Claude Code, Codex or a local model about the open trace or connect an <a href="docs.html#claude">MCP client</a>. Annotate lines, statements and windows. Export Markdown notes, a standalone HTML report, CSV or JSON.</dd></div>
+  </dl>
+  <p class="tour-links"><a href="#views">Explore the views ↓</a> <a href="#desktop">Desktop workspace ↓</a> <a href="#next">In the next release ↓</a></p>
+</section>
+
 <!-- ============ beyond tkprof ============ -->
 <section class="section content-grid" id="modern">
   <div class="section-head">
@@ -228,9 +249,9 @@
 </section>
 
 <!-- ============ features ============ -->
-<section class="section content-grid" id="features">
+<section class="section content-grid" id="views">
   <div class="section-head">
-    <h2>Views</h2>
+    <h2>Explore the views</h2>
   </div>
 
   <div class="features breakout">
@@ -428,7 +449,7 @@ I/O took 1.2 ms. <span class="c">…</span></pre>
   </figure>
   <dl class="specs">
     <div><dt>Tabs and an index cache</dt><dd>Files, folders with a quick look at each file, drag and drop, <code>.trc</code> association. Cache keyed by content.</dd></div>
-    <div><dt>Trace</dt><dd>Raw trace with line kinds colored, search, jump to time. "line N" links open it.</dd></div>
+    <div><dt>Trace</dt><dd>Switch between raw and formatted lines, search by time, inspect cursor lanes and measure gaps from a pinned line.</dd></div>
     <div><dt>Notes, pins, colors</dt><dd>Notes on statements, executions, time windows or lines; pinned and colored statements. Export to Markdown or JSON.</dd></div>
     <div><dt>Fetch over ssh</dt><dd>Browse trace directories, fetch with gzip and resume, follow a growing trace. Uses <code>~/.ssh/config</code>, agent and bastions.</dd></div>
     <div><dt>From the database</dt><dd>List sessions, toggle SQL trace, fetch trace files from the ADR, pull object names and plans. No OS login.</dd></div>
@@ -528,6 +549,7 @@ alter session set events 'sql_trace off';</pre>
 </footer>
 
 <script src="download.js"></script>
+<script src="trace-data.js"></script>
 <script src="sample.js"></script>
 
 </body>

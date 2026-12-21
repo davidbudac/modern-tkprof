@@ -29,14 +29,26 @@ Opening the files directly (`file://`) also works.
 All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
 from the release's tag (`git archive <tag>`).
 
-Retake them when the UI changes visibly. The homepage sample uses the
-released `mtkprof serve -spill testdata/traces/19c/io_waits.trc` in Chromium
-at 1280 CSS pixels wide, device scale 1.5, in each system color scheme.
-Capture the Overview statement lanes (including waits and CPU) and response
-profile at 1460 CSS pixels high. For the trace panes, use a 690 px height,
-open Trace, go to line 6888 in Formatted and switch to Raw for the same
-selection. Encode the relevant panes with `cwebp -sharp_yuv -q 92`.
-Keep the text report in step with `mtkprof report testdata/traces/19c/io_waits.trc`.
+Retake them when the UI changes visibly.
+
+## Interactive sample
+
+The homepage runs offline. It includes 12 statement lanes from the bundled
+Oracle 19c example, the first 24 lines from each cursor opening and the
+longest call and wait per statement. Skipped ranges are marked. The timeline
+joins calls less than 1/1200 of the trace apart and bins waits by overlap.
+Elapsed time is the statement total, including recursive work.
+
+Regenerate from the repo root with the release CLI and workspace dependencies:
+
+```sh
+pnpm --dir desktop exec esbuild ../scripts/site-sample.mjs --bundle --platform=node --outfile=/tmp/site-sample.cjs
+mtkprof json testdata/traces/19c/io_waits.trc | node /tmp/site-sample.cjs
+```
+
+The generator imports the viewer's line formatter. Only use the bundled
+fixture. The sample includes raw lines and bind data. Keep the text report
+in step with `mtkprof report testdata/traces/19c/io_waits.trc`.
 
 The site follows the system color scheme with the light and dark palettes
 from `desktop/src/console.css`. Green marks actions and selected views.
