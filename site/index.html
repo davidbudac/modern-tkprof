@@ -32,7 +32,7 @@
     <div class="hero-row">
       <div>
         <h1>Oracle SQL trace analyzer</h1>
-        <p class="lede">Read raw Oracle 10046 traces alongside formatted calls and waits. See where each statement spent its time.</p>
+        <p class="lede">See when each SQL statement ran in an Oracle 10046 trace. Follow a slow sort down to the individual writes that held it up.</p>
       </div>
       <div class="hero-download">
         <a class="button primary" href="#download" id="quick-download">
@@ -43,88 +43,50 @@
       </div>
     </div>
 
-    <section class="sample" aria-label="Sample Oracle trace">
+    <section class="sample" aria-label="Oracle 19c trace screenshots">
       <div class="sample-nav">
-        <div class="sample-file"><strong>Sample trace</strong> io_waits.trc <span>16,428 lines · 1.6 MB</span></div>
-        <div role="group" aria-label="Sample view" hidden>
-          <button type="button" aria-pressed="true" aria-controls="overview">Overview</button>
-          <button type="button" aria-pressed="false" aria-controls="waits">Waits</button>
-          <button type="button" aria-pressed="false" aria-controls="timeline">Timeline</button>
+        <h2>Overview</h2>
+        <span>io_waits.trc · 6.459 s</span>
+        <div role="group" aria-label="Overview chart" hidden>
+          <button type="button" aria-controls="lanes" aria-pressed="true">Statement timeline</button>
+          <button type="button" aria-controls="response" aria-pressed="false">Response time</button>
         </div>
+        <a class="full-size" hidden target="_blank" rel="noopener">Full size ↗</a>
       </div>
-      <div id="overview">
-        <h2>Response time 6.459 s <span>Wait time per 40 ms interval</span></h2>
-        <div class="activity" hidden></div>
-        <div class="stackbar" aria-hidden="true">
-          <span style="flex:2.957; background:var(--c-other)"></span>
-          <span style="flex:2.881; background:var(--c-userio)"></span>
-          <span style="flex:0.337; background:var(--c-cpu)"></span>
-          <span style="flex:0.319; background:var(--c-idle)"></span>
+      <a id="lanes" class="capture" href="img/lanes-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/lanes-dark.webp">
+          <img src="img/lanes-light.webp" width="1920" height="786" alt="Statement timeline with one lane per SQL ID. Two full scans are followed by the sort on 52nzchs09dgn1, which spans most of the orange temporary writes, then a hash join. Waits and CPU are plotted below.">
+        </picture>
+      </a>
+      <a id="response" class="capture" href="img/response-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/response-dark.webp">
+          <img src="img/response-light.webp" width="1920" height="350" alt="Response time by event. Checkpoint waits take 2.957 s and direct path write temp takes 2.881 s, together accounting for 90.4% of the trace.">
+        </picture>
+      </a>
+      <div class="sample-nav">
+        <h2>Trace</h2>
+        <span>SQL ID 52nzchs09dgn1 · Line 6,888</span>
+        <div role="group" aria-label="Trace format" hidden>
+          <button type="button" aria-controls="lines" aria-pressed="true">Formatted</button>
+          <button type="button" aria-controls="raw" aria-pressed="false">Raw</button>
         </div>
-        <dl class="legend">
-          <div><dt style="--c:var(--c-other)">Checkpoint</dt><dd>2.957 s</dd></div>
-          <div><dt style="--c:var(--c-userio)">Temp writes</dt><dd>2.881 s</dd></div>
-          <div><dt style="--c:var(--c-cpu)">CPU</dt><dd>0.337 s</dd></div>
-          <div><dt style="--c:var(--c-idle)">Idle</dt><dd>0.319 s</dd></div>
-        </dl>
+        <a class="full-size" hidden target="_blank" rel="noopener">Full size ↗</a>
       </div>
-      <div id="waits" hidden>
-        <h2>Top waits <span>9,615 waits in the trace</span></h2>
-        <dl class="wait-list">
-          <div style="--c:var(--c-other); --share:100%"><dt>enq: KO - fast object checkpoint</dt><dd>3 waits</dd><dd>2.957 s</dd></div>
-          <div style="--c:var(--c-userio); --share:97.4%"><dt>direct path write temp</dt><dd>1,607 waits</dd><dd>2.881 s</dd></div>
-          <div style="--c:var(--c-idle); --share:10.8%"><dt>SQL*Net message from client</dt><dd>328 waits</dd><dd>0.319 s</dd></div>
-          <div style="--c:var(--c-userio); --share:0.47%"><dt>direct path read temp</dt><dd>6,943 waits</dd><dd>0.014 s</dd></div>
-        </dl>
-      </div>
-      <div id="timeline" hidden>
-        <h2>Wait timeline <span>Time spent waiting per 40 ms interval</span></h2>
-        <div class="activity"></div>
-      </div>
-      <div class="trace-reader">
-        <div class="sql-line"><span>SQL ID 52nzchs09dgn1</span><code>select /*+ mtk_sort_spill */ o.id, o.cust_id, o.amount, o.order_date, o.status from mtk_orders o order by o.amount desc, o.order_date, o.id</code></div>
-        <div class="reader-panes">
-          <section aria-label="Raw Oracle trace">
-            <h3>Raw trace <span>Lines 6882–6890</span></h3>
-            <div class="raw-lines" tabindex="0" role="region" aria-label="Scrollable raw trace lines">
-            <div data-line="6882"><span>6882</span><code>PARSE #139745604251096:c=964<b>,e=1348</b>,p=1,cr=2,cu=5,mis=1,r=0,dep=0,og=1,plh=2503715236,tim=10807559772</code></div>
-            <div data-line="6883"><span>6883</span><code>EXEC #139745604251096:c=13<b>,e=13</b>,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=2503715236,tim=10807559830</code></div>
-            <div data-line="6884"><span>6884</span><code>WAIT #139745604251096: nam='SQL*Net message to client' <b>ela= 0</b> driver id=1952673792 #bytes=1 p3=0 obj#=108611 tim=10807559847</code></div>
-            <div data-line="6885"><span>6885</span><code>WAIT #139745604251096: nam='direct path read' <b>ela= 12</b> file number=12 first dba=169947 block cnt=5 obj#=108611 tim=10807559949</code></div>
-            <div data-line="6886"><span>6886</span><code>WAIT #139745604251096: nam='direct path read' <b>ela= 47</b> file number=12 first dba=169968 block cnt=8 obj#=108611 tim=10807560033</code></div>
-            <div data-line="6887"><span>6887</span><code>WAIT #139745604251096: nam='Disk file operations I/O' <b>ela= 23</b> FileOperation=2 fileno=203 filetype=6 obj#=108611 tim=10807562757</code></div>
-            <div data-line="6888" class="selected"><span>6888</span><code>WAIT #139745604251096: nam='direct path write temp' <b>ela= 3384</b> file number=203 first dba=756615 block cnt=1 obj#=108611 tim=10807566362</code></div>
-            <div data-line="6889"><span>6889</span><code>WAIT #139745604251096: nam='direct path write temp' <b>ela= 1852</b> file number=203 first dba=756616 block cnt=1 obj#=108611 tim=10807568262</code></div>
-            <div data-line="6890"><span>6890</span><code>WAIT #139745604251096: nam='direct path write temp' <b>ela= 1818</b> file number=203 first dba=756617 block cnt=1 obj#=108611 tim=10807570117</code></div>
-            </div>
-          </section>
-          <section aria-label="Formatted trace">
-            <h3>Formatted <span>Elapsed time</span></h3>
-            <table aria-label="Formatted calls and waits">
-              <thead><tr><th>Line</th><th>Call</th><th>Detail</th><th>Duration</th></tr></thead>
-              <tbody>
-              <tr data-line="6882" style="--c:var(--c-cpu); --width:39.8%"><td>6882</td><td>PARSE</td><td>Parse statement</td><td>1.348 ms</td></tr>
-              <tr data-line="6883" style="--c:var(--c-cpu); --width:0.4%"><td>6883</td><td>EXEC</td><td>Execute statement</td><td>13 µs</td></tr>
-              <tr data-line="6884" style="--c:var(--c-network); --width:0.0%"><td>6884</td><td>WAIT</td><td>SQL*Net message to client</td><td>0 µs</td></tr>
-              <tr data-line="6885" style="--c:var(--c-userio); --width:0.4%"><td>6885</td><td>WAIT</td><td>direct path read</td><td>12 µs</td></tr>
-              <tr data-line="6886" style="--c:var(--c-userio); --width:1.4%"><td>6886</td><td>WAIT</td><td>direct path read</td><td>47 µs</td></tr>
-              <tr data-line="6887" style="--c:var(--c-userio); --width:0.7%"><td>6887</td><td>WAIT</td><td>Disk file operations I/O</td><td>23 µs</td></tr>
-              <tr data-line="6888" class="selected" style="--c:var(--c-userio); --width:100.0%"><td>6888</td><td>WAIT</td><td>direct path write temp</td><td>3.384 ms</td></tr>
-              <tr data-line="6889" style="--c:var(--c-userio); --width:54.7%"><td>6889</td><td>WAIT</td><td>direct path write temp</td><td>1.852 ms</td></tr>
-              <tr data-line="6890" style="--c:var(--c-userio); --width:53.7%"><td>6890</td><td>WAIT</td><td>direct path write temp</td><td>1.818 ms</td></tr>
-              </tbody>
-            </table>
-          </section>
-        </div>
-        <div class="reader-foot">
-          <span id="line-info" aria-live="polite">Line 6888 · ela=3384 → 3.384 ms waiting for a temporary write</span>
-          <div hidden>
-            <button type="button" aria-label="Previous trace line">↑</button>
-            <button type="button" aria-label="Next trace line">↓</button>
-          </div>
-          <a href="#report">Text report ↓</a>
-        </div>
-      </div>
+      <a id="lines" class="capture" href="img/lines-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/lines-dark.webp">
+          <img src="img/lines-light.webp" width="1920" height="851" alt="Formatted trace with cursor, SQL, hard parse, execution, waits, duration bars and wall clock. At 11:35:32.258992 a direct path write temp takes 3.38 ms for one block in file 203, block 756615.">
+        </picture>
+      </a>
+      <a id="raw" class="capture" href="img/raw-light.webp" target="_blank" rel="noopener" title="Open full-size screenshot">
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcset="img/raw-dark.webp">
+          <img src="img/raw-light.webp" width="1920" height="851" alt="Raw trace at the same WAIT on line 6888. The direct path write temp entry records ela=3384, file number 203, first dba 756615 and block cnt=1.">
+        </picture>
+      </a>
+      <p class="sample-note">The sort on <code>mtk_orders</code> spills to temporary storage. Line 6,888 shows one of the 1,607 temporary writes in this trace. <a href="#report">View text report ↓</a></p>
     </section>
   </div>
 </section>

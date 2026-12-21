@@ -29,14 +29,14 @@ Opening the files directly (`file://`) also works.
 All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
 from the release's tag (`git archive <tag>`).
 
-Retake them when the UI changes visibly. The interactive sample uses
-`testdata/traces/19c/io_waits.trc`. Keep its totals and the text excerpt in
-step with `mtkprof report testdata/traces/19c/io_waits.trc`. The chart in
-`sample.js` bins the three longest wait events by total duration. The
-summary bar compares those totals and CPU, excluding minor events and
-the negative unaccounted time. The two reader panes pair lines 6882–6890
-with the elapsed values in microseconds (e for calls, ela for waits).
-The marker uses the selected line’s tim relative to the first trace timestamp.
+Retake them when the UI changes visibly. The homepage sample uses the
+released `mtkprof serve -spill testdata/traces/19c/io_waits.trc` in Chromium
+at 1280 CSS pixels wide, device scale 1.5, in each system color scheme.
+Capture the Overview statement lanes (including waits and CPU) and response
+profile at 1460 CSS pixels high. For the trace panes, use a 690 px height,
+open Trace, go to line 6888 in Formatted and switch to Raw for the same
+selection. Encode the relevant panes with `cwebp -sharp_yuv -q 92`.
+Keep the text report in step with `mtkprof report testdata/traces/19c/io_waits.trc`.
 
 The site follows the system color scheme with the light and dark palettes
 from `desktop/src/console.css`. Green marks actions and selected views.
