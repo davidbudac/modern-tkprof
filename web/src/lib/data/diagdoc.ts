@@ -14,6 +14,7 @@ const NOUNS: Record<string, [string, string]> = {
   hang: ['hang analysis', 'hang analyses'],
   deadlock: ['deadlock graph', 'deadlock graphs'],
   incident: ['incident dump', 'incident dumps'],
+  'sga-summary': ['SGA memory summary', 'SGA memory summaries'],
   px: ['parallel execution trace', 'parallel execution traces'],
 }
 

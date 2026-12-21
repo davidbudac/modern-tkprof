@@ -175,7 +175,11 @@ func writeCallStackText(w io.Writer, indent string, cs *CallStack) {
 		}
 	}
 	for _, l := range cs.Links {
-		p("nested: %s, lines %d-%d", strings.ToLower(l.Title), l.From, l.To)
+		t := l.Title
+		if l.Kind == "procstate" || l.Kind == "heap" {
+			t = strings.ToLower(t)
+		}
+		p("nested: %s, lines %d-%d", t, l.From, l.To)
 	}
 	for _, n := range cs.Notes {
 		p("note: %s", n)

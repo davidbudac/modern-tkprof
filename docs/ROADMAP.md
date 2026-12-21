@@ -58,7 +58,8 @@ Implemented in the desktop and its pinned engine, beyond the original core list:
   a computed reading per kind (a heap's sums checked against the dump's own totals; the call stack; the process; the
   system state's process table and blocker tree; the hang chains; the deadlock cycle); the CLI prints a text digest;
   the `view` option opens a file another way; a statement or session of a 10046 tab and a dump that names it jump to
-  each other. A best-effort add-on; 19c is tested.
+  each other. A best-effort add-on; 19c is tested. Since 2026-12-21 also ORA-04031 (the SGA memory summary), processes over
+  `pga_aggregate_limit` (ORA-04036) and the parallel execution trace (`_px_trace`).
 
 Remaining work:
 

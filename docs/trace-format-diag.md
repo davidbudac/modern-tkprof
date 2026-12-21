@@ -192,6 +192,70 @@ detail dump`, under `PGA memory detail for pid N, OS pid N`, pairs of lines with
           koh-kghu call   ds=0x7f584c9111e8  dsprt=0x7f584dae2220
 ```
 
+## ORA-04036 and pga_aggregate_limit
+
+A process that asks for memory while the instance's PGA is over `pga_aggregate_limit` writes, to its own trace file
+(`diag_pga_limit:32-70`, a background process of the lab):
+
+```
+Process has gone over pga_aggregate_limit
+Just allocated 65536 bytes
+PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable
+Dumping short stack
+----- Abridged Call Stack Trace -----
+```
+
+- **Two forms.** `Process has gone over pga_aggregate_limit` with a line `PGA LIMIT: pid …` that gives the OS process and
+  its own memory (one sample, the fixture), and `Process may have gone over pga_aggregate_limit` without it (two scheduler
+  jobs, 32 blocks, not committed). Both print the short stack and `PRIVATE MEMORY SUMMARY FOR THIS PROCESS` as in
+  `pga_summary`.
+- **Most blocks are only a report.** A process that is interrupted prints `signalling ORA-4036 interrupt` at the end of
+  the block, then the `Incident N created` lines and ORA-04036. Of the 32 blocks of the two jobs only the first of each
+  job has it, and only those two print the private summary twice. The jobs went on and wrote 18 and 12 more blocks.
+- **In the incident file**: `ksm_4036_dump: pga limit exceeded`, `Instance is using 6172 MB of PGA and instance limit
+  is 5120 MB`, `Instance had max alloc 6578 MB of PGA`, then the tables of `pga_summary`. Not every ORA-04036 incident
+  has it. No fixture: the lab's incidents hold statements of other work.
+- The limit is the instance's. The process that writes the block need not be the one that holds the memory; `Private
+  memory usage per Oracle process` shows that.
+
+## SGA memory summary, ORA-04031
+
+*(`diag_ora4031_head`, the first 3,252 lines of a real incident of the lab; `diag_sga_summary`, `oradebug dump
+sga_summary 1`; one more incident and one more dump of the lab, not committed. `internal/diag/sga.go`.)*
+
+An ORA-04031 incident holds the block `Begin 4031 Diagnostic Information` … `End 4031 Diagnostic Information`; the
+dump `sga_summary` holds the tables of the shared pool between `Begin Heap Summary Statistics Dump` and `End Heap
+Summary Statistics Dump`. (`alter session set events 'immediate trace name sga_summary level 1'` writes nothing on 19.27;
+oradebug does.) In the order of the incident:
+
+- **The request** (`:50-70`): the settings of the dump (`_4031_dump_bitvec`, the intervals), `Allocation request for:
+  tmp`, `Requested from SQLA, Heap: 0x94c279d0, size: 40`, then the headers of the `sga heap` and of the heap that
+  asked. `idx=1, dur=3` in the second header are the sub-pool and the duration it takes its extents from.
+- The call stack, the process map, the state of the process and session.
+- **`TOP 10 MEMORY USES FOR <pool>`** and `TOP 10 MAXIMUM MEMORY USES FOR <pool>` for `SGA HEAP` (the shared pool),
+  `LARGE POOL`, `JAVA POOL`, `STREAMS POOL` (`:1093-1170`), then the top 20 of the shared pool, rounded.
+- `SO PRIVATE SGA MEMORY BREAKDOWN` (`:1203`): the state objects by type.
+- `PDB USAGE IN THE SHARED POOL` (`:1255`): total, uncached and cached memory per container.
+- **`Memory Utilization of Subpool N (SGA HEAP)`** (`:1263`): every name with its bytes, the most it has been and its
+  chunks, exact; last `"sum of smaller allocations     "`.
+- `pool (1,3): extent count = 39`, one line per sub-pool and duration, and `total heap extent count = 68` (`:1999-2001`).
+- `RESERVED FREE MEMORY USAGE`: only in `sga_summary` on the lab. Its `Totals` lines have the memory and the free memory
+  of each sub-pool and duration, the only place where free memory is split.
+- `COMPONENT NAME : shared pool, curnum=68, … tgt=68` (granules) and the resize history, whose summary is `shared pool
+  start 1040 MB  now 1088 MB  6 grows  0 shrinks` (`:3244`).
+- After it the incident dumps raw SGA memory; the fixture stops before that.
+
+**The number after a name is the container id.** A name fills 27 characters and four digits follow it (`SQLA … 3`). It
+is not a duration or a sub-pool: the rows are those of `V$SGASTAT` by `CON_ID` (compared on the lab, 2026-12-21). `free
+memory` has none.
+
+**The list covers the pool to the byte**: its rows and the smaller allocations add up to extents × granule size (16 MB
+on the lab), and to the `Total Memory` of the reserved table where there is one. True in all four samples; each has one
+sub-pool.
+
+**What the dump does not say**: how large the free chunks are. 25.6 % of the pool was free when 40 bytes could not be
+allocated.
+
 ## A diagnostic dump: error stack, call stack, process state
 
 `errorstack`, a deadlock and an incident all write the same unit:
@@ -537,10 +601,11 @@ adjacent, the other kinds as above. Lines no section takes: the `Processing Orad
 
 ## Not verified
 
-- **A real ORA-04030 or ORA-04036 trace.** Under a memory limit (`ulimit -d` or `-v`) this host fails the
+- **A real ORA-04030 trace.** Under a memory limit (`ulimit -d` or `-v`) this host fails the
   allocation with ORA-27102, which PL/SQL raises as an ORA-06544 incident; event 10261 gives ORA-10260. The
   memory blocks are those of `pga_summary` by their titles; that an ORA-04030 trace prints the same blocks is
-  not shown by a fixture.
+  not shown by a fixture. The error line itself is read by the text of its message only. ORA-04036 is seen on the lab
+  (above), the incident form only in files that are not committed.
 - **Other versions.** No committable public sample was found. Local only, no licence: four 10.2 XE deadlock
   traces (heap dump, process state, deadlock graph; a different state object syntax) and one 11.2.0.2 RAC `lmd0`
   trace. Nothing from 12.x, 18c, 21c or 23ai.
@@ -548,5 +613,5 @@ adjacent, the other kinds as above. Lines no section takes: the `Processing Orad
   chain).
 - **The end of a diagnostic dump inside a 10046 trace** is seen once (`diag_in_10046`).
 - **A session in a hang analysis chain that is not in a wait**, and a chain over two instances: the reader reads a line that does not say `waiting for '...'` as the state and keeps its text; no fixture shows one.
-- **ORA-04031** (shared pool) traces; latch and mutex waits in a system state; library object lock waits.
+- **ORA-04031 with several sub-pools, on RAC, or for another pool than the shared pool**; latch and mutex waits in a system state; library object lock waits.
 - **A dump cut by `max_dump_file_size`.**

@@ -2391,10 +2391,12 @@ Pipeline for a diag file:
 
 The header comment of `section.go` is the reference; in short:
 
-- **Nine kinds**, each start verified on a 19c fixture: `heap` (`HEAP DUMP heap name=…`), `pga-summary` (`TOP 10 MEMORY
+- **Eleven kinds**, each start verified on a 19c fixture: `heap` (`HEAP DUMP heap name=…`), `pga-summary` (`TOP 10 MEMORY
   USES FOR THIS PROCESS`), `pga-detail` (`Begin PGA memory detail dump`), `diagdump` (`dbkedDefDump(): Starting …`:
   errorstack, deadlock, incident), `procstate` (`PROCESS STATE`), `sysstate` (`SYSTEM STATE (level=N…)`), `hang`
-  (`HANG ANALYSIS:`), `deadlock` (`DEADLOCK DETECTED ( ORA-00060 )`), `incident` (`[TOC00000]`). `IsSectionStart` is
+  (`HANG ANALYSIS:`), `deadlock` (`DEADLOCK DETECTED ( ORA-00060 )`), `incident` (`[TOC00000]`), `px` (a `_px_trace` line),
+  `sga-summary` (`Begin 4031 Diagnostic Information`, `Begin Heap Summary Statistics Dump`). A `pga-summary` also starts at the
+  lines of a process over `pga_aggregate_limit` and at `ksm_4036_dump:`; a further such line starts a new one. `IsSectionStart` is
   the one rule the tracker, the sniffer and the stateless callers share.
 - **Precedence**, as for the optimizer dumps: cursor text, `PARSE ERROR` text and the `BINDS` state first, then an
   optimizer dump, then a section. The tracker is called only for a line no record matched, or while a section is open.
@@ -2405,7 +2407,7 @@ The header comment of `section.go` is the reference; in short:
   section; reading them is `internal/diag`'s job), except a heap dump, which comes in runs and is split at each start.
 - **Ends.** `procstate` ends at `END OF PROCESS STATE`, `sysstate` at `END OF SYSTEM STATE`, `pga-detail` at `End PGA
   memory detail dump` and its rule, `hang` at `END OF HANG ANALYSIS` and its rule (and, when a `HANG ANALYSIS DUMPS:`
-  block follows, at that block's end and rule), `heap` at its line of 54 `*`. A kind without an end line (`diagdump`,
+  block follows, at that block's end and rule), `sga-summary` at its `End …` line and rule, `heap` at its line of 54 `*`. A kind without an end line (`diagdump`,
   `pga-summary`, `deadlock`, `incident`) runs to the first line of a primary format or the end of the file and is never
   `Cut`; a kind with one that stops first is `Cut`.
 - **Heap runs**: the `*` rules between heaps are shared. After a heap's closing rule, the glue lines (more rules,
@@ -2515,9 +2517,20 @@ twins are `data/diagreadings.ts` (`diagreadings.test.ts` compares).
 | `sysstate` | `sysstate` | `SysState` (`sysstate.go`) |
 | `hang` | `hang` | `HangReading` (`hang.go`) |
 | `deadlock` | `deadlock` | `Deadlock` (`deadlock.go`) |
+| `px` | `px` (all its runs), `px-run` (that one) | `PXReading` (`px.go`) |
+| `sga-summary` | `sga-summary` (a section, or the 4031 block inside an incident) | `SGASummary` (`sga.go`) |
 
 How the parts are decided:
 
+- **SGA memory summary** (`sga.go`; outline `sgaoutline.go`, text `sgatext.go`). One pass; the tables are told apart by
+  their titles. `Names` is the exact list (at most `SGARowCap` = 5,000), most bytes first. Two checks: `sga-names` (names
+  and smaller allocations against extents × granule size, the size from the reserved totals where the dump prints no
+  granule size) and `sga-extents`. In an incident the 4031 block and the `ksm_4036_dump` block are heads of the table of
+  contents part they stand in (`memory()`); `walker.nest` keeps the banners inside from closing them. `CallStack.Links`
+  lists them first, and the text digest prints their reading (`deep`), however deep they are.
+- **The error of a memory dump** (`memErrorAbove`): the nearest ORA-04031, 04030 or 04036 line at most 40 lines above
+  the block, or inside it; a block that starts with a `pga_aggregate_limit` line does not look above, where the error of
+  the block before stands.
 - **Heap.** One pass over the chunk lines (`Chunk <addr> sz=<bytes> <type> "<comment>"`); the free lists, the reserved
   free lists and the permanent chunks are counted apart. **The checks**: the chunks of the extents against `Total heap
   size`, the free-list chunks against `Total free space`, the perm chunks under `PERMANENT CHUNKS:` against `Permanent
@@ -2610,7 +2623,7 @@ How the parts are decided:
   session object and its events carry `view` (the one asked for while opening, the resolved one once ready) and, for
   a diag session once ready, `diagSqlIds` and `diagSessions` (the scan's marks). The OpenAPI schemas are `DiagDoc`,
   `DiagFile`, `DiagNode`, `DiagOutline`, `DiagReading` with `DiagHeapReading`, `DiagPGASummary`, `DiagPGADetail`,
-  `DiagCallStack`, `DiagProcState`, `DiagSysState`, `DiagHangReading`, `DiagDeadlock` and their parts; all additive,
+  `DiagCallStack`, `DiagProcState`, `DiagSysState`, `DiagHangReading`, `DiagDeadlock`, `DiagPX`, `DiagSGASummary` and their parts; all additive,
   `engine.Protocol` 1.
 - **Refusals** (`viewRefusal`): the assistant, the brief and the comparison answer a diag session with "x.trc is open
   as a diag file (diagnostic dumps): …"; `api/report?format=csv` with "… nothing to export as tables; format=text is
@@ -2642,7 +2655,7 @@ How the parts are decided:
   hits, counted on the loaded outline nodes. The line map draws the top-level nodes as bands, hits, bookmarks and the
   chunk lines of a heap row selected in a reading.
 - **Readings** (`views/diag/readings`): `registry.ts` maps a reading kind to a component; `index.ts` registers them
-  (`heap.tsx`, `pga.tsx`, `callstack.tsx`, `procstate.tsx`, `sysstate.tsx`, `hang.tsx`, `deadlock.tsx`; the blocker
+  (`heap.tsx`, `pga.tsx`, `callstack.tsx`, `procstate.tsx`, `sysstate.tsx`, `hang.tsx`, `deadlock.tsx`, `px.tsx`, `sga.tsx`; the blocker
   tree of a system state and the chains of a hang analysis share `blockers.tsx`). `ReadingHost.tsx` fetches the reading and keeps the answers per source; a kind without a component
   says "This version has no view for this reading" and Text stays the way to read the node.
 - **State kept while another tab is shown**: a `WeakMap` per source holds the selection, the selected node, the mode,

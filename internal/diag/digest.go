@@ -34,9 +34,19 @@ type Digest struct {
 	// ReadingsOmitted counts the nodes with a reading that did not get one (the bounds above).
 	ReadingsOmitted int `json:"readingsOmitted,omitempty"`
 
+	// deep are the memory tables of an incident file, which lie below the two levels of Outline: the text digest
+	// prints them under the part that holds them. (They are not in the document: a client without a server has
+	// no outline to them.)
+	deep []deepReading
+
 	rd map[string]Reading // the same readings, typed (a digest made here, not one decoded from JSON)
 	// text carries the bind options the readings were made with (the text of a reading follows them).
 	text TextOptions
+}
+
+type deepReading struct {
+	link DumpLink
+	rd   Reading
 }
 
 // DigestNode is a top-level node with its children.
@@ -91,6 +101,17 @@ func (r *Reader) DigestWith(o TextOptions) (*Digest, error) {
 		}
 		d.Readings[n.ID] = b
 		d.rd[n.ID] = rd
+		if cs, ok := rd.(*CallStack); ok && n.Kind == "incident" {
+			for _, l := range cs.Links {
+				if l.Kind == "sga-summary" || l.Kind == "pga-summary" {
+					x, err := r.Reading(l.Node)
+					if err != nil {
+						return nil, err
+					}
+					d.deep = append(d.deep, deepReading{l, x})
+				}
+			}
+		}
 	}
 	return d, nil
 }
@@ -169,6 +190,14 @@ func WriteDigestWith(w io.Writer, r *Reader, o TextOptions) error {
 		p("%s%s  %*s  %s%s%s\n", strings.Repeat("  ", indent), rng, lw, thousands(n.Lines), n.Title, cut, sub)
 	}
 	opts := textOpts{many: countHeaps(d) > manyHeaps, manyProcs: countProcs(d) > manyProcs}
+	deep := func(c Node) { // the memory tables of an incident file inside a part
+		for _, x := range d.deep {
+			if c.From <= x.link.From && x.link.To <= c.To {
+				p("      %d-%d  %s\n", x.link.From, x.link.To, x.link.Title)
+				writeReading(w, "        ", x.rd, opts)
+			}
+		}
+	}
 	for _, dn := range d.Outline {
 		row(0, dn.Node)
 		if rd, ok := d.rd[dn.ID]; ok {
@@ -180,6 +209,7 @@ func WriteDigestWith(w io.Writer, r *Reader, o TextOptions) error {
 				// the "Dump for incident" part of an incident file reads the same lines as the file's own
 				// reading, printed above: once in the text (the document holds both)
 				if c.Kind == "toc" && dn.Reading == rd.ReadingKind() {
+					deep(c)
 					continue
 				}
 				if c.Kind == "px-run" && dn.Kind == "px" { // likewise: the trace's own reading lists every run
@@ -187,6 +217,7 @@ func WriteDigestWith(w io.Writer, r *Reader, o TextOptions) error {
 				}
 				writeReading(w, "      ", rd, opts)
 			}
+			deep(c)
 		}
 		if dn.More > 0 {
 			p("    ... %s more parts not listed\n", thousands(dn.More))

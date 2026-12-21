@@ -1,6 +1,6 @@
 // The computed readings of the dump reader (docs/PLAN-DIAG.md § The readings): the TypeScript twins of internal/diag/heap.go (the heap reading and the
 // chunk lines of a selection), internal/diag/pga.go (the PGA summary and the PGA detail), internal/diag/stack.go (the call stack), internal/diag/procstate.go
-// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph), internal/diag/px.go (the parallel execution trace) and the
+// (the process state), internal/diag/sysstate.go (the system state), internal/diag/hang.go (the hang analysis), internal/diag/deadlock.go (the deadlock graph), internal/diag/px.go (the parallel execution trace), internal/diag/sga.go (the SGA memory summary, the error of a memory dump) and the
 // digest's `readings` (internal/diag/digest.go).
 //
 // The Go files are the contract. A field may be added there, never renamed or removed, without changing this file in the same commit
@@ -229,6 +229,33 @@ export interface PGASummary {
   processes?: PGAProcesses
   estimated?: PGAEstimated
   swap: PGAKV[]
+  /** the ORA-04030 or ORA-04036 printed above or inside the block, and what the block says about pga_aggregate_limit: both absent in a dump taken on request */
+  error?: MemError
+  limit?: PGALimit
+  /** the lines where the private heap summary is printed again; `private` is the first one */
+  privateAgain?: number[]
+}
+
+/** What a dump says about pga_aggregate_limit. */
+export interface PGALimit {
+  line: number
+  /** "Process may have gone over pga_aggregate_limit", "ksm_4036_dump: pga limit exceeded" */
+  text: string
+  /** The instance's figures, in the incident: "Instance is using 6172 MB of PGA and instance limit is 5120 MB", "Instance had max alloc  6578 MB of PGA". */
+  used?: PGASize
+  limit?: PGASize
+  maxAlloc?: PGASize
+  /** The process's, in its own trace file: "Just allocated 65536 bytes" and, in a background process, "PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable". */
+  allocated?: number
+  ospid?: string
+  tunable?: PGASize
+  untunable?: PGASize
+  freeable?: PGASize
+  /** "ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-..." */
+  shortStack?: string
+  stackLine?: number
+  /** SignalLine is the line "signalling ORA-4036 interrupt"; 0 when the process was not interrupted. */
+  signalLine?: number
 }
 
 export interface PGADetail {
@@ -717,6 +744,191 @@ export interface Deadlock {
 
 // ---- the shape, for the test that compares this file with the Go types ---------------------------------------------------------------------
 
+// ---- the SGA memory summary (sga.go) ----------------------------------------------------------------------------------------------------------
+
+/** The reading of an sga-summary node. */
+export interface SGASummary {
+  kind: 'sga-summary'
+  node: string
+  from: number
+  to: number
+  lines: number
+  /** the end line was not reached */
+  cut?: boolean
+  /** Error is the ORA-04031 the dump was written for, Request the block's own account of it. */
+  error?: MemError
+  request?: SGARequest
+  /** the block's own settings: how often it is written, when it was last */
+  settings: PGAKV[]
+  /** the largest uses per pool, rounded as printed */
+  pools: SGAPool[]
+  /** Names is the exact list, most bytes first; Smaller what it sums up as "sum of smaller allocations"; Bytes the sum of all (with Smaller); Free its "free memory" row. */
+  names: SGAName[]
+  namesLine?: number
+  namesOmitted?: number
+  smaller: number
+  smallerLine?: number
+  bytes: number
+  free: number
+  subpools: number
+  pdbs: SGAPDB[]
+  extents: SGAExtents[]
+  /** "total heap extent count = 68" */
+  extentTotal?: number
+  granuleSize?: number
+  reserved: SGAReserved[]
+  stateObjects?: SGAStateObj
+  components: SGAComponent[]
+  checks: HeapCheck[]
+  /** SGAFreeNote or SGAFreeNoteReserved, when the dump has a request */
+  note?: string
+}
+
+/** The error a memory dump was written for: ORA-04031, ORA-04030 or ORA-04036, with what its message says (the fields are empty when the message has another form, as in another language). */
+export interface MemError {
+  line: number
+  /** "ORA-04031" */
+  code: string
+  text: string
+  /** the bytes asked for */
+  bytes?: number
+  /** "shared pool" (ORA-04031) */
+  pool?: string
+  /** what it was for: "select value$ from sys.props..." (ORA-04031) */
+  object?: string
+  /** "SQLA" */
+  heap?: string
+  /** "tmp" */
+  comment?: string
+}
+
+/** The "Allocation Request Summary" of an ORA-04031 block. */
+export interface SGARequest {
+  line: number
+  /** "Allocation request for: tmp" */
+  comment: string
+  /** "Requested from SQLA, Heap: 0x94c279d0, size: 40" */
+  heap: string
+  desc: string
+  bytes: number
+  /** Subpool and Duration say which extents the heap takes its memory from (idx= and dur= of its header, the pair of "pool (1,3): extent count"); absent when the header has none (idx=0). */
+  subpool?: number
+  duration?: number
+  /** its HEAP DUMP header */
+  heapLine?: number
+}
+
+/** "TOP n MEMORY USES FOR pool" and "TOP n MAXIMUM MEMORY USES FOR pool". */
+export interface SGAPool {
+  /** as printed: "SGA HEAP" (the shared pool), "LARGE POOL" */
+  name: string
+  line: number
+  rows: SGAUse[]
+  /** "Total free memory" */
+  free?: PGASize
+  /** "Total memory alloc." */
+  alloc?: PGASize
+  /** "Grand total" */
+  total?: PGASize
+}
+
+/** An allocation of the two lists: its size now and the most it has been. */
+export interface SGAUse {
+  name: string
+  pdb?: number
+  line: number
+  /** absent when it is only in the list of the maxima */
+  size?: PGASize
+  percent?: number
+  /** absent when it is only in the list of the sizes now */
+  max?: PGASize
+}
+
+/** A row of the exact list. */
+export interface SGAName {
+  line: number
+  subpool: number
+  name: string
+  /** container id; absent for free memory */
+  pdb?: number
+  bytes: number
+  max: number
+  chunks: number
+}
+
+/** A row of "PDB USAGE IN THE SHARED POOL"; Listed is the sum of the exact list's rows with its number. */
+export interface SGAPDB {
+  line: number
+  id: number
+  total: PGASize
+  uncached: PGASize
+  cached: PGASize
+  listed: number
+}
+
+/** "pool (1,3): extent count = 39". */
+export interface SGAExtents {
+  line: number
+  subpool: number
+  duration: number
+  count: number
+}
+
+/** A line of "RESERVED FREE MEMORY USAGE": a reserved list, or the totals of a sub-pool and duration, which alone have the memory and the free memory. */
+export interface SGAReserved {
+  line: number
+  subpool: number
+  duration: number
+  /** default, medium, large; "Totals" */
+  list: string
+  memory?: number
+  free?: number
+  reserved: number
+  reservedFree: number
+  reservedUsed: number
+}
+
+/** "SO PRIVATE SGA MEMORY BREAKDOWN": the state objects in the SGA. */
+export interface SGAStateObj {
+  line: number
+  total: SGACount
+  allocated: SGACount
+  free: SGACount
+  rows: SGAStateRow[]
+}
+
+/** "95094 =    12 MB". */
+export interface SGACount {
+  count: number
+  size: PGASize
+}
+
+/** A type of state object. */
+export interface SGAStateRow {
+  line: number
+  type: string
+  inUse: number
+  notInUse: number
+  free: number
+  total: number
+  size: PGASize
+  percent: number
+}
+
+/** A component of the SGA: its granules now ("COMPONENT NAME : shared pool, curnum=68, ...") and what the resize history sums up ("shared pool   start 1040 MB  now 1088 MB  6 grows   0 shrinks"). */
+export interface SGAComponent {
+  name: string
+  line?: number
+  granules?: number
+  target?: number
+  min?: number
+  start?: PGASize
+  now?: PGASize
+  grows: number
+  shrinks: number
+  resizeLine?: number
+}
+
 // ---- the parallel execution trace (px.go) ------------------------------------------------------------------------------------------------------
 
 /** Whose file it is: the session that ran the statement, a parallel execution server, or not known. */
@@ -913,7 +1125,9 @@ export const READING_KEYS: Record<string, { req: string[]; opt: string[] }> = {
   HeapLines: { req: ['node', 'lines', 'more', 'total'], opt: ['next'] },
   PGASize: { req: ['text', 'bytes'], opt: [] },
   PGAUse: { req: ['line', 'size', 'count', 'unit', 'comment'], opt: ['percent', 'category', 'heap', 'ds', 'dsParent', 'chunks'] },
-  PGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'note', 'top', 'private', 'instance', 'swap'], opt: ['topLine', 'processes', 'estimated'] },
+  PGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'note', 'top', 'private', 'instance', 'swap'], opt: ['topLine', 'processes', 'estimated', 'error', 'limit', 'privateAgain'] },
+  PGALimit: { req: ['line', 'text'], opt: ['used', 'limit', 'maxAlloc', 'allocated', 'ospid', 'tunable', 'untunable', 'freeable', 'shortStack', 'stackLine', 'signalLine'] },
+
   PGABlock: { req: ['line', 'title', 'depth', 'total', 'rows'], opt: ['commented', 'permanent', 'free', 'emptyExtents'] },
   PGABlockRow: { req: ['line', 'size', 'count', 'unit', 'comment'], opt: ['freeHeld'] },
   PGAInstance: { req: ['line', 'scope', 'name', 'value'], opt: [] },
@@ -985,6 +1199,20 @@ export const READING_KEYS: Record<string, { req: string[]; opt: string[] }> = {
   PXWork: { req: ['dfo', 'granules', 'blocks', 'shares'], opt: ['set', 'object'] },
   PXShare: { req: ['slave', 'line', 'granules', 'blocks'], opt: ['name', 'first', 'last', 'done'] },
   PXCount: { req: ['line', 'name', 'value'], opt: [] },
+  SGASummary: { req: ['kind', 'node', 'from', 'to', 'lines', 'settings', 'pools', 'names', 'smaller', 'bytes', 'free', 'subpools', 'pdbs', 'extents', 'reserved', 'components', 'checks'], opt: ['cut', 'error', 'request', 'namesLine', 'namesOmitted', 'smallerLine', 'extentTotal', 'granuleSize', 'stateObjects', 'note'] },
+  MemError: { req: ['line', 'code', 'text'], opt: ['bytes', 'pool', 'object', 'heap', 'comment'] },
+  SGARequest: { req: ['line', 'comment', 'heap', 'desc', 'bytes'], opt: ['subpool', 'duration', 'heapLine'] },
+  SGAPool: { req: ['name', 'line', 'rows'], opt: ['free', 'alloc', 'total'] },
+  SGAUse: { req: ['name', 'line'], opt: ['pdb', 'size', 'percent', 'max'] },
+  SGAName: { req: ['line', 'subpool', 'name', 'bytes', 'max', 'chunks'], opt: ['pdb'] },
+  SGAPDB: { req: ['line', 'id', 'total', 'uncached', 'cached', 'listed'], opt: [] },
+  SGAExtents: { req: ['line', 'subpool', 'duration', 'count'], opt: [] },
+  SGAReserved: { req: ['line', 'subpool', 'duration', 'list', 'reserved', 'reservedFree', 'reservedUsed'], opt: ['memory', 'free'] },
+  SGAStateObj: { req: ['line', 'total', 'allocated', 'free', 'rows'], opt: [] },
+  SGACount: { req: ['count', 'size'], opt: [] },
+  SGAStateRow: { req: ['line', 'type', 'inUse', 'notInUse', 'free', 'total', 'size', 'percent'], opt: [] },
+  SGAComponent: { req: ['name', 'grows', 'shrinks'], opt: ['line', 'granules', 'target', 'min', 'start', 'now', 'resizeLine'] },
+
   Digest: { req: ['outline'], opt: ['readings', 'readingsOmitted'] },
   DigestNode: { req: ['children'], opt: ['more'] },
 }
@@ -1005,6 +1233,7 @@ export const isPgaDetail = (r: DiagReading): r is DiagReading & PGADetail => r.k
 export const isSysState = (r: DiagReading): r is DiagReading & SysState => r.kind === 'sysstate'
 export const isHang = (r: DiagReading): r is DiagReading & HangReading => r.kind === 'hang'
 export const isPX = (r: DiagReading): r is DiagReading & PXReading => r.kind === 'px'
+export const isSgaSummary = (r: DiagReading): r is DiagReading & SGASummary => r.kind === 'sga-summary'
 export const isDeadlock = (r: DiagReading): r is DiagReading & Deadlock => r.kind === 'deadlock'
 
 const arr = <T>(v: T[] | null | undefined): T[] => v ?? []
@@ -1138,5 +1367,22 @@ export function normalizePX(raw: DiagReading): PXReading {
       ...x, reductions: arr(x.reductions), steps: arr(x.steps), servers: arr(x.servers), objects: arr(x.objects), checks: arr(x.checks),
       work: arr(x.work).map((w) => ({ ...w, shares: arr(w.shares) })),
     })),
+  }
+}
+
+/** An SGA memory summary with the lists Go may leave `null` made empty. */
+export function normalizeSgaSummary(raw: DiagReading): SGASummary {
+  const r = raw as unknown as SGASummary
+  return {
+    ...r,
+    settings: arr(r.settings),
+    pools: arr(r.pools).map((p) => ({ ...p, rows: arr(p.rows) })),
+    names: arr(r.names),
+    pdbs: arr(r.pdbs),
+    extents: arr(r.extents),
+    reserved: arr(r.reserved),
+    ...(r.stateObjects ? { stateObjects: { ...r.stateObjects, rows: arr(r.stateObjects.rows) } } : null),
+    components: arr(r.components),
+    checks: arr(r.checks),
   }
 }

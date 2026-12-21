@@ -1810,7 +1810,9 @@ guide: DESKTOP § The dump reader.
 - **"Diagnostic dump"** is what Oracle writes to a trace file besides 10046 records and 10053 dumps: heap dumps, PGA
   memory dumps (`pga_summary`, `pga_detail_dump`), the diagnostic dump of an errorstack, a deadlock or an incident
   (error stack, call stack, current SQL, cursors), process state, system state, hang analysis, deadlock graphs and
-  the table of contents of an incident file. The code says `diag` (`trace.Section`, `internal/diag`) because "dump"
+  the table of contents of an incident file; since 2026-12-21 also the SGA memory summary (an ORA-04031 incident, the
+  dump `sga_summary`), the block of a process over `pga_aggregate_limit` (ORA-04036) and the parallel execution trace
+  (`_px_trace`). The code says `diag` (`trace.Section`, `internal/diag`) because "dump"
   already names a 10053 dump there; the UI says "dump" (the *dump* tab, the dump reader).
 - **An add-on.** § Purpose keeps its six questions; 10046 and 10053 stay the primary formats. What protects them: a
   section is looked for only on lines no 10046 record matched (and on every line while one is open), and any line a
@@ -1819,15 +1821,15 @@ guide: DESKTOP § The dump reader.
   parser's throughput on a trace without sections stays within 2 % (measured: 668-671 MB/s before and after); the
   peek stops looking for sections at the first 10046 record or optimizer dump (looking further halved its speed).
 - **Three levels of reading**, so that every file gets something and only a few kinds get a lot: 0, any trace file
-  opens in the reader (outline from titles and banners, paged text, search, line map, notes); 1, the nine kinds of
+  opens in the reader (outline from titles and banners, paged text, search, line map, notes); 1, the eleven kinds of
   section are typed in the outline with their own parts and folds; 2, a computed reading of a heap dump, a PGA
-  memory dump, a diagnostic dump, a process state, a system state, a hang analysis and a deadlock graph. A part of a
-  kind not listed is read at level 0.
+  memory dump, a diagnostic dump, a process state, a system state, a hang analysis, a deadlock graph, an SGA memory
+  summary and a parallel execution trace. A part of a kind not listed is read at level 0.
 - **19c is the tested version**, as for 10053: another version opens with "read with the 19c rules" and a count of
   the lines outside any known part. No public sample of another version could be committed (stage 1 found a few
   10.2 and 11.2 files without a licence).
-- **Not in this version**: block, redo, controlfile, buffer cache and library cache dumps; other event traces (10032,
-  10104, …); ORA-4031 analysis beyond the heap grammar; RAC-wide dumps (the lab has one instance); taking a dump from
+- **Not in this version**: block, redo, controlfile, buffer cache and library cache dumps; other event traces than
+  `_px_trace` (10032, 10104, …); RAC-wide dumps (the lab has one instance); taking a dump from
   the app (an `oradebug` on a production system is not something a viewer should start); a resource table of holders
   and waiters per enqueue, library object or latch (the dump's own blocker lines make it unnecessary for sessions,
   and the lab shows no latch or mutex wait to build it from); the assistant and `mtkprof mcp`; Compare, Cut and live
@@ -1914,6 +1916,18 @@ summary), never persisted.
   dump run. System state is the least supported kind: "tested on a small lab system".
 - **Hang analysis and deadlock graph**: the chains and the graph as Oracle printed them, the sessions and statements
   named in them; a deadlock's cycle and its victim (the session whose trace holds the graph).
+- **SGA memory summary** (ORA-04031; format reference § SGA memory summary): the request that failed (bytes, purpose,
+  heap, the sub-pool and duration that heap takes its memory from), the shared pool by name with exact bytes and the
+  container of each row, by container and by extents, the other pools, the components with their resizes. Checked: the
+  names against the extents, to the byte. **It does not say why the request failed**: the dump has no sizes of free
+  chunks, and the reading says that beside the free memory. No advice on parameters.
+- **A process over `pga_aggregate_limit`** (ORA-04036): on top of the PGA reading, whose limit it is, what the process
+  asked for and whether it was interrupted. The reading says that the process which writes the dump need not be the one
+  that holds the memory. An ORA-04030 is read the same way, unverified: the lab gives no sample.
+- **Parallel execution trace** (`docs/trace-format-px.md`): per parallelizer the degree requested and obtained, each
+  reduction with Oracle's reason, the time in the statement queue, and the granules and blocks each server got per DFO,
+  checked against the granules made and the size of the objects. The trace counts scans only; the reading says that
+  rows through joins and sorts are not in it. A stream, not a dump: its 10046 records stay 10046 records.
 
 What is computed is sums, groupings and the tree of what the dump names; everything else is shown as the dump printed
 it (sizes as printed beside their bytes, waits, stacks, statement text).
@@ -1928,7 +1942,8 @@ it (sizes as printed beside their bytes, waits, stacks, statement text).
 | `mtkprof lint` | the line kind `diagnostic` and the sections |
 
 **The digest**: the file's facts, the outline to two levels with line numbers, and the reading of each node in it as
-text. Text and UI are equal in numbers; the text prints shorter lists and says so. Commands with nothing to show
+text (the memory tables of an incident lie deeper than two levels and are printed under the part that holds them; the
+JSON digest of the standalone HTML does not have them). Text and UI are equal in numbers; the text prints shorter lists and says so. Commands with nothing to show
 (`pivot`, `export`, `plan`, `refscript`, `compare`, …) refuse with one line, as for 10053.
 
 **A jump, no joined data.** A dump names statements (sql_id) and sessions (sid.serial). In the desktop a statement or

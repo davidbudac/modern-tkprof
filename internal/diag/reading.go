@@ -24,6 +24,7 @@ import (
 //	sysstate     a node of kind sysstate             SysState    (sysstate.go)
 //	hang         a node of kind hang                 HangReading (hang.go)
 //	deadlock     a node of kind deadlock             Deadlock    (deadlock.go)
+//	sga-summary  a node of kind sga-summary           SGASummary  (sga.go)
 //	px           a node of kind px (a parallel execution trace) or px-run (one parallelizer of it)
 //	                                                 PXReading   (px.go)
 //
@@ -31,7 +32,7 @@ import (
 // then the fields of that kind. TestReadingJSONShape pins the names.
 
 // Reading is the computed reading of a node: *HeapReading, *PGASummary, *PGADetail, *CallStack, *ProcState, *SysState,
-// *HangReading, *Deadlock or *PXReading. The JSON form of each starts with its "kind".
+// *HangReading, *Deadlock, *PXReading or *SGASummary. The JSON form of each starts with its "kind".
 type Reading interface {
 	ReadingKind() string
 }
@@ -47,6 +48,7 @@ const (
 	ReadingHang       = "hang"
 	ReadingDeadlock   = "deadlock"
 	ReadingPX         = "px"
+	ReadingSGASummary = "sga-summary"
 )
 
 // ReadingKindOf is the kind of the reading a node of this kind has, "" for a node without one. A node of kind
@@ -58,6 +60,8 @@ func ReadingKindOf(nodeKind string) string {
 		return ReadingHeap
 	case "pga-summary":
 		return ReadingPGASummary
+	case "sga-summary":
+		return ReadingSGASummary
 	case "pga-detail":
 		return ReadingPGADetail
 	case "diagdump", "incident", "toc":
@@ -131,6 +135,8 @@ func (r *Reader) Reading(id string) (Reading, error) {
 		out, err = r.heapReading(id, from, to)
 	case ReadingPGASummary:
 		out, err = r.pgaSummary(id, from, to)
+	case ReadingSGASummary:
+		out, err = r.sgaSummary(id, from, to)
 	case ReadingPGADetail:
 		out, err = r.pgaDetail(id, from, to)
 	case ReadingCallStack:

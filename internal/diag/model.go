@@ -28,7 +28,7 @@ type File struct {
 	// file ...", or holds the table of contents of one).
 	Incident *Incident `json:"incident,omitempty"`
 	// Sections are the diagnostic dumps the parser found (trace.Section), in file order: the kinds are
-	// heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock and incident.
+	// heap, pga-summary, sga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident and px.
 	Sections []Section `json:"sections"`
 	// Unplaced counts the lines outside the file header and every section that are none of: blank, a "*** "
 	// marker, a rule line (a line of "=" or of 54 "*"), a 10046 record. They fall in the nodes titled "Other
@@ -67,7 +67,7 @@ type Incident struct {
 //	top level only:  header (the prologue and the "*** " marker group), other (a run of lines between
 //	                 sections), trace10046 (a run between sections that holds 10046 records)
 //	a section (top level or nested in another): heap, pga-summary, pga-detail, diagdump, procstate,
-//	                 sysstate, hang, deadlock, incident, px (the trace.SectionKind names)
+//	                 sysstate, hang, deadlock, incident, px, sga-summary (the trace.SectionKind names)
 //	inside a section: title ("----- X -----"), banner (a title framed by rules or underlined), frame
 //	                 ("========== FRAME [n] (...) =========="), process ("PROCESS n: name" of a system
 //	                 state), so (a state object "SO: 0x..., type: name (n)"), chain ("Chain N:" of a hang
@@ -98,7 +98,7 @@ type Node struct {
 	Records int    `json:"records,omitempty"` // trace10046: the number of 10046 records in the run
 	Cut     bool   `json:"cut,omitempty"`     // a section whose end line was not reached
 	// Reading is the kind of the computed reading the node has (Reader.Reading, GET api/diag/reading): "heap" for
-	// a heap dump, "pga-summary", "pga-detail"; "callstack" for a diagnostic dump (and an incident file), "procstate" for a process state or a PROCESS n of a system
+	// a heap dump, "pga-summary", "sga-summary", "pga-detail"; "callstack" for a diagnostic dump (and an incident file), "procstate" for a process state or a PROCESS n of a system
 	// state; "sysstate", "hang", "deadlock"; "px" for a parallel execution trace and a px-run in it.
 	// Absent when the node has none.
 	Reading string `json:"reading,omitempty"`

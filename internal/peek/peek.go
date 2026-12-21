@@ -672,7 +672,7 @@ func (p *peeker) scanDumps(b []byte) {
 // diagnostic-only files; a 10046 trace's sections are found when it is parsed.
 var sectionKeys = [][]byte{
 	[]byte(`HEAP DUMP heap name="`), []byte("PROCESS STATE"), []byte("M STATE (level="), []byte("HANG ANALYSIS:"), []byte("K DETECTED"),
-	[]byte("USES FOR THIS PROCESS"), []byte("Begin PGA"), []byte("Dump(): Starting "), []byte("[TOC00000]"), []byte(":PX_"),
+	[]byte("USES FOR THIS PROCESS"), []byte("gone over pga_"), []byte("ksm_4036_dump"), []byte("Begin PGA"), []byte("Begin 4031"), []byte("Begin Heap Summary"), []byte("Dump(): Starting "), []byte("[TOC00000]"), []byte(":PX_"),
 }
 
 // scanSections looks in b (whole lines) for a section start line.

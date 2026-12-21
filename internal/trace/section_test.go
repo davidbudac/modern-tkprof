@@ -79,6 +79,11 @@ func TestSectionStartLines(t *testing.T) {
 		{sDiag, SectionDiagDump},
 		{"dbkedDefDump(): Starting incident default dumps (flags=0x2, level=3, mask=0x0)", SectionDiagDump},
 		{sTOC, SectionIncident},
+		{"Process may have gone over pga_aggregate_limit", SectionPGASummary},
+		{"Process has gone over pga_aggregate_limit", SectionPGASummary},
+		{"ksm_4036_dump: pga limit exceeded", SectionPGASummary},
+		{begin4031, SectionSGASummary},
+		{beginSGASummary, SectionSGASummary},
 	} {
 		if k, ok := IsSectionStart([]byte(c.line)); !ok || k != c.kind {
 			t.Errorf("%q: %v %v, want %s", c.line, k, ok, c.kind)
@@ -90,12 +95,13 @@ func TestSectionStartLines(t *testing.T) {
 		"SYSTEM STATE", "END OF SYSTEM STATE", "HANG ANALYSIS DUMPS:", "END OF HANG ANALYSIS", "DEADLOCK DETECTED BY", "DEADLOCKS",
 		"TOP 10 MEMORY USES", "End PGA memory detail dump", "dbkedDefDump()+2434  call     ksedst()", "dbkedDefDump(): Ending",
 		"[TOC00001]", "[TOC00000]-END", "Registered qb: SEL$1 0xe8eab888 (PARSER)", "PARSING IN CURSOR #1 len=1", "SESSION ID",
+		end4031, endSGASummary, "ksm_4036_dump()+1093", "PGA LIMIT: pid 1 has 0 MB tunable", "Process has gone over",
 	} {
 		if k, ok := IsSectionStart([]byte(line)); ok {
 			t.Errorf("%q is a section start (%s)", line, k)
 		}
 	}
-	if got := SectionKinds(); len(got) != 10 {
+	if got := SectionKinds(); len(got) != 11 {
 		t.Errorf("%d kinds", len(got))
 	}
 	for _, k := range SectionKinds() {
@@ -107,7 +113,7 @@ func TestSectionStartLines(t *testing.T) {
 		t.Error("a name that is not a kind")
 	}
 	for k, want := range map[SectionKind]string{SectionHeap: "heap", SectionPGASummary: "pga-summary", SectionPGADetail: "pga-detail",
-		SectionDiagDump: "diagdump", SectionProcState: "procstate", SectionSysState: "sysstate", SectionHang: "hang", SectionDeadlock: "deadlock", SectionIncident: "incident", SectionPX: "px"} {
+		SectionDiagDump: "diagdump", SectionProcState: "procstate", SectionSysState: "sysstate", SectionHang: "hang", SectionDeadlock: "deadlock", SectionIncident: "incident", SectionPX: "px", SectionSGASummary: "sga-summary"} {
 		if k.String() != want {
 			t.Errorf("%d is %q, want %q", k, k.String(), want)
 		}
@@ -588,6 +594,9 @@ var diagWant = map[string]struct {
 	"diag_pga_summary.trc":        {[]wantSection{{SectionPGASummary, 33, 776}}, 0, FileKindDiag},
 	"diag_procstate.trc":          {[]wantSection{{SectionProcState, 33, 10394}}, 0, FileKindDiag},
 	"diag_sysstate_l1.trc":        {[]wantSection{{SectionSysState, 40, 26088}}, 5, FileKindDiag},
+	"diag_sga_summary.trc":        {[]wantSection{{SectionSGASummary, 40, 920}}, 4, FileKindDiag},
+	"diag_pga_limit.trc":          {[]wantSection{{SectionPGASummary, 32, 70}}, 0, FileKindDiag},
+	"diag_ora4031_head.trc":       {[]wantSection{{SectionIncident, 32, 3251}}, 0, FileKindDiag},
 	"px_trace_join.trc":           {[]wantSection{{SectionPX, 33, 14635}}, 1, FileKindDiag},
 	"px_trace_downgrade.trc":      {[]wantSection{{SectionPX, 33, 10736}}, 1, FileKindDiag},
 	"px_trace_downgrade_p00w.trc": {[]wantSection{{SectionPX, 40, 603}}, 5, FileKindDiag},
@@ -931,6 +940,27 @@ func TestSectionPX(t *testing.T) {
 		t.Errorf("kinds %v", st.Kinds)
 	}
 }
+
+// The memory tables: an SGA summary ends by the end line of the form it began with and the rule after it, and is cut
+// without it; a process over the PGA limit starts a section each time it says so.
+func TestSectionMemory(t *testing.T) {
+	const over = "Process may have gone over pga_aggregate_limit"
+	in := []string{sEq, beginSGASummary, sEq, "x", end4031, "y", endSGASummary, sEq, "z",
+		begin4031, `HEAP DUMP heap name="sga heap"  desc=0x1`, starRuleText, beginSGASummary, endSGASummary, end4031, sEq, "z",
+		over, "Just allocated 1 bytes", sTop10, over, "signalling ORA-4036 interrupt", "",
+		"CLOSE #140486188980792:c=3,e=3,dep=1,type=0,tim=409484058584", begin4031, "cut"}
+	st, err := Parse(strings.NewReader(strings.Join(in, "\n")+"\n"), NopHandler{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []Section{{Kind: SectionSGASummary, First: 2, Last: 8}, {Kind: SectionSGASummary, First: 10, Last: 16}, {Kind: SectionPGASummary, First: 18, Last: 20},
+		{Kind: SectionPGASummary, First: 21, Last: 22}, {Kind: SectionSGASummary, First: 25, Last: 26, Cut: true}}
+	if !reflect.DeepEqual(st.Sections, want) {
+		t.Errorf("sections %+v\nwant     %+v", st.Sections, want)
+	}
+}
+
+var starRuleText = strings.Repeat("*", 54)
 
 // The numbers that matter for the primary formats: no pre-existing fixture has a section, and the
 // kind counts of each are what they were before the parser knew sections (testdata/fixture_kinds_before.txt,

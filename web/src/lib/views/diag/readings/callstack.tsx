@@ -141,7 +141,7 @@ export function CallStackView({ node, reading, source, goLine, selectNode }: Rea
             {r.links.map((l) => (
               <li key={l.node}>
                 <button type="button" className="rd-lnk rd-ui" title="Select it in the outline and show its reading" onClick={() => selectNode(l.node)}>{l.title}</button>
-                <span className="rd-dim"> · {l.kind === 'procstate' ? 'process state' : l.kind === 'heap' ? 'heap dump' : l.kind} · lines {fmtInt(l.from)}–{fmtInt(l.to)} ({fmtInt(l.to - l.from + 1)})</span>
+                <span className="rd-dim"> · {l.kind === 'procstate' ? 'process state' : l.kind === 'heap' ? 'heap dump' : l.kind === 'sga-summary' ? 'SGA memory' : l.kind === 'pga-summary' ? 'PGA memory' : l.kind} · lines {fmtInt(l.from)}–{fmtInt(l.to)} ({fmtInt(l.to - l.from + 1)})</span>
               </li>
             ))}
           </ul>

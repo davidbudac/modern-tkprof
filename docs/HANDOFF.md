@@ -487,19 +487,23 @@ Released in v0.8.0; see "Where things stand". Open:
 
 ### The dump reader (2026-11-18; DESIGN § Diagnostic dumps, `docs/PLAN-DIAG.md`)
 
-Released in v0.9.0; see "Where things stand". Open:
+Released in v0.9.0; see "Where things stand". Since 2026-12-21, on the branch `worktree-px-ora4031` (not released): the
+SGA memory summary (ORA-04031), the block of a process over `pga_aggregate_limit` (ORA-04036) and the parallel execution
+trace (`docs/trace-format-px.md`); cache format 15. Open:
 
-- **Not verified** (format reference § Not verified): a real ORA-04030 or ORA-04036 trace (the lab fails the
+- **Not verified** (format reference § Not verified): a real ORA-04030 trace (the lab fails the
   allocation with ORA-27102, an ORA-06544 incident; the memory blocks are read from `pga_summary`, and that an
   ORA-04030 trace prints the same blocks is not shown); any version but 19.27 (no committable public sample; local 10.2
   XE and 11.2 RAC files without a licence); RAC and shared server; a system state of a busy instance (the lab's has
   about 80 processes, three in a chain: it ships as "tested on a small lab system"); the end of a diagnostic dump
-  inside a 10046 trace (one fixture); a hang chain session not in a wait, a chain over two instances; ORA-04031 traces;
+  inside a 10046 trace (one fixture); a hang chain session not in a wait, a chain over two instances; an ORA-04031
+  with several sub-pools (every sample has one), the incident form of ORA-04036 (only local files, not committed);
+  `_px_trace` on RAC;
   latch and mutex waits; a dump cut by `max_dump_file_size`. No reference tool for system state can be committed
   (`ass109.awk` is Oracle Support's): snapshots only.
 - **Not built** (decided out or later): a resource table of holders and waiters; a cache part for the scan (only if a
   fresh open of a 1 GB file measures over 5 s; the scan runs on every open, the cache keeps only the empty model);
-  block, redo, controlfile, buffer and library cache dumps, other event traces; taking a dump from the app; the
+  block, redo, controlfile, buffer and library cache dumps, event traces such as 10032 and 10104; taking a dump from the app; the
   assistant and `mtkprof mcp`; Compare, Cut and follow on a dump tab.
 - **Rough spots**: the heaps inside a process state are not nodes of the outline, so a call stack reading links the
   process state and only the heaps that are direct children of the dump; `RunLabel` (the oradebug command before a heap

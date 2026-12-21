@@ -39,7 +39,7 @@ describe('the guide is sourced or silent', () => {
   })
 
   it('names every kind the outline can have', () => {
-    for (const k of ['header', 'other', 'trace10046', 'heap', 'pga-summary', 'pga-detail', 'diagdump', 'procstate', 'sysstate', 'hang', 'deadlock', 'incident', 'title', 'banner', 'frame', 'process', 'so', 'chain', 'toc', 'extents', 'extent', 'freelists', 'bucket', 'unpinned', 'permanent', 'subheaps', 'px', 'px-run', 'px-part', 'px-blackbox']) {
+    for (const k of ['header', 'other', 'trace10046', 'heap', 'pga-summary', 'pga-detail', 'diagdump', 'procstate', 'sysstate', 'hang', 'deadlock', 'incident', 'title', 'banner', 'frame', 'process', 'so', 'chain', 'toc', 'extents', 'extent', 'freelists', 'bucket', 'unpinned', 'permanent', 'subheaps', 'sga-summary', 'px', 'px-run', 'px-part', 'px-blackbox']) {
       expect(KIND_NAME[k], k).toBeTruthy()
     }
   })

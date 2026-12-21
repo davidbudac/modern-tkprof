@@ -54,6 +54,11 @@ import (
 //	px run           ...:qerpxStart(): start parallelizer pxid:1 rwsrid:1     px_trace_join:42
 //	px part          the messages that begin a stage of a run (pxParts)        px_trace_join:43, :139, :338, ...
 //	px blackbox      === Begin of PX Blackbox (sql id: ...) ===, to its End    px_trace_join (after the release)
+//	sga summary      Begin Heap Summary Statistics Dump, Begin 4031 Diagnostic   diag_sga_summary:47; big/mem-probe (the block of an
+//	                 Information, to its End line and the rule after it       ORA-04031 incident, under its [TOC] markers)
+//	sga part         a title between "=" rules in an sga summary, and the      diag_sga_summary:49 (TOP 20 MEMORY USES ...);
+//	                 titles of sgaPlain, which stand without a rule           :893 (extent summary for heap)
+//	pga in a toc     ksm_4036_dump: ..., TOP 10 MEMORY USES FOR THIS PROCESS  big/mem-probe (an ORA-04036 incident)
 //	extent           EXTENT n addr=0x...                                      diag_heap_pga:10
 //	free lists       FREE LISTS:   and its  Bucket n size=...  lines          diag_heap_pga:(the line after the extents)
 //	unpinned         UNPINNED RECREATABLE CHUNKS (lru first):
@@ -93,6 +98,7 @@ const (
 	pSummary
 	pHeapNest // a heap dump nested in the part (a sampled heap of a PGA summary), and nothing else that starts a section
 	pPX       // a parallel execution trace: its runs, their parts, the PX Blackbox
+	pSGA      // an SGA memory summary: its tables
 )
 
 // ownProfile is the set of rules a node of this kind brings for its own lines. The kinds that are parts of
@@ -112,6 +118,8 @@ func ownProfile(kind string) profile {
 		return pSO | pBanner | pTitle
 	case "px":
 		return pPX
+	case "sga-summary":
+		return pSGA
 	case "pga-summary":
 		return pBanner | pTitle | pHeapNest
 	case "diagdump", "deadlock":
@@ -244,10 +252,18 @@ const (
 	endHeap
 	endPGADetail
 	endPXBox
+	endSGA4031
+	endSGASummary
 )
 
-func endOf(k trace.SectionKind) endRule {
+// endOf is the end rule of a section of kind k that starts with the line start.
+func endOf(k trace.SectionKind, start []byte) endRule {
 	switch k {
+	case trace.SectionSGASummary:
+		if is4031Start(start) {
+			return endSGA4031
+		}
+		return endSGASummary
 	case trace.SectionProcState:
 		return endProcState
 	case trace.SectionSysState:
@@ -275,6 +291,10 @@ func (e endRule) matchesEnd(line []byte, n, from int) (hit, withRule bool) {
 		return n > from+1 && len(line) == 54 && line[0] == '*' && bytes.Count(line, []byte{'*'}) == 54, false
 	case endPGADetail:
 		return exact(line, "End PGA memory detail dump"), true
+	case endSGA4031:
+		return exact(line, "End 4031 Diagnostic Information"), true
+	case endSGASummary:
+		return exact(line, "End Heap Summary Statistics Dump"), true
 	case endPXBox:
 		return len(line) > 0 && line[0] == '=' && bytes.Contains(line, []byte("End of PX Blackbox")), true
 	}
@@ -311,7 +331,7 @@ type sectionFacts struct {
 	incID    string
 	problem  string
 	incident bool   // diagdump: "Starting incident default dumps"
-	orano    string // deadlock: ORA-00060
+	orano    string // deadlock: ORA-00060; sga-summary: ORA-04031; pga-summary: the PGA limit
 }
 
 // startFacts reads what the start line itself says.
@@ -344,6 +364,17 @@ func startFacts(k trace.SectionKind, line []byte) sectionFacts {
 			if j := strings.LastIndexByte(s, ')'); j > i {
 				f.level = s[i : j+1]
 			}
+		}
+	case trace.SectionSGASummary:
+		if is4031Start(line) {
+			f.orano = "ORA-04031"
+		}
+	case trace.SectionPGASummary:
+		switch {
+		case strings.HasPrefix(s, "ksm_4036_dump"):
+			f.orano = "ORA-04036"
+		case trace.IsPGALimitLine(line):
+			f.orano = "over pga_aggregate_limit"
 		}
 	case trace.SectionDeadlock:
 		// DEADLOCK DETECTED ( ORA-00060 )
@@ -425,7 +456,15 @@ func (f *sectionFacts) title(k trace.SectionKind) string {
 		}
 		return "Heap dump"
 	case trace.SectionPGASummary:
+		if f.orano != "" {
+			return "PGA memory summary (" + f.orano + ")"
+		}
 		return "PGA memory summary"
+	case trace.SectionSGASummary:
+		if f.orano != "" {
+			return "SGA memory summary (" + f.orano + ")"
+		}
+		return "SGA memory summary"
 	case trace.SectionPGADetail:
 		if f.pid != "" {
 			return "PGA memory detail (pid " + f.pid + ")"
@@ -580,6 +619,8 @@ func tocTableLine(line []byte) (num int, title string, ok bool) {
 //	Archival Runtime State               redo transport structures of the instance                 big/diag_oom_incident:95120-97745 (2,626)
 //	KSM MGA SYSTEM DUMP - END            (the same: the part's body is the redo transport dump)    big/diag_sysstate_l266:80651-83383 (2,733)
 //	Auto SGA Transfer History            SGA granule transfers of the instance                     big/diag_oom_incident:97759-99380 (1,622)
+//	Dumping last N granules of Transfer  raw memory of the granules that moved between the pools   big/mem-probe i228420:3253-6528 (3,276)
+//	Dumping memory transfer history      SGA granule transfers of the instance                     big/mem-probe i228420:2200-3242 (1,043)
 //	START DDE Actions Dump               what the diagnostic framework's actions dumped            big/diag_oom_incident:99672-114947 (15,276)
 //
 // A part is not folded because it is large (the state objects of a process are not), but because its lines
@@ -598,6 +639,8 @@ var foldTable = []struct{ prefix, reason string }{
 	{"Archival Runtime State", "redo transport structures of the instance"},
 	{"KSM MGA SYSTEM DUMP - END", "redo transport structures of the instance"},
 	{"Auto SGA Transfer History", "SGA granule transfers of the instance"},
+	{"Dumping last ", "raw memory of the granules that moved between the pools"},
+	{"Dumping memory transfer history", "SGA granule transfers of the instance"},
 	{"START DDE Actions Dump", "what the diagnostic framework's actions dumped"},
 }
 

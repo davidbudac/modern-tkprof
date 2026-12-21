@@ -1,0 +1,336 @@
+== sga-summary 40-920
+{
+  "bytes": 1090519040,
+  "checks": [
+    {
+      "computed": 1090519040,
+      "line": 908,
+      "name": "sga-names",
+      "printed": 1090519040,
+      "state": "match",
+      "what": "the allocations by name and the smaller ones against the pool's extents"
+    },
+    {
+      "computed": 65,
+      "line": 890,
+      "name": "sga-extents",
+      "printed": 65,
+      "state": "match",
+      "what": "the extents by sub-pool and duration against the total"
+    }
+  ],
+  "components": [],
+  "extentTotal": 65,
+  "extents": [
+    {
+      "count": 23,
+      "duration": 0,
+      "line": 888,
+      "subpool": 1
+    },
+    {
+      "count": 42,
+      "duration": 3,
+      "line": 889,
+      "subpool": 1
+    }
+  ],
+  "free": 578539096,
+  "from": 40,
+  "kind": "sga-summary",
+  "lines": 881,
+  "names": [
+    {
+      "bytes": 578539096,
+      "chunks": 157400,
+      "line": 127,
+      "max": 785095712,
+      "name": "free memory",
+      "subpool": 1
+    },
+    {
+      "bytes": 74985096,
+      "chunks": 18284,
+      "line": 562,
+      "max": 202193416,
+      "name": "SQLA",
+      "pdb": 1,
+      "subpool": 1
+    },
+    {
+      "bytes": 41369568,
+      "chunks": 10187,
+      "line": 157,
+      "max": 65168712,
+      "name": "KGLH0",
+      "pdb": 1,
+      "subpool": 1
+    },
+    {
+      "bytes": 28302512,
+      "chunks": 6951,
+      "line": 852,
+      "max": 651693712,
+      "name": "SQLA",
+      "pdb": 3,
+      "subpool": 1
+    },
+    "... 751 more"
+  ],
+  "namesLine": 123,
+  "node": "sga-summary:40-920:1:1000",
+  "pdbs": [
+    {
+      "cached": {
+        "bytes": 141557760,
+        "text": "135 MB"
+      },
+      "id": 1,
+      "line": 915,
+      "listed": 422362296,
+      "total": {
+        "bytes": 448790528,
+        "text": "428 MB"
+      },
+      "uncached": {
+        "bytes": 307232768,
+        "text": "293 MB"
+      }
+    },
+    {
+      "cached": {
+        "bytes": 800768,
+        "text": "782 KB"
+      },
+      "id": 2,
+      "line": 916,
+      "listed": 6447328,
+      "total": {
+        "bytes": 5624832,
+        "text": "5493 KB"
+      },
+      "uncached": {
+        "bytes": 4824064,
+        "text": "4711 KB"
+      }
+    },
+    {
+      "cached": {
+        "bytes": 53477376,
+        "text": "51 MB"
+      },
+      "id": 3,
+      "line": 917,
+      "listed": 82052448,
+      "total": {
+        "bytes": 81788928,
+        "text": "78 MB"
+      },
+      "uncached": {
+        "bytes": 28311552,
+        "text": "27 MB"
+      }
+    }
+  ],
+  "pools": [
+    {
+      "alloc": {
+        "bytes": 511705088,
+        "text": "488 MB"
+      },
+      "free": {
+        "bytes": 578813952,
+        "text": "552 MB"
+      },
+      "line": 43,
+      "name": "SGA HEAP",
+      "rows": [
+        {
+          "line": 45,
+          "max": {
+            "bytes": 785383424,
+            "text": "749 MB"
+          },
+          "name": "free memory",
+          "percent": 53,
+          "size": {
+            "bytes": 578813952,
+            "text": "552 MB"
+          }
+        },
+        {
+          "line": 46,
+          "max": {
+            "bytes": 202375168,
+            "text": "193 MB"
+          },
+          "name": "SQLA",
+          "pdb": 1,
+          "percent": 7,
+          "size": {
+            "bytes": 75497472,
+            "text": "72 MB"
+          }
+        },
+        {
+          "line": 47,
+          "max": {
+            "bytes": 65011712,
+            "text": "62 MB"
+          },
+          "name": "KGLH0",
+          "pdb": 1,
+          "percent": 4,
+          "size": {
+            "bytes": 40894464,
+            "text": "39 MB"
+          }
+        },
+        {
+          "line": 48,
+          "max": {
+            "bytes": 652214272,
+            "text": "622 MB"
+          },
+          "name": "SQLA",
+          "pdb": 3,
+          "percent": 3,
+          "size": {
+            "bytes": 28311552,
+            "text": "27 MB"
+          }
+        },
+        "... 22 more"
+      ],
+      "total": {
+        "bytes": 1090519040,
+        "text": "1040 MB"
+      }
+    }
+  ],
+  "reserved": [
+    {
+      "duration": 0,
+      "line": 902,
+      "list": "default",
+      "reserved": 8493312,
+      "reservedFree": 486608,
+      "reservedUsed": 8006704,
+      "subpool": 1
+    },
+    {
+      "duration": 0,
+      "line": 903,
+      "list": "medium",
+      "reserved": 3161696,
+      "reservedFree": 2280504,
+      "reservedUsed": 881192,
+      "subpool": 1
+    },
+    {
+      "duration": 0,
+      "line": 904,
+      "list": "large",
+      "reserved": 7864008,
+      "reservedFree": 6815056,
+      "reservedUsed": 1048952,
+      "subpool": 1
+    },
+    {
+      "duration": 0,
+      "free": 25213168,
+      "line": 905,
+      "list": "Totals",
+      "memory": 385875968,
+      "reserved": 19519016,
+      "reservedFree": 9582168,
+      "reservedUsed": 9936848,
+      "subpool": 1
+    },
+    "... 2 more"
+  ],
+  "settings": [],
+  "smaller": 1117872,
+  "smallerLine": 882,
+  "stateObjects": {
+    "allocated": {
+      "count": 91431,
+      "size": {
+        "bytes": 11534336,
+        "text": "11 MB"
+      }
+    },
+    "free": {
+      "count": 11672,
+      "size": {
+        "bytes": 1494016,
+        "text": "1459 KB"
+      }
+    },
+    "line": 71,
+    "rows": [
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 78,
+        "notInUse": 36600,
+        "percent": 35,
+        "size": {
+          "bytes": 4684800,
+          "text": "4575 KB"
+        },
+        "total": 36600,
+        "type": "write state object"
+      },
+      {
+        "free": 8846,
+        "inUse": 3242,
+        "line": 79,
+        "notInUse": 0,
+        "percent": 11,
+        "size": {
+          "bytes": 1547264,
+          "text": "1511 KB"
+        },
+        "total": 12088,
+        "type": "LIBRARY OBJECT LOCK"
+      },
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 80,
+        "notInUse": 9999,
+        "percent": 9,
+        "size": {
+          "bytes": 1280000,
+          "text": "1250 KB"
+        },
+        "total": 9999,
+        "type": "imc buf hdl"
+      },
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 81,
+        "notInUse": 9150,
+        "percent": 8,
+        "size": {
+          "bytes": 1171456,
+          "text": "1144 KB"
+        },
+        "total": 9150,
+        "type": "file state object"
+      },
+      "... 16 more"
+    ],
+    "total": {
+      "count": 103103,
+      "size": {
+        "bytes": 13631488,
+        "text": "13 MB"
+      }
+    }
+  },
+  "subpools": 1,
+  "to": 920
+}

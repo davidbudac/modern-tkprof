@@ -1,0 +1,743 @@
+== incident 32-3251
+{
+  "barriers": [],
+  "binaryFrames": 0,
+  "cursors": [
+    {
+      "bindCount": 0,
+      "binds": [],
+      "from": 607,
+      "group": "open",
+      "sqlId": "9p6bq1v54k13j",
+      "statement": "select value$ from sys.props$ where name = :1",
+      "to": 771
+    }
+  ],
+  "cursorsTotal": 1,
+  "error": {
+    "incident": {
+      "args": [],
+      "id": "228420",
+      "line": 36,
+      "problem": "ORA 4031"
+    },
+    "lines": [
+      {
+        "line": 36,
+        "text": "ORA-04031: unable to allocate 40 bytes of shared memory (\"shared pool\",\"select value$ from sys.props...\",\"SQLA\",\"tmp\")"
+      }
+    ]
+  },
+  "frames": [
+    {
+      "callee": "kgdsdst()",
+      "function": "ksedst1",
+      "line": 776,
+      "n": 1,
+      "offset": 95,
+      "own": true,
+      "text": "ksedst1()+95"
+    },
+    {
+      "callee": "ksedst1()",
+      "function": "ksedst",
+      "line": 779,
+      "n": 2,
+      "offset": 58,
+      "own": true,
+      "text": "ksedst()+58"
+    },
+    {
+      "callee": "ksedst()",
+      "function": "ksm_4031_dump",
+      "line": 782,
+      "n": 3,
+      "offset": 1093,
+      "text": "ksm_4031_dump()+1093"
+    },
+    {
+      "callee": "ksm_4031_dump()",
+      "function": "ksmasg",
+      "line": 785,
+      "n": 4,
+      "offset": 581,
+      "text": "ksmasg()+581"
+    },
+    "... 48 more"
+  ],
+  "framesLine": 772,
+  "framesSource": "table",
+  "from": 32,
+  "kind": "callstack",
+  "lines": 3220,
+  "links": [
+    {
+      "from": 45,
+      "kind": "sga-summary",
+      "node": "sga-summary:45-3251:3:1080",
+      "title": "SGA memory summary (ORA-04031)",
+      "to": 3251
+    }
+  ],
+  "node": "incident:32-3251:1:80",
+  "notes": [
+    "no \"dbkedDefDump(): Starting\" line in this part",
+    "frames are read from the Call Stack Trace table (the dump has no Binary Stack Dump); names that wrap there are joined"
+  ],
+  "own": 2,
+  "plsql": [],
+  "shortStack": "ksedst1()+95\u003c-ksedst()+58\u003c-ksm_4031_dump()+1093\u003c-ksmasg()+581\u003c-kgh_invoke_alloc_cb()+162\u003c-kghnospc()+4690\u003c-kghalf()+2018\u003c-kksLoadChild()+2999\u003c-kxsGetRuntimeLock()+2335\u003c-kksfbc()+20050\u003c-opiexe()+2970\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-kkdlpRCOperation()+332\u003c-kkdlpReadProps()+15\u003c-kqrReadFromDB()+414\u003c-kqrpre2()+4139\u003c-kqrpre1()+40\u003c-kkdlpExecSqlCbk()+408\u003c-kkdlpExecSql()+101\u003c-kkdlpGet()+306\u003c-kkaegdd_get_db_default()+493\u003c-kkaeudd_use_db_default()+27\u003c-kebm_set_edition()+211\u003c-ksb_act_run_int()+117\u003c-ksb_act_run()+447\u003c-ksbcti()+180\u003c-ksbabs()+713\u003c-ksbrdp()+1167\u003c-opirip()+541\u003c-opidrv()+581\u003c-sou2o()+165\u003c-opimai_real()+173\u003c-ssthrdmain()+417\u003c-main()+256\u003c-__libc_start_call_main()+128\u003c-Call stack signature:\u003c-Partial call stack si\u003c-'call stack performan\u003c-total\u003c-setup\u003c-stack unwind\u003c-symbol translation\u003c-printing the call sta\u003c-printing frame data\u003c-printing argument dat",
+  "shortStackNoOwn": "ksm_4031_dump()+1093\u003c-ksmasg()+581\u003c-kgh_invoke_alloc_cb()+162\u003c-kghnospc()+4690\u003c-kghalf()+2018\u003c-kksLoadChild()+2999\u003c-kxsGetRuntimeLock()+2335\u003c-kksfbc()+20050\u003c-opiexe()+2970\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-kkdlpRCOperation()+332\u003c-kkdlpReadProps()+15\u003c-kqrReadFromDB()+414\u003c-kqrpre2()+4139\u003c-kqrpre1()+40\u003c-kkdlpExecSqlCbk()+408\u003c-kkdlpExecSql()+101\u003c-kkdlpGet()+306\u003c-kkaegdd_get_db_default()+493\u003c-kkaeudd_use_db_default()+27\u003c-kebm_set_edition()+211\u003c-ksb_act_run_int()+117\u003c-ksb_act_run()+447\u003c-ksbcti()+180\u003c-ksbabs()+713\u003c-ksbrdp()+1167\u003c-opirip()+541\u003c-opidrv()+581\u003c-sou2o()+165\u003c-opimai_real()+173\u003c-ssthrdmain()+417\u003c-main()+256\u003c-__libc_start_call_main()+128\u003c-Call stack signature:\u003c-Partial call stack si\u003c-'call stack performan\u003c-total\u003c-setup\u003c-stack unwind\u003c-symbol translation\u003c-printing the call sta\u003c-printing frame data\u003c-printing argument dat",
+  "start": {
+    "flags": "",
+    "incident": false,
+    "level": 0,
+    "line": 0,
+    "mask": ""
+  },
+  "tableFrames": 52,
+  "to": 3251
+}
+== toc 39-3251
+{
+  "barriers": [],
+  "binaryFrames": 0,
+  "cursors": [
+    {
+      "bindCount": 0,
+      "binds": [],
+      "from": 607,
+      "group": "open",
+      "sqlId": "9p6bq1v54k13j",
+      "statement": "select value$ from sys.props$ where name = :1",
+      "to": 771
+    }
+  ],
+  "cursorsTotal": 1,
+  "error": {
+    "incident": {
+      "args": [],
+      "id": "228420",
+      "line": 0,
+      "problem": "ORA 4031"
+    },
+    "lines": []
+  },
+  "frames": [
+    {
+      "callee": "kgdsdst()",
+      "function": "ksedst1",
+      "line": 776,
+      "n": 1,
+      "offset": 95,
+      "own": true,
+      "text": "ksedst1()+95"
+    },
+    {
+      "callee": "ksedst1()",
+      "function": "ksedst",
+      "line": 779,
+      "n": 2,
+      "offset": 58,
+      "own": true,
+      "text": "ksedst()+58"
+    },
+    {
+      "callee": "ksedst()",
+      "function": "ksm_4031_dump",
+      "line": 782,
+      "n": 3,
+      "offset": 1093,
+      "text": "ksm_4031_dump()+1093"
+    },
+    {
+      "callee": "ksm_4031_dump()",
+      "function": "ksmasg",
+      "line": 785,
+      "n": 4,
+      "offset": 581,
+      "text": "ksmasg()+581"
+    },
+    "... 48 more"
+  ],
+  "framesLine": 772,
+  "framesSource": "table",
+  "from": 39,
+  "kind": "callstack",
+  "lines": 3213,
+  "links": [
+    {
+      "from": 45,
+      "kind": "sga-summary",
+      "node": "sga-summary:45-3251:3:1080",
+      "title": "SGA memory summary (ORA-04031)",
+      "to": 3251
+    }
+  ],
+  "node": "toc:39-3251:1:80",
+  "notes": [
+    "no \"dbkedDefDump(): Starting\" line in this part",
+    "frames are read from the Call Stack Trace table (the dump has no Binary Stack Dump); names that wrap there are joined"
+  ],
+  "own": 2,
+  "plsql": [],
+  "shortStack": "ksedst1()+95\u003c-ksedst()+58\u003c-ksm_4031_dump()+1093\u003c-ksmasg()+581\u003c-kgh_invoke_alloc_cb()+162\u003c-kghnospc()+4690\u003c-kghalf()+2018\u003c-kksLoadChild()+2999\u003c-kxsGetRuntimeLock()+2335\u003c-kksfbc()+20050\u003c-opiexe()+2970\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-kkdlpRCOperation()+332\u003c-kkdlpReadProps()+15\u003c-kqrReadFromDB()+414\u003c-kqrpre2()+4139\u003c-kqrpre1()+40\u003c-kkdlpExecSqlCbk()+408\u003c-kkdlpExecSql()+101\u003c-kkdlpGet()+306\u003c-kkaegdd_get_db_default()+493\u003c-kkaeudd_use_db_default()+27\u003c-kebm_set_edition()+211\u003c-ksb_act_run_int()+117\u003c-ksb_act_run()+447\u003c-ksbcti()+180\u003c-ksbabs()+713\u003c-ksbrdp()+1167\u003c-opirip()+541\u003c-opidrv()+581\u003c-sou2o()+165\u003c-opimai_real()+173\u003c-ssthrdmain()+417\u003c-main()+256\u003c-__libc_start_call_main()+128\u003c-Call stack signature:\u003c-Partial call stack si\u003c-'call stack performan\u003c-total\u003c-setup\u003c-stack unwind\u003c-symbol translation\u003c-printing the call sta\u003c-printing frame data\u003c-printing argument dat",
+  "shortStackNoOwn": "ksm_4031_dump()+1093\u003c-ksmasg()+581\u003c-kgh_invoke_alloc_cb()+162\u003c-kghnospc()+4690\u003c-kghalf()+2018\u003c-kksLoadChild()+2999\u003c-kxsGetRuntimeLock()+2335\u003c-kksfbc()+20050\u003c-opiexe()+2970\u003c-opiall0()+1382\u003c-opikpr()+595\u003c-opiodr()+1264\u003c-rpidrus()+198\u003c-skgmstack()+65\u003c-rpidru()+132\u003c-rpiswu2()+543\u003c-kprball()+1055\u003c-kkdlpRCOperation()+332\u003c-kkdlpReadProps()+15\u003c-kqrReadFromDB()+414\u003c-kqrpre2()+4139\u003c-kqrpre1()+40\u003c-kkdlpExecSqlCbk()+408\u003c-kkdlpExecSql()+101\u003c-kkdlpGet()+306\u003c-kkaegdd_get_db_default()+493\u003c-kkaeudd_use_db_default()+27\u003c-kebm_set_edition()+211\u003c-ksb_act_run_int()+117\u003c-ksb_act_run()+447\u003c-ksbcti()+180\u003c-ksbabs()+713\u003c-ksbrdp()+1167\u003c-opirip()+541\u003c-opidrv()+581\u003c-sou2o()+165\u003c-opimai_real()+173\u003c-ssthrdmain()+417\u003c-main()+256\u003c-__libc_start_call_main()+128\u003c-Call stack signature:\u003c-Partial call stack si\u003c-'call stack performan\u003c-total\u003c-setup\u003c-stack unwind\u003c-symbol translation\u003c-printing the call sta\u003c-printing frame data\u003c-printing argument dat",
+  "start": {
+    "flags": "",
+    "incident": false,
+    "level": 0,
+    "line": 0,
+    "mask": ""
+  },
+  "tableFrames": 52,
+  "to": 3251
+}
+== sga-summary 45-3251
+{
+  "bytes": 1140850688,
+  "checks": [
+    {
+      "computed": 1140850688,
+      "line": 2000,
+      "name": "sga-names",
+      "printed": 1140850688,
+      "state": "match",
+      "what": "the allocations by name and the smaller ones against the pool's extents"
+    },
+    {
+      "computed": 68,
+      "line": 2001,
+      "name": "sga-extents",
+      "printed": 68,
+      "state": "match",
+      "what": "the extents by sub-pool and duration against the total"
+    }
+  ],
+  "components": [
+    {
+      "granules": 68,
+      "grows": 6,
+      "line": 2164,
+      "min": 2,
+      "name": "shared pool",
+      "now": {
+        "bytes": 1140850688,
+        "text": "1088 MB"
+      },
+      "resizeLine": 3244,
+      "shrinks": 0,
+      "start": {
+        "bytes": 1090519040,
+        "text": "1040 MB"
+      },
+      "target": 68
+    },
+    {
+      "granules": 1,
+      "grows": 0,
+      "line": 2166,
+      "min": 0,
+      "name": "large pool",
+      "now": {
+        "bytes": 16777216,
+        "text": "16 MB"
+      },
+      "resizeLine": 3245,
+      "shrinks": 0,
+      "start": {
+        "bytes": 16777216,
+        "text": "16 MB"
+      },
+      "target": 1
+    },
+    {
+      "granules": 3,
+      "grows": 0,
+      "line": 2168,
+      "min": 0,
+      "name": "java pool",
+      "now": {
+        "bytes": 50331648,
+        "text": "48 MB"
+      },
+      "resizeLine": 3246,
+      "shrinks": 0,
+      "start": {
+        "bytes": 50331648,
+        "text": "48 MB"
+      },
+      "target": 3
+    },
+    {
+      "granules": 16,
+      "grows": 0,
+      "line": 2170,
+      "min": 16,
+      "name": "streams pool",
+      "now": {
+        "bytes": 268435456,
+        "text": "256 MB"
+      },
+      "resizeLine": 3247,
+      "shrinks": 0,
+      "start": {
+        "bytes": 268435456,
+        "text": "256 MB"
+      },
+      "target": 16
+    },
+    "... 4 more"
+  ],
+  "cut": true,
+  "error": {
+    "bytes": 40,
+    "code": "ORA-04031",
+    "comment": "tmp",
+    "heap": "SQLA",
+    "line": 36,
+    "object": "select value$ from sys.props...",
+    "pool": "shared pool",
+    "text": "ORA-04031: unable to allocate 40 bytes of shared memory (\"shared pool\",\"select value$ from sys.props...\",\"SQLA\",\"tmp\")"
+  },
+  "extentTotal": 68,
+  "extents": [
+    {
+      "count": 29,
+      "duration": 0,
+      "line": 1999,
+      "subpool": 1
+    },
+    {
+      "count": 39,
+      "duration": 3,
+      "line": 2000,
+      "subpool": 1
+    }
+  ],
+  "free": 291861752,
+  "from": 45,
+  "granuleSize": 16777216,
+  "kind": "sga-summary",
+  "lines": 3207,
+  "names": [
+    {
+      "bytes": 331329768,
+      "chunks": 80570,
+      "line": 1971,
+      "max": 527385240,
+      "name": "SQLA",
+      "pdb": 3,
+      "subpool": 1
+    },
+    {
+      "bytes": 291861752,
+      "chunks": 130612,
+      "line": 1267,
+      "max": 638533072,
+      "name": "free memory",
+      "subpool": 1
+    },
+    {
+      "bytes": 261107816,
+      "chunks": 63478,
+      "line": 1691,
+      "max": 381420744,
+      "name": "SQLA",
+      "pdb": 1,
+      "subpool": 1
+    },
+    {
+      "bytes": 12646848,
+      "chunks": 17,
+      "line": 1346,
+      "max": 12646848,
+      "name": "SO private sga",
+      "pdb": 1,
+      "subpool": 1
+    },
+    "... 722 more"
+  ],
+  "namesLine": 1263,
+  "node": "sga-summary:45-3251:3:1080",
+  "note": "Free memory is one number for the whole pool. The dump does not say how large the free chunks are or which extents they are in, so it does not show whether a request of this size would have fitted.",
+  "pdbs": [
+    {
+      "cached": {
+        "bytes": 5532672,
+        "text": "5403 KB"
+      },
+      "id": 1,
+      "line": 1259,
+      "listed": 499871832,
+      "total": {
+        "bytes": 503316480,
+        "text": "480 MB"
+      },
+      "uncached": {
+        "bytes": 497025024,
+        "text": "474 MB"
+      }
+    },
+    {
+      "cached": {
+        "bytes": 108544,
+        "text": "106 KB"
+      },
+      "id": 2,
+      "line": 1260,
+      "listed": 5125128,
+      "total": {
+        "bytes": 4304896,
+        "text": "4204 KB"
+      },
+      "uncached": {
+        "bytes": 4196352,
+        "text": "4098 KB"
+      }
+    },
+    {
+      "cached": {
+        "bytes": 2685952,
+        "text": "2623 KB"
+      },
+      "id": 3,
+      "line": 1261,
+      "listed": 342870232,
+      "total": {
+        "bytes": 342884352,
+        "text": "327 MB"
+      },
+      "uncached": {
+        "bytes": 339738624,
+        "text": "324 MB"
+      }
+    }
+  ],
+  "pools": [
+    {
+      "alloc": {
+        "bytes": 849346560,
+        "text": "810 MB"
+      },
+      "free": {
+        "bytes": 291504128,
+        "text": "278 MB"
+      },
+      "line": 1093,
+      "name": "SGA HEAP",
+      "rows": [
+        {
+          "line": 1095,
+          "max": {
+            "bytes": 527433728,
+            "text": "503 MB"
+          },
+          "name": "SQLA",
+          "pdb": 3,
+          "percent": 29,
+          "size": {
+            "bytes": 331350016,
+            "text": "316 MB"
+          }
+        },
+        {
+          "line": 1096,
+          "max": {
+            "bytes": 638582784,
+            "text": "609 MB"
+          },
+          "name": "free memory",
+          "percent": 26,
+          "size": {
+            "bytes": 291504128,
+            "text": "278 MB"
+          }
+        },
+        {
+          "line": 1097,
+          "max": {
+            "bytes": 381681664,
+            "text": "364 MB"
+          },
+          "name": "SQLA",
+          "pdb": 1,
+          "percent": 23,
+          "size": {
+            "bytes": 261095424,
+            "text": "249 MB"
+          }
+        },
+        {
+          "line": 1098,
+          "max": {
+            "bytes": 12582912,
+            "text": "12 MB"
+          },
+          "name": "SO private sga",
+          "pdb": 1,
+          "percent": 1,
+          "size": {
+            "bytes": 12582912,
+            "text": "12 MB"
+          }
+        },
+        "... 27 more"
+      ],
+      "total": {
+        "bytes": 1140850688,
+        "text": "1088 MB"
+      }
+    },
+    {
+      "alloc": {
+        "bytes": 491520,
+        "text": "480 KB"
+      },
+      "free": {
+        "bytes": 16777216,
+        "text": "16 MB"
+      },
+      "line": 1124,
+      "name": "LARGE POOL",
+      "rows": [
+        {
+          "line": 1126,
+          "max": {
+            "bytes": 16777216,
+            "text": "16 MB"
+          },
+          "name": "free memory",
+          "percent": 97,
+          "size": {
+            "bytes": 16777216,
+            "text": "16 MB"
+          }
+        },
+        {
+          "line": 1127,
+          "max": {
+            "bytes": 1105920,
+            "text": "1080 KB"
+          },
+          "name": "PX msg pool",
+          "pdb": 1,
+          "percent": 3,
+          "size": {
+            "bytes": 491520,
+            "text": "480 KB"
+          }
+        },
+        {
+          "line": 1138,
+          "max": {
+            "bytes": 16384,
+            "text": "16 KB"
+          },
+          "name": "qesblFilter_seg",
+          "pdb": 1
+        }
+      ],
+      "total": {
+        "bytes": 16777216,
+        "text": "16 MB"
+      }
+    },
+    {
+      "line": 1140,
+      "name": "JAVA POOL",
+      "rows": []
+    },
+    {
+      "alloc": {
+        "bytes": 681984,
+        "text": "666 KB"
+      },
+      "free": {
+        "bytes": 32505856,
+        "text": "31 MB"
+      },
+      "line": 1146,
+      "name": "STREAMS POOL",
+      "rows": [
+        {
+          "line": 1148,
+          "max": {
+            "bytes": 33554432,
+            "text": "32 MB"
+          },
+          "name": "free memory",
+          "percent": 98,
+          "size": {
+            "bytes": 32505856,
+            "text": "31 MB"
+          }
+        },
+        {
+          "line": 1149,
+          "max": {
+            "bytes": 662528,
+            "text": "647 KB"
+          },
+          "name": "KWSHT hash buckets",
+          "pdb": 3,
+          "percent": 2,
+          "size": {
+            "bytes": 662528,
+            "text": "647 KB"
+          }
+        },
+        {
+          "line": 1150,
+          "max": {
+            "bytes": 5120,
+            "text": "5 KB"
+          },
+          "name": "recov_kgqbtctx",
+          "pdb": 3,
+          "percent": 0,
+          "size": {
+            "bytes": 5120,
+            "text": "5 KB"
+          }
+        },
+        {
+          "line": 1151,
+          "max": {
+            "bytes": 5120,
+            "text": "5 KB"
+          },
+          "name": "KWQDL hash table element",
+          "pdb": 3,
+          "percent": 0,
+          "size": {
+            "bytes": 5120,
+            "text": "5 KB"
+          }
+        },
+        "... 5 more"
+      ],
+      "total": {
+        "bytes": 33554432,
+        "text": "32 MB"
+      }
+    }
+  ],
+  "request": {
+    "bytes": 40,
+    "comment": "tmp",
+    "desc": "0x94c279d0",
+    "duration": 3,
+    "heap": "SQLA",
+    "heapLine": 70,
+    "line": 59,
+    "subpool": 1
+  },
+  "reserved": [],
+  "settings": [
+    {
+      "line": 54,
+      "name": "Current information setting",
+      "value": "04014fff"
+    },
+    {
+      "line": 55,
+      "name": "SGA Heap Dump Interval",
+      "value": "3600 seconds"
+    },
+    {
+      "line": 56,
+      "name": "Dump Interval",
+      "value": "300 seconds"
+    },
+    {
+      "line": 57,
+      "name": "Last Dump Time",
+      "value": "12/16/2026 09:06:06"
+    },
+    "... 1 more"
+  ],
+  "smaller": 1121744,
+  "smallerLine": 1993,
+  "stateObjects": {
+    "allocated": {
+      "count": 92968,
+      "size": {
+        "bytes": 11534336,
+        "text": "11 MB"
+      }
+    },
+    "free": {
+      "count": 2126,
+      "size": {
+        "bytes": 272384,
+        "text": "266 KB"
+      }
+    },
+    "line": 1203,
+    "rows": [
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 1210,
+        "notInUse": 36600,
+        "percent": 38,
+        "size": {
+          "bytes": 4684800,
+          "text": "4575 KB"
+        },
+        "total": 36600,
+        "type": "write state object"
+      },
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 1211,
+        "notInUse": 9999,
+        "percent": 10,
+        "size": {
+          "bytes": 1280000,
+          "text": "1250 KB"
+        },
+        "total": 9999,
+        "type": "imc buf hdl"
+      },
+      {
+        "free": 0,
+        "inUse": 0,
+        "line": 1212,
+        "notInUse": 9150,
+        "percent": 9,
+        "size": {
+          "bytes": 1171456,
+          "text": "1144 KB"
+        },
+        "total": 9150,
+        "type": "file state object"
+      },
+      {
+        "free": 0,
+        "inUse": 60,
+        "line": 1213,
+        "notInUse": 5560,
+        "percent": 5,
+        "size": {
+          "bytes": 719872,
+          "text": "703 KB"
+        },
+        "total": 5620,
+        "type": "enqueue"
+      },
+      "... 16 more"
+    ],
+    "total": {
+      "count": 95094,
+      "size": {
+        "bytes": 12582912,
+        "text": "12 MB"
+      }
+    }
+  },
+  "subpools": 1,
+  "to": 3251
+}

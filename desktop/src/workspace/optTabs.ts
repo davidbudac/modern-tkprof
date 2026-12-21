@@ -70,6 +70,7 @@ const SECTION_NOUNS: Record<string, [string, string]> = {
   hang: ['hang analysis', 'hang analyses'],
   deadlock: ['deadlock graph', 'deadlock graphs'],
   incident: ['incident', 'incidents'],
+  'sga-summary': ['SGA summary', 'SGA summaries'],
   px: ['PX trace', 'PX traces'],
 }
 

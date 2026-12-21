@@ -1,0 +1,7 @@
+file diag_pga_limit.trc: 70 lines, version "19.27.0.0.0" tested=true, 0 10046 record lines, 0 unplaced
+section pga-summary 32-70
+outline:
+  1-31 (31) header: File header  [Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production]
++ 32-70 (39) pga-summary: PGA memory summary (over pga_aggregate_limit) reading=pga-summary
+      36-43 (8) title: Abridged Call Stack Trace
+      44-70 (27) banner: PRIVATE MEMORY SUMMARY FOR THIS PROCESS

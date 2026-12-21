@@ -590,7 +590,8 @@ page's outputs. `mtkprof lint file.trc` lists the 10053 line kinds and the dumps
 ## The dump reader
 
 Besides SQL trace records, Oracle writes *diagnostic dumps* into trace files: heap dumps, PGA memory dumps, the error
-stack and call stack an errorstack writes, process state, system state, hang analysis, deadlock graphs, incident files.
+stack and call stack an errorstack writes, process state, system state, hang analysis, deadlock graphs, incident files, the memory tables of an ORA-04031 or
+ORA-04036, the parallel execution trace (`_px_trace`).
 They are long and hard to read as they come (a heap dump is one line per chunk of memory, a system state a tree of
 state objects per process). The **dump reader** makes such a file navigable, and for the kinds it knows computes a
 *reading*: a summary of the part, with every fact linked to its line. It is an add-on beside the 10046 and 10053
@@ -698,6 +699,18 @@ comes from; otherwise "No guide text for this kind of section". It says how to r
 - **Deadlock graph**: ORA-00060 and the session that wrote the trace (the victim), the cycle drawn as sessions waiting
   for a resource held by the next, the graph as the dump's own table, each waiting session's block, the rows waited on,
   and the diagnostic dump that follows, a link to its call stack reading.
+- **SGA memory summary** (an ORA-04031 incident, where the call stack reading links to it; `oradebug dump sga_summary 1`):
+  what was asked for, for what and from which heap, how much of the shared pool was free, then **the shared pool by name**
+  with exact bytes, the most each has been and its container (sortable; the buttons limit it to one container), checked
+  against the pool's extents, by container, by sub-pool and duration, the other pools, the components of the SGA with
+  their resizes, the state objects. The dump does not print how large the free chunks are, so it cannot show why a small
+  request failed with free memory left; the reading says so.
+- **Over pga_aggregate_limit** (ORA-04036): the PGA memory summary with the instance's PGA and its limit (in the
+  incident), or what this process asked for last, whether it was interrupted and its call stack (in its own trace file).
+- **Parallel execution trace** (`alter session set "_px_trace" = high, all`): a row per parallelizer with the degree
+  requested and obtained, and for the chosen one each reduction with Oracle's reason, the wait in the statement queue,
+  and per DFO the granules and blocks each server got. It counts scans only. The coordinator's file says why the degree
+  is what it is; a server's file has that server's part. Format: `docs/trace-format-px.md`.
 
 **Bookmarks and notes.** `b` (or the bookmark button) bookmarks the selected line, or removes the bookmark; the
 *Bookmarks* tab lists them with the part they are in and a note box. They belong to the file by its content identity

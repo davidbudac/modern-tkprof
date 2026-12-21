@@ -98,7 +98,9 @@ import (
 // (model.PersistVersion 6). 14: the aggregates hold the co-stall result
 // (analyze.AccumPersistVersion 5). 15: the lines of a parallel execution trace
 // ("_px_trace") are a diagnostic section and no longer unknown lines, so a
-// session cached before holds the old unknown-line counts and no section.
+// session cached before holds the old unknown-line counts and no section; so
+// are the memory tables of an ORA-04031 and the lines of a session over
+// pga_aggregate_limit.
 const CacheIndexFormat = 15
 
 // cacheParts are the versions of the files of an entry at CacheIndexFormat.

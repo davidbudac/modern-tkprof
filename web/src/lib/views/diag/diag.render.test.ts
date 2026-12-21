@@ -146,7 +146,7 @@ describe('the facts bar', () => {
 
 describe('the registry of readings', () => {
   it('has the heap, PGA, call stack, process, system state, hang and deadlock readings, registers a component by kind and forgets it', () => {
-    expect(registeredReadings().sort()).toEqual(['callstack', 'deadlock', 'hang', 'heap', 'pga-detail', 'pga-summary', 'procstate', 'px', 'sysstate'])
+    expect(registeredReadings().sort()).toEqual(['callstack', 'deadlock', 'hang', 'heap', 'pga-detail', 'pga-summary', 'procstate', 'px', 'sga-summary', 'sysstate'])
     const C = () => null
     expect(readingView('demo')).toBeUndefined()
     registerReading('demo', C)

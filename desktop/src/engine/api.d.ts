@@ -1161,8 +1161,9 @@ export interface paths {
          *     cursors), `procstate` (`DiagProcState`: a process, its session, wait, blockers and holds), `sysstate`
          *     (`DiagSysState`: the process table and the blocker tree of a system state), `hang` (`DiagHangReading`:
          *     the chains of a hang analysis), `deadlock` (`DiagDeadlock`: the graph, the cycle and the sessions of
-         *     a deadlock) and `px` (`DiagPX`: a parallel execution trace: how each statement's degree came about and how the
-         *     granules of its scans were spread over the servers). Readings are addressed by node because a heap dump can sit inside
+         *     a deadlock), `px` (`DiagPX`: a parallel execution trace: how each statement's degree came about and how the
+         *     granules of its scans were spread over the servers) and `sga-summary` (`DiagSGASummary`: the shared pool of an
+         *     ORA-04031 by name and container, checked against its extents, and the request that failed). Readings are addressed by node because a heap dump can sit inside
          *     another section (an errorstack, a banner of a PGA summary). A reading is computed on demand by scanning
          *     the node's own lines (a heap of 500,000 lines in well under a second) and kept in a small cache; nothing
          *     is persisted. 404 (envelope) for a node whose kind has no reading ("no reading for this kind of
@@ -2223,7 +2224,7 @@ export interface components {
         };
         DiagSection: {
             /** @enum {string} */
-            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px";
+            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px" | "sga-summary";
             first: number;
             last: number;
             /** @description a kind that has an end line stopped without reaching it */
@@ -2244,7 +2245,7 @@ export interface components {
         DiagNode: {
             /** @description unique in the file and stable for it ("heap:32-923:1:200"); `root` is the top level */
             id: string;
-            /** @description header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps, px-run, px-part, px-blackbox */
+            /** @description header, other, trace10046; a section (heap, pga-summary, pga-detail, diagdump, procstate, sysstate, hang, deadlock, incident, px, sga-summary); inside one: title, banner, frame, process, so, chain, toc, extents, extent, freelists, bucket, unpinned, permanent, subheaps, px-run, px-part, px-blackbox */
             kind: string;
             /** @description plain words: "Heap dump: pga heap", "Diagnostic dump (level 2)", "Process 6: PMON", "Other lines" */
             title: string;
@@ -2267,10 +2268,10 @@ export interface components {
             /** @description a section whose end line was not reached */
             cut?: boolean;
             /**
-             * @description the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections, px for a parallel execution trace and for each parallelizer in it (px-run).
+             * @description the kind of the computed reading the node has (`api/diag/reading?node=`); absent when it has none: heap for a heap dump, pga-summary, pga-detail, callstack for a diagnostic dump (also an incident file and its Dump for incident part), procstate for a process state and for a PROCESS n of a system state, sysstate, hang and deadlock for those sections, px for a parallel execution trace and for each parallelizer in it (px-run), sga-summary for the memory tables of the SGA (an ORA-04031 incident, the dump sga_summary).
              * @enum {string}
              */
-            reading?: "heap" | "pga-summary" | "pga-detail" | "callstack" | "procstate" | "sysstate" | "hang" | "deadlock" | "px";
+            reading?: "heap" | "pga-summary" | "pga-detail" | "callstack" | "procstate" | "sysstate" | "hang" | "deadlock" | "px" | "sga-summary";
             /** @description a short reason, in plain words, for a part whose text is noise by default ("frame data: registers and memory of each frame"): a client shows it closed. Set on child nodes only (the binary stack dump, the argument and register address dump, the process map dump, the fixed areas dump and its areas, pinned buffer history and block dumps, the compile-time constants, redo transport structures, SGA granule transfers, the diagnostic framework's actions); absent for every other part. Never set on a section */
             fold?: string;
         };
@@ -2286,7 +2287,202 @@ export interface components {
             next?: number;
         };
         /** @description a computed reading of a node; the first field `kind` says which (docs/PLAN-DIAG.md § The readings) */
-        DiagReading: components["schemas"]["DiagHeapReading"] | components["schemas"]["DiagPGASummary"] | components["schemas"]["DiagPGADetail"] | components["schemas"]["DiagCallStack"] | components["schemas"]["DiagProcState"] | components["schemas"]["DiagSysState"] | components["schemas"]["DiagHangReading"] | components["schemas"]["DiagDeadlock"] | components["schemas"]["DiagPX"];
+        DiagReading: components["schemas"]["DiagHeapReading"] | components["schemas"]["DiagPGASummary"] | components["schemas"]["DiagPGADetail"] | components["schemas"]["DiagCallStack"] | components["schemas"]["DiagProcState"] | components["schemas"]["DiagSysState"] | components["schemas"]["DiagHangReading"] | components["schemas"]["DiagDeadlock"] | components["schemas"]["DiagPX"] | components["schemas"]["DiagSGASummary"];
+        /** @description the reading of an sga-summary node. */
+        DiagSGASummary: {
+            /**
+             * @description "sga-summary" (enum property replaced by openapi-typescript)
+             * @enum {string}
+             */
+            kind: "sga-summary";
+            node: string;
+            from: number;
+            to: number;
+            lines: number;
+            /** @description the end line was not reached */
+            cut?: boolean;
+            /** @description Error is the ORA-04031 the dump was written for, Request the block's own account of it. */
+            error?: components["schemas"]["DiagMemError"];
+            request?: components["schemas"]["DiagSGARequest"];
+            /** @description the block's own settings: how often it is written, when it was last */
+            settings: components["schemas"]["DiagPGAKV"][];
+            /** @description the largest uses per pool, rounded as printed */
+            pools: components["schemas"]["DiagSGAPool"][];
+            /** @description Names is the exact list, most bytes first; Smaller what it sums up as "sum of smaller allocations"; Bytes the sum of all (with Smaller); Free its "free memory" row. */
+            names: components["schemas"]["DiagSGAName"][];
+            namesLine?: number;
+            namesOmitted?: number;
+            smaller: number;
+            smallerLine?: number;
+            bytes: number;
+            free: number;
+            subpools: number;
+            pdbs: components["schemas"]["DiagSGAPDB"][];
+            extents: components["schemas"]["DiagSGAExtents"][];
+            /** @description "total heap extent count = 68" */
+            extentTotal?: number;
+            granuleSize?: number;
+            reserved: components["schemas"]["DiagSGAReserved"][];
+            stateObjects?: components["schemas"]["DiagSGAStateObj"];
+            components: components["schemas"]["DiagSGAComponent"][];
+            checks: components["schemas"]["DiagHeapCheck"][];
+            /** @description what the dump does not say about its free memory, when it has a request */
+            note?: string;
+        };
+        /** @description the error a memory dump was written for: ORA-04031, ORA-04030 or ORA-04036, with what its message says (the fields are empty when the message has another form, as in another language). */
+        DiagMemError: {
+            line: number;
+            /** @description "ORA-04031" */
+            code: string;
+            text: string;
+            /** @description the bytes asked for */
+            bytes?: number;
+            /** @description "shared pool" (ORA-04031) */
+            pool?: string;
+            /** @description what it was for: "select value$ from sys.props..." (ORA-04031) */
+            object?: string;
+            /** @description "SQLA" */
+            heap?: string;
+            /** @description "tmp" */
+            comment?: string;
+        };
+        /** @description the "Allocation Request Summary" of an ORA-04031 block. */
+        DiagSGARequest: {
+            line: number;
+            /** @description "Allocation request for: tmp" */
+            comment: string;
+            /** @description "Requested from SQLA, Heap: 0x94c279d0, size: 40" */
+            heap: string;
+            desc: string;
+            bytes: number;
+            /** @description Subpool and Duration say which extents the heap takes its memory from (idx= and dur= of its header, the pair of "pool (1,3): extent count"); absent when the header has none (idx=0). */
+            subpool?: number;
+            duration?: number;
+            /** @description its HEAP DUMP header */
+            heapLine?: number;
+        };
+        /** @description "TOP n MEMORY USES FOR pool" and "TOP n MAXIMUM MEMORY USES FOR pool". */
+        DiagSGAPool: {
+            /** @description as printed: "SGA HEAP" (the shared pool), "LARGE POOL" */
+            name: string;
+            line: number;
+            rows: components["schemas"]["DiagSGAUse"][];
+            /** @description "Total free memory" */
+            free?: components["schemas"]["DiagPGASize"];
+            /** @description "Total memory alloc." */
+            alloc?: components["schemas"]["DiagPGASize"];
+            /** @description "Grand total" */
+            total?: components["schemas"]["DiagPGASize"];
+        };
+        /** @description an allocation of the two lists: its size now and the most it has been. */
+        DiagSGAUse: {
+            name: string;
+            pdb?: number;
+            line: number;
+            /** @description absent when it is only in the list of the maxima */
+            size?: components["schemas"]["DiagPGASize"];
+            percent?: number;
+            /** @description absent when it is only in the list of the sizes now */
+            max?: components["schemas"]["DiagPGASize"];
+        };
+        /** @description a row of the exact list. */
+        DiagSGAName: {
+            line: number;
+            subpool: number;
+            name: string;
+            /** @description container id; absent for free memory */
+            pdb?: number;
+            bytes: number;
+            max: number;
+            chunks: number;
+        };
+        /** @description a row of "PDB USAGE IN THE SHARED POOL"; Listed is the sum of the exact list's rows with its number. */
+        DiagSGAPDB: {
+            line: number;
+            id: number;
+            total: components["schemas"]["DiagPGASize"];
+            uncached: components["schemas"]["DiagPGASize"];
+            cached: components["schemas"]["DiagPGASize"];
+            listed: number;
+        };
+        /** @description "pool (1,3): extent count = 39". */
+        DiagSGAExtents: {
+            line: number;
+            subpool: number;
+            duration: number;
+            count: number;
+        };
+        /** @description a line of "RESERVED FREE MEMORY USAGE": a reserved list, or the totals of a sub-pool and duration, which alone have the memory and the free memory. */
+        DiagSGAReserved: {
+            line: number;
+            subpool: number;
+            duration: number;
+            /** @description default, medium, large; "Totals" */
+            list: string;
+            memory?: number;
+            free?: number;
+            reserved: number;
+            reservedFree: number;
+            reservedUsed: number;
+        };
+        /** @description "SO PRIVATE SGA MEMORY BREAKDOWN": the state objects in the SGA. */
+        DiagSGAStateObj: {
+            line: number;
+            total: components["schemas"]["DiagSGACount"];
+            allocated: components["schemas"]["DiagSGACount"];
+            free: components["schemas"]["DiagSGACount"];
+            rows: components["schemas"]["DiagSGAStateRow"][];
+        };
+        /** @description "95094 =    12 MB". */
+        DiagSGACount: {
+            count: number;
+            size: components["schemas"]["DiagPGASize"];
+        };
+        /** @description a type of state object. */
+        DiagSGAStateRow: {
+            line: number;
+            type: string;
+            inUse: number;
+            notInUse: number;
+            free: number;
+            total: number;
+            size: components["schemas"]["DiagPGASize"];
+            percent: number;
+        };
+        /** @description a component of the SGA: its granules now ("COMPONENT NAME : shared pool, curnum=68, ...") and what the resize history sums up ("shared pool   start 1040 MB  now 1088 MB  6 grows   0 shrinks"). */
+        DiagSGAComponent: {
+            name: string;
+            line?: number;
+            granules?: number;
+            target?: number;
+            min?: number;
+            start?: components["schemas"]["DiagPGASize"];
+            now?: components["schemas"]["DiagPGASize"];
+            grows: number;
+            shrinks: number;
+            resizeLine?: number;
+        };
+        /** @description what a dump says about pga_aggregate_limit. */
+        DiagPGALimit: {
+            line: number;
+            /** @description "Process may have gone over pga_aggregate_limit", "ksm_4036_dump: pga limit exceeded" */
+            text: string;
+            /** @description The instance's figures, in the incident: "Instance is using 6172 MB of PGA and instance limit is 5120 MB", "Instance had max alloc  6578 MB of PGA". */
+            used?: components["schemas"]["DiagPGASize"];
+            limit?: components["schemas"]["DiagPGASize"];
+            maxAlloc?: components["schemas"]["DiagPGASize"];
+            /** @description The process's, in its own trace file: "Just allocated 65536 bytes" and, in a background process, "PGA LIMIT: pid 81148 has 0 MB tunable, 6 MB untunable, and 0 MB freeable". */
+            allocated?: number;
+            ospid?: string;
+            tunable?: components["schemas"]["DiagPGASize"];
+            untunable?: components["schemas"]["DiagPGASize"];
+            freeable?: components["schemas"]["DiagPGASize"];
+            /** @description "ksedsts()+426<-ksm_pga_limit_short_stack()+1094<-..." */
+            shortStack?: string;
+            stackLine?: number;
+            /** @description SignalLine is the line "signalling ORA-4036 interrupt"; 0 when the process was not interrupted. */
+            signalLine?: number;
+        };
         /** @description the reading of a px node (all its runs) or of a px-run node (that one). */
         DiagPX: {
             /**
@@ -2692,7 +2888,7 @@ export interface components {
             /** @description how many chunk lines match in all */
             total: number;
         };
-        /** @description the reading of a pga_summary dump (diag.PGASummary), answer of api/diag/reading for a node of kind pga-summary (`reading` "pga-summary"): the dump's own tables. The figures are rounded, so nothing is checked. */
+        /** @description the reading of a pga_summary dump (diag.PGASummary), answer of api/diag/reading for a node of kind pga-summary (`reading` "pga-summary"): the dump's own tables. The figures are rounded, so nothing is checked. An ORA-04036 incident and a process over pga_aggregate_limit have it too, with `limit`. */
         DiagPGASummary: {
             /**
              * @description "pga-summary" (enum property replaced by openapi-typescript)
@@ -2717,6 +2913,12 @@ export interface components {
             estimated?: components["schemas"]["DiagPGAEstimated"];
             /** @description the SWAP INFORMATION lines */
             swap: components["schemas"]["DiagPGAKV"][];
+            /** @description the ORA-04030 or ORA-04036 printed above or inside the block */
+            error?: components["schemas"]["DiagMemError"];
+            /** @description what the block says about pga_aggregate_limit */
+            limit?: components["schemas"]["DiagPGALimit"];
+            /** @description the lines where the private heap summary is printed again (private is the first one) */
+            privateAgain?: number[];
         };
         /** @description a row of the top uses of memory, of the estimated uses for all processes, or of a pga_detail_dump */
         DiagPGAUse: {
@@ -3063,7 +3265,7 @@ export interface components {
         };
         /** @description a dump nested in another */
         DiagDumpLink: {
-            /** @description procstate or heap */
+            /** @description procstate or heap; in an incident file also sga-summary or pga-summary */
             kind: string;
             /** @description the node id */
             node: string;
@@ -5035,10 +5237,10 @@ export interface components {
         };
         PeekSection: {
             /**
-             * @description the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file, the parallel execution trace (_px_trace)
+             * @description the kind of diagnostic dump section: a heap dump, the PGA memory summary, the PGA memory detail dump, the diagnostic dump of an errorstack (call stack, current SQL, cursors), a process state, a system state, a hang analysis, a deadlock graph, the contents of an incident file, the parallel execution trace (_px_trace), the SGA memory summary (ORA-04031)
              * @enum {string}
              */
-            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px";
+            kind: "heap" | "pga-summary" | "pga-detail" | "diagdump" | "procstate" | "sysstate" | "hang" | "deadlock" | "incident" | "px" | "sga-summary";
             count: number;
         };
         TracePeek: {

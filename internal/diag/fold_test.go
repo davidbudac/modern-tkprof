@@ -43,20 +43,21 @@ func TestFolds(t *testing.T) {
 	files := append(fixtures(t), bigFixtures()...)
 	seen := map[string]bool{}
 	allowed := map[string]bool{
-		"Process summary":                         true, // the system state's table of processes
-		"Session Cached Cursor Dump":              true, // the cursors the reading lists, 774-914 lines
-		"Session Cursor Dump":                     true,
-		"RDBMS Session Cached Cursor Dump":        true,
-		"Process State Dump (2)":                  true, // the part of an incident file that holds the process state
-		"CURRENT SESSION'S INSTANTIATION STATE":   true,
-		"Non-intersecting chains":                 true, // hang analysis
-		"Parallelizer 2 of the same statement":    true, // runs of a parallel execution trace, and the parts the reading is made from
-		"Statement and plan":                      true,
-		"Getting the servers":                     true,
-		"Servers obtained and granules":           true,
-		"Execution":                               true,
-		"PER-PROCESS PRIVATE MEMORY USAGE":        true, // PGA summary tables
-		"ESTIMATED MEMORY USES FOR ALL PROCESSES": true,
+		"Process summary":                          true, // the system state's table of processes
+		"Session Cached Cursor Dump":               true, // the cursors the reading lists, 774-914 lines
+		"Session Cursor Dump":                      true,
+		"RDBMS Session Cached Cursor Dump":         true,
+		"Process State Dump (2)":                   true, // the part of an incident file that holds the process state
+		"CURRENT SESSION'S INSTANTIATION STATE":    true,
+		"Non-intersecting chains":                  true, // hang analysis
+		"Parallelizer 2 of the same statement":     true, // runs of a parallel execution trace, and the parts the reading is made from
+		"Statement and plan":                       true,
+		"Getting the servers":                      true,
+		"Servers obtained and granules":            true,
+		"Execution":                                true,
+		"PER-PROCESS PRIVATE MEMORY USAGE":         true, // PGA summary tables
+		"ESTIMATED MEMORY USES FOR ALL PROCESSES":  true,
+		"Beginning of Customized Incident Dump(s)": true, // holds the memory tables of an ORA-04031
 	}
 	for _, fx := range files {
 		r := readerOf(t, fx)

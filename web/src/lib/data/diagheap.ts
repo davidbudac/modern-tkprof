@@ -93,6 +93,8 @@ const CHECK_WORDS: Record<string, { sum: string; total: string; unit?: string; o
   perm: { sum: 'Permanent chunks', total: 'Permanent space' },
   granules: { sum: 'Granules handed to the servers', total: 'number of granules made', unit: '', of: 'trace' },
   blocks: { sum: 'Blocks in those granules', total: 'size of the scanned objects', unit: 'blocks', of: 'trace' },
+  'sga-names': { sum: 'Allocations by name, with the smaller ones,', total: 'extents of the pool' },
+  'sga-extents': { sum: 'Extents by sub-pool and duration', total: 'total extent count', unit: '' },
   reserved: { sum: 'Reserved free-list chunks', total: 'Total of all reserved free space' },
 }
 

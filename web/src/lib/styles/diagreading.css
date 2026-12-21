@@ -283,3 +283,6 @@ tr.rd-sub > td { padding-block: var(--sp-1) var(--sp-2); background: var(--surfa
 .rd-tbl tr.px-on td { background: var(--wash); }
 .rd-tbl tr.px-on .rd-lnk { color: var(--ink); font-weight: 600; }
 .px-srv { display: flex; flex-wrap: wrap; gap: 0 var(--sp-4); }
+
+/* the SGA memory summary: a name wraps between its words; in a narrow pane the table scrolls */
+.rd-tbl td.sga-n { overflow-wrap: break-word; min-inline-size: 7rem; }

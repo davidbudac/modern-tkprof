@@ -40,12 +40,17 @@ import "bytes"
 //
 //	heap         HEAP DUMP heap name="..."  desc=0x...
 //	pga-summary  TOP 10 MEMORY USES FOR THIS PROCESS
+//	             ksm_4036_dump: pga limit exceeded   (the same tables in an ORA-04036 incident)
+//	             Process may have gone over pga_aggregate_limit   (or "has gone over": what the session's
+//	             own trace file gets, a short stack and the private heap summary)
 //	pga-detail   Begin PGA memory detail dump
 //	diagdump     dbkedDefDump(): Starting ...   (errorstack, deadlock, incident)
 //	procstate    PROCESS STATE
 //	sysstate     SYSTEM STATE (level=N[, with short stacks])
 //	hang         HANG ANALYSIS:
 //	deadlock     DEADLOCK DETECTED ( ORA-00060 )   (10.2: without the code)
+//	sga-summary  Begin Heap Summary Statistics Dump   (the immediate dump sga_summary)
+//	             Begin 4031 Diagnostic Information    (the same tables and more, in an ORA-04031 incident)
 //	incident     [TOC00000]   (the first marker of an incident file's contents)
 //	px           2026-12-21 11:03:56.906*:PX_Granule:kxfr.c@9504:kxfrDefaultDOP(): ...
 //	             (IsPXLine, not IsSectionStart: every other line of such a trace starts like that, so
@@ -61,9 +66,11 @@ import "bytes"
 //
 // A section, once open, absorbs every other start: the heap dumps, the
 // process state and the cursor dumps inside an errorstack are parts of that
-// one section; reading the inside is another package's job. The exception is
+// one section; reading the inside is another package's job. The exceptions are
 // the heap dump, which is the one kind of section that comes in runs (see
-// below) and so is split at each of its starts.
+// below) and so is split at each of its starts, and the PGA limit: a session
+// over pga_aggregate_limit writes its lines each time it is caught, and each
+// "Process may have gone over ..." starts another section.
 //
 // Ends. A kind without an end line (diagdump, pga-summary, deadlock,
 // incident; px as above) runs to the first line a primary format owns, as above, or to the
@@ -75,6 +82,8 @@ import "bytes"
 //	             with it, as the one inside an errorstack does)
 //	sysstate     END OF SYSTEM STATE
 //	pga-detail   End PGA memory detail dump and the "=" rule that follows it
+//	sga-summary  End Heap Summary Statistics Dump, or End 4031 Diagnostic
+//	             Information, as it began, and the "=" rule that follows it
 //	hang         END OF HANG ANALYSIS and its rule, and, when a "HANG ANALYSIS
 //	             DUMPS:" block follows (after blank lines, markers and rules),
 //	             the block's "HANG ANALYSIS DUMPS: END" and its rule
@@ -115,6 +124,7 @@ const (
 	SectionDeadlock
 	SectionIncident
 	SectionPX
+	SectionSGASummary
 	sectionKindCount
 )
 
@@ -130,6 +140,7 @@ var sectionKindNames = [...]string{
 	SectionDeadlock:   "deadlock",
 	SectionIncident:   "incident",
 	SectionPX:         "px",
+	SectionSGASummary: "sga-summary",
 }
 
 func (k SectionKind) String() string {
@@ -162,7 +173,7 @@ func ParseSectionKind(s string) SectionKind {
 // before it is Cut).
 func (k SectionKind) hasEnd() bool {
 	switch k {
-	case SectionHeap, SectionPGADetail, SectionSysState, SectionHang, SectionProcState:
+	case SectionHeap, SectionPGADetail, SectionSGASummary, SectionSysState, SectionHang, SectionProcState:
 		return true
 	}
 	return false
@@ -202,6 +213,9 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		if exactLine(line, "PROCESS STATE") {
 			return SectionProcState, true
 		}
+		if IsPGALimitLine(line) {
+			return SectionPGASummary, true
+		}
 	case 'S':
 		if hasPrefix(line, "SYSTEM STATE (level=") {
 			return SectionSysState, true
@@ -218,6 +232,13 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		if exactLine(line, "Begin PGA memory detail dump") {
 			return SectionPGADetail, true
 		}
+		if exactLine(line, begin4031) || exactLine(line, beginSGASummary) {
+			return SectionSGASummary, true
+		}
+	case 'k':
+		if hasPrefix(line, "ksm_4036_dump: ") {
+			return SectionPGASummary, true
+		}
 	case 'd':
 		if hasPrefix(line, "dbkedDefDump(): Starting ") {
 			return SectionDiagDump, true
@@ -228,6 +249,19 @@ func IsSectionStart(line []byte) (SectionKind, bool) {
 		}
 	}
 	return SectionNone, false
+}
+
+const (
+	begin4031       = "Begin 4031 Diagnostic Information"
+	end4031         = "End 4031 Diagnostic Information"
+	beginSGASummary = "Begin Heap Summary Statistics Dump"
+	endSGASummary   = "End Heap Summary Statistics Dump"
+)
+
+// IsPGALimitLine reports whether line is what a process writes when it finds itself over pga_aggregate_limit
+// ("may have" before ORA-04036 is signalled, "has" in a background process, which is not interrupted).
+func IsPGALimitLine(line []byte) bool {
+	return exactLine(line, "Process may have gone over pga_aggregate_limit") || exactLine(line, "Process has gone over pga_aggregate_limit")
 }
 
 // IsPXLine reports whether line is a line of the parallel execution trace with its header:
@@ -325,6 +359,7 @@ type sectionTracker struct {
 	seen bool    // a section was found in this file
 
 	held       int  // secHeld: the line of the rule
+	is4031     bool // sga-summary: it is the block of an ORA-04031 incident
 	dumps      bool // hang: inside the HANG ANALYSIS DUMPS block
 	ruleAt     int  // heap tail: the last rule claimed ...
 	beforeRule int  // ... and Last as it was before
@@ -398,6 +433,7 @@ func (t *sectionTracker) outside(n int, line []byte, r rec) secAct {
 	}
 	if k, ok := IsSectionStart(line); ok {
 		t.begin(k, n)
+		t.is4031 = exactLine(line, begin4031)
 		return secDiag
 	}
 	if isStarRule(line) {
@@ -424,8 +460,14 @@ func (t *sectionTracker) body(n int, line []byte) secAct {
 		if k, ok := IsSectionStart(line); ok { // a dump the session writes between
 			t.stop()
 			t.begin(k, n)
+			t.is4031 = exactLine(line, begin4031)
 			return secDiag
 		}
+	}
+	if t.kind == SectionPGASummary && IsPGALimitLine(line) { // over the limit again
+		t.stop()
+		t.begin(SectionPGASummary, n)
+		return secDiag
 	}
 	prev := t.cur.Last
 	t.cur.Last = n
@@ -445,6 +487,10 @@ func (t *sectionTracker) body(n int, line []byte) secAct {
 		}
 	case SectionPGADetail:
 		if exactLine(line, "End PGA memory detail dump") {
+			t.st = secClosing
+		}
+	case SectionSGASummary:
+		if exactLine(line, endSGASummary) && !t.is4031 || exactLine(line, end4031) && t.is4031 {
 			t.st = secClosing
 		}
 	case SectionHang:

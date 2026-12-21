@@ -8,7 +8,7 @@
 #   ./run_gen.sh opt             -> the 10053 (optimizer trace) scenarios: ten 10053-only traces (out/opt_*.trc, no
 #                                   tkprof) and opt_interleaved (10046 + 10053, with tkprof); also in the default run.
 #                                   Any of them by name too: ./run_gen.sh opt_two opt_part
-#   ./run_gen.sh diag            -> the diagnostic-dump scenarios (diag_*: heap dumps, error stack, process state, a dump inside
+#   ./run_gen.sh diag            -> the diagnostic-dump scenarios (diag_*: heap dumps, PGA and SGA memory summaries, error stack, process state, a dump inside
 #                                   a 10046 trace, deadlock, hang analysis, system state, an out-of-memory error in a local SYSDBA session under a memory limit) into out/diag_*.trc.
 #                                   NOT in the default run: diag_oom writes an incident to the ADR and a line to the alert log,
 #                                   diag_hang / diag_sysstate use SYSDBA and wait on row locks for about 20 s. By name too:
@@ -17,7 +17,7 @@
 #   ./run_gen.sh px_trace        -> the parallel execution trace scenarios ("_px_trace", px_trace_*): a join, a partial and a
 #                                   serial downgrade, a refusal (ORA-12827), a queued statement, a degree limit, two parallel
 #                                   trees, and 10046 + PX trace in one file; the coordinator's file is out/px_trace_X.trc, the
-#                                   slaves' out/px_trace_X_p00n.trc. Four of them hold up to all of the instance's PX servers
+#                                   slaves' out/px_trace_X_p00n.trc; px_trace_repeat runs one statement four times. Four of them hold up to all of the instance's PX servers
 #                                   for some seconds (_px_holder.sql). Not in the default run. By name too.
 #   ./run_gen.sh demo_pool       -> the demo's many small files: DEMO_SESSIONS (300) short web requests, DEMO_PARALLEL (10) at
 #                                   a time, one session and one trace each, into out/demo/pool/; trcsess merges them by client
@@ -51,7 +51,7 @@ ALL_SCENARIOS="basic_binds plsql_recursive errors io_waits lobs plan_stat_all le
 # 10053-only scenarios: the file is an optimizer trace without 10046 records, so tkprof is not run on it
 OPT_SCENARIOS="opt_subq_binds opt_two opt_join8 opt_nostats_ds opt_part opt_parallel opt_dml opt_setop opt_altered opt_unified"
 # diagnostic dumps (see the header); heap_large, hang, sysstate and ora4030 have special handling below
-DIAG_SCENARIOS="diag_heap_pga diag_heap_uga diag_heap_sub diag_heap_contents diag_heap_large diag_heap_large_pdb diag_errorstack diag_errorstack_l2 diag_errorstack_l1 diag_procstate diag_in_10046 diag_in_10046_l3 diag_deadlock diag_hang diag_sysstate diag_pga_summary diag_pga_detail diag_oom"
+DIAG_SCENARIOS="diag_heap_pga diag_heap_uga diag_heap_sub diag_heap_contents diag_heap_large diag_heap_large_pdb diag_errorstack diag_errorstack_l2 diag_errorstack_l1 diag_procstate diag_in_10046 diag_in_10046_l3 diag_deadlock diag_hang diag_sysstate diag_pga_summary diag_pga_detail diag_sga_summary diag_oom"
 # parallel execution traces (see the header)
 PX_SCENARIOS="px_trace_join px_trace_downgrade px_trace_serial px_trace_refused px_trace_queue px_trace_limit px_trace_trees px_trace_repeat px_trace_10046"
 if [ $# -eq 0 ]; then
@@ -211,7 +211,7 @@ for t in $TARGETS; do
       log "scenario $t (dump, no tkprof)"
       run_scenario "$t"
       ;;
-    diag_heap_large)
+    diag_heap_large|diag_sga_summary)
       log "scenario $t (SYSDBA, no tkprof)"
       run_scenario_sys "$t"
       ;;

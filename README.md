@@ -11,7 +11,8 @@ binds, plans, sessions, time) that you can profile, slice and explore in an
 interactive UI, offline, from one file. It also reads optimizer traces (event
 10053; see "Optimizer traces" below) and, best effort, the diagnostic dumps
 Oracle writes to trace files (heap dumps, errorstacks, process and system
-state, hang analysis, deadlock graphs; see "Diagnostic dumps" below).
+state, hang analysis, deadlock graphs, ORA-04031 and ORA-04036 memory dumps,
+parallel execution traces; see "Diagnostic dumps" below).
 
 * **One static binary** for Linux, Windows, AIX and Solaris. Copy it next to
   the trace file like `tkprof`.
@@ -264,13 +265,17 @@ The text and HTML reports share one model:
   10046 trace, with a note; `-view 10053` (the desktop's *Open as 10053*) reads
   its dumps.
 * **Diagnostic dumps** (best effort): a file of heap dumps, PGA memory dumps,
-  errorstacks, process state, system state, hang analysis, deadlock graphs or an
-  incident opens in the dump reader (the desktop app and `serve`; the standalone
+  errorstacks, process state, system state, hang analysis, deadlock graphs, an
+  incident (ORA-04031 and ORA-04036 with their memory tables) or a parallel
+  execution trace (`_px_trace`) opens in the dump reader (the desktop app and `serve`; the standalone
   HTML has its outline and readings, not the file's text): an outline loaded on
   demand, the paged text with the bulk folded, search, and a computed reading
   per kind. A heap dump's sums are checked against the totals the dump prints;
   the call stack, the process, a system state's process table and blocker tree,
-  the hang chains and the deadlock cycle are read off the dump's own lines.
+  the hang chains and the deadlock cycle are read off the dump's own lines;
+  an ORA-04031 shows the request that failed and what fills the shared pool, a
+  `_px_trace` why a statement was downgraded and how its blocks were spread over
+  the servers.
   `mtkprof report` prints a digest. A 10046 trace that holds a dump stays a
   10046 trace with a note (`-view diag` opens it in the reader). 19c is the
   tested version.

@@ -2,6 +2,7 @@ package diag
 
 import (
 	"bytes"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -26,7 +27,8 @@ import (
 //	           no binary stack dump, the table under "Call Stack Trace" (names that wrap are joined)
 //	cursors    "Dump Cursor sql_id=... " of the session's open and cached cursors, with the statement's first
 //	           line and the "Bind Info (kkscoacd)" block: Bind#, oacdty, avl, value
-//	links      the nested process state and heap dumps of this dump (the children of its node)
+//	links      the nested process state and heap dumps of this dump (the children of its node); in an incident
+//	           file also the memory tables an ORA-04031 or ORA-04036 begins with
 //
 // Both frame sources are always read; the list is the binary one when there is one and the table's else, and
 // the reading says which (FramesSource) and whether the table agrees with the binary list (TableAgrees).
@@ -92,7 +94,8 @@ type CallStack struct {
 	// Cursors are the session cursor dump's cursors in file order, at most CursorCap; CursorsTotal counts them.
 	Cursors      []DumpCursor `json:"cursors"`
 	CursorsTotal int          `json:"cursorsTotal"`
-	// Links are the process state and heap dumps nested in this dump, in file order, by node: ask api/diag/reading
+	// Links are the process state and heap dumps nested in this dump, and in an incident file the memory
+	// tables printed before it (sga-summary, pga-summary), in file order, by node: ask api/diag/reading
 	// for each.
 	Links []DumpLink `json:"links"`
 	Notes []string   `json:"notes"`
@@ -260,6 +263,21 @@ func (r *Reader) callStack(id, kind string, from, to int) (*CallStack, error) {
 	}
 	p.finish()
 	cs.Links = r.dumpLinks(id, kind, cs.Start.Line, to)
+	if len(p.memory) > 0 {
+		var mem []DumpLink
+		for _, n := range p.memory {
+			path, err := r.Path(n)
+			if err != nil {
+				return nil, err
+			}
+			for _, x := range path.Nodes {
+				if (x.Kind == "sga-summary" || x.Kind == "pga-summary") && !slices.ContainsFunc(mem, func(l DumpLink) bool { return l.Node == x.ID }) {
+					mem = append(mem, DumpLink{Kind: x.Kind, Node: x.ID, Title: x.Title, From: x.From, To: x.To})
+				}
+			}
+		}
+		cs.Links = append(mem, cs.Links...)
+	}
 	return cs, nil
 }
 
@@ -297,6 +315,8 @@ func (r *Reader) dumpLinks(id, kind string, start, to int) []DumpLink {
 type stackParser struct {
 	cs   *CallStack
 	kind string
+
+	memory []int // the lines that start memory tables in an incident file (at most memoryCap)
 
 	started bool
 	mode    stackMode
@@ -348,7 +368,15 @@ func oraLine(t []byte) bool {
 	return len(t) >= 5 && string(t[:4]) == "ORA-" && t[4] >= '0' && t[4] <= '9'
 }
 
+// memoryCap bounds the memory tables an incident file links.
+const memoryCap = 8
+
 func (p *stackParser) line(n int, l []byte) {
+	if p.kind != "diagdump" && len(l) >= 10 && (l[0] == 'B' || l[0] == 'k' || l[0] == 'T') && len(p.memory) < memoryCap {
+		if k, ok := trace.IsSectionStart(l); ok && (k == trace.SectionSGASummary || k == trace.SectionPGASummary) {
+			p.memory = append(p.memory, n)
+		}
+	}
 	// a value that spans lines continues first
 	if p.inValue {
 		p.valueMore(n, l)

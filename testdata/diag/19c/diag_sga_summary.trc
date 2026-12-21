@@ -1,0 +1,923 @@
+Trace file /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_816575_mtk_diag_sga_summary.trc
+Oracle Database 19c Enterprise Edition Release 19.0.0.0.0 - Production
+Version 19.27.0.0.0
+Build label:    RDBMS_19.27.0.0.0DBRU_LINUX.X64_250331
+ORACLE_HOME:    /u01/app/oracle/product/19.0.0/dbhome_1
+System name:	Linux
+Node name:	ol9-19-dg1.localdomain
+Release:	5.15.0-316.196.4.2.el9uek.x86_64
+Version:	#2 SMP Thu Feb 5 11:29:51 PST 2026
+Machine:	x86_64
+CLID:	P
+Instance name: cdb1
+Instance number: 1
+Database name: cdb1 
+Database unique name: cdb1 
+Database id: 1214129087
+Database role: PRIMARY
+Redo thread mounted by this instance: 1
+Oracle process number: 63
+Unix process pid: 816575, image: oracle@ol9-19-dg1.localdomain (TNS V1-V3)
+
+
+*** 2026-12-21T11:48:10.691792+00:00 (CDB$ROOT(1))
+*** SESSION ID:(305.18551) 2026-12-21T11:48:10.691820+00:00
+*** CLIENT ID:(mtk_client_diag_sga_summary) 2026-12-21T11:48:10.691836+00:00
+*** SERVICE NAME:(SYS$USERS) 2026-12-21T11:48:10.691843+00:00
+*** MODULE NAME:(mtk_diag_sga_summary) 2026-12-21T11:48:10.691856+00:00
+*** ACTION NAME:(start) 2026-12-21T11:48:10.691860+00:00
+*** CLIENT DRIVER:(SQL*PLUS) 2026-12-21T11:48:10.691864+00:00
+*** CONTAINER ID:(1) 2026-12-21T11:48:10.691867+00:00
+ 
+Processing Oradebug command 'setmypid'
+
+*** 2026-12-21T11:48:10.691891+00:00 (CDB$ROOT(1))
+Oradebug command 'setmypid' console output: <none>
+
+*** 2026-12-21T11:48:10.692054+00:00 (CDB$ROOT(1))
+Processing Oradebug command 'dump sga_summary 1'
+==============================================================
+Begin Heap Summary Statistics Dump
+==============================================================
+==============================================
+TOP 20 MEMORY USES FOR SGA HEAP
+----------------------------------------------
+"free memory                    "   552 MB 53%
+"SQLA                       0001"    72 MB  7%
+"KGLH0                      0001"    39 MB  4%
+"SQLA                       0003"    27 MB  3%
+"KGLS                       0001"    17 MB  2%
+"KGLH0                      0003"    16 MB  2%
+"SO private sga             0001"    13 MB  1%
+"ksunfy_meta 1              0001"    12 MB  1%
+"PLMCD                      0001"    12 MB  1%
+"row cache mutex            0001"  8897 KB  1%
+"Result Cache               0003"  8047 KB  1%
+"KGLS                       0003"  7968 KB  1%
+"kglsim object batch        0001"  7920 KB  1%
+"KQR X PO                   0001"  7837 KB  1%
+"KGLHD                      0001"  7181 KB  1%
+"kghrcx batch               0001"  6879 KB  1%
+"private strands            0001"  6783 KB  1%
+"flashback generation buff  0001"  6394 KB  1%
+"KTSL subheap               0001"  6129 KB  1%
+"row cache hash             0001"  5931 KB  1%
+TOTALS ---------------------------------------
+Total free memory                   552 MB
+Total memory alloc.                 488 MB
+Grand total                        1040 MB
+==============================================
+===============================
+SO PRIVATE SGA MEMORY BREAKDOWN
+-------------------------------
+TOTAL:         103103 =    13 MB
+ALLOCATED:      91431 =    11 MB
+FREE:           11672 =  1459 KB
+-------------------------------
+SO TYPE              |     IN USE | NOT IN USE |       FREE |                TOTAL  %
+write state object   |          0 |      36600 |          0 |     36600 =  4575 KB  35%
+LIBRARY OBJECT LOCK  |       3242 |          0 |       8846 |     12088 =  1511 KB  11%
+imc buf hdl          |          0 |       9999 |          0 |      9999 =  1250 KB  9%
+file state object    |          0 |       9150 |          0 |      9150 =  1144 KB  8%
+enqueue              |         53 |       5567 |          0 |      5620 =   703 KB  5%
+buffer handle        |          0 |       3000 |          0 |      3000 =   375 KB  2%
+LIBRARY OBJECT PIN   |        706 |          0 |       1588 |      2294 =   287 KB  2%
+DML lock             |          0 |       2068 |          0 |      2068 =   259 KB  2%
+KTSJ state object    |          9 |       1016 |          0 |      1025 =   128 KB  0%
+External table user  |          0 |       1024 |          0 |      1024 =   128 KB  0%
+process queue refere |        880 |          0 |          0 |       880 =   110 KB  0%
+row cache enqueues   |        333 |          0 |        368 |       701 =    88 KB  0%
+AQ: Master/Slave sta |         10 |        620 |          0 |       630 =    79 KB  0%
+branch               |          1 |        519 |          0 |       520 =    65 KB  0%
+logwriteds           |          0 |        519 |          0 |       519 =    65 KB  0%
+locator state object |          0 |        519 |          0 |       519 =    65 KB  0%
+constraints          |          0 |        519 |          0 |       519 =    65 KB  0%
+Block List           |         31 |        486 |          0 |       517 =    65 KB  0%
+transaction          |         50 |        467 |          0 |       517 =    65 KB  0%
+txncallback          |          0 |        517 |          0 |       517 =    65 KB  0%
+===============================
+==============================================
+TOP 20 MAXIMUM MEMORY USES FOR SGA HEAP
+----------------------------------------------
+"free memory                    "   749 MB 
+"SQLA                       0003"   622 MB 
+"SQLA                       0001"   193 MB 
+"KGLNA                      0003"    82 MB 
+"KGLH0                      0001"    62 MB 
+"KGLH0                      0003"    56 MB 
+"PLDIA                      0003"    41 MB 
+"KQR X PO                   0003"    37 MB 
+"KGLS                       0003"    34 MB 
+"KGLS                       0001"    20 MB 
+"PLMCD                      0001"    17 MB 
+"SO private sga             0001"    13 MB 
+"KGLHD                      0001"    12 MB 
+"ksunfy_meta 1              0001"    12 MB 
+"KGLHD                      0003"    12 MB 
+"KQR X SO                   0001"    11 MB 
+"KQR X PO                   0001"    11 MB 
+"KQR X SO                   0003"    11 MB 
+"row cache mutex            0001"  8897 KB 
+"Result Cache               0003"  8047 KB 
+==============================================
+Memory Utilization of Subpool 1 (SGA HEAP)
+==============================================
+      Allocation Name                 Size         Max Size   Chunks
+___________________________       _____________   __________  ______
+"free memory                    "     578539096    785095712  157400
+"kcbi io desc slot          0001"       2955856      5914640    1792
+"db_block_hash_buckets      0001"        135168       135168     257
+"kechcInitDBRec: init seg   0001"        690048       690048     172
+"dlo fib struct             0001"         12832        12832       1
+"object temp hash buckets   0001"        262144       262144       1
+"archive_lag_target         0001"          9632         9632       1
+"parameter value memory     0001"          5032         5032     169
+"db_files                   0001"        966512       966512     408
+"kebm test replies          0001"        122880       122880       1
+"KSFD SGA I/O b             0001"       4190376      4190376       1
+"KTMC hash latch cleanup    0001"         18432        18432       1
+"ktgCircBuf:MinActScn Trc   0001"         40032        40032       1
+"buffer_pool_desc_array     0001"          4480         4480       1
+"State object subpools      0001"         30560        30560      98
+"ksdhng: blkrs cache        0001"          7904         7904      32
+"session                    0001"       4821952      4821952       2
+"IM segment hash table      0001"        221432       221432       1
+"LGWR debug module memory   0001"          8192         8192       1
+"KSKQ SGA:pdbtgt            0001"         16400        16400       1
+"java static objs           0001"         43056        43056       1
+"per_pg_set_descriptor_arr  0001"         40320        40320       9
+"os statistics              0001"         16784        16784       1
+"Allocate KPDB Hash Table   0001"          8192         8192       2
+"KTI-UNDO                   0001"       3978000      3978000      51
+"KKKI consumer              0001"          8168         8168       2
+"KSRMA Object Descriptors   0001"         28080        28080       1
+"vnot_exist_incident        0001"          6912         6912       1
+"joxs heap                  0001"          4144         4144       2
+"block iostats dynamic seg  0001"          9744         9744       2
+"KGLH0                      0001"      41369568     65168712   10187
+"memory transfer history    0001"         19208        19208       1
+"ktcncchildlatch            0001"          7424         7424       1
+"enqueue_hash               0001"         46992        46992       1
+"kmgsb circular statistics  0001"        162816       162816       1
+"latch where range          0001"         40224        40224       1
+"network connections        0001"         98360        98360       1
+"KCB where statistics arra  0001"         81984        81984       2
+"ksv reaper                 0001"         29840        29840       2
+"joxs heap                  0002"          4944         4944       3
+"object temp hash table la  0001"        188416       188416       1
+"PDBHP                      0002"        884624      1873016       0
+"KGLH0                      0002"        466544      2030968     115
+"branch                     0001"        168952       168952       2
+"IMCDT Mgmt                 0001"        585496       585496     158
+"file state object          0001"       3927552      3927552      12
+"KKKI consumer              0003"          5784         5784       6
+"gc ping pin array          0001"          8192         8192       2
+"primem_kfmdsg              0001"          8200         8200       1
+"joxs heap                  0003"          4944         4944       3
+"PDBHP                      0003"        892232      1873016       0
+"kcbi memory desc           0001"          7464        14968     112
+"KGLH0                      0003"      17002136     58705088    4177
+"KCB cacherm                0001"        106576       106576       1
+"MGA service                0001"        101224       101224       2
+"alls-ktimcem               0002"       1048824      1048824       1
+"kspvpftbl                  0001"         23456        23456       1
+"UNDO INFO HASH             0001"         16608        16608       1
+"ksm pdb struc              0001"          6048         6048       1
+"kcrfa structures           0001"         16112        16112       1
+"KKSSP                      0001"       4197560      7568904    1124
+"AQ skiplist state object   0001"         13216        13216       1
+"alls-ktimcem               0003"       1048824      1048824       1
+"resize request state obje  0001"        339200       339200       1
+"ksm pdb struc              0002"          6048         6048       1
+"KEWS fixed SGA             0001"          7920         7920       1
+"stat hash values           0001"          8224         8224       1
+"UNDO INFO HASH             0003"         16608        16608       1
+"ktimextht ht               0001"         16384        16384       1
+"ksm pdb struc              0003"          6048         6048       1
+"DML lock                   0001"        705760       705760      22
+"messages                   0001"         76800        76800       1
+"UNDO INFO SEGMENTED ARRAY  0001"        111312       111312       2
+"kdlwss                     0001"         64712        89032      77
+"kswl ctxt                  0001"         23768        23768       2
+"kebm slave message         0001"         12464        12464     181
+"KGLDA                      0001"       2755256      5394248    5719
+"UNDO INFO SEGMENTED ARRAY  0002"        115024       115024      35
+"KEBM MetaData of RBB in I  0001"          4328         4328       2
+"SO private sga             0001"      13794656     13794656      31
+"ksdhng: el wtr cache       0001"        135936       135936     944
+"undo temp                  0001"        112744       112744       2
+"KGLDA                      0002"         35088       205976      73
+"krsoproc                   0001"          4248         4248      16
+"ksipc shared nothing stat  0001"         34008        34008       2
+"jsksncb: 2                 0001"         15352        15352       1
+"PLS SGA hp                 0001"         53760        53760      17
+"KSIPC ASPC InstMap         0001"         32768        32768       1
+"KYWM RPLY CROSS INSTANCE   0001"        212992       212992       1
+"kwsbjcAllocMem: allocate   0001"         24168        24168       6
+"ksgl SSO                   0001"         28888        28888       2
+"Policy Cache H             0001"         12328        12328       3
+"vhm_run                    0001"          4416         4416       1
+"KTSL lat struct            0001"         20480        20480     128
+"krdrsb read violation arr  0001"        560000       560000       1
+"kdCStat latch table        0001"         16320        16320       1
+"AQ: Non Durable Sub state  0001"         22656        22656       1
+"ksmpga list                0001"          5504         5504       1
+"KGLNA                      0001"        179456       807016     229
+"SWRF Alerted Metric Metad  0001"          4160         4160       1
+"per-PDB stats              0001"        360712       360712       1
+"event descriptor table     0001"        115680       115680       2
+"reserved entries for all   0001"         11968        11968       1
+"alter system errs: kspnfy  0001"        466944       466944       1
+"ksm asr bitv               0001"        524288       524288       1
+"ASH buffers                0001"       4194304      4194304       2
+"Policy Cache H             0003"         13424        13424       4
+"file queue buckets         0001"        131072       131072      32
+"HM Lcl Sess Info           0001"         83416        83416      16
+"KGX rowlist                0001"         12760        12760       7
+"ASM SR state object        0001"         35224        35224       2
+"KTSJ state object          0001"         65600        65600       1
+"media recovery state obje  0001"         11472        11472       2
+"skgxp ANT slave netstat m  0001"         41760        41760       2
+"KFG state obj              0001"          6992         6992       2
+"zafwctx                    0001"        182704       182704       1
+"finding tracking element   0001"         78432        78432      19
+"pdb event stats            0001"         16512        16512       3
+"ksfs per pdb mnt structs   0001"         28360        28360       1
+"KSRMA State Object         0001"       2503928      2503928       2
+"KSKQ SGA                   0001"        348544       348544       1
+"BRANCH TABLE SEGMENTED AR  0001"        226192       226192     134
+"sys event stats            0001"       1319688      1319688       2
+"ksp master psta            0001"        140688       140688    5862
+"ksdhng: cbuf               0001"         32768        32768       8
+"pdb event stats            0002"         16512        16512       3
+"memory pool stats          0001"          5440         5440       9
+"ksuprcwt                   0001"         31200        31200     300
+"KSVR SGA                   0001"          8624         8624       1
+"KTSL reco struct           0001"         12288        12288     128
+"pdb event stats            0003"         16512        16512       3
+"sys event stats for Other  0001"         65984        65984       1
+"ksr message pool free que  0001"          6912         6912       8
+"KTMC hash latches          0001"         40960        40960       1
+"vproblem_lastinc           0001"          5184         5184       1
+"kxfpsga snapshots          0001"         16384        16384       1
+"flashback_marker_cache_si  0001"          9200         9200       1
+"ksfs per pdb stat structs  0001"         62040        62040       1
+"ksz parent                 0001"         14976        14976       6
+"SQL Memory Manager Base W  0001"         13400        13400       1
+"SGA umbrella cascade map   0001"          4608         4608       1
+"kghrcx RO batches          0001"         80480        80480       1
+"kjci CIC table             0001"         14336        14336       1
+"AQ: Master/Slave state ob  0001"         55440        55440       1
+"kghx free lists            0001"        126792       126792       1
+"kwstxnInitSga: tspl_kwsmc  0001"          5520         5520       1
+"Sort Segment file descrip  0001"          4128         4128       1
+"pending ckpt array for ti  0001"         16160        16160       1
+"AQ Propagation Scheduling  0001"         64000        64000       1
+"kskpdbstats                0002"        261632       261632       1
+"knlpmclsini - alloc        0001"          9632         9632       1
+"kghx free lists            0002"         12312        12312       4
+"recovery apply status      0001"         25320        25320       1
+"channel context areas      0001"         66432        66432       1
+"constraints                0001"        119760       119760       2
+"parameter text value       0001"         13192        13192     789
+"KGX                        0001"        178296       178296       1
+"ksfv instance descriptors  0001"          7936         7936       2
+"kghx free lists            0003"         12312        12312       4
+"row cache child latch      0001"          9760         9760      61
+"hash bucket array allocat  0001"         98304        98304       1
+"IMC extent map             0001"         50096        50096       6
+"KSRMFV2 State Object       0001"         18480        18480       2
+"ksfs SGA state             0001"         54656        54656       1
+"kgnfs htab array           0001"          4840         4840       1
+"ASM rcl group              0001"         91560        91560       2
+"file # translation table   0001"         40064        40064       2
+"HM Wt Evt Stats Array      0001"        247560       247560       1
+"private strands            0001"       6945792      6945792      51
+"kecuAllocFeatCtrl: alloc   0001"          7632         7632       1
+"ksolt lwt allocation       0001"          7024         7024       2
+"pso tbs: ksunfy            0001"        156000       156000     300
+"kglsim Java per-gran bkt   0001"        163200       163200       1
+"pdb latch table            0001"          8912         8912       1
+"sga latch table            0001"          8912         8912       1
+"dbwriter coalesce buffer   0001"        331776       331776       1
+"KTCNQROW colnames          0001"          5504         5504       1
+"pdb event stats segment    0001"       1425600      1425600      22
+"KTCN: Row Change Segmente  0001"         34640        34640       2
+"KGNFS scontext             0001"        525944       525944       1
+"krssrtt                    0001"          7936         7936       2
+"pdb latch table            0002"          8912         8912       1
+"latch where map            0001"         20112        20112       1
+"ENQUEUE STATS              0001"         43416        43416       1
+"Redo Transsport Destinati  0001"         24320        24320       1
+"Exadirect acl              0001"          5040         5040       2
+"PRTDS                      0001"        996544      1722520     243
+"pdb event stats segment    0002"        129600       129600       2
+"KXDBIO state obj           0001"        587688       587688       2
+"dbkea msg body             0001"         51200        51200      50
+"KTCN: Row Change Segmente  0002"         38392        38392      12
+"ltxid: ltxid context       0001"         94400        94400     472
+"qksncg_signature           0001"         28800        28800       1
+"vproblem                   0001"          5952         5952       1
+"kcbl statistics            0001"          7168         7168       1
+"Inmemory 1MB anchor        0001"        147640       147640       1
+"KSRMA Free Rlogs           0001"       1048576      1048576       1
+"KTCN: Row Change Segmente  0003"         38392        38392      12
+"kglsim size of pinned mem  0001"         39440        39440      34
+"qmtmrcsg                   0001"         25120        25120       1
+"KSIPC ASPC Instance Addre  0001"        131072       131072    1024
+"TXN TABLE SEGMENTED ARRAY  0001"        251920       251920     134
+"SGA Deferred Parameter Ta  0001"          7208         7208       1
+"message pool context area  0001"         31512        31512       1
+"ksipc state object         0001"       3336728      3336728       2
+"latch descriptor dynamic   0001"         26736        26736       1
+"IUT hash table chunk       0001"         26728        26728      13
+"instance cnxn information  0001"         22656        22656       1
+"dirty object counts array  0001"        262144       262144       4
+"kwqmncini-tbl              0001"          5456         5456       1
+"KGLSGTYPSTA                0001"         11592        11592       1
+"dummy                      0001"         39288        39288       2
+"dbktb: trace pool          0001"         45600        45600       1
+"ksmpdb SGA recovery        0001"         65584        65584       1
+"KSK PDB IO stats ptr       0001"         32792        32792       1
+"KSK PDB SGA                0001"          9696         9696       1
+"krskcfu                    0001"          4160         4160       1
+"locator state object       0001"         47856        47856       6
+"x$rule_set                 0001"         39208        39208       1
+"process group array        0001"         90640        90640       1
+"parallel_max_servers       0001"          7680         7680      20
+"ksunfy_meta 1              0001"      12589184     12589184     472
+"kgnfs stats array          0001"         38440        38440       1
+"enqueue                    0001"       1183512      1183512       2
+"AQ Message cache driver s  0001"         53280        53280      20
+"ktsimaCtx                  0001"        524448       524448       2
+"kdmgdFreeHTQueue           0001"          4112         4112       1
+"KTMSJ latches              0001"         40960        40960       1
+"KFD extent enqueue obj     0001"         73128        73128       2
+"sga latch where stats      0001"         80448        80448       1
+"pdb latch where stats      0001"         80448        80448       1
+"temporary tabl             0001"         53240       529528      13
+"kfmsg                      0001"         32792        32792       1
+"write info array           0001"         65536        65536       1
+"kspd run-time context      0001"          8320         8320       1
+"kspcmhdl                   0001"         11968        11968       1
+"qmpspdbonfy:0              0002"         65280        65280       1
+"ksuloi: long op statistic  0001"        244000       244000       1
+"pdb latch where stats      0003"         80448        80448       1
+"groups_kfgbsg              0001"       1818624      1818624       1
+"row cache mutex            0001"       9111192      9111192      61
+"ksv slave class            0001"        538416       538416       1
+"ksoltholder array          0001"          9600         9600       1
+"diagv_incident             0001"          7104         7104       1
+"LRMPD SGA Table            0001"        656656       656656       1
+"kspcmhdl                   0002"         11968        11968       1
+"qmpspdbonfy:0              0003"         65280        65280       1
+"FileIdentificatonBlock     0001"        910744       910744       2
+"PDB stats array            0001"         16400        16400       1
+"sctx                       0001"         51552        51552       4
+"ktg hash buckets           0001"         13576        13576       8
+"ASM rollback operations    0001"          4272         4272       2
+"ktilm hash latches         0001"         16320        16320       1
+"trace events array         0001"         72000        72000       1
+"kjci objects freelist      0001"         33792        33792      52
+"Managed Standby Process A  0001"         57344        57344       1
+"PDB stats array            0002"         16400        16400       1
+"obj stats allocation chun  0001"       5160960      5160960     120
+"ktg hash buckets           0002"         13576        13576       8
+"ksmtimcrwnsg               0001"         83968        83968       2
+"kgnfs authp                0001"         16464        16464       2
+"lock state hash table      0001"        647680       647680       1
+"dsktab_kfgsg               0001"         78248        78248       2
+"KGLHD                      0001"       7353904     12592048    9795
+"ksb action records         0001"          6360         6360       1
+"per-PDB qesmmISg           0001"         10552        10552       2
+"list                       0001"          5120         5120       1
+"KSK PDB SGA stats          0001"        261632       261632       1
+"CDB Service Hash Table El  0001"          4160         4160       1
+"KSIPC anchor               0001"         24752        24752       1
+"KGLHD                      0002"         98608       368160     155
+"channel handle             0001"        158672       158672       7
+"enqueue resources          0001"        392232       392232       2
+"ksdhng: els blkrs cache    0001"        679680       679680     944
+"recov_kgqbtctx             0001"         10248        10248       7
+"KTMB CR Buf latches        0001"         40960        40960       1
+"KSK OSS PLAN ENTRIES       0001"        409904       409904       1
+"DNFS Disp comp array       0001"          4800         4800       1
+"KGLHD                      0003"       2700168     12536360    4267
+"name-service table         0001"         16696        16696       1
+"sim trace buf              0001"          5144         5144       1
+"kghpinfo ptrs              0001"         32792        32792       1
+"kglsim Java timestamps     0001"        131072       131072       1
+"modification hash table c  0001"       1998848      1998848     122
+"latch descriptor state     0001"         70592        70592       3
+"message pool freequeue     0001"       3052144      3052144     101
+"kfasga                     0001"          8216         8216       1
+"dbgefgHtAddSK-1            0001"        482264       482264      26
+"IM extent map              0001"       1049064      1049064       2
+"KSQ event description      0001"         37504        37504    1204
+"AQ coordinator job list    0001"          4144         4144       1
+"call                       0001"        213416       213416      66
+"ksu:system-global statist  0001"         16400        16400       1
+"SpaceReuse Stats           0001"        526640       526640       1
+"call                       0002"          5568         5568       2
+"ktimextht latches          0001"        163840       163840       1
+"ufgtab_kfmdsg              0001"        244176       244176       2
+"V$DATAGUARD_STATUS array   0001"         71680        71680       1
+"KQR X PO                   0001"       8025680     11150648    9425
+"KFK idtab_kfksga           0001"        101288       101288       2
+"kfklsodtab                 0001"        339824       339824     134
+"call                       0003"         16704        16704       6
+"CGS system incarn array    0001"         24864        24864       1
+"KKBTD                      0001"          9808        82376      10
+"ksunfy: is parent statist  0001"         24600        24600       1
+"KOKTD                      0001"       1354512      1538016    1318
+"LGWR-network Server info   0001"         33040        33040       1
+"parameter blocks           0001"         46896        46896       1
+"KGLSGSTA                   0001"         10440        10440       1
+"kdmadoht                   0001"         16384        16384       1
+"poisoned memory            0001"         32768        32768       1
+"KQR X PO                   0002"        349512      1239216     366
+"ksfv subheap               0001"         16488        16488       4
+"6317.kgght                 0001"        167160       167160      63
+"param hash values          0001"         23448        23448       1
+"ksfdss bitmap array        0001"         12288        12288       1
+"dbktb: trace buffer        0001"       2048000      2048000     125
+"prmtzdini tz region        0001"       1044968      1044968       1
+"kqf runtime defined table  0001"         23768        23768       2
+"KKBTD                      0003"          9888       347744      10
+"ket (AutoTask) SGA         0001"          6184         6184       1
+"segmented arrays           0001"         19168        19168       9
+"KOKTD                      0003"        225848      1042328     231
+"1105.kgght                 0001"         36784        36784       4
+"6315.kgght                 0001"        167160       167160      63
+"KEW Reset ID Array in Ins  0001"          4184         4184       2
+"RTA read control file ind  0001"          4224         4224       1
+"ktilm hash table           0001"         16384        16384       1
+"KCB buffer wait statistic  0001"          5032         5032       2
+"KQF runtime defined table  0001"         10080        10080       2
+"ksipc_hashs                0001"        196424       196424       1
+"KSI ENQUEUES               0001"         88128        88128       1
+"alls-ktsimcsgtinfo         0003"        221432       221432       1
+"OS file lock               0001"          5584         5584       2
+"fencing reid               0001"         10768        10768       2
+"ktilm hash table           0002"         16384        16384       1
+"logwriteds                 0001"        284328       284328       6
+"KSK VT POOL                0001"        820056       820056       2
+"KSKQ SGA:kskqlmspld        0001"         66728        66728       1
+"State object pools         0001"          6720         6720       1
+"kcbl seq io throughput     0001"         12000        12000       1
+"HM_FINDING                 0001"          6144         6144       1
+"KGKP randnum shadow        0001"         40000        40000       1
+"write state object         0001"       5359056      5359056      12
+"VIRTUAL CIRCUITS           0001"       3089920      3089920       2
+"krsv_notifier_cb           0001"          8440         8440       1
+"ksusessnetstat             0001"         96768        96768       1
+"vproblem_int               0001"          5376         5376       1
+"KGLSG                      0001"       5260928      5260928     516
+"KTSL subheap               0001"       6276480      6276480     872
+"post/wait queues           0001"         65664        65664       1
+"Inmemory xmem 1MB anchor   0001"        147640       147640       1
+"ksbxic obj                 0001"         39936        39936       2
+"438.kgght                  0001"         36784        36784       4
+"procs: ksunfy              0001"       1641600      1641600     300
+"441.kgght                  0001"         36784        36784       4
+"450.kgght                  0001"         36784        36784       4
+"453.kgght                  0001"         36784        36784       4
+"432.kgght                  0001"         36784        36784       4
+"615.kggec                  0001"        553360       553360     214
+"444.kgght                  0001"         36784        36784       4
+"447.kgght                  0001"         36784        36784       4
+"Per pdb buffers from RM    0001"         65584        65584       2
+"process allocation slots   0001"          8000         8000       1
+"kxfpdp pointers            0001"        262136       262136       1
+"SEQ S.O.                   0001"         94400        94400       1
+"kpummst global in the SGA  0001"          6056         6056       1
+"HM SGA context             0001"         78816        78816       1
+"1:kngisga                  0001"         32152        32152       1
+"NETWORK BUFFER             0001"         66664        66664       1
+"Kernel Component SGA I/O   0001"        186000       186000       1
+"keomg: entry list          0001"       2360992      2361016     768
+"SGA Parameters Families    0001"         23456        23456       1
+"KSK PDB SGA kskcgmetric    0001"          5152         5152       1
+"kswl sctxt                 0001"         21208        21208       2
+"KTSJ subheap               0001"          8168         8168       2
+"max allowable # log files  0001"        506400       506400       1
+"KTTE TS Info               0001"          4160         4160       1
+"ksmpga  stat hist          0001"          4112         4112       1
+"Log Archive Config Contex  0001"          4488         4488       1
+"ksv slave                  0001"         31888        31888       2
+"kponeini-prgctx            0001"          5120         5120       5
+"kdCStat hash table         0001"         16384        16384       1
+"log_ext                    0001"          8064         8064       1
+"kdCStat hash table         0002"         16384        16384       1
+"iosts_kfmdsg               0001"         24000        24000       1
+"kghrcx batch               0001"       7045072      7045072    1740
+"SQLP                       0001"        972976      3050472     236
+"HM Hang Stats              0001"          6400         6400       1
+"kdCStat hash table         0003"         16384        16384       1
+"KSK MEMINFO                0001"        787008       787008       1
+"ksbsa pointer array        0001"          4248         4248       1
+"SYSTEM PARAMETERS          0001"       1072784      1072784   37982
+"dgtab_kfmdsg               0001"        244176       244176       2
+"kglsim per-gran bkt        0001"        163200       163200       1
+"txncallback                0001"         85712        85712      22
+"KLCS                       0001"        771496       771496      16
+"KGLS                       0001"      18074032     20535616    4448
+"KTI latch structure        0001"          8160         8160      51
+"SQLP                       0003"       1123480      3970368     272
+"ksu:ksusg_emptysta         0001"         16400        16400       1
+"KSRMA anchor               0001"        339720       339720       1
+"KGLS                       0002"        369688      1453768      91
+"imc-txn-wrk                0001"         50160        50160      22
+"cinfo_kfnvsgasmb           0001"          4104         4104       1
+"kfklsod list               0001"         21440        21440       1
+"Prefetch history buffer    0001"         12744        12744       9
+"osp allocation             0001"        540672       540672       2
+"Closed Thread SCN Bitvec   0001"         33792        33792       1
+"DTP proc structure alloc   0001"         39424        39424     349
+"SGA cascade list           0001"          4632         4632     288
+"parameter string values    0001"        436712       436712       1
+"ksns_obj                   0001"        467480       467480       2
+"KCN SCN/Time map           0001"         12288        12288       1
+"I/O stat latches           0001"          4960         4960       1
+"namhsh_kfdsg               0001"          4104         4104       1
+"kdfi buf child latch       0001"         20480        20480       1
+"SWRF Metric Global SGA     0001"         10880        10880       1
+"kjcipctx SO freelist       0001"        117600       117600       1
+"KSK SGA                    0001"         21920        21920       1
+"xslongops                  0001"         16400        16400       2
+"SQLK                       0001"         52624        80960      13
+"ksfcd SGA state            0001"         16416        16416       1
+"JSX SGA                    0001"         18456        18456       1
+"ksasga.ksasgmsgqst         0001"         19200        19200       1
+"sga blobs                  0001"         32768        32768       1
+"ktimextht recovery area    0001"         65536        65536       1
+"RTA boundary array         0001"        105600       105600       1
+"KSI resource types         0001"         21632        21632       1
+"event-class map            0001"          8272         8272       1
+"current pin time statisti  0001"         65536        65536       1
+"KSK plan change state seg  0001"         23352        23352       2
+"PMON blockers              0001"          6000         6000       6
+"column vectors in finding  0001"         16640        16640       4
+"KTMSJ latch cleanup        0001"          4112         4112       1
+"SQLA                       0001"      74985096    202193416   18284
+"INCIDENT                   0001"          6528         6528       1
+"IM segment hash table glo  0001"        221432       221432       1
+"bitvec serial number vali  0001"       1048576      1048576       1
+"spfile cleanup structure   0001"         16760        16760       1
+"ksws service object        0001"         17184        17184       6
+"SQLA                       0002"        398720      1899272      98
+"KSRMA Allocated Rlogs      0001"       1048576      1048576       1
+"kgh latchdir entries       0001"          8192         8192       2
+"kghmpt sp records          0001"         32768        32768       1
+"kghmpt jp records          0001"         32768        32768       1
+"latch where stats          0001"        328320       328320       3
+"ksuprlwt                   0001"         31200        31200     300
+"KSI resource cache cleanu  0001"          9336         9336     915
+"ksim cached group entry l  0001"         90112        90112       2
+"ksgm sga instance configu  0001"          8584         8584       1
+"reset parameter blocks     0001"         46896        46896       1
+"ksbcpuwtm_ctx_entry        0001"         17480        17480       3
+"ksbcwt                     0001"         45448        45448     437
+"KSIPC ASPC State Object    0001"         28888        28888       2
+"ksws service events        0001"        101376       101376       6
+"OS proc request holder     0001"        103848       103848       2
+"kso: sched delay history   0001"         28896        28896       1
+"ksdhng: wtr cache          0001"          7904         7904      32
+"ksdhng: blkers cache       0001"         15472        15472      32
+"ksdhng: fblkrs cache       0001"         23040        23040      32
+"pid                        0001"         39128        39128       2
+"ksgl handle                0001"         34008        34008       2
+"KSGL anchor                0001"          5304         5304       1
+"ksns pdb hdl tab           0001"        131136       131136       1
+"resize operation history   0001"         28808        28808       1
+"buffer handles             0001"         24024        24024       2
+"buffer handle              0001"       1440000      1440000       1
+"db_block_hash_latches      0001"        204800       204800     256
+"L2 file map array          0001"        113760       113760       1
+"object queue hash buckets  0001"       1048576      1048576       4
+"object queue header hash   0001"         13824        13824       4
+"simulator latch/bucket st  0001"        237568       237568       1
+"simulator hash buckets     0001"         24576        24576    2048
+"KCB Table Scan Buffer      0001"       4198400      4198400       1
+"Sync NoAffirm Pending I/O  0001"         16896        16896       1
+"Nettimeout Histogram       0001"        151280       151280       1
+"ksfd SGA I/O outlier       0001"       1328000      1328000       1
+"FileOpenConsolidatedBlock  0001"        265488       265488       2
+"ksfd: consumer group i/o   0001"          4256         4256       1
+"ksfd: components i/o stat  0001"        161288       161288       3
+"file iostats dynamic seg   0001"         25232        25232       2
+"kcbl state objects         0001"         12800        12800       1
+"log_checkpoint_timeout     0001"         12360        12360       1
+"Transportable DB Converte  0001"          4840         4840       2
+"am statistics              0001"          7448         7448       1
+"krdm mira recovery instan  0001"          8296         8296       1
+"time-based incremental me  0001"         57616        57616       1
+"change tracking recovery   0001"        262144       262144       1
+"KCN hash buckets           0001"         16384        16384       1
+"KCN hash latches           0001"         51200        51200       1
+"kcnm.c@203                 0001"         24920        24920       6
+"temporary table lock       0001"          4872         4872       3
+"Block List                 0001"        473352       473352      22
+"transaction                0001"       1551616      1551616      22
+"UNDO STAT INFO             0001"         59904        59904       1
+"TEMP UNDO STAT INFO        0001"         41472        41472       1
+"KTUR HIST INFO             0001"          4840         4840       1
+"SAGE commit cache node Al  0001"          6144         6144       3
+"PARALLEL T RECO LATCH      0001"          6400         6400       1
+"redo allocation latch(es)  0001"          8480         8480       1
+"LGWR per strand PIC array  0001"         20352        20352       1
+"KTF MAPPINGS               0001"         12288        12288       1
+"change notification regis  0001"         16416        16416       5
+"change notification obj m  0001"         16416        16416       5
+"KTCN: Obj Invalidation Se  0001"         29680        29680       2
+"KTCN: Hash Table Segmente  0001"          5328         5328       2
+"imc buf hdl                0001"       2031568      2031568      22
+"KTMCsrchlatches            0001"         40960        40960       1
+"txn jrnl                   0001"        264176       264176      22
+"KTMSJ Heaps                0001"         34816        34816       1
+"IM ADG GLB                 0001"         35672        35672       1
+"SGA structure for ktslgt   0001"         23600        23600       1
+"KTFBN SGA                  0001"         45104        45104       1
+"Space Background Task Des  0001"        655360       655360       1
+"ktsj_init_sga proc desc    0001"         16400        16400       1
+"IM affinity hash table     0001"         16384        16384       1
+"IM segment base objn arra  0001"         32792        32792       1
+"allocate segment hash tab  0001"        204856       204856    2048
+"Inmemory 64KB anchor       0001"        147640       147640       1
+"Inmemory extension anchor  0001"       1048608      1048608       1
+"Inmemory xmem 64KB anchor  0001"        147640       147640       1
+"ksmtimcronsg               0001"         83968        83968       2
+"External table user state  0001"        116136       116136       2
+"Global dictionary parent   0001"        163840       163840       1
+"Global dictionary read-wr  0001"        163840       163840       1
+"kdfi cmap elem child latc  0001"         10240        10240       1
+"row cache                  0001"         23424        23424     377
+"row cache hash             0001"       6074128      6074128      61
+"row cache mutex state      0001"       1518536      1518536      61
+"kglsim count of pinned he  0001"         19856        19856      34
+"kglsim size of unpinned m  0001"         39440        39440      34
+"kglsim count of unpinned   0001"         19856        19856      34
+"kglsim timestamps          0001"        131072       131072       1
+"kglsim hash table          0001"          8208         8208       1
+"kglsim hash table bkts     0001"       4194304      4194304    1024
+"kglsim object batch        0001"       8110536      8110536    2099
+"kglsim heap                0001"       4356864      4356864    1098
+"kzekm rsafipspath          0001"          4104         4104       1
+"435.kgght                  0001"         36784        36784       4
+"343.kgght                  0001"         36784        36784       4
+"distributed_transactions-  0001"         35912        35912       1
+"cp connection              0001"          6040         6040       2
+"pesldT03_Instance          0001"         36920        36920       1
+"Temporary Tables State Ob  0001"        164720       164720       2
+"Result Cache: State Objs   0001"          9336         9336       5
+"emon srv array             0001"          4400         4400       2
+"qmps connections           0001"         65280        65280       1
+"xscalc                     0001"          4144         4144       2
+"xssinfo                    0001"          9360         9360       2
+"kfkhsh_kfdsg               0001"          4104         4104       1
+"kfgsga                     0001"         14368        14368       1
+"KFG SO child               0001"         11408        11408       2
+"procs_kfgbsg               0001"          5720         5720       1
+"KFK SGA                    0001"          4448         4448       1
+"kfkid hash                 0001"          4104         4104       1
+"ASM connection state       0001"         73984        73984       2
+"KFIAC Fencing state objec  0001"          8720         8720       2
+"Service-level ID trace se  0001"          4816         4816       2
+"SWRF Metric CHBs           0001"        853680       853680      53
+"SWRF Metric RRM Table      0001"          6592         6592      17
+"SWRF Metric DRM Table      0001"          9168         9168      19
+"SWRF Metric Eidbuf         0001"        225256       225256      17
+"kebm slave descriptors     0001"         43008        43008       1
+"kebmnfy:pdb status array   0001"         17480        17480     130
+"kebm slave reply           0001"          5168         5168     183
+"KEBM autotask control arr  0001"        348168       348168      44
+"KEBM Autotask state objec  0001"         20336        20336       2
+"KEWS statistic metadata    0001"         24864        24864       1
+"KEWS sesstat values        0001"        373824       373824       1
+"kecrInst heap              0001"          8168         8168       2
+"kecpInst heap              0001"         20448        20448       2
+"keomm:emptyMon_keommSg     0001"         16672        16672       1
+"kerpi:heap                 0001"          5424         5424       4
+"jsksncb:59                 0001"          4336         4336       1
+"sched job slv              0001"         30112        30112       4
+"KXDBIO SGA                 0001"         12896        12896       1
+"SGA PDB Info Array         0001"       3509824      3509824     130
+"20235.kgght                0001"         36784        36784       4
+"pga accounting             0001"          5000         5000     125
+"dbke_incid_cache_init      0001"         24000        24000       1
+"ksu:stats_freelist         0001"       2063496      2063496     127
+"parameter handle           0001"        921528      1268584      77
+"parameter table block      0001"       3611424      4972712    1771
+"KSK Redo session info      0001"          5120         5120     128
+"kpoxcAppContSG             0001"        100552       100552      36
+"KGSK sga                   0001"        104664       104664       1
+"KGSK scheduler             0001"        211208       211208      10
+"KGKP randnum               0001"         40000        40000       1
+"kso req alloc              0001"         37288        37288       9
+"ksfslath                   0001"          4352         4352       1
+"ksu:ksunf_freelist         0001"         16128        16128       4
+"PX subheap                 0001"       1489296      1489296     718
+"PLDIA                      0001"       5137232      7155816    1262
+"PLMCD                      0001"      12429208     18202248    2538
+"flashback generation buff  0001"       6547912      6547912       1
+"ktcnqrow columns           0001"          9024         9024       1
+"HM_RUN                     0001"          4800         4800       1
+"HM_RECOMMENDATION          0001"          4416         4416       1
+"DDE_USER_ACTION_PARAMETER  0001"          4608         4608       2
+"alert_ext                  0001"         10560        10560       1
+"vincident                  0001"          7104         7104       1
+"vips_package_incident_det  0001"         10560        10560       2
+"vproblem1                  0001"          5568         5568       1
+"vproblem2                  0001"          5760         5760       1
+"vips_pkg_incident_candida  0001"          7104         7104       1
+"DG Broker heap             0001"        106144       106144      12
+"INSV reply buffers         0001"         73728        73728       1
+"LGWR PIC request array     0001"         16896        16896       4
+"object queue header free   0001"        512064       512064     127
+"KTC latch subh             0001"         46992        72472      11
+"monitoring column usage e  0001"         66304        66304      16
+"KQR X SO                   0001"       4863200     11617400    2869
+"modification hash table e  0001"        270400       270400      65
+"Sort Segment extent descr  0001"        266240       266240      64
+"KSK scheduler              0001"        176624       345160      17
+"KSKQ master's compat seg   0001"       1592904      1592904     258
+"KSKQ master's svcracbitma  0001"       1052856      1052856     258
+"KSKQ master CG stats seg   0001"       3675704      3675704     258
+"367.kgght                  0001"          7992         7992       3
+"KGLA                       0001"       1013400      2615120     997
+"PRTMV                      0001"        783008      1222912     226
+"TG subheap des             0001"         33128        33128       8
+"krvxfda-dta                0001"         13672        13672       1
+"6316.kgght                 0001"        167160       167160      63
+"kwqicaqe2kc1               0001"         28016        28016       1
+"kwssnmapAlloc              0001"          8432         8432      31
+"qmn tasks                  0001"          4104         4104       1
+"KESTB existence bitvec     0001"        262144       262144     256
+"work area table entry      0001"        265856       265856      67
+"KQR X SO                   0002"        413952       823848     231
+"367.kgght                  0002"          5088         5088       3
+"kwqmncal: allocate buffer  0001"          4112         4112       1
+"bt_qentry                  0001"         21392        21392       2
+"KKTIN                      0001"          6552         9512       6
+"kwqicaqe2kc1               0002"         28016        28016       1
+"kwssnmapAlloc              0002"          7072         7072      26
+"KESTB existence bitvec     0002"        262144       262144     256
+"Reset Parameter Blocks fo  0002"         46896        46896       1
+"kskpdbopennfy              0002"          9696         9696       1
+"kskcgmetric                0002"          5152         5152       1
+"affs-ktimcem               0002"         16384        16384       1
+"kdmgdfreeHTqueue           0002"          4120         4120       1
+"jsksncb: 4                 0001"          8064         8064       2
+"PRTMV                      0003"        179432       480648      56
+"TG subheap des             0003"         34304        34304      16
+"kwssnmapAlloc              0003"          7888         7888      29
+"KESTB existence bitvec     0003"        262144       262144     256
+"Reset Parameter Blocks fo  0003"         46896        46896       1
+"kskpdbopennfy              0003"          9696         9696       1
+"kskcgmetric                0003"          5152         5152       1
+"affs-ktimcem               0003"         16384        16384       1
+"kdmgdfreeHTqueue           0003"          4120         4120       1
+"KKTIN                      0003"          8552         9448       7
+"ClientID (PDB) trace sett  0003"          7760         7760       3
+"Service-level (PDB) setti  0003"          8560         8560       4
+"process_memory_detail      0001"        574000      1211384       7
+"IUT element                0001"          8096         8096       2
+"KTI SGA freeable small po  0001"        245760       245760      12
+"KTG hash buckets           0001"         74800        74800      36
+"KKTDF                      0003"         12784        13480      15
+"Result Cache               0003"       8240640      8240640     250
+"qesrcSet_Init              0003"         24760        24760       9
+"kwqmncgr: allocate buffer  0003"          4112         4112       1
+"KGLP                       0003"          9088        11200      12
+"process_memory_detail      0003"         82000        82000       1
+"KXFR PIG Hash Elem         0003"         24744        24744       1
+"parameter blocks           0002"         46896        46896       1
+"pdb latch where stats      0002"         80448        80448       1
+"latch where stats          0002"         19456        19456       5
+"ksusessnetstat             0002"         96768        96768       1
+"ksfd: consumer group i/o   0002"          4256         4256       1
+"UNDO INFO HASH             0002"         16608        16608       1
+"UNDO STAT INFO             0002"         59904        59904       1
+"TEMP UNDO STAT INFO        0002"         41472        41472       1
+"KTUR HIST INFO             0002"          4840         4840       1
+"ktgCircBuf:MinActScn Trc   0002"         40032        40032       1
+"SAGE commit cache node Al  0002"          6144         6144       3
+"ktcncchildlatch            0002"          7424         7424       1
+"change notification regis  0002"         16416        16416       5
+"change notification obj m  0002"         16416        16416       5
+"KTCNQROW colnames          0002"          5504         5504       1
+"KTCN: Obj Invalidation Se  0002"         33424        33424      12
+"KTCN: Hash Table Segmente  0002"          9072         9072       4
+"KTCN: query inv Segmented  0002"          7760         7760       3
+"alls-ktsimcsgtinfo         0002"        221432       221432       1
+"zafwctx                    0002"        182704       182704       1
+"SWRF Metric Global SGA     0002"         10880        10880       1
+"SWRF Metric CHBs           0002"        232848       232848      16
+"SWRF Metric Eidbuf         0002"         73616        73616       6
+"615.kggec                  0002"          5104         5104       3
+"Policy Cache H             0002"         13424        13424       4
+"KKKI consumer              0002"          5416         5416       6
+"finding tracking element   0001"        116480       116480      28
+"kspcmhdl                   0003"         11968        11968       1
+"parameter blocks           0003"         46896        46896       1
+"pdb latch table            0003"          8912         8912       1
+"latch where stats          0003"         19456        19456       5
+"pdb event stats segment    0003"        194400       194400       3
+"PDB stats array            0003"         16400        16400       1
+"ksusessnetstat             0003"         96768        96768       1
+"kskpdbstats                0003"        261632       261632       1
+"ksfd: consumer group i/o   0003"          4256         4256       1
+"UNDO STAT INFO             0003"         59904        59904       1
+"TEMP UNDO STAT INFO        0003"         41472        41472       1
+"KTUR HIST INFO             0003"          4840         4840       1
+"UNDO INFO SEGMENTED ARRAY  0003"        115024       115024      35
+"ktgCircBuf:MinActScn Trc   0003"         40032        40032       1
+"SAGE commit cache node Al  0003"          6144         6144       3
+"ktcncchildlatch            0003"          7424         7424       1
+"change notification regis  0003"         16416        16416       5
+"change notification obj m  0003"         16416        16416       5
+"KTCNQROW colnames          0003"          5504         5504       1
+"ktg hash buckets           0003"         13576        13576       8
+"KTCN: Obj Invalidation Se  0003"         33424        33424      12
+"KTCN: Hash Table Segmente  0003"          9072         9072       4
+"KTCN: query inv Segmented  0003"          7760         7760       3
+"ktilm hash table           0003"         16384        16384       1
+"zafwctx                    0003"        182704       182704       1
+"SWRF Metric Global SGA     0003"         10880        10880       1
+"SWRF Metric CHBs           0003"        232848       232848      16
+"SWRF Metric Eidbuf         0003"         73616        73616       6
+"KQR X PO                   0003"       3636400     38986896    3912
+"KGLDA                      0003"       1585984      4850272    3290
+"KGLS                       0003"       8159752     35837664    2009
+"SQLA                       0003"      28302512    651693712    6951
+"KQR X SO                   0003"       3335952     11021856    1989
+"qesmmaInitialize: pa_qesm  0001"         11088        11088       1
+"SQLK                       0003"         32384        40480       8
+"367.kgght                  0003"          5088         5088       3
+"615.kggec                  0003"          5088         5088       3
+"PLDIA                      0003"       2385336     43346168     586
+"PRTDS                      0003"        218056       888832      53
+"active checkpoint queue e  0001"         15024        15024      10
+"KTTE File Info             0001"          4144         4144       1
+"KKTSR                      0001"          5576        29240       6
+"Saved job ids              0001"         64000        64000       1
+"Result Cache               0001"        623616       623616      18
+"qesrcSet_Init              0001"         33712        33712       9
+"jsksncb: 6                 0001"          6264         6264       9
+"kcbi io desc               0001"         19864        40000     112
+"kkj jobq  work items       0001"          4144         4144       1
+"PLMCD                      0003"        194000       840304      45
+"KGLA                       0003"         47952        64552      45
+"expression usage tracking  0001"        990080       990080     238
+"sort segment handle        0003"         27120        27120      10
+"kkcnRstatIni               0001"          4872         4872       3
+"dbkgcParsePatchInfo_12:2   0001"         55272        55272       2
+"KWQDL ht cco free list     0001"        110432       110432       2
+"KWQDL deq log cco free li  0001"         76832        76832       2
+"KKTSR                      0003"         28992        29248      20
+"KEWR array of TopN stats   0001"         16648        16648       2
+"temporary table lock       0003"          6448         6448       3
+"bt_qentry                  0003"         21392        21392       2
+"kzekm heapt de             0001"          4272        17928       1
+"sum of smaller allocations     "       1117872
+
+--------------------------------------------------------------
+extent summary for heap 0x60176a68 sga heap
+reserved count = 0
+quiescing count = 0
+pool (1,0): extent count = 23
+pool (1,3): extent count = 42
+total heap extent count = 65
+--------------------------------------------------------------
+
+====================================================================
+RESERVED FREE MEMORY USAGE
+In the below table, the large reserved list is for requests > 256k,
+the medium reserved list is for requests > 64k, and the default list
+is configured by _shared_pool_reserved_min_alloc (in this case 4400)
+--------------------------------------------------------------------
+Subpool  Reserved   Total Memory   Total Free    Total          Reserved    Reserved
+         List                                    Reserved       Free        In-use
+-------  --------   ------------   ------------  -----------    ----------- -----------
+sga(1,0) default                                     8493312         486608     8006704
+         medium                                      3161696        2280504      881192
+         large                                       7864008        6815056     1048952
+         Totals        385875968       25213168     19519016        9582168     9936848
+ 
+sga(1,3) default                                    35262064       35258032        4032
+         Totals        704643072      548290776     35262064       35258032        4032
+ 
+============================================================
+PDB USAGE IN THE SHARED POOL
+------------------------------------------------------------
+PDB ID   TOTAL   UNCACHED   CACHED   MINCACHE  SPMINDYN
+------  -------  --------  --------  --------  --------
+    1    428 MB    293 MB    135 MB      0 KB      0 KB
+    2   5493 KB   4711 KB    782 KB      0 KB      0 KB
+    3     78 MB     27 MB     51 MB      0 KB      0 KB
+==============================================================
+End Heap Summary Statistics Dump
+==============================================================
+
+*** 2026-12-21T11:48:10.708884+00:00 (CDB$ROOT(1))
+Oradebug command 'dump sga_summary 1' console output: <none>

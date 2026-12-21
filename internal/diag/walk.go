@@ -17,6 +17,7 @@ type walker struct {
 	skipTo  int // heads that start at or before this line are the node's own heading
 	claimed int // the last line a banner took (its bottom rule may not be the top rule of the next)
 	tocOpen []int
+	nest    int            // the memory tables of an ORA-04036 incident: what the ranks of their parts are raised by
 	pxBox   bool           // inside a PX Blackbox: its lines repeat the ones above and start nothing
 	pxRun   bool           // the run open has its "Execution" part
 	titles  map[int]string // table of contents of an incident file: marker number -> title
@@ -27,6 +28,7 @@ type walker struct {
 
 // put hands a head to emit.
 func (w *walker) put(h *head) {
+	h.rank += w.nest
 	w.nEmit++
 	if h.rank <= rankNested {
 		w.extents = false
@@ -40,7 +42,16 @@ func (w *walker) line(n int, prev, cur, next []byte) {
 		return
 	}
 	if w.prof&pTOC != 0 {
-		w.toc(n, cur, next)
+		w.nest = 0
+		if w.toc(n, cur, next) || w.prof == pTOC && w.memory(n, prev, cur, next) || w.prof&(pSGA|pHeapNest) == 0 {
+			return
+		}
+		if w.prof&pHeapNest != 0 {
+			w.nest = len(w.tocOpen) + 1 // below the block, which ranks as a marker here does
+		}
+	}
+	if w.prof&pSGA != 0 {
+		w.sga(n, prev, cur, next)
 		return
 	}
 	if w.prof&pPX != 0 {
@@ -58,7 +69,7 @@ func (w *walker) line(n int, prev, cur, next []byte) {
 	switch c {
 	case '-':
 		if w.prof&pTitle != 0 {
-			if t, ok := dashTitle(cur); ok {
+			if t, ok := dashTitle(cur); ok && t != "End of Abridged Call Stack Trace" && t != "End of Customized Incident Dump(s)" {
 				h := &head{kind: "title", title: trunc(t, 120), from: n, hl: 1, rank: subTitleRank(t)}
 				switch {
 				case strings.HasPrefix(t, "Dump Cursor "):
@@ -83,7 +94,7 @@ func (w *walker) line(n int, prev, cur, next []byte) {
 	}
 	if (w.prof&pNested != 0 && len(cur) >= 10 && nestedFirst(c)) || (w.prof&pHeapNest != 0 && c == 'H') {
 		if k, ok := trace.IsSectionStart(cur); ok && (w.prof&pNested != 0 || k == trace.SectionHeap) {
-			h := &head{kind: nodeKind(k), from: n, hl: 1, rank: rankNested, end: endOf(k)}
+			h := &head{kind: nodeKind(k), from: n, hl: 1, rank: rankNested, end: endOf(k, cur)}
 			if h.end == endNone {
 				h.rank = rankNestedPlain
 			} else if w.prof&pNested == 0 {
@@ -131,7 +142,7 @@ func (w *walker) line(n int, prev, cur, next []byte) {
 // nestedFirst: the first bytes of the section starts (trace.IsSectionStart).
 func nestedFirst(c byte) bool {
 	switch c {
-	case 'H', 'P', 'S', 'D', 'T', 'B', 'd', '[':
+	case 'H', 'P', 'S', 'D', 'T', 'B', 'd', 'k', '[':
 		return true
 	}
 	return false
@@ -356,14 +367,14 @@ func (w *walker) heap(n int, cur []byte) bool {
 	return w.nEmit != before
 }
 
-// toc: the markers of an incident file.
-func (w *walker) toc(n int, cur, next []byte) {
+// toc: the markers of an incident file; it reports whether the line is one.
+func (w *walker) toc(n int, cur, next []byte) bool {
 	if len(cur) < 8 {
-		return
+		return false
 	}
 	num, closes, before, alone, ok := tocMarker(cur)
 	if !ok {
-		return
+		return false
 	}
 	if closes {
 		for i := len(w.tocOpen) - 1; i >= 0; i-- {
@@ -375,13 +386,13 @@ func (w *walker) toc(n int, cur, next []byte) {
 		if w.tocEnd != nil {
 			w.tocEnd(num, n)
 		}
-		return
+		return true
 	}
 	title := before
 	if alone {
 		title = ""
 		if next != nil {
-			title = trunc(strings.TrimSpace(string(next)), 100)
+			title = trunc(strings.Trim(string(next), "=- \t\r"), 100) // "========= Dump for incident 228420 (ORA 4031) ========"
 		}
 	}
 	if t, ok := w.titles[num]; ok && t != "" {
@@ -393,4 +404,5 @@ func (w *walker) toc(n int, cur, next []byte) {
 	h := &head{kind: "toc", title: trunc(title, 120), sub: fmt.Sprintf("TOC%05d", num), n: num, from: n, hl: 1, rank: rankTitle + len(w.tocOpen), toc: true}
 	w.tocOpen = append(w.tocOpen, num)
 	w.put(h)
+	return true
 }

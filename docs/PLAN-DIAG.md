@@ -42,6 +42,8 @@ written from memory before that and corrected afterwards; where the two differ t
   the memory part of an out-of-memory trace, and `pga_detail_dump`); the diagnostic dump an errorstack, a
   deadlock or an incident writes (call stack, current SQL, cursors); process state; hang analysis; deadlock
   graph; system state; the table of contents of an incident file.
+- **Added later** (2026-12-21, DESIGN § Diagnostic dumps): the memory tables of an ORA-04031, the block of a process over
+  `pga_aggregate_limit`, the parallel execution trace.
 - **Not in this plan**: block, redo, controlfile, buffer cache and library cache dumps; other event traces
   (10032, 10104, …); ORA-4031 analysis beyond the heap grammar; RAC-wide dumps (the lab has one instance);
   taking a dump from the app (an `oradebug` on a production system is not something a viewer should start);
@@ -338,7 +340,7 @@ ROADMAP, README, the site's pages (not published), a release notes draft, this f
 4. The centre text is paged from the server, not held whole in the browser.
 5. One mock-up for the whole reader, not one per kind.
 6. The scan is not cached until a measurement asks for it.
-7. Hang analysis and deadlock graphs are in; ORA-4031, RAC dumps and taking dumps from the app are out.
+7. Hang analysis and deadlock graphs are in; ORA-4031, RAC dumps and taking dumps from the app are out (ORA-4031 is in since 2026-12-21).
 8. The assistant and `mtkprof mcp` do not read diag files in this version.
 
 ## Log
