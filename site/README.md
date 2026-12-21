@@ -29,16 +29,30 @@ Opening the files directly (`file://`) also works.
 All of them show the **released** version (v0.11.1 now), not `main`: build the CLI
 from the release's tag (`git archive <tag>`).
 
-Retake them when the UI changes visibly. The hero window on the landing page
-shows lines 6878–6891 of `testdata/traces/19c/io_waits.trc` verbatim (the
-cursor id is hidden on phones) and the resource profile of that trace; the
-numbers there and in the text-report excerpt must stay in step with
-`mtkprof report testdata/traces/19c/io_waits.trc`.
+Retake them when the UI changes visibly.
 
-Design direction: exact, forensic, unhurried. The product's own ink ramp,
-IBM Plex and the wait-class colors; color appears only in data. The one
-signature is the small wait-class swatch, used only where it marks a wait
-class. Weights 400–500 (600 for the wordmark), spacing on a 4px grid.
+## Interactive sample
+
+The homepage runs offline. It includes 12 statement lanes from the bundled
+Oracle 19c example, the first 24 lines from each cursor opening and the
+longest call and wait per statement. Skipped ranges are marked. The timeline
+joins calls less than 1/1200 of the trace apart and bins waits by overlap.
+Elapsed time is the statement total, including recursive work.
+
+Regenerate from the repo root with the release CLI and workspace dependencies:
+
+```sh
+pnpm --dir desktop exec esbuild ../scripts/site-sample.mjs --bundle --platform=node --outfile=/tmp/site-sample.cjs
+mtkprof json testdata/traces/19c/io_waits.trc | node /tmp/site-sample.cjs
+```
+
+The generator imports the viewer's line formatter. Only use the bundled
+fixture. The sample includes raw lines and bind data. Keep the text report
+in step with `mtkprof report testdata/traces/19c/io_waits.trc`.
+
+The site follows the system color scheme with the light and dark palettes
+from `desktop/src/console.css`. Green marks actions and selected views.
+Wait classes use the desktop chart colors.
 
 ## Content
 
