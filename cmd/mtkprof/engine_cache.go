@@ -21,7 +21,7 @@ const engineCacheUsage = `usage: mtkprof engine cache ls|rm <identity>|wipe [-ca
 // persistent index cache (docs/PLAN-DESKTOP.md § 3).
 func cmdEngineCache(args []string) error {
 	fs := flag.NewFlagSet("engine cache", flag.ContinueOnError)
-	dir := fs.String("cache", "", "cache directory (default: the user cache directory + /mtkprof)")
+	dir := fs.String("cache", "", "cache directory (default $MTKPROF_CACHE, else the user cache directory + /mtkprof)")
 	fs.Usage = func() { fmt.Fprintln(fs.Output(), engineCacheUsage); fs.PrintDefaults() }
 	// flags may come before or after the subcommand and its argument
 	var rest []string

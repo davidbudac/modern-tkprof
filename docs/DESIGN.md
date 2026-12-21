@@ -39,6 +39,13 @@ Comparison of two traces or two executions is v2.
   and action (done 2026-10-24, milestone 4: see ARCHITECTURE § Trace sets;
   slave work is shown per statement as `PX slaves: N sessions, X s` and kept
   out of the coordinator's response time).
+- **A remote file is an input too** (decided 2026-12-21): a file argument
+  written `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
+  (an existing local file of that name wins), and the `paths` of a session
+  opened with `remote: {connection}`, name a trace file on an ssh host. It
+  is copied first (resuming) into the cache and the copy is read; see
+  Desktop engine, "Remote inputs are a copy" below, and `docs/REMOTE.md`
+  § Remote inputs.
 - **The set check** (decided 2026-12-16): a set is checked when it opens and
   says what it mixes, as facts (`set: ` notes in `Diag.Notes`, the text
   report's Notes line, a callout at the head of the Overview): tim clocks,
@@ -517,6 +524,27 @@ Plan, protocol and the full decision log: `docs/PLAN-DESKTOP.md`.
   ever stored: every credential is prompted through one prompt mechanism.
   Connection definitions (no secrets) are an import/export file plus a
   watched team file.
+- **Remote inputs are a copy, not a stream** (decided 2026-12-21): the
+  commands that read traces take a remote file as an argument, and the engine
+  opens one with `POST /engine/sessions {remote: {connection}, paths}`; both
+  copy it to `<cache>/remote/<target>/<hash of the remote directory>/<name>`
+  and read the copy. Why a copy: the parser, the line index, the spill, the
+  10053 and diag readers and the cache identity (content identity of local
+  files) all work on files, and a copy is what `fetch` already does, resumes
+  and cancels. So the cache formats do not change: the origin is session
+  metadata (`SessionInfo.remote`), not part of any cache structure. The open
+  is one job with a `fetch` phase counting bytes, then the usual phases.
+  The hash of the directory keeps two files of one name in two directories
+  apart (resume is by size: a shared copy would append one trace to the
+  other). The chain parts a trace continues in are copied next to it from the
+  same remote directory only (a note otherwise); PX slave traces and any
+  other file must be named; a remote directory or pattern is refused in this
+  version, not expanded. Live files stay `follow`: `follow` takes the target
+  and the path apart, and the file form given to it or to `fetch` is answered
+  with the command that works. Documents show the remote name, the model
+  keeps the path of the copy. `mcp` and `open` refuse a remote file (stdin is
+  the MCP protocol; the desktop has its own Connections view). The cache root
+  can be moved with `MTKPROF_CACHE` (the engine's `-cache` default too).
 - `web/` stays the single source of the views: split into `lib` (shared) and
   `app` (standalone shell); `mtkprof html` and `serve` keep working; views
   that need the engine (Lines, connections, annotations) are desktop-only.

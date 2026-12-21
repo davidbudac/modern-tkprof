@@ -208,6 +208,19 @@ type DocOptions struct {
 
 	// Diag makes the document that of a diag session (Document.Dump); nil for every other session. Not with Opt.
 	Diag *DiagInput
+
+	// DisplayPaths names, for the path of an input file as the model has it, the name the document shows in
+	// File.Path and File.Files[].Path: the command line reads a copy of a remote file and shows where it
+	// came from. The model keeps the path of the copy (line indexes, 10053 and diag readers open it).
+	DisplayPaths map[string]string
+}
+
+// shown is the name the document gives the input file at path p.
+func (o DocOptions) shown(p string) string {
+	if s, ok := o.DisplayPaths[p]; ok {
+		return s
+	}
+	return p
 }
 
 // BuildDocument assembles the document from a model. Fact tables, if asked
@@ -254,6 +267,15 @@ func buildDocument(m *model.Model, o DocOptions, withFacts bool) *Document {
 	}
 	d.PlanViz = o.PlanVizURL
 	d.Slice = o.Slice
+	if len(o.DisplayPaths) > 0 {
+		d.File.Path = o.shown(d.File.Path)
+		files := make([]model.FileEntry, len(d.File.Files)) // the model's own entries keep the path of the copy
+		copy(files, d.File.Files)
+		for i := range files {
+			files[i].Path = o.shown(files[i].Path)
+		}
+		d.File.Files = files
+	}
 	if o.Opt != nil {
 		d.Opt = buildOpt(o.Opt)
 		d.Diag.Notes = withoutDumpNotes(m)

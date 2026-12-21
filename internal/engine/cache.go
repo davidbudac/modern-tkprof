@@ -14,7 +14,7 @@
 //	                        the spill (slice.SpillOptions.Persist), reopened by slice.OpenSpill
 //	  lines-<i>.idx         trace.LineIndex.Save of input file i (model File.Files order)
 //
-// <cache> is CacheDefaultDir() (os.UserCacheDir()/mtkprof) unless set.
+// <cache> is CacheDefaultDir() (os.UserCacheDir()/mtkprof, or $MTKPROF_CACHE) unless set.
 // Directories are 0700, files 0600. An entry is built in <cache>/index/.build-<pid>-<random>
 // and renamed into place after its manifest is written and every file is
 // synced, so a crash leaves no half entry; OpenCache removes build
@@ -123,8 +123,18 @@ const (
 	cacheLinesFile = "lines-%d.idx"
 )
 
-// CacheDefaultDir is <os.UserCacheDir()>/mtkprof.
+// CacheEnv is the environment variable that names the cache root instead of
+// <os.UserCacheDir()>/mtkprof: for the engine and its cache commands when
+// -cache is not given, and for the copies the command line makes of remote
+// trace files.
+const CacheEnv = "MTKPROF_CACHE"
+
+// CacheDefaultDir is $MTKPROF_CACHE (made absolute) when that is set, else
+// <os.UserCacheDir()>/mtkprof.
 func CacheDefaultDir() (string, error) {
+	if d := os.Getenv(CacheEnv); d != "" {
+		return filepath.Abs(d)
+	}
 	d, err := os.UserCacheDir()
 	if err != nil {
 		return "", err

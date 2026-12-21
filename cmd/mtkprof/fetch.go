@@ -39,6 +39,12 @@ func cliSSH(spec, transport string) (remote.SSH, error) {
 	if err != nil {
 		return nil, err
 	}
+	return cliSSHTarget(t, transport)
+}
+
+// cliSSHTarget connects to t: fetch, follow, and the remote files that
+// commands take as arguments (resolveInputs).
+func cliSSHTarget(t remote.Target, transport string) (remote.SSH, error) {
 	return sshconn.New(t, sshconn.Options{Transport: transport, Conn: t.String(), Prompter: cliPrompter(),
 		OnSwitch: func(err error) {
 			fmt.Fprintf(os.Stderr, "mtkprof: ssh did not use SSH_ASKPASS (%v); using the Go SSH library\n", err)
@@ -70,6 +76,11 @@ func fetchMain(args []string, stdout, stderr io.Writer) error {
 	noGzip := fs.Bool("no-gzip", false, "do not compress on the host (cli transport)")
 	pos := parseArgs(fs, args)
 	if len(pos) < 2 {
+		if len(pos) == 1 {
+			if h := remoteFormHint("fetch", pos[0]); h != "" {
+				return fmt.Errorf("fetch: %s", h)
+			}
+		}
 		return fmt.Errorf("fetch: want <user@host[:port]> <remote-path>...")
 	}
 	locals := map[string]bool{}
@@ -140,6 +151,11 @@ func followMain(args []string, stdout, stderr io.Writer) error {
 	bf := addBindFlags(fs)
 	pos := parseArgs(fs, args)
 	if len(pos) != 2 {
+		if len(pos) == 1 {
+			if h := remoteFormHint("follow", pos[0]); h != "" {
+				return fmt.Errorf("follow: %s", h)
+			}
+		}
 		return fmt.Errorf("follow: want <user@host[:port]> <remote-path>")
 	}
 	if serve.on && *out != "-" {

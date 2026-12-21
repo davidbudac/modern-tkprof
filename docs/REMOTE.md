@@ -1,8 +1,10 @@
 # Remote traces: SSH and Oracle
 
 How mtkprof reaches traces on other machines: the desktop engine's
-connections (`/engine/connections`, `api/engine.openapi.yaml`) and the CLI
-commands `fetch`, `follow`, `trace` and `ref -db`. User view of the same:
+connections (`/engine/connections`, `api/engine.openapi.yaml`), the CLI
+commands `fetch`, `follow`, `trace` and `ref -db`, and remote files as the
+inputs of the commands that read traces and of engine sessions (§ Remote
+inputs). User view of the same:
 `docs/DESKTOP.md` § Connections. Plan: `docs/PLAN-DESKTOP.md` § 2 "Remote"
 and § 6. Two kinds of connection:
 
@@ -40,8 +42,11 @@ ssh:
   differs from the known one is refused (lib) or handled by ssh's own
   `StrictHostKeyChecking=ask` (cli: it refuses too).
 - The only files written are the fetched traces under
-  `<cache>/remote/<connection>/<basename>` (0600, directory 0700) and, on
-  "yes", the known_hosts line.
+  `<cache>/remote/<connection>/<basename>` (0600, directory 0700); the
+  copies of remote inputs (§ Remote inputs) under
+  `<cache>/remote/<connection or user@host[@port]>/<hash>/<basename>`
+  (0600, directories 0700), and the chain parts copied next to them; and, on
+  "yes", the known_hosts line. Nothing is written on the host.
 
 db:
 
@@ -201,6 +206,120 @@ SFTP listing and fetch would work; diag and follow would not).
   continues; the snapshots list the files head to tail. One not found is
   logged and left out.
 
+### Remote inputs
+
+A trace file on an ssh host is an input like a local one: the commands that
+read traces take it as an argument, and an engine session opens it with
+`remote`. Both copy it first (the same resumed copy as a fetch) and read the
+copy, so the parser, the line index, the spill and the cache identity stay
+as they are. Nothing is parsed over the wire; for a growing file use
+`follow`.
+
+**Grammar (CLI)** (`remote.ParseFileSpec`, `internal/remote/filespec.go`).
+An argument is a remote file when it is `user@host[:port]:/abs/path` (an IPv6
+host in brackets: `u@[::1]:2200:/x.trc`) or `ssh://user@host[:port]/abs/path`
+(the path percent-decoded; a password, `?` or `#` in the URL is an error).
+The user and an absolute path are required, so `C:/x.trc`, `dir/a@b:c`, and
+the target alone (`oracle@dbhost:2200`, as `fetch` and `follow` take it) are
+not remote files. An argument that exists as a local file is local, whatever
+it looks like. An argument that has the form but cannot be used (a bad port,
+a relative path in the URL) is an error, not a local file.
+
+**Commands.** Wired through `buildModel`, so every command that builds a
+model takes remote files: `report`, `html`, `json`, `export`, `serve` (also
+`-aggregate`, `-spill`, `-slice`), `pivot`, `brief`, `plan`, `refscript`,
+`ref -db`, `mtkprof <trace...>`. `compare` (and `html|json|serve -compare`)
+and `lint` call the resolver themselves; `compare` makes one connection for
+both files. Not wired: `mcp` (its stdin is the protocol and cannot answer an
+ssh prompt) and `open` (it hands local paths to the desktop app, which has
+its own Connections view): both refuse a remote file and say to `fetch`
+first. `fetch` and `follow` keep taking the target and the path apart; given
+one argument in the file form they print the command that works. `trace` and the
+`-db` forms are Oracle connections, not files.
+
+**Where the copy goes.** `<cache>/remote/<target>/<hash>/<basename>`.
+`<cache>` is `$MTKPROF_CACHE` if set, else `<user cache dir>/mtkprof` (the
+engine's `-cache` and `engine cache -cache` default to the same). In the CLI
+`<target>` is `user@host[@port]` with every character outside
+`A-Za-z0-9._-` replaced by `_` and the host in lower case (no colon: Windows
+file names); in the engine it is the connection id (which has no `@`, so the
+two never share a folder). `<hash>` is the first 12 hex digits of the sha256
+of the remote directory (cleaned): two files of one name in two directories
+of a host get two copies (resume works by size, so one shared copy would
+append one trace to the other). The base name must be a plain file name (not
+`.`, `..`, nor holding `\` or `:`). The plain `fetch` job keeps
+`<cache>/remote/<connection>/<basename>`.
+
+**Resume.** The one of `fetch`: an equal size is a no-op, a shorter copy is
+continued, a longer one is fetched again. Content is not compared, so a
+remote file replaced by a different file of the same size is not noticed
+(the same exposure as `fetch`, and traces only grow). Two `mtkprof`
+processes opening the same remote file at the same time are not
+coordinated; the engine serialises the writers of one copy within its
+process.
+
+**One connection per target, prompts, progress.** The files of one target
+are copied over one connection, closed when they are copied. Prompts go to
+the terminal (one line of stdin per question when stdin is a pipe),
+`-transport auto|cli|lib` is the one of `fetch`. On stderr, never stdout:
+`mtkprof: oracle@host:/path/x.trc -> /…/x.trc` per file copied (a no-op
+copy too) and, only when stderr is a terminal, the progress. Ctrl-C stops
+the copy and says to run again; the partial copy stays and is resumed.
+
+**What is shown.** Outputs named after the input (`outBase`, `defaultOut`,
+`compare`'s default page, `ref`'s default `.ref`) use the remote base name
+and land in the current directory, never in the cache. The text report prints
+the base names and the header's names, already the same. The document
+(`json`, `html`, `serve`) shows `file.path` and `file.files[].path` as the
+remote name (`report.DocOptions.DisplayPaths`, the CLI's); the model keeps
+the path of the copy, which the line index and the 10053 and diag readers
+open. The `parsed` and `serving` lines name the remote file.
+
+**Siblings (chain parts).** A trace that continues in another file is read
+with it (`model.FindContinuation`: the path in the marker, that name next to
+the file, else a sibling whose header names it). The copy has no siblings, so
+`inputs.FetchChain` (`internal/remote/inputs`) finds, for every copied file
+and every part found, the file its `TRACE CONTINUES IN FILE` and `TRACE
+CONTINUED FROM FILE` markers name, on the host, the way the local lookup does
+(the path in the marker, that name in the file's directory, else the newest
+`*.trc` files there, at most 64, whose `Trace file` header names it), and
+copies it next to the copy under its remote name, at most 64 parts. A marker
+that names one of the inputs needs nothing. Only a part in the same remote
+directory as the file that names it is copied; a part that is not found, is
+in another directory (name it as an input), or cannot be copied is one note
+(stderr `mtkprof: note: …`; in a session, a `Diag.Notes` entry) and the trace
+is read without it. `-no-follow` copies none. PX slave traces (P000…) attach
+only among the inputs, so each must be named; they are not looked for on the
+host.
+
+**What is refused.** A remote directory (`remote.Stat` says so): `<user@host:/path>
+is a directory, not a trace file: name the trace files (a remote directory or
+pattern is not expanded)`. No remote glob or
+directory expansion in this version. `-follow` of a remote input is not a
+flag of any trace command (`follow -serve` is the live view).
+
+**Engine.** `POST /engine/sessions` takes `remote: {connection}`: the
+`paths` are absolute paths on that ssh connection (all of them, or none
+remote). 400 for a db connection, an unknown connection, a relative path,
+more than 100 paths, a duplicate path, `options.follow` (the message names
+`POST /engine/connections/{id}/follow`), and a 10053 or diag view with more
+than one path. The open is one job: phase `fetch` (unit `bytes`, `done` and
+`total` over all files; `connection` set) and then the usual `open`, `parse`,
+`index`. `DELETE /engine/jobs/{id}` cancels in the fetch too and leaves the
+partial copy; a fetch error fails the session with the remote path in the
+message. The copies are `<cache>/remote/<connection>/<hash>/<basename>`
+(the same rule; `localPaths` of the job lists them, chain parts after the
+named files). `SessionInfo.paths` are the copies; `SessionInfo.remote`
+(`{connection, paths}`, the remote paths in request order) says where they
+came from and is not part of any cache structure: the cache identity is the
+content identity of the local files, so a remote open of a file already
+indexed is a hit. Two opens of one remote file at once: the second waits for
+the first's copy (a per-copy lock in the server), then finds it complete.
+A session that is still fetching counts as a job of the connection: `PUT
+/engine/connections/{id}` is refused (409) and `DELETE` cancels it. Once the
+copy exists the session no longer needs the connection, so deleting the
+connection leaves a ready session working.
+
 ### Measurements (loopback, in-process server, this laptop)
 
 | path | 64 MB trace-like file |
@@ -217,6 +336,7 @@ from the real lab VM: "Verified on dbmint".
 ### CLI
 
 ```
+mtkprof report oracle@dbmint:2200:/u01/.../cdb1_ora_4711.trc   # a remote file as an input (§ Remote inputs)
 mtkprof fetch  oracle@dbmint:2200 /u01/app/oracle/diag/rdbms/cdb1/cdb1/trace/cdb1_ora_4711.trc -o traces/
 mtkprof follow oracle@dbmint:2200 /u01/.../cdb1_ora_4711.trc -o live.trc     # Ctrl-C stops; rerun resumes
 mtkprof follow oracle@dbmint:2200 /u01/.../cdb1_ora_4711.trc | less           # to stdout
@@ -573,6 +693,12 @@ created by hand as SYSDBA, not by `00_setup_user.sql`):
 
 Not verified yet:
 
+- **Remote inputs** (§ Remote inputs): run against the in-process ssh server
+  (lib transport) and, for the engine's slow-output cases, the fake `ssh`
+  script, not against `dbmint` or another real host, and not with the system
+  `ssh` for the CLI's file arguments. Not covered by a test: a chain part
+  that lives in another remote directory than the file that names it, and the
+  64-part limit.
 - **Windows 11**: whether `ssh.exe` ignores `SSH_ASKPASS` (the detection
   and the switch to lib are tested with a fake ssh), and the OpenSSH agent
   pipe for the lib transport. Needs a real machine; record the result here.

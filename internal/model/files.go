@@ -100,6 +100,20 @@ func probeChain(path string) (from, to string, err error) {
 	return from, lastMarker(tail[:n], "CONTINUES IN FILE "), nil
 }
 
+// ProbeChain is the chain markers of the file at path, without parsing it:
+// the file it continues ("TRACE CONTINUED FROM FILE", near the start) and
+// the file it continues in ("TRACE CONTINUES IN FILE", at the end), as
+// BuildFiles looks for them; "" for a marker the file does not have.
+func ProbeChain(path string) (from, to string, err error) { return probeChain(path) }
+
+// HeaderNameOf is the base name in the file's own "Trace file <path>"
+// header line (the name Oracle gave it, which chain markers refer to), or "".
+func HeaderNameOf(path string) string { return headerName(path) }
+
+// ChainBase is the base name of a chain marker's file reference (a Windows
+// path from a Windows server is split too).
+func ChainBase(ref string) string { return baseName(ref) }
+
 // lastMarker returns the file name of the last "*** ... <key><name> ***" line.
 func lastMarker(b []byte, key string) string {
 	val := ""
