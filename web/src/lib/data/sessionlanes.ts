@@ -4,6 +4,7 @@
 // `source.timeline` over its own contexts.
 import type { TraceDoc } from './doc'
 import type { ID } from './types'
+import type { Scope } from '../state/store'
 import { contextStats } from './ctxstats'
 import { pxOut, sessionsOf } from './response'
 import { sessionLabel } from './fileset'
@@ -78,6 +79,11 @@ export function sessionLanes(doc: TraceDoc, scope: { contexts: ReadonlySet<ID> |
   const names = distinctParts(own.map((s) => (s.file ?? '').replace(/\.trc$/, '')))
   const lanes = own.map(({ clock: _c, file: _f, who, ...s }, i) => ({ ...s, label: names[i] ? `${who} · ${names[i]}` : who }))
   return { lanes, rest, clock, otherClocks: all.length - on.length }
+}
+
+/** The scope of one lane's query: its own contexts over the whole axis; of the views' scope only the event filter and idle. */
+export function laneScope(lane: Pick<SessionLane, 'contexts'>, scope: Pick<Scope, 'events' | 'includeIdle'>): Scope {
+  return { window: null, files: null, contexts: lane.contexts, events: scope.events, includeIdle: scope.includeIdle }
 }
 
 /**

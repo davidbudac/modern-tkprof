@@ -12,7 +12,7 @@ import { fitTicks, ticks } from '../data/scale'
 import { useAxisFit } from '../components/useAxisFit'
 import { roleLabel, roleOrder, type Role } from '../components/colors'
 import { Shimmer } from '../components/motion'
-import { clockOffsetUs, sessionLanes, type SessionLane } from '../data/sessionlanes'
+import { clockOffsetUs, laneScope, sessionLanes, type SessionLane } from '../data/sessionlanes'
 import type { CoStallClock } from '../data/types'
 import '../styles/timeline.css'
 
@@ -29,8 +29,8 @@ const STALL_H = 40
 interface LaneSeries { starts: number[]; series: TimelineSeries[] }
 
 /** The lanes' timelines: one query of `source.timeline` over each lane's contexts, a few at a time from a server. */
-function laneTimelines(source: DataSource, lanes: SessionLane[], bucketUs: number, rest: Pick<Scope, 'events' | 'includeIdle'>, signal: AbortSignal): Maybe<(TimelineRaw | null)[]> {
-  const one = (l: SessionLane) => source.timeline(bucketUs, { window: null, files: null, contexts: l.contexts, ...rest }, signal)
+function laneTimelines(source: DataSource, lanes: SessionLane[], bucketUs: number, scope: Scope, signal: AbortSignal): Maybe<(TimelineRaw | null)[]> {
+  const one = (l: SessionLane) => source.timeline(bucketUs, laneScope(l, scope), signal)
   if (!source.remote) return lanes.map((l) => one(l) as TimelineRaw | null)
   return (async () => {
     const out: (TimelineRaw | null)[] = new Array(lanes.length).fill(null)

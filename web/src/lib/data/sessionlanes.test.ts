@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { TraceDoc } from './doc'
 import type { RawDocument } from './types'
-import { clockOffsetUs, distinctParts, sessionLanes } from './sessionlanes'
+import { clockOffsetUs, distinctParts, laneScope, sessionLanes } from './sessionlanes'
 import { effectiveContexts } from './fileset'
 import { LocalSource } from './source'
 import { contextStats } from './ctxstats'
@@ -43,8 +43,10 @@ describe('the session lanes of a set', () => {
     const src = new LocalSource(doc)
     const cs = contextStats(doc)
     const sum = (a: Float64Array) => a.reduce((x, y) => x + y, 0)
+    // the views' scope has contexts, files and a window of its own: none of them may replace the lane's
+    const everything = { ...all, files: new Set([0]), contexts: new Set(doc.contexts.map((_, id) => id)), window: { startTim: 1, endTim: 2 } }
     for (const lane of sessionLanes(doc, all, 25).lanes) {
-      const own = src.timeline(1000, { ...all, contexts: lane.contexts })!
+      const own = src.timeline(1000, laneScope(lane, everything))!
       const cpu = [...lane.contexts].reduce((a, id) => a + cs[id].cpu, 0) // its top-level calls' CPU
       expect(sum(own.cpu), lane.label).toBeLessThanOrEqual(cpu + 1) // a bucket's CPU is cut to what its waits leave free
       expect(sum(own.cpu), lane.label).toBeGreaterThan(0)
