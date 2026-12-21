@@ -59,6 +59,15 @@
     }
   }
 
+  var quick = document.getElementById('quick-download');
+  function updateQuickDownload() {
+    var link = root.querySelector('.dl-panel:not([hidden]) .dl-main');
+    quick.href = link.href;
+    quick.download = '';
+    quick.querySelector('span').textContent = link.querySelector('.dl-main-label').textContent;
+    quick.title = link.querySelector('[data-meta]').textContent;
+  }
+
   function render() {
     root.querySelector('[data-dl-version]').textContent = version;
     var mac = root.querySelector('[data-os="mac"]');
@@ -68,6 +77,7 @@
     fill(root.querySelector('[data-os="win"] .dl-main'), 'win-setup', true);
     fill(root.querySelector('[data-os="linux"] .dl-main'), 'appimage', true);
     fill(root.querySelector('[data-os="linux"] .dl-alt a'), 'deb', false);
+    updateQuickDownload();
     root.querySelectorAll('.dl-cli a[data-asset]').forEach(function (el) {
       el.href = url(el.getAttribute('data-asset'));
     });
@@ -90,6 +100,7 @@
   var panels = root.querySelectorAll('.dl-panel');
   function show(os) {
     panels.forEach(function (p) { p.hidden = p.getAttribute('data-os') !== os; });
+    updateQuickDownload();
     tabs.forEach(function (t) { t.setAttribute('aria-pressed', String(t.getAttribute('data-os-tab') === os)); });
   }
   root.querySelector('.dl-tabs').hidden = false;
