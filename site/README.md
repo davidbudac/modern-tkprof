@@ -27,8 +27,10 @@ Opening the files directly (`file://`) also works.
   same way. Without `MTKPROF_PROFILE` it would show your own tabs.
 
 All of them show the **released** version, not `main`: build the CLI from the
-release's tag (`git archive <tag>`). They were taken with v0.11.1 and are not
-retaken for v0.12.0 yet (`desktop-dark.webp` shows v0.11.1 in its status bar).
+release's tag (`git archive <tag>`). `desktop-dark.webp` is v0.12.0; the other
+four were taken with v0.11.1 and look the same in v0.12.0. With the system in
+light mode, `{"theme":"graphite"}` in `<profile>/data/settings.json` gives the
+dark look.
 
 Retake them when the UI changes visibly.
 

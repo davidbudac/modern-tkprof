@@ -1,4 +1,4 @@
-# Handoff — state of mtkprof on 2026-12-21
+# Handoff — state of mtkprof on 2026-12-22
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
@@ -14,11 +14,15 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
-  `docs/releases/v0.11.1.md`. On `main` and not released: the event filter and highlight, session lanes, the set check,
-  compressed traces, remote inputs, and the ORA-04031, ORA-04036 and `_px_trace` readings (the site lists them under
-  "In the next release": move them into the text when they ship).
-  Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
+- Latest release **v0.12.0** (2026-12-22, from `2aa35e3`): remote inputs, compressed traces, listing by command, the
+  event filter and highlight, session lanes, the set check, and the ORA-04031, ORA-04036 and `_px_trace` readings;
+  cache format 15 (was 12); notes `docs/releases/v0.12.0.md`. The desktop leg first refused because this Mac had no
+  notary profile `mtkprof-notary` (the owner stored it again), then ran for hours because the Mac was on battery and
+  fell asleep: run it as `caffeinate -i desktop/scripts/release-local.sh <tag>` with the lid open. The build finished;
+  sleep broke the uploads off, so the last installers, `latest.json` and the switch to latest were done by hand from
+  the same `out/`, every asset's digest compared first. The Windows installer was not smoked.
+  Before it **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
+  `docs/releases/v0.11.1.md`. Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
   palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
   cache format unchanged (12); notes `docs/releases/v0.11.0.md`. The first release with the pre-release → latest
   order (`1d3d892`); it worked. The desktop leg first stopped because OrbStack was not running (`orbctl start`).
@@ -45,7 +49,7 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
-- **Compressed traces** (2026-12-21, unreleased; DESIGN § Compressed traces): `.trc.gz` and `.zip`
+- **Compressed traces** (2026-12-21, released in v0.12.0; DESIGN § Compressed traces): `.trc.gz` and `.zip`
   open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
   unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
   the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
@@ -58,7 +62,7 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   fetched archive is resumed by size like every fetch, so a cancelled copy of an archive that was rewritten longer
   can resume into a corrupt copy (documented in REMOTE); same-named files from two directories share
   `remote/<connection>/<name>` (the desktop says so and opens neither).
-- **Remote inputs** (2026-12-21, unreleased; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
+- **Remote inputs** (2026-12-21, released in v0.12.0; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
   desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
   command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
   (`cmd/mtkprof/remote_input.go`; not `mcp` and `open`, which say to `fetch` first); the copy goes to
@@ -129,6 +133,12 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   (older than this work). `MTKPROF_REMOTE_LS=sftp|posix` forces a variant. Found on the way: `sshcli.limitBuffer`
   never enforced its limit (fixed). Tests: `internal/remote/lscmd_test.go`, `sshlib/ls_test.go`,
   `sshcli/ls_cmd_test.go` (real OpenSSH, private known_hosts), `internal/engine/listing_cmd_test.go`.
+  Electron check (2026-12-21, `e92c2dd`, the app run from source with Playwright, private profiles, dbmint): add a
+  connection, list the trace directory (8,380 rows in about 2.5 s; filter and sort under 1 s), open from the picker, a
+  `user@host:/path` line in the paths box, quit and restore: all pass on the system ssh and on lib, no errors in the
+  logs. lib copied the 10.4 MB trace in 31 s, the system ssh in 2.3 s: the host's SFTP is slow for reads too (plain
+  `sftp get` 10 s for 6.4 MB, `ssh cat` 2.7 s). `auto` takes the system ssh. Not driven: an installed app, native
+  dialogs, password and host-key cards against a real host.
   Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
   sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
 - **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
@@ -257,8 +267,8 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   format 9 (`engine.CacheIndexFormat`, `model.PersistVersion` 4): a session cached before holds unknown-line counts
   for a file with sections.
 - Website `site/` is published on GitHub Pages (https://davidbudac.github.io/modern-tkprof/) with
-  `scripts/publish-site.sh`; last published 2026-12-21: it describes v0.11.1 (downloads, screenshots,
-  signed macOS builds, updates) and lists what `main` has since then as the next release. Ask before publishing again.
+  `scripts/publish-site.sh`; last published 2026-12-23: it describes v0.12.0; nothing is listed as the next release (`site/README.md`
+  § Content says how to add that section again). Ask before publishing again.
 - The plan visualizer (`~/claude_projects/ora_explain_plan_viz`) is pushed, `@davidbudac/ora-plan-core`
   included; mtkprof vendors the built package in `web/vendor/ora-plan-core` (`web/scripts/sync-core.sh`).
 
@@ -510,7 +520,7 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   final cost adds a sort after the search; a removed join); the panel shows both and asserts nothing. The dev harness
   data (`web/dev/opt-two.model.json`, `optsynth.ts`) lacks the new fields. Hundreds of orders were seen only on a
   synthetic run (724 orders); the ten-table probe with 498 orders is not a fixture.
-- **Commits in nested PL/SQL, fixed** (2026-11-26, unreleased; ARCHITECTURE § Commits in the hierarchy,
+- **Commits in nested PL/SQL, fixed** (2026-11-26, released in v0.10.0; ARCHITECTURE § Commits in the hierarchy,
   `internal/slice/xctend_test.go`): an `XCTEND` is one deeper than the call before it and is no call's parent. The
   `pinx_worker*` traces end inside their dep=1 block, so their dep=2 calls are now orphans (counted as top level), as
   the file says.
@@ -518,13 +528,13 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   cannot hold it (a CLOSE or LOB call of a few µs adopting seconds of recursive SQL, seen in an 11g trace), so those
   self times clamp to 0 and the time counts twice. `XCTEND`s left without a containing parent follow the same rule
   (a client's commit between calls goes to the next dep-0 call).
-- **Statement texts in CRLF traces, fixed** (2026-11-26, unreleased; format reference § Cursor text): `len=` may
+- **Statement texts in CRLF traces, fixed** (2026-11-26, released in v0.10.0; format reference § Cursor text): `len=` may
   count the `\r` the parser strips, so texts ran past `END OF STMT` and swallowed the calls after them. Cut now
   writes CRLF for a Windows source. **Still open**: an 11g trace prints some statements shorter than their `len=`
   with LF or CRLF counted either way (some GRANTs), and those still run on; a possible rule is to accept an
   `END OF STMT` that the cursor's own `PARSE #n:` follows (parser, `cut.sqlText` and `peek` alike). A `PARSE ERROR`
   text in a CRLF file is still counted without the `\r` (it ends at the next trace line).
-- **STAT dumps split by other lines, fixed** (2026-11-26, unreleased; ARCHITECTURE § Plans): an interleaved 10053
+- **STAT dumps split by other lines, fixed** (2026-11-26, released in v0.10.0; ARCHITECTURE § Plans): an interleaved 10053
   trace's dump is one plan again in every view, and each plan line keeps its trace line (`model.PersistVersion` 5,
   cache format 12). Replay and SQL heat no longer join pieces themselves.
 - `TestFixtureKindsUnchanged` (`internal/trace/section_test.go`) skips the gitignored `antognini_*` traces, which

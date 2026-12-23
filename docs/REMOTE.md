@@ -1116,21 +1116,19 @@ created by hand as SYSDBA, not by `00_setup_user.sql`):
 
 Not verified yet:
 
-- **Remote inputs** (§ Remote inputs): run against the in-process ssh server
-  (lib transport) and, for the engine's slow-output cases, the fake `ssh`
-  script, not against `dbmint` or another real host, and not with the system
-  `ssh` for the CLI's file arguments. Not covered by a test: a chain part
+- **Remote inputs** (§ Remote inputs): the CLI, the engine and the desktop app
+  (run from source) were run against `dbmint` on both transports; an installed
+  app was not. Not covered by a test: a chain part
   that lives in another remote directory than the file that names it, and the
   64-part limit.
 - **The copy when the host is away and the peek** (§ Remote inputs, § Peeking
   at remote files): run against the in-process ssh server (lib, and the cli
   transport with OpenSSH 10.6 on macOS), a fake `ssh` for the engine's cli cases
-  and a server stopped by hand for the desktop; not against `dbmint` or another
-  real host. An unreachable host was a refused connection to a local port: a
-  blackholed address was measured for ssh's `ConnectTimeout` only, and the
-  messages of a failed name resolution and of the other connect errors come from
-  OpenSSH's source and the Go dialer, not from runs. Peek wall times are
-  loopback.
+  and a server stopped by hand for the desktop. On `dbmint` the peek ran on both
+  transports, and the CLI read a marked copy for a name that does not resolve;
+  the desktop's unreachable-host path was not run against a real host. The
+  messages of connect errors other than refused, timed out and a failed name
+  resolution come from OpenSSH's source and the Go dialer, not from runs.
 - **Windows 11**: whether `ssh.exe` ignores `SSH_ASKPASS` (the detection
   and the switch to lib are tested with a fake ssh), and the OpenSSH agent
   pipe for the lib transport. Needs a real machine; record the result here.
