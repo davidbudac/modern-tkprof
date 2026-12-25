@@ -48,6 +48,7 @@ func mask(b []byte) []byte { return generatedRe.ReplaceAll(b, []byte(`"generated
 // the same model and options, byte for byte (the document's timestamp
 // apart), for a session opened from scratch and one opened from the cache.
 func TestReportEndpoint(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for _, fx := range []string{"basic_binds.trc", "io_waits.trc"} {
 		full, agg := cliModels(t, traces+fx)
@@ -186,6 +187,7 @@ func TestReportEndpoint(t *testing.T) {
 }
 
 func TestReportEndpointErrors(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	for _, q := range []string{"?format=pdf", "?format=", "?sort=nope", "?top=-1", "?top=x", "?execs=-2", "?binds=-1", "?width=5000", "?sys=maybe"} {
@@ -223,6 +225,7 @@ func TestReportEndpointErrors(t *testing.T) {
 // TestReportBigTiming measures api/report on a large trace:
 // MTKPROF_BIG=/path/to/big_loop.trc go test ./internal/engine -run ReportBig -v
 func TestReportBigTiming(t *testing.T) {
+	t.Parallel()
 	p := os.Getenv("MTKPROF_BIG")
 	if p == "" {
 		t.Skip("MTKPROF_BIG not set")

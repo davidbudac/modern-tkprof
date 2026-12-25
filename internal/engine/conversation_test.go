@@ -126,6 +126,7 @@ func (e *env) conversation(sid string, provider map[string]any, extra map[string
 // TestConversationTurn: a turn against the fake streams tool_call,
 // tool_result, text and done, and every tool_result is what the fake got.
 func TestConversationTurn(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	f, base := startFake(t, fake.Script{Steps: []fake.Step{
 		{ToolCalls: []fake.ToolCall{{Name: "overview", Arguments: "{}"}, {Name: "executions", Arguments: `{"sql_id":"@0","limit":50}`}}},
@@ -181,6 +182,7 @@ func TestConversationTurn(t *testing.T) {
 // TestConversationKey: the key is asked for with an apikey prompt, held, and
 // asked for again after DELETE .../providers/{id}/key.
 func TestConversationKey(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	f, base := startFake(t, fake.Script{Key: "sk-test", Loop: true, Steps: []fake.Step{{Text: "ok"}}})
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
@@ -229,6 +231,7 @@ func TestConversationKey(t *testing.T) {
 // TestConversationMarks: the marked statements a conversation starts with
 // reach the notes tool, also over HTTP (mtkprof mcp in desktop bridge mode).
 func TestConversationMarks(t *testing.T) {
+	t.Parallel()
 	e, _ := newServed(t)
 	_, base := startFake(t, fake.Script{})
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
@@ -249,6 +252,7 @@ func TestConversationMarks(t *testing.T) {
 // second message while a turn runs is a 409; a CLI agent's show call over
 // HTTP lands on the open turn as an intent.
 func TestConversationCancel(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	f, base := startFake(t, fake.Script{Steps: []fake.Step{{Text: "looking", ToolCalls: []fake.ToolCall{{Name: "overview", Arguments: "{}"}}, HangMs: 20000}}})
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
@@ -291,6 +295,7 @@ func TestConversationCancel(t *testing.T) {
 // TestConversationSessionClosed: closing the session ends the open turn with
 // session_closed and drops its conversations.
 func TestConversationSessionClosed(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	_, base := startFake(t, fake.Script{Steps: []fake.Step{{Text: "slow", HangMs: 20000}}})
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
@@ -309,6 +314,7 @@ func TestConversationSessionClosed(t *testing.T) {
 }
 
 func TestConversationBadRequests(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	good := map[string]any{"id": "p", "kind": "openai", "baseUrl": "http://127.0.0.1:9/v1", "model": "m"}

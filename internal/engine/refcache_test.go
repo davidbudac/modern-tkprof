@@ -9,6 +9,7 @@ import (
 // names an object must not survive a reference bundle: line 264 of
 // io_waits.trc is a WAIT on obj#=108609, MTK.MTK_CUST in the pasted names.
 func TestRefApplyDropsCachedAnswers(t *testing.T) {
+	t.Parallel()
 	_, ts := newServed(t)
 	s := openTS(t, ts, traces+"io_waits.trc")
 	at := func() string {

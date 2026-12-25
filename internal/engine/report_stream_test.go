@@ -12,6 +12,7 @@ import (
 // streamReport: an error after bytes were sent must reach the client as a
 // broken body, an error before them as an error answer.
 func TestStreamReport(t *testing.T) {
+	t.Parallel()
 	chunk := []byte(strings.Repeat("x", 64<<10))
 	serve := func(write func(io.Writer) error) *httptest.Server {
 		ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

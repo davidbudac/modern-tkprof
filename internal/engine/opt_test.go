@@ -45,6 +45,7 @@ type optDocShape struct {
 // TestOptSession: a 10053 file is a session like any other, with the document's opt member, the two api/opt
 // routes and optSqlIds; a 10046 session has neither.
 func TestOptSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{optTwo}, nil)
 	si := decode[SessionInfo](t, e.req("GET", "/engine/sessions/"+sid, nil).body)
@@ -150,6 +151,7 @@ func TestOptSession(t *testing.T) {
 
 // TestOptInterleavedSession: an interleaved file is a 10046 session with the note.
 func TestOptInterleavedSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{optInterleave}, nil)
 	si := decode[SessionInfo](t, e.req("GET", "/engine/sessions/"+sid, nil).body)
@@ -176,6 +178,7 @@ func TestOptInterleavedSession(t *testing.T) {
 // TestOptMixedSet: a 10053 file in a set of 10046 files is left out with a note, and the files of the
 // session (the cache entry, the line indexes) are those that stay.
 func TestOptMixedSet(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	plain := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	mixed := e.open([]string{optTwo, traces + "io_waits.trc"}, nil)
@@ -221,6 +224,7 @@ func TestOptMixedSet(t *testing.T) {
 
 // TestOptTwoFiles: a set of 10053 files opens the first and names the others.
 func TestOptTwoFiles(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	o := e.open([]string{optTwo, optDir + "opt_dml.trc"}, nil)
 	if si := e.wait(o.Session.ID); si.State != SessionReady {
@@ -246,6 +250,7 @@ func TestOptTwoFiles(t *testing.T) {
 // TestOptReports: the text, JSON and HTML reports of a 10053 session carry the digest, redacted as the
 // session was opened.
 func TestOptReports(t *testing.T) {
+	t.Parallel()
 	binds := optDir + "opt_subq_binds.trc"
 	e := newEnv(t)
 	sid := e.openReady([]string{binds}, nil)
@@ -289,6 +294,7 @@ func TestOptReports(t *testing.T) {
 
 // TestOptRefusals: what a 10053 session does not do.
 func TestOptRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	r := e.req("POST", "/engine/sessions", map[string]any{"paths": []string{optTwo}, "options": map[string]any{"follow": true}})
 	if r.code != http.StatusBadRequest || !strings.Contains(string(r.body), "10053 file") {
@@ -309,6 +315,7 @@ func TestOptRefusals(t *testing.T) {
 
 // TestOptDocJSONStable: the document of an ordinary file has no opt member and is what it was.
 func TestOptDocJSONUnchanged(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	var m map[string]json.RawMessage

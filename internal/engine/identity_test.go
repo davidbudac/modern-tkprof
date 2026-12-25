@@ -7,6 +7,7 @@ import (
 )
 
 func TestIdentityFollowsContentNotName(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile("../../testdata/traces/19c/io_waits.trc")
 	if err != nil {
 		t.Fatal(err)

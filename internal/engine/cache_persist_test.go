@@ -94,6 +94,7 @@ func firstDiff(a, b []byte) []byte {
 }
 
 func TestModelPersistRoundTrip(t *testing.T) {
+	t.Parallel()
 	sets := fixtureSets()
 	if len(sets) < 20 {
 		t.Fatalf("only %d fixture sets", len(sets))
@@ -111,6 +112,7 @@ func TestModelPersistRoundTrip(t *testing.T) {
 }
 
 func TestModelPersistRoundTripWithRef(t *testing.T) {
+	t.Parallel()
 	b, err := ref.LoadBundle("../../testdata/reference/bundle")
 	if err != nil {
 		t.Fatal(err)

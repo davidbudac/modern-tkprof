@@ -43,6 +43,7 @@ func plainAnswers(e *env, id string, repl ...string) [][]byte {
 // entry, its own path everywhere a path is shown; the unpacked copy goes with
 // the session.
 func TestSessionGzip(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	src, _ := filepath.Abs(traces + "io_waits.trc")
 	gz := packtest.Gzip(t, dir, src)
@@ -105,6 +106,7 @@ func TestSessionGzip(t *testing.T) {
 // The files of a zip are one set, a chain in it is followed; a file in it can
 // be opened on its own.
 func TestSessionZip(t *testing.T) {
+	t.Parallel()
 	plain, dir := t.TempDir(), t.TempDir()
 	var ms []packtest.Member
 	names := []string{"midtrace_start.trc", "midtrace_start_part1.trc"}
@@ -143,6 +145,7 @@ func TestSessionZip(t *testing.T) {
 // A 10053 file in an archive is left out of the set, with the note, and opens
 // in its own view by its path in the archive.
 func TestSessionZipOptimizer(t *testing.T) {
+	t.Parallel()
 	opt, err := filepath.Glob("../../testdata/opt/19c/opt_*.trc")
 	if err != nil || len(opt) == 0 {
 		t.Skip("no 10053 fixture")
@@ -169,6 +172,7 @@ func TestSessionZipOptimizer(t *testing.T) {
 }
 
 func TestSessionArchiveErrors(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	gz := packtest.Gzip(t, dir, traces+"io_waits.trc")
 	b, _ := os.ReadFile(gz)
@@ -202,6 +206,7 @@ func TestSessionArchiveErrors(t *testing.T) {
 
 // The folder picker lists *.trc.gz, and a peek at an archive says what is in it.
 func TestPeekArchives(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	src := traces + "multisession_a.trc"
 	gz := packtest.Gzip(t, dir, src)

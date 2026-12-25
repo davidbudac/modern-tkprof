@@ -158,6 +158,7 @@ func contractRoutes(t *testing.T, keys []yamlKey) []string {
 // TestContractRoutes: the routes the engine serves are exactly the ones the
 // OpenAPI file documents.
 func TestContractRoutes(t *testing.T) {
+	t.Parallel()
 	keys := readYAMLKeys(t)
 	doc := contractRoutes(t, keys)
 	e := newEnv(t)
@@ -187,6 +188,7 @@ func TestContractRoutes(t *testing.T) {
 // TestRoutesServed: every route of Routes reaches a handler (no catch-all
 // 404) on a live engine.
 func TestRoutesServed(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	sub := strings.NewReplacer("{id}", "x", "{identity}", strings.Repeat("0", 64))
@@ -209,6 +211,7 @@ func TestRoutesServed(t *testing.T) {
 
 // TestContractProtocol: the file's protocol is Protocol.
 func TestContractProtocol(t *testing.T) {
+	t.Parallel()
 	keys := readYAMLKeys(t)
 	want := strconv.Itoa(Protocol)
 	if i := lookup(keys, "x-mtkprof-protocol"); i < 0 || keys[i].value != want {
@@ -243,6 +246,7 @@ func jsonFields(typ reflect.Type) []string {
 // fields of the Go types, the error codes are the engine's, and every $ref
 // resolves.
 func TestContractSchemas(t *testing.T) {
+	t.Parallel()
 	keys := readYAMLKeys(t)
 	for name, v := range map[string]any{
 		"Health": Health{}, "CacheHealth": CacheHealth{}, "JobInfo": JobInfo{}, "FileInfo": FileInfo{},

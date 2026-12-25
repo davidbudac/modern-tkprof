@@ -18,6 +18,7 @@ import (
 // facts, the session's is the aggregate one), for a session opened from
 // scratch and one opened from the cache.
 func TestBriefEndpoint(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for _, fx := range []string{"basic_binds.trc", "bind_types.trc", "multisession_a.trc"} {
 		full, _ := cliModels(t, traces+fx)
@@ -83,6 +84,7 @@ func TestBriefEndpoint(t *testing.T) {
 }
 
 func TestBriefEndpointErrors(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	path := "/s/" + sid + "/api/brief"

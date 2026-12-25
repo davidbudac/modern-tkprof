@@ -13,6 +13,7 @@ import (
 // asked for by themselves; POST /engine/peek summarises each, an unreadable
 // one with its error.
 func TestListAndPeek(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	dir := t.TempDir()
 	src, err := os.ReadFile(traces + "multisession_a.trc")

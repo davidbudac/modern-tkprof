@@ -486,6 +486,7 @@ func TestFetchCancelCLI(t *testing.T) {
 
 // TestConnectionSchemas: the connection schemas have the Go types' fields.
 func TestConnectionSchemas(t *testing.T) {
+	t.Parallel()
 	keys := readYAMLKeys(t)
 	for name, v := range map[string]any{
 		"ConnectionDef": ConnectionDef{}, "ConnectionInfo": ConnectionInfo{}, "ConnectionTest": ConnectionTest{},

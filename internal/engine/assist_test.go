@@ -16,6 +16,7 @@ import (
 )
 
 func TestAssistToolsList(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	r := e.req("GET", "/engine/assist/tools", nil)
 	if r.code != 200 {
@@ -98,6 +99,7 @@ var valueToken = regexp.MustCompile(`value=(<[^>]*>)`)
 // TestAssistToolRoute: the route runs the tools on a session, agrees with the
 // slice routes, masks bind values by default and answers errors in the envelope.
 func TestAssistToolRoute(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	basic := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	types := e.openReady([]string{traces + "bind_types.trc"}, nil)
@@ -216,6 +218,7 @@ type statementsAnswer struct {
 // in its model; the tools show those, and the trace text of lines is masked
 // with the same salt, so a value has one token everywhere.
 func TestAssistRedactedSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "basic_binds.trc"}, map[string]any{"binds": "redact", "salt": "abc"})
 	r := e.req("POST", "/s/"+sid+"/api/assist/tools/executions", map[string]any{"sql_id": "f6jyzt7462kx2", "limit": 1}, "")

@@ -12,6 +12,7 @@ import (
 // checks and downloads; a session with redacted binds refuses binds=keep and
 // writes its bind values masked.
 func TestCutRoutes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	base := "/s/" + sid + "/api/cut"

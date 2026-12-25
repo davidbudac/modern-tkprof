@@ -10,6 +10,7 @@ import (
 )
 
 func TestCompareSessions(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	b := e.openReady([]string{traces + "basic_binds.trc"}, nil)
@@ -59,6 +60,7 @@ func TestCompareSessions(t *testing.T) {
 }
 
 func TestCompareSessionsUsesExistingComparisonSemantics(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 	b := e.openReady([]string{traces + "io_waits.trc"}, nil)

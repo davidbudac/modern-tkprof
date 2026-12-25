@@ -8,6 +8,7 @@ import (
 )
 
 func TestGuarded(t *testing.T) {
+	t.Parallel()
 	if err := guarded("x", func() error { return nil }); err != nil {
 		t.Errorf("nil: %v", err)
 	}
@@ -27,6 +28,7 @@ func TestGuarded(t *testing.T) {
 
 // A remote job whose work panics ends failed, and the engine goes on.
 func TestRemoteJobPanic(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	j, err := e.srv.remoteJob("fetch", "bytes", "", nil, func(*Job) error { panic("boom") })
 	if err != nil {

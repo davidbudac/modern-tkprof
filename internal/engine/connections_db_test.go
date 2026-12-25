@@ -152,7 +152,9 @@ func (r *oraRows) Scan(dest ...any) error {
 	return nil
 }
 
-// useOra installs the fake driver for the test.
+// useOra installs the fake driver for the test. It swaps a package variable: a test that calls it
+// (directly or through a helper) must not call t.Parallel, unlike most tests of this package. Go
+// catches the same mistake with t.Setenv (isolate, fakeSSH) by panicking, but not this one.
 func useOra(t *testing.T, d *oraDriver) {
 	t.Helper()
 	old := dbDriver
@@ -668,6 +670,7 @@ func sessionRev(t *testing.T, ts *httptest.Server, id string) int {
 }
 
 func TestRefDir(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	trace := traces + "io_waits.trc"
 	s1 := openTS(t, ts, trace)

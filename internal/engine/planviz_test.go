@@ -8,6 +8,7 @@ import (
 
 // TestPlanViz: the built-in plan visualizer is served behind the token, like every route but health.
 func TestPlanViz(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if g := e.req("GET", "/planviz/", nil, "Authorization", ""); g.code != http.StatusUnauthorized {
 		t.Errorf("without the token: %d", g.code)

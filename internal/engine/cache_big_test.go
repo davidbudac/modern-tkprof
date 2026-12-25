@@ -12,6 +12,7 @@ import (
 // TestCacheBigTiming measures a fresh build into the cache and a reopen of a
 // large trace: MTKPROF_BIG=/path/to/big_loop.trc go test ./internal/engine -run Big -v
 func TestCacheBigTiming(t *testing.T) {
+	t.Parallel()
 	p := os.Getenv("MTKPROF_BIG")
 	if p == "" {
 		t.Skip("MTKPROF_BIG not set")

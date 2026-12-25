@@ -108,6 +108,7 @@ func lineCuts(data []byte, fracs ...float64) []int64 {
 // slice and line endpoint, byte for byte (paths apart: the prefix is a file
 // of its own).
 func TestLivePrefixesMatchOpen(t *testing.T) {
+	t.Parallel()
 	names := []string{"io_waits", "basic_binds", "bind_types", "plsql_recursive", "cursor_cache", "lobs", "errors", "multisession", "parallel", "nasty_sql", "truncated", "midtrace_start"}
 	for _, name := range names {
 		t.Run(name, func(t *testing.T) {
@@ -162,6 +163,7 @@ func TestLivePrefixesMatchOpen(t *testing.T) {
 // pivot, the last one equals a normal open, DELETE removes the spill and
 // stops the follow.
 func TestLiveFollowGrowingFile(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(traces + "io_waits.trc")
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +265,7 @@ loop:
 // TestLivePartialLine: a line written in two parts is counted once, when
 // its newline arrives.
 func TestLivePartialLine(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(traces + "io_waits.trc")
 	if err != nil {
 		t.Fatal(err)
@@ -296,6 +299,7 @@ func TestLivePartialLine(t *testing.T) {
 
 // TestLiveDocLongPoll: api/doc?rev=N waits for a newer snapshot.
 func TestLiveDocLongPoll(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile(traces + "basic_binds.trc")
 	if err != nil {
 		t.Fatal(err)
@@ -342,6 +346,7 @@ func TestLiveDocLongPoll(t *testing.T) {
 // TestLiveTruncatedFileFails: a file that shrinks fails the session; the
 // last snapshot stays served.
 func TestLiveTruncatedFileFails(t *testing.T) {
+	t.Parallel()
 	data, _ := os.ReadFile(traces + "basic_binds.trc")
 	le := startFollow(t, "basic_binds.trc", data, nil)
 	le.waitBytes(int64(len(data)))
@@ -369,6 +374,7 @@ func TestLiveTruncatedFileFails(t *testing.T) {
 }
 
 func TestLiveBadRequests(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	dir := t.TempDir()
 	for _, tc := range []struct {
@@ -393,6 +399,7 @@ func TestLiveBadRequests(t *testing.T) {
 // TestLiveBig measures the snapshot cost on a 100 MB prefix of a large
 // trace: MTKPROF_BIG=/path/to/big_loop.trc go test ./internal/engine -run LiveBig -v
 func TestLiveBig(t *testing.T) {
+	t.Parallel()
 	p := os.Getenv("MTKPROF_BIG")
 	if p == "" {
 		t.Skip("MTKPROF_BIG not set")

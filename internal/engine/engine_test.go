@@ -288,6 +288,7 @@ func queries(t *testing.T, m *model.Model, ref http.Handler) []string {
 // TestParityWithServeSpill: every answer under /s/{id}/ equals the one of
 // `serve -spill` byte for byte (the document apart from its timestamp).
 func TestParityWithServeSpill(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name  string
 		paths []string
@@ -355,6 +356,7 @@ func TestParityWithServeSpill(t *testing.T) {
 }
 
 func TestTwoSessionsAtOnce(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	// two sessions of the same trace and one of another, opened concurrently
 	a := e.open([]string{traces + "basic_binds.trc"}, nil)
@@ -409,6 +411,7 @@ func TestTwoSessionsAtOnce(t *testing.T) {
 }
 
 func TestCancelMidParse(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(bigTrace); err != nil {
 		t.Skip("no " + bigTrace)
 	}
@@ -466,6 +469,7 @@ func TestCancelMidParse(t *testing.T) {
 // TestDeleteWhileOpening: DELETE of an opening session cancels its job and
 // removes everything.
 func TestDeleteWhileOpening(t *testing.T) {
+	t.Parallel()
 	if _, err := os.Stat(bigTrace); err != nil {
 		t.Skip("no " + bigTrace)
 	}
@@ -484,6 +488,7 @@ func TestDeleteWhileOpening(t *testing.T) {
 }
 
 func TestAuth(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for _, tc := range []struct {
 		method, path, auth string
@@ -518,6 +523,7 @@ func TestAuth(t *testing.T) {
 }
 
 func TestCORS(t *testing.T) {
+	t.Parallel()
 	const ok = "mtkprof://app"
 	e := newEnv(t, func(o *Options) { o.AllowOrigins = []string{ok, "http://127.0.0.1:5173"} })
 	id := e.openReady([]string{traces + "io_waits.trc"}, nil)
@@ -545,6 +551,7 @@ func TestCORS(t *testing.T) {
 }
 
 func TestBadRequests(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	for _, tc := range []struct {
 		body any
@@ -577,6 +584,7 @@ func TestBadRequests(t *testing.T) {
 }
 
 func TestThresholdsOption(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	id := e.openReady([]string{traces + "io_waits.trc"}, map[string]any{"thresholds": map[string]any{"outlier_factor": 7}})
 	def := e.openReady([]string{traces + "io_waits.trc"}, nil)
@@ -649,6 +657,7 @@ func newServed(t *testing.T, mod ...func(*Options)) (*env, *httptest.Server) {
 }
 
 func TestPromptRoundTrip(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	ev := openSSE(t, ts)
 	if ty, c := ev.next(); ty != "" || c != "mtkprof engine" {
@@ -750,6 +759,7 @@ func TestPromptRoundTrip(t *testing.T) {
 }
 
 func TestOpenEvents(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t, func(o *Options) { o.KeepAlive = 30 * time.Millisecond })
 	ev := openSSE(t, ts)
 	o := e.open([]string{traces + "basic_binds.trc"}, nil)
@@ -807,6 +817,7 @@ func TestOpenEvents(t *testing.T) {
 }
 
 func TestSlowSubscriberDropped(t *testing.T) {
+	t.Parallel()
 	b := newBroadcaster()
 	ch, cancel := b.subscribe()
 	defer cancel()
@@ -823,6 +834,7 @@ func TestSlowSubscriberDropped(t *testing.T) {
 }
 
 func TestIdleFor(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	if e.srv.IdleFor() <= 0 {
 		t.Errorf("a new engine is not idle")
@@ -842,6 +854,7 @@ func TestIdleFor(t *testing.T) {
 // IdleEvict is closed like a DELETE (event, cache entry stays); a request
 // resets the clock; a pending request and a running job keep it.
 func TestIdleEviction(t *testing.T) {
+	t.Parallel()
 	const idle = 300 * time.Millisecond
 	e := newEnv(t, func(o *Options) { o.IdleEvict = idle })
 	id := e.openReady([]string{traces + "io_waits.trc"}, nil)
@@ -890,6 +903,7 @@ func TestIdleEviction(t *testing.T) {
 // TestEvictIdleRules drives evictIdle with a fake clock: a request in flight,
 // a running job and a session that is not ready are never evicted.
 func TestEvictIdleRules(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	a := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	b := e.openReady([]string{traces + "basic_binds.trc"}, nil)

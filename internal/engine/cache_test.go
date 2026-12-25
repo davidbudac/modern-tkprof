@@ -96,6 +96,7 @@ func sameLines(t *testing.T, op *CacheOpened) {
 // it, and require every slicing endpoint, the document, the text report
 // and the raw lines to equal those of a direct (temporary) spill build.
 func TestCacheRoundTrip(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("short")
 	}
@@ -168,6 +169,7 @@ func copyFixture(t *testing.T, src, dir, name string) string {
 const fx = "../../testdata/traces/19c/"
 
 func TestCacheHitAfterMoveAndRename(t *testing.T) {
+	t.Parallel()
 	work := t.TempDir()
 	a := copyFixture(t, fx+"io_waits.trc", work, "a.trc")
 	c := openCache(t, t.TempDir(), 0)
@@ -198,6 +200,7 @@ func TestCacheHitAfterMoveAndRename(t *testing.T) {
 }
 
 func TestCacheOptionsAreSeparateEntries(t *testing.T) {
+	t.Parallel()
 	p := []string{fx + "basic_binds.trc"}
 	c := openCache(t, t.TempDir(), 0)
 	keep := openTrace(t, c, p, CacheOpenOptions{})
@@ -256,6 +259,7 @@ func entryBytes(t *testing.T, c *Cache, id string) int64 {
 }
 
 func TestCacheEvictLRU(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	c := openCache(t, dir, 0)
 	var ids []string
@@ -315,6 +319,7 @@ func editManifest(t *testing.T, dir string, edit func(m *Manifest)) {
 }
 
 func TestCacheManifestMismatchIsMiss(t *testing.T) {
+	t.Parallel()
 	p := []string{fx + "io_waits.trc"}
 	c := openCache(t, t.TempDir(), 0)
 	op := openTrace(t, c, p, CacheOpenOptions{})
@@ -376,6 +381,7 @@ func TestCacheManifestMismatchIsMiss(t *testing.T) {
 }
 
 func TestCacheWipeAndRemove(t *testing.T) {
+	t.Parallel()
 	c := openCache(t, t.TempDir(), 0)
 	a := openTrace(t, c, []string{fx + "io_waits.trc"}, CacheOpenOptions{})
 	b := openTrace(t, c, []string{fx + "errors.trc"}, CacheOpenOptions{})
@@ -414,6 +420,7 @@ func TestCacheWipeAndRemove(t *testing.T) {
 }
 
 func TestCacheCrashLeavesNoHalfEntry(t *testing.T) {
+	t.Parallel()
 	root := t.TempDir()
 	c := openCache(t, root, 0)
 	// a build that fails half way leaves nothing behind
@@ -459,6 +466,7 @@ func TestCacheCrashLeavesNoHalfEntry(t *testing.T) {
 }
 
 func TestCacheModes(t *testing.T) {
+	t.Parallel()
 	c := openCache(t, t.TempDir(), 0)
 	op := openTrace(t, c, []string{fx + "io_waits.trc"}, CacheOpenOptions{})
 	defer op.Close()
@@ -500,6 +508,7 @@ func TestCacheModes(t *testing.T) {
 // TestCacheIndexFormatCoversParts fails when the version of a file of an
 // entry changes: bump CacheIndexFormat and update the expectation.
 func TestCacheIndexFormatCoversParts(t *testing.T) {
+	t.Parallel()
 	want := map[string]int{"dims": 6, "agg": 5, "spill": 2, "lines": 1}
 	if CacheIndexFormat != 15 {
 		t.Skip("update want for the new CacheIndexFormat")

@@ -31,6 +31,7 @@ func settle() { time.Sleep(2 * cacheSettle) }
 // TestCacheListingMatchesScan: the in-memory listing equals a fresh scan after
 // every kind of change, and is served without a scan while nothing changes.
 func TestCacheListingMatchesScan(t *testing.T) {
+	t.Parallel()
 	c := openCache(t, t.TempDir(), 0)
 	sameListing(t, c, "empty")
 	a := openTrace(t, c, []string{fx + "io_waits.trc"}, CacheOpenOptions{})
@@ -90,6 +91,7 @@ func TestCacheListingMatchesScan(t *testing.T) {
 // TestCacheListingSeesOtherProcess: a removal or an addition by another Cache
 // over the same directory (`mtkprof engine cache rm`) is noticed.
 func TestCacheListingSeesOtherProcess(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	c := openCache(t, dir, 0)
 	a := openTrace(t, c, []string{fx + "io_waits.trc"}, CacheOpenOptions{})

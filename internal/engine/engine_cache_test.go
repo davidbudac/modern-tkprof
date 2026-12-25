@@ -60,6 +60,7 @@ func sameAnswers(t *testing.T, a, b [][]byte) {
 // TestSessionCacheHit: the second open of a trace is a hit (no parse phase)
 // and answers byte for byte like the first.
 func TestSessionCacheHit(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	ev := openSSE(t, ts)
 	paths := []string{traces + "basic_binds.trc"}
@@ -105,6 +106,7 @@ func TestSessionCacheHit(t *testing.T) {
 // TestCacheRestart: a new engine on the same cache directory opens from the
 // entries the previous one left.
 func TestCacheRestart(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	paths := []string{traces + "multisession_a.trc", traces + "multisession_b.trc"}
 	a := newEnv(t, func(o *Options) { o.CacheDir = dir })
@@ -196,6 +198,7 @@ func TestCacheRoutes(t *testing.T) {
 // TestEvictKeepsOpenSessions: with a cap below one entry, opening a second
 // trace evicts the closed first one but never an open session's entry.
 func TestEvictKeepsOpenSessions(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.CacheCap = 1 })
 	a := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	e.req("DELETE", "/engine/sessions/"+a, nil)

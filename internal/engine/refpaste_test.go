@@ -15,6 +15,7 @@ import (
 // api/ref/script, POST api/ref/paste), with the outputs the script printed on
 // the lab (internal/ref/testdata).
 func TestRefPaste(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	trace := traces + "io_waits.trc"
 	s := openTS(t, ts, trace)
@@ -104,6 +105,7 @@ func TestRefPaste(t *testing.T) {
 // files reloads (session event, rev + 1), and a session that was still
 // opening when the bundle was stored applies it once it is ready.
 func TestRefSameTrace(t *testing.T) {
+	t.Parallel()
 	e, ts := newServed(t)
 	trace := traces + "io_waits.trc"
 	s1 := openTS(t, ts, trace)

@@ -74,6 +74,7 @@ func waitLog(t *testing.T, ch <-chan string, sub string) {
 // list both files, every slice and line endpoint answers what a normal
 // open of the chain answers, and a log event tells of the switch.
 func TestLiveFollowChain(t *testing.T) {
+	t.Parallel()
 	part1, part2, next := chainFixture(t)
 	e, ts := newServed(t)
 	logs := logWatch(t, openSSE(t, ts))
@@ -132,6 +133,7 @@ func TestLiveFollowChain(t *testing.T) {
 // slice and line endpoint answers what a normal open of the followed file
 // (which pulls in the earlier one too) answers.
 func TestLiveFollowBackwardChain(t *testing.T) {
+	t.Parallel()
 	part1, part2, next := chainFixture(t)
 	e, ts := newServed(t)
 	logs := logWatch(t, openSSE(t, ts))

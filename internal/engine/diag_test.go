@@ -44,6 +44,7 @@ func envError(t *testing.T, body []byte) (code, msg string) {
 // TestDiagSession: a file of diagnostic dumps opens as a diag session by default, with the document's dump
 // member, the api/diag routes, and the file's lines and search.
 func TestDiagSession(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{diagErrorstack}, nil)
 	si := decode[SessionInfo](t, e.req("GET", "/engine/sessions/"+sid, nil).body)
@@ -210,6 +211,7 @@ func TestDiagSession(t *testing.T) {
 
 // TestDiagSessionHit: the same file again opens from the cache and serves the routes.
 func TestDiagSessionHit(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	e.openReady([]string{diagDir + "diag_hang.trc"}, nil)
 	sid := e.openReady([]string{diagDir + "diag_hang.trc"}, nil)
@@ -225,6 +227,7 @@ func TestDiagSessionHit(t *testing.T) {
 
 // TestViewOption: view opens a single file another way.
 func TestViewOption(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	// diag on a 10046 trace with a dump inside: the records are runs of "SQL trace (10046) lines"
 	sid := e.openReady([]string{diagIn10046}, map[string]any{"view": "diag"})
@@ -283,6 +286,7 @@ func TestViewOption(t *testing.T) {
 
 // TestViewRefusals: the combinations that cannot be, each in one line.
 func TestViewRefusals(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	open := func(paths []string, opts map[string]any) resp {
 		return e.req("POST", "/engine/sessions", map[string]any{"paths": paths, "options": opts})
@@ -335,6 +339,7 @@ func TestViewRefusals(t *testing.T) {
 
 // TestDiagReports: the text, JSON and HTML reports of a diag session carry the digest.
 func TestDiagReports(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{diagDir + "diag_hang.trc"}, nil)
 	txt := e.req("GET", "/s/"+sid+"/api/report", nil)
@@ -356,6 +361,7 @@ func TestDiagReports(t *testing.T) {
 // TestDiagSets: a diag file in a set of 10046 files is left out with a note; a set of diag files opens as a
 // diag session of the first.
 func TestDiagSets(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	o := e.open([]string{diagDir + "diag_hang.trc", diagDir + "diag_heap_pga.trc"}, nil)
 	if si := e.wait(o.Session.ID); si.State != SessionReady {
@@ -388,6 +394,7 @@ func TestDiagSets(t *testing.T) {
 // TestDiagReadings: a heap dump's reading by node, the lines of a comment, the errors, and the readings in
 // the document made for a client without a server.
 func TestDiagReadings(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{diagDir + "diag_heap_pga.trc"}, nil)
 	f := decode[diag.File](t, e.req("GET", "/s/"+sid+"/api/diag/file", nil).body)
@@ -478,6 +485,7 @@ func TestDiagReadings(t *testing.T) {
 // (what a client marks when another tab holds the same), once it is ready, parallel to optSqlIds; a 10046
 // session has neither.
 func TestDiagMarks(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t)
 	sid := e.openReady([]string{diagErrorstack}, nil)
 	si := decode[SessionInfo](t, e.req("GET", "/engine/sessions/"+sid, nil).body)
