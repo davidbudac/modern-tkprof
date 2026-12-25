@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Local CI for mtkprof (replaces the former GitHub Actions workflow).
 #
-#   scripts/ci-local.sh [--strict] [--no-release] [--no-web] [--no-desktop] [--no-go]
+#   scripts/ci-local.sh [--strict] [--no-release] [--no-web] [--no-desktop] [--no-go] [--no-race]
 #
-# Steps: go vet, go test ./... (unit, golden, engine contract), web install /
+# Steps: go vet, go test ./... (unit, golden, engine contract), go test -race ./...
+# (about 3 minutes: the longest step), web install /
 # typecheck / test / build, embedded-UI check, the desktop client's checks
 # (api types up to date, typecheck against the lib, tests), cross-build of every release target (make release with a
 # throwaway version). The desktop installers are desktop/scripts/ci-local.sh.
@@ -12,12 +13,13 @@
 #   --no-release  skip the cross-build check
 #   --no-web      skip the web steps (and the desktop checks)
 #   --no-desktop  skip the desktop checks
-#   --no-go       skip go vet / go test
+#   --no-go       skip go vet / go test / go test -race
+#   --no-race     skip go test -race
 # Exit status 0 only when every step passed.
 set -u
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STRICT=0; RELEASE=1; WEB=1; DESKTOP=1; GO_STEPS=1
+STRICT=0; RELEASE=1; WEB=1; DESKTOP=1; GO_STEPS=1; RACE=1
 for a in "$@"; do
   case "$a" in
     --strict) STRICT=1 ;;
@@ -25,7 +27,8 @@ for a in "$@"; do
     --no-web) WEB=0 ;;
     --no-desktop) DESKTOP=0 ;;
     --no-go) GO_STEPS=0 ;;
-    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    --no-race) RACE=0 ;;
+    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
     *) echo "unknown option: $a" >&2; exit 2 ;;
   esac
 done
@@ -101,6 +104,7 @@ echo "go: $(go version)"
 if [ "$GO_STEPS" = 1 ]; then
   step "go vet ./..." go vet ./...
   step "go test ./... (unit, golden, engine contract)" go test ./...
+  [ "$RACE" = 1 ] && step "go test -race ./..." go test -race ./...
 fi
 if [ "$WEB" = 1 ]; then
   step "web: install, typecheck, test, build" web_steps
