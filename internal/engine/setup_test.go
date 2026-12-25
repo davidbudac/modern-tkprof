@@ -60,8 +60,8 @@ func (s *setup) options(t *testing.T, o *Options) {
 			home = fallbackHome
 		}
 		lib := &sshlib.Options{Home: home, NoAgent: true}
-		if s.ssh == "" && s.sftp == "" && len(s.env) == 0 {
-			return nil, lib
+		if s.ssh == "" && s.sftp == "" && len(s.env) == 0 && s.home == "" {
+			return nil, lib // the system ssh as it is (no isolate)
 		}
 		return &sshcli.Client{SSH: s.ssh, SFTP: s.sftp, Env: s.environ}, lib
 	}
@@ -73,7 +73,7 @@ func (s *setup) options(t *testing.T, o *Options) {
 func (s *setup) environ() []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]string, 0, len(s.env))
+	out := []string{"SSH_AUTH_SOCK="} // no agent for the ssh either (sshlib: NoAgent)
 	for k, v := range s.env {
 		out = append(out, k+"="+v)
 	}

@@ -530,6 +530,26 @@ func TestUnreachableErrors(t *testing.T) {
 	check("the host went away", err, true)
 }
 
+// TestHostGoneAtOnce: the host goes away and the next call comes at once, before the client has
+// noticed that its connection ended (TestUnreachableErrors waits 50 ms): the session it opens on the dead
+// connection fails, and the call redials, so the error is the refused dial, not the dead
+// connection's "unexpected packet in response to channel open".
+func TestHostGoneAtOnce(t *testing.T) {
+	ctx := context.Background()
+	for i := 0; i < 20; i++ {
+		srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
+		c := client(t, srv, t.TempDir(), &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"}})
+		if _, err := c.Test(ctx); err != nil {
+			t.Fatal(err)
+		}
+		srv.Close()
+		if _, err := c.Test(ctx); err == nil || !remote.Unreachable(err) {
+			t.Fatalf("try %d: %v, want the host unreachable", i, err)
+		}
+		c.Close()
+	}
+}
+
 // Callers that wait for a dial that fails get its failure: a restored
 // workspace with the host away must not wait for the connect timeout once per tab.
 func TestDialFailureIsShared(t *testing.T) {

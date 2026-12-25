@@ -50,7 +50,7 @@ func privateSSH(t *testing.T) {
 		t.Skip("no system ssh that a shell script can wrap")
 	}
 	dir := t.TempDir()
-	script := "#!/bin/sh\nexec " + shQuote(real) + " -F /dev/null -o UserKnownHostsFile=" + shQuote(filepath.Join(dir, "known_hosts")) + " -o GlobalKnownHostsFile=/dev/null \"$@\"\n"
+	script := "#!/bin/sh\nexec " + shQuote(real) + " -F /dev/null -o UserKnownHostsFile=" + shQuote(filepath.Join(dir, "known_hosts")) + " -o GlobalKnownHostsFile=/dev/null -o IdentityAgent=none \"$@\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
