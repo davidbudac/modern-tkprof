@@ -92,7 +92,7 @@ func sameLines(t *testing.T, op *CacheOpened) {
 	}
 }
 
-// TestCacheRoundTrip: for every fixture set, build into the cache, reopen
+// TestCacheRoundTrip: for every fixture set (fixtureSets: the pinx clones apart), build into the cache, reopen
 // it, and require every slicing endpoint, the document, the text report
 // and the raw lines to equal those of a direct (temporary) spill build.
 func TestCacheRoundTrip(t *testing.T) {

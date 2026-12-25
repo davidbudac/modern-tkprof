@@ -721,7 +721,8 @@ func TestLinesAnnot(t *testing.T) {
 // fixture file, the ids /api/at gives for it, from the model-backed and the
 // spill-backed server alike; framing lines carry none of the keys. Every page
 // of a file is compared between the two servers; /api/at is asked for every
-// line of the first 500 and about 500 lines after them (an odd stride: two
+// line of the first 500, about 500 lines after them (an odd stride) and at least
+// 25 lines of each kind, so a rare kind late in a file is still compared (two
 // requests a line made this test take 80 s when it asked for all of them).
 func TestLinesAnnot2MatchesAt(t *testing.T) {
 	type line2 struct {
@@ -750,6 +751,7 @@ func TestLinesAnnot2MatchesAt(t *testing.T) {
 					continue
 				}
 				stride := max(1, (li.Lines()-500)/500) | 1
+				seen := map[string]int{}
 				for from := 1; from <= li.Lines(); from += MaxLines {
 					code, b := e.both(t, fmt.Sprintf("/api/lines?file=%d&from=%d&n=%d&annot=2", fi, from, MaxLines))
 					if code != 200 {
@@ -764,9 +766,10 @@ func TestLinesAnnot2MatchesAt(t *testing.T) {
 					}
 					for i, l := range p.Lines {
 						ln := from + i
-						if ln > 500 && ln%stride != 0 {
+						if ln > 500 && ln%stride != 0 && seen[l.K] >= 25 {
 							continue
 						}
+						seen[l.K]++
 						a := e.at(t, fi, ln)
 						if a.Kind != l.K {
 							skipped++

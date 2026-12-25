@@ -13,7 +13,7 @@ import (
 
 // The check parses the cut back with an aggregation-only build (F13): its
 // numbers equal those of the full build it replaced, on every cut of every
-// fixture and set.
+// fixture (the pinx clones apart, see fixtures) and set.
 func TestCheckAggregateEqualsFull(t *testing.T) {
 	type set struct {
 		name  string

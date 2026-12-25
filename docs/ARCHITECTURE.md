@@ -2416,7 +2416,7 @@ without an entry shows "No guide text for this kind of section". Ported from the
   (start and end, `Bind Info` as optimizer lines, recursive records kept, chatter, cut, a growing file, every fixture),
   `internal/model` (`TestInterleavedFile`, `TestSetLeavesOutOptFiles`), `internal/golden`
   (`TestInterleavedFixtureIsCompared`: tkprof parity on `opt_interleaved`, 0 unknown lines), `internal/peek` (`TestPeekKind`
-  across chunk boundaries), `cmd/mtkprof` (`lint`). The throughput tests above are tests too.
+  across chunk boundaries), `cmd/mtkprof` (`lint`). The memory and speed test above (`TestHugeDump`) is a test too.
 - **Browser side**: `web/src/lib/data/opt*.test.ts` (the Go/TS shape comparison, rows, search, index, outline, plan rows,
   SQL, guide) and `web/dev/opt.html`, a harness that mounts the view on the mock-up's model and trace
   (`pnpm --filter mtkprof-web dev`, then `/dev/opt.html`; `?digest=1`, `?dump=1&line=N`, `?old=1` for a 23.x file,
