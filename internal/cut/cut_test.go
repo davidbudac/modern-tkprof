@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -16,12 +17,20 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/trace"
 )
 
+// pinx_worker_w06/_w11/_w16/_w21 are composition clones of pinx_worker (testdata/traces/19c/README.md):
+// they add nothing to the tests that cut every fixture, only time.
+var cloneRe = regexp.MustCompile(`pinx_worker_w(06|11|16|21)\.trc$`)
+
 func fixtures(t *testing.T) []string {
 	t.Helper()
 	var out []string
 	for _, v := range []string{"19c", "21c", "23ai"} {
 		ms, _ := filepath.Glob(filepath.Join("..", "..", "testdata", "traces", v, "*.trc"))
-		out = append(out, ms...)
+		for _, m := range ms {
+			if !cloneRe.MatchString(m) {
+				out = append(out, m)
+			}
+		}
 	}
 	if len(out) == 0 {
 		t.Fatal("no fixtures")

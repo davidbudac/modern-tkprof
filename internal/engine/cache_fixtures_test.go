@@ -2,11 +2,16 @@ package engine
 
 import (
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 )
 
-// fixtureSets lists every trace fixture of every version as a single-file set,
+// pinx_worker_w06/_w11/_w16/_w21 are composition clones of pinx_worker (testdata/traces/19c/README.md):
+// they add nothing to the round trips, only time.
+var cloneRe = regexp.MustCompile(`pinx_worker_w(06|11|16|21)\.trc$`)
+
+// fixtureSets lists every trace fixture of every version (the clones apart) as a single-file set,
 // plus the multi-file sets (multisession a + b, PX coordinator + slave).
 func fixtureSets() map[string][]string {
 	sets := map[string][]string{}
@@ -17,6 +22,9 @@ func fixtureSets() map[string][]string {
 		files, _ := filepath.Glob(filepath.Join(d, "*.trc"))
 		have := map[string]string{}
 		for _, f := range files {
+			if cloneRe.MatchString(f) {
+				continue
+			}
 			name := strings.TrimSuffix(filepath.Base(f), ".trc")
 			have[name] = f
 			sets[v+"/"+name] = []string{f}

@@ -61,38 +61,6 @@ func BenchmarkScanJoin8(b *testing.B) {
 	}
 }
 
-// TestThroughput scans 100 copies of a fixture (a 130 MB file of 200 dumps) and requires 100 MB/s.
-func TestThroughput(t *testing.T) {
-	if testing.Short() || raceOn {
-		t.Skip("short, or under the race detector")
-	}
-	data, err := os.ReadFile(filepath.Join(optDir, "opt_two.trc"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	const reps = 100
-	var best time.Duration
-	var sc *Scan
-	for i := 0; i < 3; i++ {
-		t0 := time.Now()
-		sc, err = ScanReader(&repeat{data: data, n: reps}, "big.trc")
-		if err != nil {
-			t.Fatal(err)
-		}
-		if el := time.Since(t0); best == 0 || el < best {
-			best = el
-		}
-	}
-	mb := float64(len(data)) * reps / 1e6
-	t.Logf("%d dumps, %.0f MB, %d lines: %v = %.0f MB/s", len(sc.Dumps), mb, sc.File.Lines, best, mb/best.Seconds())
-	if len(sc.Dumps) != 2*reps {
-		t.Errorf("%d dumps, want %d", len(sc.Dumps), 2*reps)
-	}
-	if rate := mb / best.Seconds(); rate < 100 {
-		t.Errorf("%.0f MB/s, want at least 100", rate)
-	}
-}
-
 // TestHugeDump: one dump of more than two million lines (the costing of a statement with a 120 s parse is
 // reported at that size) scans in one pass, with memory that is the model's, not the file's.
 func TestHugeDump(t *testing.T) {

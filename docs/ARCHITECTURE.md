@@ -2170,9 +2170,10 @@ Pipeline for a 10053 file:
   10046 record (`PARSING IN CURSOR` through `END OF STMT`, a `BINDS #` block with its lines and quoted multi-line
   values, `PARSE`, `EXEC`, `FETCH`, `CLOSE`, `WAIT`, `STAT`, `XCTEND`, `ERROR`). A skipped line is outside the outline,
   the landmarks, the facts and the digest; its ranges are subtracted from the digest. `Records10046` counts them.
-- **Memory and speed, measured** (`go test ./internal/opt -run 'Throughput|Huge' -v`, 2026-11-11, on an Apple M4):
-  200 dumps of the two-dump fixture back to back, 132 MB, 2,796,300 lines: 459 ms = 287 MB/s (the test requires 100
-  MB/s); one dump of 2,014,895 lines (99 MB, the size reported for a statement with a 120 s parse) in 344 ms = 288
+- **Memory and speed, measured** (`go test ./internal/opt -run Huge -v` and `-bench Scan`, 2026-11-11, on an Apple M4):
+  200 dumps of the two-dump fixture back to back, 132 MB, 2,796,300 lines: 459 ms = 287 MB/s (the target is 100 MB/s,
+  `BenchmarkScan`; the test that required it went 2026-12-25: under a parallel `go test ./...` it measured 100 MB/s on a
+  machine that does 277 alone); one dump of 2,014,895 lines (99 MB, the size reported for a statement with a 120 s parse) in 344 ms = 288
   MB/s, with 27,313 nodes, 24,268 landmarks, 71,574 roles and 51,545 digest ranges, **24 MB** of heap held by the
   model (the test requires less than half the file size) and a 3.5 MB text digest written in 9.3 ms. Runs differ by a
   few per cent; the figure to quote is about 290 MB/s.

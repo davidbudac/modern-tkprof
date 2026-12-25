@@ -182,10 +182,11 @@ func TestOpenSSHFollowAndThroughput(t *testing.T) {
 		t.Errorf("remote processes outlived the session: %q", l)
 	}
 
-	// throughput: a 64 MB trace-like file, gzip and plain
+	// the whole fetch path, gzip and plain, on an 8 MB trace-like file (the speed is logged, not checked:
+	// REMOTE.md's figures were measured with 64 MB)
 	big := filepath.Join(t.TempDir(), "big.trc")
 	var src bytes.Buffer
-	for i := 0; src.Len() < 64<<20; i++ {
+	for i := 0; src.Len() < 8<<20; i++ {
 		src.WriteString("WAIT #140055553: nam='db file sequential read' ela= 123 file#=7 block#=")
 		src.WriteString(itoa(int64(i * 7919 % 1000003)))
 		src.WriteString(" blocks=1 obj#=73181 tim=12345678901234\n")
@@ -202,7 +203,7 @@ func TestOpenSSHFollowAndThroughput(t *testing.T) {
 		if !bytes.Equal(h.Sum(nil), sum[:]) {
 			t.Errorf("sha256 differs (noGzip %v)", noGzip)
 		}
-		t.Logf("fetch 64 MB, OpenSSH over loopback, gzip=%v: %s, %.0f MB/s", !noGzip, el.Round(time.Millisecond), float64(src.Len())/1e6/el.Seconds())
+		t.Logf("fetch %d MB, OpenSSH over loopback, gzip=%v: %s, %.0f MB/s", src.Len()>>20, !noGzip, el.Round(time.Millisecond), float64(src.Len())/1e6/el.Seconds())
 	}
 }
 

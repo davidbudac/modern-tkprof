@@ -138,7 +138,7 @@ func TestSpillAllFixtures(t *testing.T) {
 	files, _ := filepath.Glob(traces + "*.trc")
 	for _, f := range files {
 		name := filepath.Base(f)
-		if strings.HasPrefix(name, "parallel") || strings.HasPrefix(name, "multisession_") {
+		if strings.HasPrefix(name, "parallel") || strings.HasPrefix(name, "multisession_") || isClone(f) {
 			continue // PX slaves and trace-set halves belong to the sets above
 		}
 		t.Run(name, func(t *testing.T) { compareSources(t, []string{f}) })

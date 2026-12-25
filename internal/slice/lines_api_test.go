@@ -38,11 +38,20 @@ func fixtureSets(t *testing.T) map[string][]string {
 	}
 	sets := map[string][]string{}
 	for _, f := range files {
+		if isClone(f) {
+			continue
+		}
 		sets[filepath.Base(filepath.Dir(f))+"/"+filepath.Base(f)] = []string{f}
 	}
 	sets["19c/multisession_a+b"] = []string{traces + "multisession_a.trc", traces + "multisession_b.trc"}
 	return sets
 }
+
+// pinx_worker_w06/_w11/_w16/_w21 are composition clones of pinx_worker (testdata/traces/19c/README.md):
+// they add nothing to the tests that go through every fixture, only time.
+var cloneRe = regexp.MustCompile(`pinx_worker_w(06|11|16|21)\.trc$`)
+
+func isClone(path string) bool { return cloneRe.MatchString(path) }
 
 func newLineEnv(t *testing.T, paths []string) *lineEnv {
 	t.Helper()
@@ -708,9 +717,12 @@ func TestLinesAnnot(t *testing.T) {
 	}
 }
 
-// TestLinesAnnot2MatchesAt: annot=2 gives, for every line of every (small)
+// TestLinesAnnot2MatchesAt: annot=2 gives, for the lines of every (small)
 // fixture file, the ids /api/at gives for it, from the model-backed and the
-// spill-backed server alike; framing lines carry none of the keys.
+// spill-backed server alike; framing lines carry none of the keys. Every page
+// of a file is compared between the two servers; /api/at is asked for every
+// line of the first 500 and about 500 lines after them (an odd stride: two
+// requests a line made this test take 80 s when it asked for all of them).
 func TestLinesAnnot2MatchesAt(t *testing.T) {
 	type line2 struct {
 		T, K          string
@@ -737,6 +749,7 @@ func TestLinesAnnot2MatchesAt(t *testing.T) {
 				if li.Lines() > 50_000 {
 					continue
 				}
+				stride := max(1, (li.Lines()-500)/500) | 1
 				for from := 1; from <= li.Lines(); from += MaxLines {
 					code, b := e.both(t, fmt.Sprintf("/api/lines?file=%d&from=%d&n=%d&annot=2", fi, from, MaxLines))
 					if code != 200 {
@@ -751,6 +764,9 @@ func TestLinesAnnot2MatchesAt(t *testing.T) {
 					}
 					for i, l := range p.Lines {
 						ln := from + i
+						if ln > 500 && ln%stride != 0 {
+							continue
+						}
 						a := e.at(t, fi, ln)
 						if a.Kind != l.K {
 							skipped++
