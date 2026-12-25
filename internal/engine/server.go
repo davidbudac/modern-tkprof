@@ -20,6 +20,9 @@ import (
 	"github.com/davidbudac/modern-tkprof/internal/assist"
 	"github.com/davidbudac/modern-tkprof/internal/planviz"
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/remote/db"
+	"github.com/davidbudac/modern-tkprof/internal/remote/sshcli"
+	"github.com/davidbudac/modern-tkprof/internal/remote/sshlib"
 	"github.com/davidbudac/modern-tkprof/internal/unpack"
 )
 
@@ -48,6 +51,12 @@ type Options struct {
 	// mount (a pending doc long-poll counts) and no running job for this
 	// long, as DELETE does (its cache entry stays). 0 = never.
 	IdleEvict time.Duration
+	// DBDriver is the Oracle driver of db connections (nil = go-ora; tests: a fake).
+	DBDriver db.Driver
+	// SSHClients, when set, gives the clients a new ssh connection starts from (sshconn.Options'
+	// CLI and Lib; nil = the defaults): tests use it for fake binaries and a private ~/.ssh, which
+	// would otherwise come from the process environment, shared by every test.
+	SSHClients func() (*sshcli.Client, *sshlib.Options)
 }
 
 // Server is the engine. It is safe for concurrent use.

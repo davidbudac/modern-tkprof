@@ -41,6 +41,7 @@ func getEvents(t testing.TB, s *Server, path string, out any) {
 // whole, and the events' own waits. The cases are an event of recursive calls
 // only, a frequent one, one between calls only, and two together.
 func TestEventFilterViewsAgree(t *testing.T) {
+	t.Parallel()
 	e := newStmtEnv(t, []string{"../../testdata/traces/19c/io_waits.trc"})
 	m := e.m
 	for _, names := range [][]string{
@@ -185,6 +186,7 @@ func TestEventFilterViewsAgree(t *testing.T) {
 // Without the parameter nothing changes; with every event all calls that
 // waited are there; a bad id is refused, and cut says it cannot.
 func TestEventFilterParam(t *testing.T) {
+	t.Parallel()
 	e := newStmtEnv(t, []string{"../../testdata/traces/19c/io_waits.trc"})
 	for _, path := range []string{"/api/profile?events=9999", "/api/profile?events=x", "/api/lines/events", "/api/lines/events?ids=9999", "/api/cut?events=0"} {
 		rec := httptest.NewRecorder()

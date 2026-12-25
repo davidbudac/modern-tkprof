@@ -68,6 +68,7 @@ func busiestStmt(m *model.Model, ev model.ID) model.ID {
 }
 
 func TestPivotMatchesAnalyze(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	ev := eventID(t, m, "db file sequential read")
 	mid := m.Span.FirstTim + (m.Span.LastTim-m.Span.FirstTim)/2
@@ -103,6 +104,7 @@ func TestPivotMatchesAnalyze(t *testing.T) {
 }
 
 func TestPivotStatementFilterAndMeasures(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	ev := eventID(t, m, "db file sequential read")
 	sid := busiestStmt(m, ev)
@@ -141,6 +143,7 @@ func TestPivotStatementFilterAndMeasures(t *testing.T) {
 }
 
 func TestTimelineMatchesAnalyze(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	bucket := analyze.TimelineBucket(m)
 	for _, q := range []string{"", "&contexts=0", "&idle=0"} {
@@ -197,6 +200,7 @@ func TestTimelineMatchesAnalyze(t *testing.T) {
 }
 
 func TestProfileMatchesAnalyze(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	mid := m.Span.FirstTim + (m.Span.LastTim-m.Span.FirstTim)/3
 	var got analyze.ScopeProfile
@@ -222,6 +226,7 @@ func TestProfileMatchesAnalyze(t *testing.T) {
 }
 
 func TestCallsAreTheLongest(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	var got CallRows
 	if code := get(t, h, "/api/calls?limit=50&longest=5", &got); code != 200 {
@@ -270,6 +275,7 @@ func TestCallsAreTheLongest(t *testing.T) {
 }
 
 func TestExecutionsMatchAnalyze(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	stats := analyze.Statements(m)
 	sid := model.ID(0)
@@ -325,6 +331,7 @@ func TestExecutionsMatchAnalyze(t *testing.T) {
 }
 
 func TestExecutionDetailMatchesExecutions(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	stats := analyze.Statements(m)
 	sid := model.ID(0)
@@ -387,6 +394,7 @@ func busiestEvent(m *model.Model) model.ID {
 }
 
 func TestWaitsHistScatter(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	ev := busiestEvent(m)
 	var all []int64
@@ -473,6 +481,7 @@ func TestWaitsHistScatter(t *testing.T) {
 }
 
 func TestWaitsByMatchesAnalyze(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	ev := busiestEvent(m)
 	for _, by := range []string{"stmt", "obj", "p1", "p2"} {
@@ -514,6 +523,7 @@ func findWait(m *model.Model, line int32) int {
 }
 
 func TestStatementEndpoints(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	ev := eventID(t, m, "db file sequential read")
 	sid := busiestStmt(m, ev)
@@ -673,6 +683,7 @@ func TestStatementEndpoints(t *testing.T) {
 }
 
 func TestBadParametersAre400(t *testing.T) {
+	t.Parallel()
 	_, h := setup(t)
 	for _, p := range []string{
 		"/api/pivot", "/api/pivot?fact=nope&by=stmt", "/api/pivot?fact=calls", "/api/pivot?fact=calls&by=nope",
@@ -708,6 +719,7 @@ func TestBadParametersAre400(t *testing.T) {
 }
 
 func TestResponsesAreCachedAndCORS(t *testing.T) {
+	t.Parallel()
 	_, h := setup(t)
 	a := httptest.NewRecorder()
 	h.ServeHTTP(a, httptest.NewRequest("GET", "/api/pivot?fact=calls&by=stmt", nil))
@@ -724,6 +736,7 @@ func TestResponsesAreCachedAndCORS(t *testing.T) {
 // The trace of an execution holds its recursive calls and their waits once: same
 // set as following Parent in the model.
 func TestExecutionTraceRecursive(t *testing.T) {
+	t.Parallel()
 	m, err := model.BuildFiles([]string{traces + "plsql_recursive.trc"}, model.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -774,6 +787,7 @@ func TestExecutionTraceRecursive(t *testing.T) {
 }
 
 func TestIOMap(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	// the reference: the block I/O waits of m.Waits in order
 	type key struct{ ev, stmt model.ID }
@@ -854,6 +868,7 @@ func TestIOMap(t *testing.T) {
 // TestIOHotDensity: /api/io/hot and /api/io/density answer what analyze gives for the same query, read their
 // parameters, and reject bad ones with a reason; io/map's reads=1 adds the reads.
 func TestIOHotDensity(t *testing.T) {
+	t.Parallel()
 	m, err := model.Build(traces+"io_waits.trc", model.Options{})
 	if err != nil {
 		t.Fatal(err)

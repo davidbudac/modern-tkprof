@@ -59,6 +59,7 @@ func sum(x []int) (n int) {
 }
 
 func TestLinesProfile(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -128,6 +129,7 @@ func TestLinesProfile(t *testing.T) {
 // TestLinesProfileContent makes sure the fixtures that matter really have
 // something to count, so the comparison above is not vacuous.
 func TestLinesProfileContent(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"basic_binds.trc", "io_waits.trc"} {
 		e := newLineEnv(t, []string{traces + name})
 		code, body := e.both(t, "/api/lines/profile?file=0&buckets=50")

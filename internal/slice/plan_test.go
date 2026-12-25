@@ -16,6 +16,7 @@ import (
 // statement of every fixture with plans, by stmt id and by sql_id, with and
 // without plh/exec, on the model-backed and the spill-backed server.
 func TestPlanEndpoint(t *testing.T) {
+	t.Parallel()
 	var statements, multi, dumps2 int
 	for _, fx := range []string{"plan_change.trc", "plan_stat_all.trc", "io_waits.trc", "basic_binds.trc"} {
 		e := newLineEnv(t, []string{traces + fx})
@@ -109,6 +110,7 @@ func wantFirstWithSQLID(t *testing.T, m *model.Model, sqlID string) []byte {
 }
 
 func TestPlanEndpointErrors(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "plan_change.trc"})
 	m := e.full
 	var withPlan model.ID = model.None

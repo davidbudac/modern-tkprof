@@ -30,13 +30,17 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// isolate keeps the user's ~/.ssh and agent out of the test.
+// isolate keeps the user's ~/.ssh and agent out of the test (newEnv's engines do anyway); it
+// returns the test's ~, where the lib transport keeps .ssh.
 func isolate(t *testing.T) string {
 	t.Helper()
-	home := t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("SSH_AUTH_SOCK", "")
-	return home
+	s := setupOf(t)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.home == "" {
+		s.home = t.TempDir()
+	}
+	return s.home
 }
 
 // fakeSSH puts the fake ssh/sftp first on PATH; it returns their log dir.
@@ -49,11 +53,8 @@ func fakeSSH(t *testing.T) string {
 	if err := sshtest.WriteFakes(bin); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("FAKE_SSH_DIR", logs)
-	for _, k := range []string{"FAKE_SSH_PASSWORD", "FAKE_SSH_HOSTKEY", "FAKE_SSH_IGNORE_ASKPASS", "FAKE_SSH_NO_GZIP", "FAKE_SFTP_LS"} {
-		t.Setenv(k, "")
-	}
+	setupOf(t).useFakes(bin)
+	fakeEnv(t, "FAKE_SSH_DIR", logs)
 	return logs
 }
 
@@ -172,6 +173,7 @@ func waitJob(t *testing.T, ts *httptest.Server, id string) JobInfo {
 }
 
 func TestConnectionRoutes(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	e := newEnv(t)
 	put := func(def map[string]any) resp { return e.req("POST", "/engine/connections", def) }
@@ -250,10 +252,11 @@ func TestConnectionRoutes(t *testing.T) {
 // askpass helper, which posts to POST /engine/askpass; the prompt event is
 // answered like the shell would and ssh gets the password.
 func TestAskpassThroughEngine(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	logs := fakeSSH(t)
-	t.Setenv("FAKE_SSH_HOSTKEY", "1")
-	t.Setenv("FAKE_SSH_PASSWORD", "tiger")
+	fakeEnv(t, "FAKE_SSH_HOSTKEY", "1")
+	fakeEnv(t, "FAKE_SSH_PASSWORD", "tiger")
 	e, ts := newServed(t)
 	a := autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "tiger"})
 	def := map[string]any{"id": "lab", "kind": "ssh", "host": "dbmint", "port": 2200, "user": "oracle", "transport": "cli"}
@@ -293,7 +296,7 @@ func TestAskpassThroughEngine(t *testing.T) {
 		t.Errorf("after delete: %v", k)
 	}
 	// a cancelled prompt fails the request (the answerer cancels otp)
-	t.Setenv("FAKE_SSH_HOSTKEY", "")
+	fakeEnv(t, "FAKE_SSH_HOSTKEY", "")
 	call(t, ts, "DELETE", "/engine/connections/lab", nil)
 	call(t, ts, "POST", "/engine/connections", def)
 	r = call(t, ts, "POST", "/engine/askpass", sshcli.AskpassRequest{Connection: "lab", Text: "Verification code: "})
@@ -301,7 +304,7 @@ func TestAskpassThroughEngine(t *testing.T) {
 		t.Errorf("cancelled askpass: %d %s", r.code, r.body)
 	}
 	// ssh ignoring SSH_ASKPASS on an auto connection: the engine moves to the library
-	t.Setenv("FAKE_SSH_IGNORE_ASKPASS", "1")
+	fakeEnv(t, "FAKE_SSH_IGNORE_ASKPASS", "1")
 	srv := sshtest.Start(t, sshtest.Options{Password: "tiger"})
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "win", "kind": "ssh", "host": srv.Host, "port": srv.Port, "user": "oracle"})
 	r = call(t, ts, "POST", "/engine/connections/win/test", nil)
@@ -315,6 +318,7 @@ func TestAskpassThroughEngine(t *testing.T) {
 }
 
 func TestFetchAndFollowLib(t *testing.T) {
+	t.Parallel()
 	home := isolate(t)
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)
@@ -432,15 +436,16 @@ func TestFetchAndFollowLib(t *testing.T) {
 }
 
 func TestFetchCancelCLI(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	fakeSSH(t)
-	t.Setenv("FAKE_SSH_NO_GZIP", "1")
-	t.Setenv("FAKE_SSH_SLOW", "0.01")
+	fakeEnv(t, "FAKE_SSH_NO_GZIP", "1")
+	fakeEnv(t, "FAKE_SSH_SLOW", "0.01")
 	src := filepath.Join(t.TempDir(), "slow.trc")
 	os.WriteFile(src, bytes.Repeat([]byte("WAIT #1: nam='x' ela= 1\n"), 1000), 0o644)
 	ls := filepath.Join(t.TempDir(), "ls")
 	os.WriteFile(ls, []byte("-rw-r-----    1 54321    54321        24000 Oct 25 09:11 "+src+"\n"), 0o644)
-	t.Setenv("FAKE_SFTP_LS", ls)
+	fakeEnv(t, "FAKE_SFTP_LS", ls)
 	_, ts := newServed(t)
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "lab", "kind": "ssh", "host": "dbmint", "transport": "cli"})
 	r := call(t, ts, "POST", "/engine/connections/lab/fetch", map[string]any{"paths": []string{src}})
@@ -474,7 +479,7 @@ func TestFetchCancelCLI(t *testing.T) {
 		t.Errorf("partial file %d bytes", fi.Size())
 	}
 	// the next fetch resumes at the partial size
-	t.Setenv("FAKE_SSH_SLOW", "")
+	fakeEnv(t, "FAKE_SSH_SLOW", "")
 	r = call(t, ts, "POST", "/engine/connections/lab/fetch", map[string]any{"paths": []string{src}, "gzip": false})
 	j = waitJob(t, ts, decode[struct{ Job JobInfo }](t, r.body).Job.ID)
 	got, _ := os.ReadFile(fr.LocalPaths[0])

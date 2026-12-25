@@ -10,6 +10,7 @@ import (
 
 // A check that panics answers an error and frees the gate for the next one.
 func TestCutCheckPanic(t *testing.T) {
+	t.Parallel()
 	m, _ := setup(t)
 	s := New(m)
 	_, err := s.runCheck(context.Background(), "a", func(context.Context) (*cut.Check, error) { panic("boom") })

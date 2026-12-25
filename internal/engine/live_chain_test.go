@@ -193,6 +193,7 @@ func (e *env) liveDirs() []string {
 // once the host has it, stops the first mirror, and parses both; DELETE
 // stops the second mirror, and no process outlives its channel.
 func TestLiveFollowRemoteChain(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	part1, part2, next := chainFixture(t)
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
@@ -259,6 +260,7 @@ func TestLiveFollowRemoteChain(t *testing.T) {
 // tail and equals a normal open of the mirror; DELETE stops the one mirror
 // and nothing lingers on the host.
 func TestLiveFollowRemoteChainBackward(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	part1, part2, next := chainFixture(t)
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})

@@ -18,11 +18,7 @@ import (
 
 // run executes a remote command and returns its stdout (at most 4 MB).
 func (c *Client) run(ctx context.Context, cmd string) (string, error) {
-	sc, _, err := c.connect(ctx)
-	if err != nil {
-		return "", err
-	}
-	s, err := sc.NewSession()
+	_, s, err := c.session(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -41,6 +37,40 @@ func (c *Client) run(ctx context.Context, cmd string) (string, error) {
 		return out.String(), err
 	}
 	return out.String(), nil
+}
+
+// session opens a session on the live connection. One that ended while connect handed it out
+// (before its end was noticed) is dialled again, once, as a dropped connection is: the caller
+// then sees the host as it is now (away: unreachable), not the dead connection's "unexpected
+// packet". A session the server refuses (OpenChannelError) is the caller's at once.
+func (c *Client) session(ctx context.Context) (*ssh.Client, *ssh.Session, error) {
+	for try := 0; ; try++ {
+		sc, _, err := c.connect(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		s, err := sc.NewSession()
+		var refused *ssh.OpenChannelError
+		if err == nil || try > 0 || errors.As(err, &refused) || !c.ended(sc) {
+			return sc, s, err
+		}
+	}
+}
+
+// ended reports whether sc's connection has ended, waiting a moment for its end to be noticed.
+func (c *Client) ended(sc *ssh.Client) bool {
+	c.mu.Lock()
+	same, dead := c.sc == sc, c.dead
+	c.mu.Unlock()
+	if !same {
+		return true
+	}
+	select {
+	case <-dead:
+		return true
+	case <-time.After(time.Second):
+		return false
+	}
 }
 
 // Connect logs in (dials, authenticates, starts SFTP) without running a
@@ -129,11 +159,7 @@ func (c *Client) sftpLs(ctx context.Context, p string) ([]remote.Entry, error) {
 // goes on reading the channel so that the host does not stall, and the
 // session is closed.
 func (c *Client) runListing(ctx context.Context, script string) (remote.CmdOutput, error) {
-	sc, _, err := c.connect(ctx)
-	if err != nil {
-		return remote.CmdOutput{}, err
-	}
-	s, err := sc.NewSession()
+	sc, s, err := c.session(ctx)
 	if err != nil {
 		return remote.CmdOutput{}, err
 	}

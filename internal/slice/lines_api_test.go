@@ -124,6 +124,7 @@ func (e *lineEnv) at(t *testing.T, file, line int) atResp {
 func fileOf(m *model.Model, ctx model.ID) int { return m.Contexts[ctx].FileIdx }
 
 func TestAtMatchesModel(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -207,6 +208,7 @@ func TestAtMatchesModel(t *testing.T) {
 }
 
 func TestAtEveryLineConsistent(t *testing.T) {
+	t.Parallel()
 	// every line of a small multi-file set answers, with the kind the
 	// annotation gives, and a call that is never after the line
 	e := newLineEnv(t, []string{traces + "multisession_a.trc", traces + "multisession_b.trc"})
@@ -239,6 +241,7 @@ func TestAtEveryLineConsistent(t *testing.T) {
 }
 
 func TestLinesAt(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -530,6 +533,7 @@ func (w *cancelWriter) Write(b []byte) (int, error) {
 func (w *cancelWriter) Flush() {}
 
 func TestSearchCancel(t *testing.T) {
+	t.Parallel()
 	path := "../../testdata/big/big_loop.trc"
 	if _, err := os.Stat(path); err != nil {
 		// the biggest fixture
@@ -572,7 +576,8 @@ func TestSearchCancel(t *testing.T) {
 	}
 }
 
-// TestSearchCancelMidScan cancels a scan that has no hits to stop on.
+// TestSearchCancelMidScan cancels a scan that has no hits to stop on: it stops within half the
+// time of the whole scan (and 100 ms), so that a loaded machine slows both alike. Not parallel.
 func TestSearchCancelMidScan(t *testing.T) {
 	path := "../../testdata/big/big_loop.trc"
 	if _, err := os.Stat(path); err != nil {
@@ -588,6 +593,9 @@ func TestSearchCancelMidScan(t *testing.T) {
 		"q=zzzqqq-not-there&case=0",
 		"q=zzzqqq.%2Bnot-there&regex=1",
 	} {
+		t0 := time.Now()
+		s.search(&cancelWriter{header: http.Header{}, cancel: func() {}}, httptest.NewRequest("GET", "/api/search?"+q, nil))
+		limit := max(100*time.Millisecond, time.Since(t0)/2)
 		ctx, cancel := context.WithCancel(context.Background())
 		w := &cancelWriter{header: http.Header{}, cancel: func() {}}
 		req := httptest.NewRequest("GET", "/api/search?"+q, nil).WithContext(ctx)
@@ -601,8 +609,8 @@ func TestSearchCancelMidScan(t *testing.T) {
 			t.Logf("%s: finished in %v before the cancel", q, end.Sub(start))
 			continue
 		}
-		if d := end.Sub(time.Unix(0, stamp.Load())); d > 100*time.Millisecond {
-			t.Errorf("%s: stopped %v after the cancel", q, d)
+		if d := end.Sub(time.Unix(0, stamp.Load())); d > limit {
+			t.Errorf("%s: stopped %v after the cancel (limit %v)", q, d, limit)
 		} else {
 			t.Logf("%s: stopped %v after the cancel", q, d)
 		}
@@ -650,6 +658,7 @@ func (r *kindRecorder) Call(c trace.Call) {
 }
 
 func TestLinesAnnot(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		if len(paths) > 1 {
 			continue
@@ -725,6 +734,7 @@ func TestLinesAnnot(t *testing.T) {
 // 25 lines of each kind, so a rare kind late in a file is still compared (two
 // requests a line made this test take 80 s when it asked for all of them).
 func TestLinesAnnot2MatchesAt(t *testing.T) {
+	t.Parallel()
 	type line2 struct {
 		T, K          string
 		C, S, U, X, W *int
@@ -839,6 +849,7 @@ func TestLinesAnnot2MatchesAt(t *testing.T) {
 }
 
 func TestLinesPlainUnchanged(t *testing.T) {
+	t.Parallel()
 	li, err := trace.OpenLineIndex(traces + "io_waits.trc")
 	if err != nil {
 		t.Fatal(err)
@@ -859,6 +870,7 @@ func TestLinesPlainUnchanged(t *testing.T) {
 }
 
 func TestClassifyRunSeedsSQLState(t *testing.T) {
+	t.Parallel()
 	// a page that starts inside a long statement: the END OF STMT within the
 	// page reveals it
 	lines := [][]byte{[]byte("  from dual"), []byte("  where x = 1"), []byte("END OF STMT"), []byte("PARSE #1:c=0,e=0,p=0,cr=0,cu=0,mis=0,r=0,dep=0,og=1,plh=0,tim=1")}
@@ -878,6 +890,7 @@ func TestClassifyRunSeedsSQLState(t *testing.T) {
 // TestMeasureBig prints the timings of the line endpoints on testdata/big
 // (MTKPROF_MEASURE=1; they are the budgets of docs/PLAN-DESKTOP.md § 9).
 func TestMeasureBig(t *testing.T) {
+	t.Parallel()
 	path := "../../testdata/big/big_loop.trc"
 	if os.Getenv("MTKPROF_MEASURE") == "" {
 		t.Skip("set MTKPROF_MEASURE=1")
@@ -999,6 +1012,7 @@ func (w *timedWriter) Flush() {}
 // server; the plain handler too when it is given the dumps), the 10046 records
 // between them keep their kinds; the count is the parser's.
 func TestLinesAnnotOptimizerDumps(t *testing.T) {
+	t.Parallel()
 	f := traces + "opt_interleaved.trc"
 	e := newLineEnv(t, []string{f})
 	want := e.full.Diag.LineKinds["optimizer"]
@@ -1065,6 +1079,7 @@ func TestLinesAnnotOptimizerDumps(t *testing.T) {
 // the sections), the records around them keep their kinds; the count is the
 // parser's. A 10046 trace without sections answers as before.
 func TestLinesAnnotDiagSections(t *testing.T) {
+	t.Parallel()
 	for _, f := range []string{traces + "diag_in_10046.trc", "../../testdata/diag/19c/diag_heap_pga.trc", "../../testdata/diag/19c/diag_hang.trc"} {
 		e := newLineEnv(t, []string{f})
 		want := e.full.Diag.LineKinds["diagnostic"]

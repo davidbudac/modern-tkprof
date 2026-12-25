@@ -6,6 +6,7 @@ import (
 )
 
 func TestAnswerCacheInvalidate(t *testing.T) {
+	t.Parallel()
 	m, _ := setup(t)
 	srv := New(m)
 	hh := srv.Handler()
@@ -30,6 +31,7 @@ func TestAnswerCacheInvalidate(t *testing.T) {
 }
 
 func TestAnswerCacheByteCap(t *testing.T) {
+	t.Parallel()
 	srv := &Server{cache: map[string][]byte{}}
 	body := make([]byte, 3<<20)
 	for i := 0; i < 20; i++ {

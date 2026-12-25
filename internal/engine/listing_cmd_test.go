@@ -17,6 +17,7 @@ import (
 // and in all cases says a directory that is not there the way it always did:
 // a 502 "remote".
 func TestListingRouteByCommand(t *testing.T) {
+	t.Parallel()
 	cases := []struct {
 		name, transport string
 		o               sshtest.Options

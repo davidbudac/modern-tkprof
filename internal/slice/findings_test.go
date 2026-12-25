@@ -60,6 +60,7 @@ func sameFindings(t *testing.T, what string, got, want []analyze.Finding) {
 // model's own rows and from the spill of an aggregation-only build, with the
 // default thresholds and with thresholds that make every rule fire.
 func TestFindingsOnWholeSetEqualsFindings(t *testing.T) {
+	t.Parallel()
 	fired := map[string]int{}
 	for name, paths := range stmtSets(t) {
 		for _, tc := range []struct {
@@ -109,6 +110,7 @@ func TestFindingsOnWholeSetEqualsFindings(t *testing.T) {
 // One file of a multi-file set: the findings of the file alone (same rules,
 // same numbers), and the spill answers the subset like the model.
 func TestFindingsOnFileSubsetMatchesFileAlone(t *testing.T) {
+	t.Parallel()
 	th := eagerThresholds()
 	sets := [][]string{
 		{traces + "multisession_a.trc", traces + "multisession_b.trc"},
@@ -196,6 +198,7 @@ func findingKeys(m *model.Model, fs []analyze.Finding) []string {
 }
 
 func TestFindingsEndpoint(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	var got struct {
 		Findings []analyze.Finding `json:"findings"`

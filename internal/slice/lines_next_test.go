@@ -33,6 +33,7 @@ func (e *lineEnv) atExec(t *testing.T, file, line int) atExec {
 }
 
 func TestAtExecSpan(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "basic_binds.trc"})
 	m := e.full
 	// the calls of each cursor by execution
@@ -140,6 +141,7 @@ func TestAtExecSpan(t *testing.T) {
 // TestAtExecSpanAllFixtures checks the invariants of the exec fields on every
 // fixture, with the model-backed and the spill-backed server.
 func TestAtExecSpanAllFixtures(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -221,6 +223,7 @@ func reversed(x []int) []int {
 }
 
 func TestLinesNext(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -297,6 +300,7 @@ func TestLinesNext(t *testing.T) {
 func head(x []int) []int { return x[:min(len(x), 5)] }
 
 func TestLinesNextSpecifics(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "io_waits.trc"})
 	m := e.full
 	if len(m.Calls) == 0 || len(m.Waits) == 0 {
@@ -373,6 +377,7 @@ func (e *lineEnv) atBinds(t *testing.T, file, line int) atBinds {
 // `value=` lines and the continuation lines of memory dumps, answers the bind
 // set of the block, the line of its header and its decoded values.
 func TestAtBinds(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"basic_binds", "bind_types"} {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, []string{traces + name + ".trc"})

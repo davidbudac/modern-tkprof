@@ -22,6 +22,7 @@ func optGet(h http.Handler, method, path string) (int, http.Header, string) {
 
 // TestOptServer: the two routes over a line index, and over the reader the server makes itself.
 func TestOptServer(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(optTwoTrace)
 	if err != nil {
 		t.Fatal(err)

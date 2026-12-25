@@ -21,6 +21,7 @@ func diagGet(t *testing.T, h http.Handler, target string) (int, []byte) {
 
 // TestDiagServerReadings: the reading routes of a diag file, their errors, and the nil server.
 func TestDiagServerReadings(t *testing.T) {
+	t.Parallel()
 	d := NewDiagServer(diagHeapFixture, nil, nil)
 	defer d.Close()
 	h := d.Handler()
@@ -100,6 +101,7 @@ func TestDiagServerReadings(t *testing.T) {
 
 // TestDiagServerPath: api/diag/path answers the chain of nodes of a line or of a node, and its errors.
 func TestDiagServerPath(t *testing.T) {
+	t.Parallel()
 	const fx = "../../testdata/diag/19c/diag_sysstate_l1.trc"
 	d := NewDiagServer(fx, nil, nil)
 	defer d.Close()

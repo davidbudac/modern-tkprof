@@ -40,7 +40,7 @@ func (a *answers) get(kind string) (string, bool) {
 	return s, ok
 }
 
-// privateSSH puts an ssh first on PATH that is the system's with its own configuration and known_hosts file: OpenSSH takes "~" from the
+// privateSSH gives the test's engines an ssh that is the system's with its own configuration and known_hosts file: OpenSSH takes "~" from the
 // password database, not from $HOME, so a test that runs the real ssh against a test server would add that server's key to the user's
 // ~/.ssh/known_hosts (one line per run, per port) whatever isolate did. Skips where the system ssh cannot be wrapped.
 func privateSSH(t *testing.T) {
@@ -54,7 +54,10 @@ func privateSSH(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "ssh"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	s := setupOf(t)
+	s.mu.Lock()
+	s.ssh = filepath.Join(dir, "ssh")
+	s.mu.Unlock()
 }
 
 func shQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
@@ -128,6 +131,7 @@ func skipNoSSH(t *testing.T, transport string) {
 
 // The first use is a peek of several files, the picker's own first request.
 func TestFirstUsePeekAsksOnce(t *testing.T) {
+	t.Parallel()
 	for _, tr := range transports {
 		t.Run(tr, func(t *testing.T) {
 			skipNoSSH(t, tr)
@@ -150,6 +154,7 @@ func TestFirstUsePeekAsksOnce(t *testing.T) {
 // Requests that start together on a new connection share the login: a
 // listing, a peek of another directory, a test and two opens.
 func TestFirstUsesTogetherAskOnce(t *testing.T) {
+	t.Parallel()
 	for _, tr := range transports {
 		t.Run(tr, func(t *testing.T) {
 			skipNoSSH(t, tr)
@@ -194,6 +199,7 @@ func TestFirstUsesTogetherAskOnce(t *testing.T) {
 // A prompt the user cancels is cancelled for every request that waited for
 // it, once; the next request asks again.
 func TestFirstUsesCancelledAskOnce(t *testing.T) {
+	t.Parallel()
 	for _, tr := range transports {
 		t.Run(tr, func(t *testing.T) {
 			skipNoSSH(t, tr)
@@ -231,6 +237,7 @@ func TestFirstUsesCancelledAskOnce(t *testing.T) {
 // once for the requests that wait for it, and a request after the failure
 // asks again.
 func TestFirstUsesWrongPassword(t *testing.T) {
+	t.Parallel()
 	for _, tr := range transports {
 		t.Run(tr, func(t *testing.T) {
 			skipNoSSH(t, tr)

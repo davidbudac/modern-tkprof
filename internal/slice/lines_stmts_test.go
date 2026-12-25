@@ -102,6 +102,7 @@ func lineStmtSets(t *testing.T) map[string][]string {
 // lines. Framing lines (blank, =====, ***) take the call before them and are not
 // checked.
 func TestAnnotStmtIDs(t *testing.T) {
+	t.Parallel()
 	for name, paths := range lineStmtSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newStmtEnv(t, paths)
@@ -267,6 +268,7 @@ func TestAnnotStmtIDs(t *testing.T) {
 // line of every file of every fixture set: the filter and the strip must show
 // the lines the highlight tints.
 func TestStmtMapMatchesAnnot(t *testing.T) {
+	t.Parallel()
 	for name, paths := range lineStmtSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newStmtEnv(t, paths)
@@ -391,6 +393,7 @@ func joinIDs(ids []int32) string {
 
 // TestLinesStmtsRoute checks the three answers of /api/lines/stmts against the per-line statements, on every fixture.
 func TestLinesStmtsRoute(t *testing.T) {
+	t.Parallel()
 	for name, paths := range lineStmtSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newStmtEnv(t, paths)
@@ -565,6 +568,7 @@ func TestLinesStmtsRoute(t *testing.T) {
 }
 
 func TestLinesStmtsBadRequests(t *testing.T) {
+	t.Parallel()
 	e := newStmtEnv(t, []string{traces + "basic_binds.trc"})
 	h := e.s.Handler()
 	for url, code := range map[string]int{

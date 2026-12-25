@@ -30,6 +30,9 @@ file when a decision changes), `docs/ARCHITECTURE.md`, `docs/trace-format-19c.md
 - Real fixtures only: generate new trace scenarios on the dbmint lab with `testdata/gen/run_gen.sh` (see the `dbmint-oracle-test` skill); never hand-write trace files except for unit tests of single lines.
 - Cache formats: changing a persisted struct (`internal/model/persist.go`, `internal/analyze/persist.go`, spill index, line index) means bumping its version and `engine.CacheIndexFormat`, and updating `TestCacheIndexFormatCoversParts`; the guard tests fail when a field is added without a bump.
 - Pure Go, no cgo: Linux, Windows, AIX and Solaris builds must keep working (`make release`).
+- Tests in `internal/engine` and `internal/slice` call `t.Parallel()`. A test that sets the environment or a package
+  variable must not (engine: use `setup_test.go`'s `isolate`, `fakeSSH`, `fakeEnv`, `useOra` instead), nor one that
+  times something tightly.
 - UI changes are verified with a screenshot before committing (desktop: the `verify-mtkprof` skill).
 - Commits go to `main` with concise messages; push after each milestone.
 - Report to the user briefly (see the user's global CLAUDE.md).

@@ -16,6 +16,7 @@ import (
 const nestedCommits = "../../testdata/traces/19c/pinx_worker_w01.trc"
 
 func TestCommitInNestedPLSQL(t *testing.T) {
+	t.Parallel()
 	m, err := model.Build(nestedCommits, model.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -74,6 +75,7 @@ func TestCommitInNestedPLSQL(t *testing.T) {
 // call and stops at the first row of its depth or less, so an XCTEND must be
 // deeper than the calls it sits among.
 func TestCommitsDoNotCutTheHierarchy(t *testing.T) {
+	t.Parallel()
 	paths, err := filepath.Glob("../../testdata/traces/*/*.trc")
 	if err != nil || len(paths) == 0 {
 		t.Fatal("no fixtures", err)

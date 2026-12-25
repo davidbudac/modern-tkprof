@@ -18,6 +18,7 @@ import (
 // (MTK_BIG=name.trc for one trace; MTK_BIG_DIR for another directory, e.g.
 // the main checkout's from a worktree).
 func TestIOBig(t *testing.T) {
+	t.Parallel()
 	sel := os.Getenv("MTK_BIG")
 	if sel == "" {
 		t.Skip("MTK_BIG not set")

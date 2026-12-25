@@ -114,6 +114,7 @@ func jsonOf(t *testing.T, s peek.Summary) string {
 // TestPeekConnection: the peek of files on a host answers as the local peek does (the same summary for a file that is read whole, `partial` for one that is not), moves
 // the ends of the large files and not the files, and gives each file its own error.
 func TestPeekConnection(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	small := l.copyTo("traces/19c/level_1.trc", "d", "small.trc")          // 7 KB
 	big := l.copyTo("traces/19c/io_waits.trc", "d", "io_waits.trc")        // 1.6 MB
@@ -222,6 +223,7 @@ func TestPeekConnection(t *testing.T) {
 }
 
 func TestPeekConnectionRefusals(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	l.connect("ora", map[string]any{"host": "x"}) // replaced below: a db connection
 	if r := call(t, l.ts, "POST", "/engine/connections", map[string]any{"id": "ora", "kind": "db", "host": "dbhost", "port": 1521, "user": "u", "service": "s"}); r.code != 200 {
@@ -254,6 +256,7 @@ func TestPeekConnectionRefusals(t *testing.T) {
 // One listing per directory, not one per file and not one per request while it is fresh; at most four files of a connection are read at once; a refreshed listing
 // (what the picker makes) brings the new size of a file that grew.
 func TestPeekConnectionListingsAndWorkers(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	var paths []string
 	for i := 0; i < 24; i++ {
@@ -298,6 +301,7 @@ func TestPeekConnectionListingsAndWorkers(t *testing.T) {
 
 // The request's context stops the reads.
 func TestPeekConnectionCancel(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	var paths []string
 	for i := 0; i < 8; i++ {
@@ -332,6 +336,7 @@ func TestPeekConnectionCancel(t *testing.T) {
 
 // A failure of the connection fails the request, once: a host that cannot be reached, a login that is refused. A prompt that is cancelled is `cancelled`.
 func TestPeekConnectionFailsWithTheConnection(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	p1 := l.copyTo("traces/19c/level_1.trc", "d", "a.trc")
 	if _, r := l.peek("lab", p1); r.code != 200 {
@@ -351,6 +356,7 @@ func TestPeekConnectionFailsWithTheConnection(t *testing.T) {
 }
 
 func TestPeekConnectionLoginRefused(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	srv2 := sshtest.Start(t, sshtest.Options{Password: "another"})
 	l.connect("other", map[string]any{"host": srv2.Host, "port": srv2.Port, "user": "oracle", "transport": "lib"}) // the answerer says "pw"
@@ -361,6 +367,7 @@ func TestPeekConnectionLoginRefused(t *testing.T) {
 }
 
 func TestPeekConnectionPromptCancelled(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)
@@ -375,11 +382,12 @@ func TestPeekConnectionPromptCancelled(t *testing.T) {
 
 // The peek through the system ssh (the fake one runs the remote command here): the ranged command is what is run, and the summaries are the same.
 func TestPeekConnectionCLI(t *testing.T) {
+	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake ssh is a shell script")
 	}
 	l := newSlowLab(t)
-	t.Setenv("FAKE_SSH_SLOW", "")
+	fakeEnv(t, "FAKE_SSH_SLOW", "")
 	big := l.put("io_waits.trc", "d", "io_waits.trc")
 	small := l.put("level_1.trc", "d", "level_1.trc")
 	ls := filepath.Join(t.TempDir(), "ls")
@@ -389,7 +397,7 @@ func TestPeekConnectionCLI(t *testing.T) {
 		sb.WriteString("-rw-r-----    1 54321    54321 " + strconv.FormatInt(fi.Size(), 10) + " Oct 25 09:11 " + p + "\n")
 	}
 	os.WriteFile(ls, []byte(sb.String()), 0o644)
-	t.Setenv("FAKE_SFTP_LS", ls)
+	fakeEnv(t, "FAKE_SFTP_LS", ls)
 	a, r := l.peek("lab", big, small)
 	if r.code != 200 {
 		t.Fatalf("%d %s", r.code, r.body)
@@ -420,6 +428,7 @@ func TestPeekConnectionCLI(t *testing.T) {
 // TestPeekConnectionCompressed: a compressed file is not unpacked on the host and not read whole. An x.trc.gz is read from its first 64 KiB (partial, no end; whole when it is
 // small), any other .gz and every .zip is answered from the listing alone with `compressed` set and no read; none of them is an error.
 func TestPeekConnectionCompressed(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	dir := filepath.Join(l.host, "d")
 	small := l.copyTo("traces/19c/level_1.trc", "d", "small.trc") // 7 KB

@@ -278,6 +278,7 @@ func checkFolds(t *testing.T, what string, folds []repeatFold) {
 }
 
 func TestLinesHot(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -328,6 +329,7 @@ func TestLinesHot(t *testing.T) {
 }
 
 func TestLinesRepeats(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)
@@ -376,6 +378,7 @@ func TestLinesRepeats(t *testing.T) {
 // io_waits.trc lines 96-121 (one cursor, no call or idle wait between them) are ONE run fold, with the default threshold and with the 1 % of the
 // span the UI asks for. The UI showed them unfolded because a go-to into the run opened it for good, not because the engine skipped it.
 func TestLinesRepeatsIOWaitsRun(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "io_waits.trc"})
 	for _, q := range []string{"/api/lines/repeats?file=0", "/api/lines/repeats?file=0&small=64587"} {
 		code, body := e.both(t, q)
@@ -418,6 +421,7 @@ func show(folds []repeatFold) string {
 // TestLinesRepeatsTruncated cuts the answer at a few folds: the first ones of
 // the full answer come back and truncated is set exactly when more existed.
 func TestLinesRepeatsTruncated(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "io_waits.trc"})
 	srv := New(e.full).WithLines(e.lis)
 	f := &srv.files()[0]
@@ -443,6 +447,7 @@ func TestLinesRepeatsTruncated(t *testing.T) {
 // TestLinesReadableContent makes sure the fixtures have something of each kind
 // to fold or to rank, so the comparisons above are not vacuous.
 func TestLinesReadableContent(t *testing.T) {
+	t.Parallel()
 	kinds := map[string]int{}
 	var hotN, hotWaits int
 	for name, paths := range fixtureSets(t) {

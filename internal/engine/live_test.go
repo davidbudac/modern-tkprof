@@ -439,6 +439,7 @@ func TestLiveBig(t *testing.T) {
 // batch appended on the host is visible in < 2 s (PLAN-DESKTOP § 9) with
 // the default batch period; DELETE of the session stops the mirror.
 func TestLiveFollowRemote(t *testing.T) {
+	t.Parallel()
 	isolate(t)
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)

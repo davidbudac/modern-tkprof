@@ -12,6 +12,7 @@ import (
 // contexts=- is the explicit empty set: every scoped endpoint sees no row,
 // while an empty `contexts=` still means all of them.
 func TestNoContextsSelectsNothing(t *testing.T) {
+	t.Parallel()
 	paths := []string{traces + "multisession_a.trc", traces + "multisession_b.trc"}
 	m, err := model.BuildFiles(paths, model.Options{})
 	if err != nil {
@@ -72,6 +73,7 @@ func TestNoContextsSelectsNothing(t *testing.T) {
 // The per-statement lists take the scope: executions, the statement's waits and
 // its call intervals of a subset are those of the rows in the subset.
 func TestStatementListsFollowTheScope(t *testing.T) {
+	t.Parallel()
 	paths := []string{traces + "multisession_a.trc", traces + "multisession_b.trc"}
 	m, err := model.BuildFiles(paths, model.Options{})
 	if err != nil {

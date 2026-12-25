@@ -125,6 +125,7 @@ func TestCacheRestart(t *testing.T) {
 }
 
 func TestCacheRoutes(t *testing.T) {
+	t.Parallel()
 	e := newEnv(t, func(o *Options) { o.CacheCap = 1 << 40 })
 	id := e.openReady([]string{traces + "io_waits.trc"}, nil)
 	si := e.wait(id)

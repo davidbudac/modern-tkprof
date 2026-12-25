@@ -152,14 +152,13 @@ func (r *oraRows) Scan(dest ...any) error {
 	return nil
 }
 
-// useOra installs the fake driver for the test. It swaps a package variable: a test that calls it
-// (directly or through a helper) must not call t.Parallel, unlike most tests of this package. Go
-// catches the same mistake with t.Setenv (isolate, fakeSSH) by panicking, but not this one.
+// useOra makes d the driver of the engines the test makes from now on (newEnv).
 func useOra(t *testing.T, d *oraDriver) {
 	t.Helper()
-	old := dbDriver
-	dbDriver = d
-	t.Cleanup(func() { dbDriver = old })
+	s := setupOf(t)
+	s.mu.Lock()
+	s.driver = d
+	s.mu.Unlock()
 }
 
 var t0 = time.Date(2026, 10, 24, 9, 30, 0, 0, time.UTC)
@@ -212,6 +211,7 @@ func pwAnswers(answers ...string) func(PromptEvent) map[string]any {
 }
 
 func TestDBConnectionRoutes(t *testing.T) {
+	t.Parallel()
 	d := basicOra("secret")
 	useOra(t, d)
 	e, ts := newServed(t)
@@ -362,6 +362,7 @@ func TestDBConnectionRoutes(t *testing.T) {
 }
 
 func TestDBPasswordRetries(t *testing.T) {
+	t.Parallel()
 	d := basicOra("right")
 	useOra(t, d)
 	e, ts := newServed(t)
@@ -450,6 +451,7 @@ func wantLines(from, to int) string {
 }
 
 func TestDBFetchJob(t *testing.T) {
+	t.Parallel()
 	const adr, name, n = "/u01/diag/rdbms/cdb1/cdb1", "cdb1_ora_9.trc", db.FetchChunk + 10000
 	d := fetchOra(n, adr, name)
 	useOra(t, d)
@@ -520,6 +522,7 @@ func TestDBFetchJob(t *testing.T) {
 // The resume point and a failure in the middle: the chunk before it is kept
 // and a second fetch continues after it.
 func TestDBFetchResumeAfterError(t *testing.T) {
+	t.Parallel()
 	const adr, name, n = "/adr", "x.trc", db.FetchChunk + 5
 	d := fetchOra(n, adr, name)
 	useOra(t, d)
@@ -574,6 +577,7 @@ func TestDBFetchResumeAfterError(t *testing.T) {
 }
 
 func TestDBFetchConflict(t *testing.T) {
+	t.Parallel()
 	const adr, name = "/adr", "x.trc"
 	d := fetchOra(10, adr, name)
 	useOra(t, d)
@@ -906,6 +910,7 @@ func filterIn(q string, header []string, rows [][]any, cols ...string) [][]any {
 }
 
 func TestRefConnection(t *testing.T) {
+	t.Parallel()
 	d := bundleOra(t, "pw")
 	useOra(t, d)
 	e, ts := newServed(t)

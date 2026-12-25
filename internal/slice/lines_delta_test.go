@@ -66,6 +66,7 @@ func bruteDelta(e *lineEnv, file int, minUs int64, limit int) ([][2]int64, bool)
 }
 
 func TestLinesDelta(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		t.Run(name, func(t *testing.T) {
 			e := newLineEnv(t, paths)

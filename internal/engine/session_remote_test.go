@@ -192,6 +192,7 @@ func read(t *testing.T, p string) []byte {
 // <cache>/remote/<connection>/<hash>/<basename>, the session says where it
 // came from, and its answers are those of the same bytes opened locally.
 func TestOpenRemote(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
 	want := read(t, src)
@@ -291,6 +292,7 @@ func TestOpenRemote(t *testing.T) {
 // TestOpenRemoteSeveral: files of one name in two directories get two
 // copies; the progress counts the bytes of all of them.
 func TestOpenRemoteSeveral(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	a := l.put("io_waits.trc", "a", "x.trc")
 	b := l.put("basic_binds.trc", "b", "x.trc")
@@ -326,6 +328,7 @@ func TestOpenRemoteSeveral(t *testing.T) {
 
 // TestOpenRemoteRefused: what a remote open is not.
 func TestOpenRemoteRefused(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	src := l.put("level_1.trc", "t", "level_1.trc")
 	call(t, l.ts, "POST", "/engine/connections", map[string]any{"id": "ora", "kind": "db", "host": "dbmint", "port": 1521, "user": "mtk", "service": "pdb1"})
@@ -381,6 +384,7 @@ func TestOpenRemoteRefused(t *testing.T) {
 // local open of that path works. A real directory called x.zip is no archive. The system ssh's listing says the
 // same as the library's.
 func TestOpenRemoteInsideArchive(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	plain := l.put("level_1.trc", "t", "a.trc")
 	arch := filepath.Join(l.host, "arch", "x.zip")
@@ -462,8 +466,8 @@ func newSlowLab(t *testing.T) *slowLab {
 	t.Helper()
 	isolate(t)
 	logs := fakeSSH(t)
-	t.Setenv("FAKE_SSH_NO_GZIP", "1")
-	t.Setenv("FAKE_SSH_SLOW", "0.01")
+	fakeEnv(t, "FAKE_SSH_NO_GZIP", "1")
+	fakeEnv(t, "FAKE_SSH_SLOW", "0.01")
 	e, ts := newServed(t)
 	l := &slowLab{remoteLab: &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts)}, logs: logs}
 	l.connect("lab", map[string]any{"host": "dbmint", "transport": "cli"})
@@ -479,7 +483,7 @@ func (l *slowLab) list(t *testing.T, p string) {
 		t.Fatal(err)
 	}
 	os.WriteFile(ls, []byte("-rw-r-----    1 54321    54321 "+strconv.FormatInt(fi.Size(), 10)+" Oct 25 09:11 "+p+"\n"), 0o644)
-	t.Setenv("FAKE_SFTP_LS", ls)
+	fakeEnv(t, "FAKE_SFTP_LS", ls)
 }
 
 func waitSize(t *testing.T, p string, atLeast int64) {
@@ -513,6 +517,7 @@ func tails(logs string) []int {
 // job, leaves the partial copy and releases the copy, so the next open
 // resumes it.
 func TestOpenRemoteClose(t *testing.T) {
+	t.Parallel()
 	l := newSlowLab(t)
 	src := l.put("stats_basic.trc", "t", "stats_basic.trc")
 	want := read(t, src)
@@ -531,7 +536,7 @@ func TestOpenRemoteClose(t *testing.T) {
 	if len(partial) >= len(want) {
 		t.Fatalf("the copy is complete (%d bytes)", len(partial))
 	}
-	t.Setenv("FAKE_SSH_SLOW", "")
+	fakeEnv(t, "FAKE_SSH_SLOW", "")
 	l.ready(src)
 	if got := read(t, local); !bytes.Equal(got, want) {
 		t.Errorf("resumed copy differs (%d bytes, want %d)", len(got), len(want))
@@ -541,6 +546,7 @@ func TestOpenRemoteClose(t *testing.T) {
 // TestOpenRemoteCancel: DELETE /engine/jobs/{id} cancels the open in its
 // fetch phase and keeps the partial copy; opening again resumes it.
 func TestOpenRemoteCancel(t *testing.T) {
+	t.Parallel()
 	l := newSlowLab(t)
 	src := l.put("stats_basic.trc", "t", "stats_basic.trc")
 	want := read(t, src)
@@ -567,7 +573,7 @@ func TestOpenRemoteCancel(t *testing.T) {
 	}
 
 	// the next open continues at the size of the partial copy
-	t.Setenv("FAKE_SSH_SLOW", "")
+	fakeEnv(t, "FAKE_SSH_SLOW", "")
 	si = l.ready(src)
 	if got := read(t, local); !bytes.Equal(got, want) {
 		t.Fatalf("resumed copy differs (%d bytes, want %d)", len(got), len(want))
@@ -585,6 +591,7 @@ func TestOpenRemoteCancel(t *testing.T) {
 // copy is the file, not the file twice), and a plain fetch of the same file
 // does not collide with it.
 func TestOpenRemoteTwice(t *testing.T) {
+	t.Parallel()
 	l := newSlowLab(t)
 	src := l.put("stats_basic.trc", "t", "stats_basic.trc")
 	want := read(t, src)
@@ -610,7 +617,7 @@ func TestOpenRemoteTwice(t *testing.T) {
 			t.Errorf("the second open is not waiting: %+v", j)
 		}
 	}
-	t.Setenv("FAKE_SSH_SLOW", "")
+	fakeEnv(t, "FAKE_SSH_SLOW", "")
 	sa, sb := l.e.wait(a.Session.ID), l.e.wait(b.Session.ID)
 	if sa.State != SessionReady || sb.State != SessionReady || sa.Identity != sb.Identity || sa.Identity == "" {
 		t.Fatalf("sessions %+v %+v", sa, sb)
@@ -633,6 +640,7 @@ func TestOpenRemoteTwice(t *testing.T) {
 // TestOpenRemoteConnectionBusy: a connection is busy while an open of it
 // fetches.
 func TestOpenRemoteConnectionBusy(t *testing.T) {
+	t.Parallel()
 	l := newSlowLab(t)
 	src := l.put("stats_basic.trc", "t", "stats_basic.trc")
 	l.list(t, src)
@@ -654,6 +662,7 @@ func TestOpenRemoteConnectionBusy(t *testing.T) {
 // TestOpenRemoteChain: a trace that continues in another file of the host's
 // directory is opened with it; one whose predecessor is not there says so.
 func TestOpenRemoteChain(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	part1 := l.put("midtrace_start_part1.trc", "t", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
 	part2 := l.put("midtrace_start.trc", "t", "cdb1_ora_134416_mtk_midtrace_start.trc")
@@ -687,6 +696,7 @@ func TestOpenRemoteChain(t *testing.T) {
 // paths stay the copies. The document is built per open, so a hit on an entry indexed from a local file shows
 // the origin too, and so do the chain parts, the JSON report and the comparison.
 func TestOpenRemoteShowsOrigin(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	ci := decode[struct{ Connections []ConnectionInfo }](t, call(t, l.ts, "GET", "/engine/connections", nil).body).Connections[0]
 	origin := func(p string) string { return "oracle@" + ci.Host + ":" + strconv.Itoa(ci.Port) + ":" + p }
@@ -757,6 +767,7 @@ func (l *remoteLab) openFailed(paths ...string) (SessionInfo, JobInfo) {
 // phase, a note in the document), its identities are those of the online open of the same bytes (a cache hit),
 // and the host is asked for nothing more.
 func TestOpenRemoteOffline(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
 	online := l.ready(src)
@@ -831,6 +842,7 @@ func TestOpenRemoteOffline(t *testing.T) {
 // copied, cancelled halfway, changed since) fails the open with the connection error and names the file; a
 // failed login is not "away", whatever copies there are.
 func TestOpenRemoteOfflineNeedsEveryCopy(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	a := l.put("basic_binds.trc", "trace", "a.trc")
 	b := l.put("io_waits.trc", "trace", "b.trc")
@@ -869,6 +881,7 @@ func TestOpenRemoteOfflineNeedsEveryCopy(t *testing.T) {
 
 // TestOpenRemoteNotAway: what is not "the host could not be reached" fails as it did, with copies or not.
 func TestOpenRemoteNotAway(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	src := l.put("basic_binds.trc", "trace", "basic_binds.trc")
 	l.ready(src)
@@ -899,6 +912,7 @@ func TestOpenRemoteNotAway(t *testing.T) {
 // TestOpenRemoteOfflineChain: the parts an online open copied are used as they are when the host is away, shown
 // under their remote names; a part without a marker is read too, with a note; the same identities as online.
 func TestOpenRemoteOfflineChain(t *testing.T) {
+	t.Parallel()
 	l := newRemoteLab(t)
 	part1 := l.put("midtrace_start_part1.trc", "t", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
 	part2 := l.put("midtrace_start.trc", "t", "cdb1_ora_134416_mtk_midtrace_start.trc")

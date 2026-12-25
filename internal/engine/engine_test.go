@@ -42,6 +42,7 @@ type env struct {
 func newEnv(t *testing.T, mod ...func(*Options)) *env {
 	t.Helper()
 	o := Options{Token: testToken, CacheDir: t.TempDir(), Version: "test"}
+	setupOf(t).options(t, &o)
 	for _, f := range mod {
 		f(&o)
 	}
@@ -874,10 +875,15 @@ func TestIdleEviction(t *testing.T) {
 	if r := e.req("GET", "/engine/sessions/"+id, nil); r.code != http.StatusNotFound {
 		t.Errorf("idle session still there: %d", r.code)
 	}
-	closed := false
-	for len(ev) > 0 {
-		if x := <-ev; x.Type == "session" && strings.Contains(string(x.Data), `"id":"`+id+`","state":"closed"`) {
-			closed = true
+	closed := false // the event may follow the 404 by a moment: the session leaves the list first
+	wait := time.After(5 * time.Second)
+waitClosed:
+	for !closed {
+		select {
+		case x := <-ev:
+			closed = x.Type == "session" && strings.Contains(string(x.Data), `"id":"`+id+`","state":"closed"`)
+		case <-wait:
+			break waitClosed
 		}
 	}
 	if !closed {

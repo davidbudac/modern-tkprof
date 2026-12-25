@@ -39,8 +39,13 @@ func init() {
 	}
 }
 
-// dbDriver is the Oracle driver; tests replace it with a fake.
-var dbDriver db.Driver = db.GoOra{}
+// dbDriver is the Oracle driver: Options.DBDriver, else go-ora.
+func (s *Server) dbDriver() db.Driver {
+	if s.opts.DBDriver != nil {
+		return s.opts.DBDriver
+	}
+	return db.GoOra{}
+}
 
 // DBDiag is the part of V$DIAG_INFO the engine reports.
 type DBDiag struct {
@@ -140,7 +145,7 @@ func (c ctxDriver) Connect(_ context.Context, s db.Spec, pw string, tls bool) (d
 func (s *Server) dbOpen(promptCtx, connCtx context.Context, c *connection) (*db.Client, error) {
 	d := c.def
 	sp := db.Spec{ID: d.ID, User: d.User, Host: d.Host, Port: d.Port, Service: d.Service, TLSSkipVerify: d.TLSSkipVerify}
-	cl, err := db.OpenWith(promptCtx, ctxDriver{dbDriver, connCtx}, sp, &pwPrompter{c: c, p: s.prompts}, d.TCPS)
+	cl, err := db.OpenWith(promptCtx, ctxDriver{s.dbDriver(), connCtx}, sp, &pwPrompter{c: c, p: s.prompts}, d.TCPS)
 	if err != nil {
 		c.dbs.mu.Lock()
 		c.dbs.pw = "" // not accepted (or never asked)

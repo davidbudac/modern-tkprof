@@ -55,6 +55,7 @@ func sameStmts(t *testing.T, what string, got, want []analyze.StmtStats) {
 }
 
 func TestStatementsOnWholeSetEqualsStatements(t *testing.T) {
+	t.Parallel()
 	for name, paths := range stmtSets(t) {
 		t.Run(name, func(t *testing.T) {
 			full, err := model.BuildFiles(paths, model.Options{})
@@ -90,6 +91,7 @@ func TestStatementsOnWholeSetEqualsStatements(t *testing.T) {
 // subset like the model (the spill skips the rows of other contexts, so the
 // parents of a continued file's children are found by the second scan).
 func TestStatementsOnContextSubsetsAddUp(t *testing.T) {
+	t.Parallel()
 	for name, paths := range stmtSets(t) {
 		t.Run(name, func(t *testing.T) {
 			m, err := model.BuildFiles(paths, model.Options{})
@@ -151,6 +153,7 @@ func TestStatementsOnContextSubsetsAddUp(t *testing.T) {
 
 // One file of a multi-file set gets the numbers of that file alone.
 func TestStatementsOnFileSubsetMatchesFileAlone(t *testing.T) {
+	t.Parallel()
 	a, b := traces+"multisession_a.trc", traces+"multisession_b.trc"
 	m, err := model.BuildFiles([]string{a, b}, model.Options{})
 	if err != nil {
@@ -199,6 +202,7 @@ func TestStatementsOnFileSubsetMatchesFileAlone(t *testing.T) {
 }
 
 func TestStatementsEndpoint(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	var got struct {
 		Statements []analyze.StmtStats `json:"statements"`

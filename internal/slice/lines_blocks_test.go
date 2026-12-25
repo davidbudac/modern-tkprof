@@ -47,6 +47,7 @@ func (e *lineEnv) gapRef(min int64) []int {
 }
 
 func TestLinesNextGap(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"io_waits.trc", "basic_binds.trc", "stats_basic.trc"} { // stats_basic: WAIT lines with tim=0
 		e := newLineEnv(t, []string{traces + name})
 		for _, min := range []int64{1, 100, 1000, 10000, 1_000_000} {
@@ -98,6 +99,7 @@ func TestLinesNextGap(t *testing.T) {
 
 // TestLinesNextGapHandChecked pins gaps read off the fixtures by hand.
 func TestLinesNextGapHandChecked(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "io_waits.trc"})
 	next := func(e *lineEnv, q string) (int, int) {
 		t.Helper()
@@ -184,6 +186,7 @@ func (e *lineEnv) blocks(t *testing.T, file int, what string) blocksAnswer {
 }
 
 func TestLinesBlocksBinds(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "basic_binds.trc"})
 	got := e.blocks(t, 0, "binds")
 	if got.Truncated {
@@ -256,6 +259,7 @@ func TestLinesBlocksBinds(t *testing.T) {
 }
 
 func TestLinesBlocksStat(t *testing.T) {
+	t.Parallel()
 	// one block per run of a dump's lines: opt_interleaved has optimizer lines
 	// between the STAT lines of a dump
 	for _, name := range []string{"basic_binds.trc", "opt_interleaved.trc"} {
@@ -304,6 +308,7 @@ func TestLinesBlocksStat(t *testing.T) {
 }
 
 func TestLinesBlocksErrors(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "basic_binds.trc"})
 	for _, u := range []string{"/api/lines/blocks?file=0", "/api/lines/blocks?file=0&what=nope"} {
 		if code, _ := e.both(t, u); code != 400 {
@@ -318,6 +323,7 @@ func TestLinesBlocksErrors(t *testing.T) {
 // TestLinesBlocksAllFixtures: on every fixture both kinds answer sorted,
 // disjoint ranges inside the file, identically from the model and the spill.
 func TestLinesBlocksAllFixtures(t *testing.T) {
+	t.Parallel()
 	for name, paths := range fixtureSets(t) {
 		e := newLineEnv(t, paths)
 		for file := range e.lis {
@@ -337,6 +343,7 @@ func TestLinesBlocksAllFixtures(t *testing.T) {
 // TestLinesBlocksFrame: `frame` lists the `=====` line before each PARSING IN
 // CURSOR block and its END OF STMT line, each checked by classifying the lines.
 func TestLinesBlocksFrame(t *testing.T) {
+	t.Parallel()
 	e := newLineEnv(t, []string{traces + "io_waits.trc"})
 	got := e.blocks(t, 0, "frame")
 	if got.Truncated || len(got.Blocks) == 0 {
@@ -398,6 +405,7 @@ func TestLinesBlocksFrame(t *testing.T) {
 // text is the statement's text in the model line for line. A statement whose text
 // holds an END OF STMT line of its own (nasty_sql.trc) is not listed.
 func TestLinesBlocksFrameTexts(t *testing.T) {
+	t.Parallel()
 	check := func(t *testing.T, e *lineEnv, file int) int {
 		got := e.blocks(t, file, "frame")
 		kindOf := func(line int) trace.Kind {

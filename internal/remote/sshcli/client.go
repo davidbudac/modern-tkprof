@@ -105,6 +105,10 @@ type Client struct {
 	// connectTimeoutOpts), then ssh's own; negative = ssh's own always (the
 	// system's TCP connect timeout).
 	ConnectTimeout time.Duration
+	// Env, when set, adds KEY=value entries to the environment of every ssh and
+	// sftp the client runs, over the process's own; it is asked at each run
+	// (tests: the fakes' switches, which a test may change while it runs).
+	Env func() []string
 
 	mu      sync.Mutex
 	gzip    int  // 0 unknown, 1 the host has gzip, -1 it has not
@@ -159,6 +163,7 @@ func (c *Client) connectTimeoutOpts() []string {
 		}
 		args = append(append(args, c.Args...), "-G", "-T", "--", c.Target.Host)
 		cmd := exec.CommandContext(ctx, sshBin, args...)
+		cmd.Env = c.environ(nil)
 		cmd.SysProcAttr = sysProcAttr()
 		cmd.WaitDelay = time.Second
 		out, err := cmd.Output()
@@ -362,17 +367,45 @@ func (c *Client) env(sp *spawn) ([]string, error) {
 	if runtime.GOOS != "windows" && os.Getenv("DISPLAY") == "" {
 		set["DISPLAY"] = "mtkprof:0" // OpenSSH before 8.4 uses SSH_ASKPASS only with DISPLAY set (no X11: -x)
 	}
+	return c.environ(set), nil
+}
+
+// environ is the environment of a run: the process's, then Env's entries, then set's, each
+// replacing an entry of the same name. nil when there is nothing to add (exec: the process's).
+func (c *Client) environ(set map[string]string) []string {
+	var extra []string
+	if c.Env != nil {
+		extra = c.Env()
+	}
+	if len(extra) == 0 && len(set) == 0 {
+		return nil
+	}
+	over := map[string]string{}
+	var order []string
+	for _, kv := range extra {
+		k, v, _ := strings.Cut(kv, "=")
+		if _, ok := over[k]; !ok {
+			order = append(order, k)
+		}
+		over[k] = v
+	}
+	for k, v := range set {
+		if _, ok := over[k]; !ok {
+			order = append(order, k)
+		}
+		over[k] = v
+	}
 	var env []string
 	for _, kv := range os.Environ() {
 		k, _, _ := strings.Cut(kv, "=")
-		if _, ok := set[k]; !ok {
+		if _, ok := over[k]; !ok {
 			env = append(env, kv)
 		}
 	}
-	for k, v := range set {
-		env = append(env, k+"="+v)
+	for _, k := range order {
+		env = append(env, k+"="+over[k])
 	}
-	return env, nil
+	return env
 }
 
 // askpassIgnoredRe: ssh printed a prompt itself or gave up on a method that
@@ -779,6 +812,7 @@ func (c *Client) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, sshBin, append(c.options(), "-O", "exit", "--", c.Target.Host)...)
+	cmd.Env = c.environ(nil)
 	cmd.SysProcAttr = sysProcAttr()
 	cmd.WaitDelay = time.Second
 	cmd.Run() // no master running is fine

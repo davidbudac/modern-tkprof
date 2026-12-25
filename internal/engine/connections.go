@@ -212,6 +212,9 @@ func (s *Server) sshOf(c *connection) (remote.SSH, error) {
 		OnSwitch: func(err error) {
 			s.logf("info", "connection %s: ssh did not use SSH_ASKPASS (%v); using the Go SSH library from now on", c.def.ID, err)
 		}}
+	if s.opts.SSHClients != nil {
+		o.CLI, o.Lib = s.opts.SSHClients()
+	}
 	if addr != "" {
 		o.Askpass = sshcli.AskpassEnv{Engine: addr, Token: s.opts.Token, Conn: c.def.ID}
 	} // else (no listener seen): sshconn answers ssh through an in-process bridge to the same prompts

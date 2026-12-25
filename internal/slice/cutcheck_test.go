@@ -56,6 +56,7 @@ func waitFor(t *testing.T, what string, cond func() bool) {
 
 // Requests for the selection being checked wait for that one check.
 func TestRunCheckSameSelectionShares(t *testing.T) {
+	t.Parallel()
 	s := &Server{}
 	b := newBlockingRun()
 	var wg sync.WaitGroup
@@ -86,6 +87,7 @@ func TestRunCheckSameSelectionShares(t *testing.T) {
 // A request for another selection cancels the running check (its waiter
 // gets errSuperseded) and starts once that one has stopped: never two at once.
 func TestRunCheckOtherSelectionCancels(t *testing.T) {
+	t.Parallel()
 	s := &Server{}
 	b := newBlockingRun()
 	first := make(chan error, 1)
@@ -109,6 +111,7 @@ func TestRunCheckOtherSelectionCancels(t *testing.T) {
 // A check nobody waits for any more (the client aborted) is cancelled; the
 // next request for that selection runs it again.
 func TestRunCheckAbandonedIsCancelled(t *testing.T) {
+	t.Parallel()
 	s := &Server{}
 	b := newBlockingRun()
 	ctx, cancel := context.WithCancel(context.Background())
@@ -128,6 +131,7 @@ func TestRunCheckAbandonedIsCancelled(t *testing.T) {
 
 // /api/cut/check refuses a new file over MaxCheckBytes unless force=1.
 func TestCutCheckLimit(t *testing.T) {
+	t.Parallel()
 	path := "../../testdata/traces/19c/io_waits.trc"
 	m, err := model.Build(path, model.Options{})
 	if err != nil {
@@ -168,6 +172,7 @@ func TestCutCheckLimit(t *testing.T) {
 // writes anything: with a CutDir that does not exist, writing would fail with
 // another error. A selection not planned yet is still refused while writing.
 func TestCutCheckRefusedBeforeWrite(t *testing.T) {
+	t.Parallel()
 	path := "../../testdata/traces/19c/io_waits.trc"
 	m, err := model.Build(path, model.Options{})
 	if err != nil {
@@ -203,6 +208,7 @@ func TestCutCheckRefusedBeforeWrite(t *testing.T) {
 // A forced check and a limited one of the same selection are different runs:
 // the forced one never gets the limited one's refusal.
 func TestRunCheckForceIsAnotherRun(t *testing.T) {
+	t.Parallel()
 	path := "../../testdata/traces/19c/io_waits.trc"
 	m, err := model.Build(path, model.Options{})
 	if err != nil {
@@ -234,6 +240,7 @@ func TestRunCheckForceIsAnotherRun(t *testing.T) {
 // time: the next snapshot's check of the same selection is another check,
 // it supersedes the earlier snapshot's and starts after it stopped.
 func TestRunCheckSharedGate(t *testing.T) {
+	t.Parallel()
 	var g CheckGate
 	a, b := &Server{Checks: &g}, &Server{Checks: &g}
 	ra, rb := newBlockingRun(), newBlockingRun()

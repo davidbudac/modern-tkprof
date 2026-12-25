@@ -112,6 +112,7 @@ func compareSources(t *testing.T, paths []string) {
 }
 
 func TestSpillMatchesModel(t *testing.T) {
+	t.Parallel()
 	sets := map[string][]string{
 		"io_waits":     {traces + "io_waits.trc"},
 		"multisession": {traces + "multisession.trc"},
@@ -132,6 +133,7 @@ func TestSpillMatchesModel(t *testing.T) {
 }
 
 func TestSpillAllFixtures(t *testing.T) {
+	t.Parallel()
 	if testing.Short() {
 		t.Skip("short")
 	}
@@ -146,6 +148,7 @@ func TestSpillAllFixtures(t *testing.T) {
 }
 
 func TestSpillFilesRemovedAfterClose(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	_, sp := buildSpilled(t, []string{traces + "io_waits.trc"}, dir)
 	files := sp.Sizes()
@@ -173,6 +176,7 @@ func TestSpillFilesRemovedAfterClose(t *testing.T) {
 }
 
 func TestSpillRemovesStaleDirOfSameTrace(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	key := SpillKey([]string{traces + "io_waits.trc"})
 	dead := filepath.Join(dir, spillPrefix+key+"-2000000000-123")
@@ -198,6 +202,7 @@ func TestSpillRemovesStaleDirOfSameTrace(t *testing.T) {
 }
 
 func TestSpillKeyChangesWithFile(t *testing.T) {
+	t.Parallel()
 	f := filepath.Join(t.TempDir(), "a.trc")
 	os.WriteFile(f, []byte("x"), 0o600)
 	k1 := SpillKey([]string{f})
@@ -208,6 +213,7 @@ func TestSpillKeyChangesWithFile(t *testing.T) {
 }
 
 func TestSpillRedactsBinds(t *testing.T) {
+	t.Parallel()
 	paths := []string{traces + "basic_binds.trc"}
 	dir := t.TempDir()
 	th := analyze.DefaultThresholds()
@@ -250,6 +256,7 @@ func TestSpillRedactsBinds(t *testing.T) {
 // TestPagedFile checks the writer against a plain byte slice under random
 // puts, patches and out-of-order rows.
 func TestPagedFile(t *testing.T) {
+	t.Parallel()
 	for _, seed := range []int64{1, 2, 3} {
 		f, err := os.Create(filepath.Join(t.TempDir(), "p.bin"))
 		if err != nil {
@@ -300,6 +307,7 @@ func TestPagedFile(t *testing.T) {
 }
 
 func TestRecordCodecs(t *testing.T) {
+	t.Parallel()
 	c := model.Call{Tim: 1, C: 2, E: 3, P: 4, CR: 5, CU: 6, R: 7, SelfE: 8, SelfC: 9, SelfP: 10, SelfCR: 11, SelfCU: 12, WaitEla: 13, IdleEla: 14,
 		Cursor: 15, Parent: -1, Context: 17, BindSet: 18, Line: 19, ExecNo: 20, NWaits: 21, Mis: 22, PLH: 4000000000, Kind: 3, Dep: 5, OG: 2, Type: 1, Orphan: true, Synthetic: true}
 	b := make([]byte, callRec)
@@ -320,6 +328,7 @@ func TestRecordCodecs(t *testing.T) {
 }
 
 func TestSpillScanStopsOnCancelAndEarlyExit(t *testing.T) {
+	t.Parallel()
 	_, sp := buildSpilled(t, []string{traces + "io_waits.trc"}, t.TempDir())
 	defer sp.Close()
 	src, err := sp.Source()
@@ -349,6 +358,7 @@ func TestSpillScanStopsOnCancelAndEarlyExit(t *testing.T) {
 }
 
 func TestExecutionsWindowIsBounded(t *testing.T) {
+	t.Parallel()
 	m, h := setup(t)
 	_ = m
 	if code, _ := fetch(h, fmt.Sprintf("/api/executions?stmt=0&limit=5000&offset=%d", maxExecWindow)); code != 400 {
