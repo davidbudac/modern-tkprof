@@ -230,7 +230,7 @@ func TestKeyboardInteractive(t *testing.T) {
 	// redial: the password is cached, the code is not
 	srv.DropConnections()
 	time.Sleep(50 * time.Millisecond)
-	fp.Answers = []string{"123456"}
+	fp.SetAnswers("123456")
 	if _, err := c.Test(context.Background()); err != nil {
 		t.Fatal(err)
 	}

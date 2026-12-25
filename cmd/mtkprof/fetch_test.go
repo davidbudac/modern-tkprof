@@ -135,7 +135,7 @@ func TestAskpassCommand(t *testing.T) {
 		t.Errorf("prompts %+v", ps)
 	}
 	// a cancelled prompt: exit 1, nothing printed
-	fp.Err = context.Canceled
+	fp.SetErr(context.Canceled)
 	c3 := exec.Command(exe, "Verification code: ")
 	c3.Env = append(env, sshcli.EnvAskpassMode+"=1")
 	out, err = c3.Output()

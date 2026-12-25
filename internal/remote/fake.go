@@ -11,7 +11,9 @@ var ErrNoAnswer = errors.New("fake prompter: no answer scripted")
 
 // FakePrompter is a scripted Prompter for tests: it records every prompt
 // and answers from Answers (in order), then from ByKind; Err (when set) is
-// returned instead of an answer.
+// returned instead of an answer. Set the fields before the first Ask; change
+// the script afterwards with SetAnswers, SetErr and SetKind, which hold the
+// lock Ask holds (an Ask may run on another goroutine: an askpass bridge's).
 type FakePrompter struct {
 	Answers []string
 	ByKind  map[string]string
@@ -41,6 +43,30 @@ func (f *FakePrompter) Ask(ctx context.Context, p Prompt) (string, error) {
 		return a, nil
 	}
 	return "", ErrNoAnswer
+}
+
+// SetAnswers replaces the answers still to give in order.
+func (f *FakePrompter) SetAnswers(a ...string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Answers = a
+}
+
+// SetErr sets the error returned instead of an answer (nil: answers again).
+func (f *FakePrompter) SetErr(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.Err = err
+}
+
+// SetKind sets the answer to the prompts of a kind.
+func (f *FakePrompter) SetKind(kind, answer string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.ByKind == nil {
+		f.ByKind = map[string]string{}
+	}
+	f.ByKind[kind] = answer
 }
 
 // Prompts are the prompts asked so far.

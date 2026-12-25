@@ -129,7 +129,7 @@ func TestAskpassRoundTrip(t *testing.T) {
 		t.Errorf("second run asked %v", k)
 	}
 	// a rejected host key fails the run
-	fp.ByKind[remote.KindHostKey] = "no"
+	fp.SetKind(remote.KindHostKey, "no")
 	if _, err := c.Test(context.Background()); err == nil || !strings.Contains(err.Error(), "Host key verification failed") {
 		t.Errorf("rejected host key: %v", err)
 	}
@@ -144,7 +144,7 @@ func TestAskpassWrongCachedPassword(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("FAKE_SSH_PASSWORD", "two") // changed on the host
-	fp.Answers = []string{"two"}
+	fp.SetAnswers("two")
 	if _, err := c.Test(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +152,8 @@ func TestAskpassWrongCachedPassword(t *testing.T) {
 		t.Errorf("asked %v: want the cached answer once, then a prompt", k)
 	}
 	// cancel at the prompt: ssh fails, no hang
-	fp.Answers, fp.Err = nil, errors.New("user cancelled")
+	fp.SetAnswers()
+	fp.SetErr(errors.New("user cancelled"))
 	t.Setenv("FAKE_SSH_PASSWORD", "three")
 	if _, err := c.Test(context.Background()); err == nil || !strings.Contains(err.Error(), "Permission denied") {
 		t.Errorf("cancelled prompt: %v", err)
@@ -424,7 +425,8 @@ func TestAnswererCancelledOncePerRun(t *testing.T) {
 		t.Errorf("%d prompts: want 4 (no run id: nothing is remembered)", n)
 	}
 	// a wrong answer is not a failure: ssh's retry in the same run asks again
-	fp.Err, fp.Answers = nil, []string{"bad", "good"}
+	fp.SetErr(nil)
+	fp.SetAnswers("bad", "good")
 	req.Spawn = "run3"
 	if ans, err := a.Answer(context.Background(), req); err != nil || ans != "bad" {
 		t.Fatal(ans, err)
