@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -858,10 +859,29 @@ func TestIdleEviction(t *testing.T) {
 	t.Parallel()
 	const idle = 300 * time.Millisecond
 	e := newEnv(t, func(o *Options) { o.IdleEvict = idle })
-	id := e.openReady([]string{traces + "io_waits.trc"}, nil)
-	keep := e.openReady([]string{traces + "basic_binds.trc"}, nil)
+	// subscribed before the opens (id may be evicted while keep opens, on a loaded machine), and read
+	// as the events come, as a client does (the broadcaster drops a subscriber that falls behind)
 	ev, cancel := e.srv.bc.subscribe()
 	defer cancel()
+	var closedMu sync.Mutex
+	closedIDs := map[string]bool{}
+	go func() {
+		for x := range ev {
+			var si struct{ ID, State string }
+			if x.Type == "session" && json.Unmarshal(x.Data, &si) == nil && si.State == "closed" {
+				closedMu.Lock()
+				closedIDs[si.ID] = true
+				closedMu.Unlock()
+			}
+		}
+	}()
+	wasClosed := func(id string) bool {
+		closedMu.Lock()
+		defer closedMu.Unlock()
+		return closedIDs[id]
+	}
+	id := e.openReady([]string{traces + "io_waits.trc"}, nil)
+	keep := e.openReady([]string{traces + "basic_binds.trc"}, nil)
 
 	// requests on keep's mount postpone its eviction past several idle periods
 	t0 := time.Now()
@@ -875,19 +895,12 @@ func TestIdleEviction(t *testing.T) {
 	if r := e.req("GET", "/engine/sessions/"+id, nil); r.code != http.StatusNotFound {
 		t.Errorf("idle session still there: %d", r.code)
 	}
-	closed := false // the event may follow the 404 by a moment: the session leaves the list first
-	wait := time.After(5 * time.Second)
-waitClosed:
-	for !closed {
-		select {
-		case x := <-ev:
-			closed = x.Type == "session" && strings.Contains(string(x.Data), `"id":"`+id+`","state":"closed"`)
-		case <-wait:
-			break waitClosed
+	// the event may follow the 404 by a moment: the session leaves the list first
+	for deadline := time.Now().Add(5 * time.Second); !wasClosed(id); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Errorf("no session event with the closed state for %s", id)
+			break
 		}
-	}
-	if !closed {
-		t.Errorf("no session event with the closed state for %s", id)
 	}
 	if r := e.req("GET", "/engine/sessions/"+keep, nil); r.code != 200 {
 		t.Errorf("busy session evicted: %d", r.code)
