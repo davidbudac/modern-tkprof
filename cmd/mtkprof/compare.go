@@ -42,6 +42,7 @@ func parseTwo(fs *flag.FlagSet, args []string) (string, string, error) {
 		files = append(files, fs.Arg(0))
 		args = fs.Args()[1:]
 	}
+	files = expandFiles(files)
 	if len(files) != 2 {
 		return "", "", fmt.Errorf("want exactly two trace files (A then B), got %d", len(files))
 	}

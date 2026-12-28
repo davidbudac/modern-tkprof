@@ -146,7 +146,14 @@ file and an assistant. Install, first start and a guide:
 
 A trace can be several files. Every command that takes a trace accepts any
 number of files and directories (a directory contributes its `*.trc` and
-`*.trc.gz`, not recursive, sorted):
+`*.trc.gz`, not recursive, sorted). Wildcards work in cmd and PowerShell too:
+mtkprof expands `*` and `?` itself on Windows. Matching is case-sensitive.
+
+```
+mtkprof report ora_*.trc
+```
+
+Several files and folders:
 
 ```
 mtkprof report trace_part1.trc trace_part2.trc      # one logical trace

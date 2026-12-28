@@ -27,8 +27,9 @@ func cmdOpen(args []string) error {
 	if err := refuseRemote("open", "the desktop app opens local files (open a remote one from its Connections view)", fs.Args()); err != nil {
 		return err
 	}
-	paths := make([]string, 0, fs.NArg())
-	for _, p := range fs.Args() {
+	files := expandFiles(fs.Args())
+	paths := make([]string, 0, len(files))
+	for _, p := range files {
 		abs, err := filepath.Abs(p)
 		if err != nil {
 			return err

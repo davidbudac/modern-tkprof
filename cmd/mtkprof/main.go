@@ -81,6 +81,7 @@ Memory modes:
 
 Trace sets (<trace...>):
   Files and/or directories (*.trc and *.trc.gz, not recursive) form one logical trace.
+  Wildcards (* and ?) work on Windows too, where mtkprof expands them itself.
   Compressed files open as they are: x.trc.gz, and x.zip (its *.trc files, in every folder
   of it, are one set; x.zip/name.trc is one of them). They are unpacked to the system temp
   dir ($TMPDIR) for the run.
@@ -283,7 +284,7 @@ func parseArgs(fs *flag.FlagSet, args []string) []string {
 	if len(files) == 0 {
 		usage()
 	}
-	return files
+	return expandFiles(files)
 }
 
 // lowMem is -lowmem: build the model without bind values and collect garbage
