@@ -20,7 +20,8 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   notary profile `mtkprof-notary` (the owner stored it again), then ran for hours because the Mac was on battery and
   fell asleep: run it as `caffeinate -i desktop/scripts/release-local.sh <tag>` with the lid open. The build finished;
   sleep broke the uploads off, so the last installers, `latest.json` and the switch to latest were done by hand from
-  the same `out/`, every asset's digest compared first. The Windows installer was not smoked.
+  the same `out/`, every asset's digest compared first. The Windows installer was not smoked at
+  release time; tried on 2026-12-28 (below).
   Before it **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
   `docs/releases/v0.11.1.md`. Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
   palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
@@ -49,10 +50,22 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
   signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
   `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
+- **Windows, first run** (2026-12-28, the released v0.12.0 on Windows 11 build 26300):
+  - The installer's app unpacked, throwaway profile: `desktop/scripts/smoke.sh <unpacked mtkprof.exe> <name>` from Git
+    Bash passes (open, engine kill, restart, reopen). Also opened: a name with spaces in an accented folder,
+    `.trc.gz` and `.zip` (no unpacked copy left afterwards), a 10053 file, a deadlock dump.
+  - The owner's install upgraded from v0.7.0 with `setup.exe /S`: version, engine, Start menu shortcut and `.trc`
+    association right; a copy of the v0.7.0 profile restored its tab; a window close left no process behind.
+  - Seen: the installer is unsigned; `latest.json` has no Windows entry, so no in-place update there. On Windows the
+    smoke script's "engine outlived the app" check proves nothing (`kill -0` does not see Windows pids): use
+    `tasklist`.
+  - Not tried: the installer's UI and SmartScreen (run silently, downloaded by script), a first install on a clean
+    machine, the Tauri-removing step, double-click on a `.trc`, native dialogs, drag and drop, a second instance,
+    safeStorage (no saved secrets), SSH.
 - **Compressed traces** (2026-12-21, released in v0.12.0; DESIGN § Compressed traces): `.trc.gz` and `.zip`
   open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
-  unchanged. Driven in dev browser mode on macOS; the packaged app, the native dialog's filter and Windows (deleting
-  the copies there needs every file closed first) are not checked yet. Open: `.bz2`, a split chain across single
+  unchanged. Driven in dev browser mode on macOS; the native dialog's filter is not
+  checked yet (the packaged app on Windows was, 2026-12-28). Open: `.bz2`, a split chain across single
   `.trc.gz` files. From a host (second cut, 2026-12-21, REMOTE § Remote inputs "A compressed file", DESKTOP
   § Compressed files on a host): the picker, the Connections page and pasted `user@host:/path` lines fetch a
   `.trc.gz`, `.gz` or `.zip` whole and open the copy as a local tab that does not follow the host (mixed with plain
@@ -457,12 +470,11 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   `desktop/scripts/release-local.sh <tag>` on the Mac (needs the updater key).
 - **Updater on Windows and Linux**: v0.6.0 → next is the first real update there; the macOS install and
   relaunch were tested end to end against a local feed, Windows (NSIS passive) and Linux (AppImage, deb
-  via pkexec) never. The same holds for the Electron app's own in-place install (2026-11-26): tried on
+  via pkexec) never (Windows was upgraded by hand on 2026-12-28, not by the updater). The same holds for the Electron app's own in-place install (2026-11-26): tried on
   macOS arm64 only. To try the AppImage: a build as an older version with `MTKPROF_SMOKE=1
   MTKPROF_PROFILE=… MTKPROF_SMOKE_UPDATE=install`; Windows: release with `--with-windows` once tried.
-- **Windows 11** has never been run: `ssh.exe` + `SSH_ASKPASS`, the OpenSSH agent pipe, the NSIS installer
-  (cross-built only; smoke with `desktop/scripts/smoke.sh x86_64-pc-windows-msvc windows-x64` from Git Bash),
-  and the plan's "UI verified by screenshot on Windows" has no record.
+- **Windows 11** (first run 2026-12-28, see "Where things stand"): `ssh.exe` + `SSH_ASKPASS`, the OpenSSH agent pipe,
+  native dialogs and the in-place update are still untried.
 - **Installers** are built and smoke-tested as release binaries (v0.5.0: macOS arm64 and x64, Linux), never
   installed and launched; the macOS drag-to-Applications hand install is open.
 - **Remote** (`docs/REMOTE.md` § Open): TCPS (dbmint has no TCPS listener; needs a wallet and a listener
