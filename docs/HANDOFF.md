@@ -62,6 +62,10 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   - Not tried: the installer's UI and SmartScreen (run silently, downloaded by script), a first install on a clean
     machine, the Tauri-removing step, double-click on a `.trc`, native dialogs, drag and drop, a second instance,
     safeStorage (no saved secrets), SSH.
+- **Go tests on Windows** (2026-12-28): `go test ./...` passes (all 23 packages), from Git Bash and from PowerShell; Git for Windows must be
+  installed (its `sh` runs the fake host's commands). A test's folder on the host is `sshtest.HostDir(t)` joined with `path.Join`, never
+  `t.TempDir()`: a `C:\` path is not a remote path. TMP must be on the repository's drive, else those tests skip. This covers the library
+  transport (sshlib) only: every test of the ssh client transport (sshcli, the `/cli` cases) skips on Windows, its fakes are shell scripts.
 - **Compressed traces** (2026-12-21, released in v0.12.0; DESIGN § Compressed traces): `.trc.gz` and `.zip`
   open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
   unchanged. Driven in dev browser mode on macOS; the native dialog's filter is not

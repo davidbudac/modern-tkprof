@@ -2,7 +2,7 @@ package engine
 
 import (
 	"os"
-	"path/filepath"
+	"path"
 	"strings"
 	"testing"
 
@@ -35,12 +35,12 @@ func TestListingRouteByCommand(t *testing.T) {
 			skipNoSSH(t, tr)
 			c.o.Password = "pw"
 			l := newPromptLab(t, tr, c.o, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
-			dir := filepath.Join(l.host, "traces")
-			if err := os.MkdirAll(filepath.Join(dir, "sub dir"), 0o755); err != nil {
+			dir := path.Join(l.host, "traces")
+			if err := os.MkdirAll(path.Join(dir, "sub dir"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			for _, n := range []string{"a b.trc", "c.trc", ".hidden"} {
-				if err := os.WriteFile(filepath.Join(dir, n), []byte("0123456789"), 0o640); err != nil {
+				if err := os.WriteFile(path.Join(dir, n), []byte("0123456789"), 0o640); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -55,7 +55,7 @@ func TestListingRouteByCommand(t *testing.T) {
 			for _, e := range decode[RemoteListing](t, r.body).Entries {
 				got[e.Name] = e
 			}
-			if len(got) != 3 || got["a b.trc"].Size != 10 || got["c.trc"].Path != filepath.Join(dir, "c.trc") || !got["sub dir"].Dir {
+			if len(got) != 3 || got["a b.trc"].Size != 10 || got["c.trc"].Path != path.Join(dir, "c.trc") || !got["sub dir"].Dir {
 				t.Errorf("entries %+v", got)
 			}
 			if _, ok := got[".hidden"]; ok {
@@ -68,7 +68,7 @@ func TestListingRouteByCommand(t *testing.T) {
 				t.Errorf("the listing command was not tried first")
 			}
 
-			for _, p := range []string{filepath.Join(dir, "no such"), filepath.Join(dir, "c.trc", "x")} {
+			for _, p := range []string{path.Join(dir, "no such"), path.Join(dir, "c.trc", "x")} {
 				r = list(p)
 				if r.code != 502 || !strings.Contains(string(r.body), `"remote"`) {
 					t.Errorf("ls of %s: %d %s", p, r.code, r.body)

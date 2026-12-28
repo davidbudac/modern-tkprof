@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -38,7 +39,7 @@ func newRemoteLab(t *testing.T) *remoteLab {
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)
 	autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
-	l := &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts), srv: srv}
+	l := &remoteLab{t: t, e: e, ts: ts, host: sshtest.HostDir(t), jobs: watchJobs(t, ts), srv: srv}
 	l.connect("lab", map[string]any{"host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
 	return l
 }
@@ -59,11 +60,11 @@ func (l *remoteLab) put(fixture, subdir, name string) string {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	dir := filepath.Join(l.host, subdir)
+	dir := path.Join(l.host, subdir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		l.t.Fatal(err)
 	}
-	p := filepath.Join(dir, name)
+	p := path.Join(dir, name)
 	if err := os.WriteFile(p, b, 0o640); err != nil {
 		l.t.Fatal(err)
 	}
@@ -346,8 +347,8 @@ func TestOpenRemoteRefused(t *testing.T) {
 		"relative":         {map[string]any{"paths": []string{"t/level_1.trc"}, "remote": rem("lab")}, "not an absolute path"},
 		"one relative":     {map[string]any{"paths": []string{src, "level_1.trc"}, "remote": rem("lab")}, "not an absolute path"},
 		"twice":            {map[string]any{"paths": []string{src, src}, "remote": rem("lab")}, "twice"},
-		"twice, doubled /": {map[string]any{"paths": []string{src, filepath.Dir(src) + "//" + filepath.Base(src)}, "remote": rem("lab")}, "twice"},
-		"twice, dot":       {map[string]any{"paths": []string{src, filepath.Dir(src) + "/./" + filepath.Base(src)}, "remote": rem("lab")}, "twice"},
+		"twice, doubled /": {map[string]any{"paths": []string{src, path.Dir(src) + "//" + path.Base(src)}, "remote": rem("lab")}, "twice"},
+		"twice, dot":       {map[string]any{"paths": []string{src, path.Dir(src) + "/./" + path.Base(src)}, "remote": rem("lab")}, "twice"},
 		"follow":           {map[string]any{"paths": []string{src}, "remote": rem("lab"), "options": map[string]any{"follow": true}}, "/engine/connections/{id}/follow"},
 		"unknown field":    {map[string]any{"paths": []string{src}, "remote": map[string]any{"connection": "lab", "path": "/x"}}, "unknown field"},
 		"diag of several":  {map[string]any{"paths": []string{src, src + "2"}, "remote": rem("lab"), "options": map[string]any{"view": "diag"}}, "opens one file"},
@@ -365,8 +366,8 @@ func TestOpenRemoteRefused(t *testing.T) {
 
 	// refusals that only the host can make fail the session, with the remote path in the message
 	for name, c := range map[string]struct{ path, want string }{
-		"missing":   {filepath.Join(l.host, "no", "such.trc"), "such.trc"},
-		"directory": {filepath.Join(l.host, "t"), "not a file"},
+		"missing":   {path.Join(l.host, "no", "such.trc"), "such.trc"},
+		"directory": {path.Join(l.host, "t"), "not a file"},
 	} {
 		si := l.e.wait(l.open(c.path).Session.ID)
 		if si.State != SessionFailed || !strings.Contains(si.Error, c.path) || !strings.Contains(si.Error, c.want) {
@@ -387,8 +388,8 @@ func TestOpenRemoteInsideArchive(t *testing.T) {
 	t.Parallel()
 	l := newRemoteLab(t)
 	plain := l.put("level_1.trc", "t", "a.trc")
-	arch := filepath.Join(l.host, "arch", "x.zip")
-	os.MkdirAll(filepath.Dir(arch), 0o755)
+	arch := path.Join(l.host, "arch", "x.zip")
+	os.MkdirAll(path.Dir(arch), 0o755)
 	packtest.Zip(t, arch, packtest.Member{Name: "a.trc", Src: plain}, packtest.Member{Name: "sub/b.trc", Src: plain})
 	real := l.put("level_1.trc", "real/x.zip", "c.trc") // a real directory called x.zip
 
@@ -413,7 +414,7 @@ func TestOpenRemoteInsideArchive(t *testing.T) {
 		if si := l.e.wait(o.Session.ID); si.State != SessionFailed || !strings.Contains(si.Error, "inside the archive "+arch) {
 			t.Errorf("system ssh: %s %q", si.State, si.Error)
 		}
-		o = l.openOn("sys", filepath.Join(l.host, "real", "x.zip", "gone.trc"))
+		o = l.openOn("sys", path.Join(l.host, "real", "x.zip", "gone.trc"))
 		if si := l.e.wait(o.Session.ID); si.State != SessionFailed || strings.Contains(si.Error, "inside the archive") {
 			t.Errorf("system ssh, a real directory x.zip: %s %q", si.State, si.Error)
 		}
@@ -447,7 +448,7 @@ func TestOpenRemoteInsideArchive(t *testing.T) {
 	if si := l.ready(real); len(si.Paths) != 1 || !strings.HasSuffix(si.Paths[0], "c.trc") {
 		t.Errorf("a file in a directory named x.zip: %+v", si)
 	}
-	for _, p := range []string{filepath.Join(l.host, "real", "x.zip", "gone.trc"), filepath.Join(l.host, "real", "none.zip", "a.trc")} {
+	for _, p := range []string{path.Join(l.host, "real", "x.zip", "gone.trc"), path.Join(l.host, "real", "none.zip", "a.trc")} {
 		si, _ := l.openFailed(p)
 		if !strings.Contains(si.Error, p) || strings.Contains(si.Error, "inside the archive") {
 			t.Errorf("%s: %q: want a missing file", p, si.Error)
@@ -469,7 +470,7 @@ func newSlowLab(t *testing.T) *slowLab {
 	fakeEnv(t, "FAKE_SSH_NO_GZIP", "1")
 	fakeEnv(t, "FAKE_SSH_SLOW", "0.01")
 	e, ts := newServed(t)
-	l := &slowLab{remoteLab: &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts)}, logs: logs}
+	l := &slowLab{remoteLab: &remoteLab{t: t, e: e, ts: ts, host: sshtest.HostDir(t), jobs: watchJobs(t, ts)}, logs: logs}
 	l.connect("lab", map[string]any{"host": "dbmint", "transport": "cli"})
 	return l
 }
@@ -667,10 +668,10 @@ func TestOpenRemoteChain(t *testing.T) {
 	part1 := l.put("midtrace_start_part1.trc", "t", "cdb1_ora_134416_mtk_midtrace_start_part1.trc")
 	part2 := l.put("midtrace_start.trc", "t", "cdb1_ora_134416_mtk_midtrace_start.trc")
 	si := l.ready(part1)
-	if len(si.Files) != 2 || si.Files[1].Name != filepath.Base(part2) || si.Files[1].Size != int64(len(read(t, part2))) {
+	if len(si.Files) != 2 || si.Files[1].Name != path.Base(part2) || si.Files[1].Size != int64(len(read(t, part2))) {
 		t.Fatalf("files %+v, want the first file and the part it continues in", si.Files)
 	}
-	if want := filepath.Join(filepath.Dir(si.Paths[0]), filepath.Base(part2)); si.Files[1].Path != want {
+	if want := filepath.Join(filepath.Dir(si.Paths[0]), path.Base(part2)); si.Files[1].Path != want {
 		t.Errorf("part copied to %s, want %s", si.Files[1].Path, want)
 	}
 	loc := l.e.srv.sessions[l.e.openReady([]string{part1}, nil)].Info()
@@ -903,7 +904,7 @@ func TestOpenRemoteNotAway(t *testing.T) {
 		t.Errorf("a file that is gone: %q", si.Error)
 	}
 	// a directory
-	si, _ = l.openFailed(filepath.Dir(src))
+	si, _ = l.openFailed(path.Dir(src))
 	if strings.Contains(si.Error, "no complete copy") {
 		t.Errorf("a directory: %q", si.Error)
 	}

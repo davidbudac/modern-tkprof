@@ -47,6 +47,9 @@ var (
 
 // localLsIsGNU reports whether the ls on this machine takes GNU's options.
 func localLsIsGNU() bool {
+	if windowsSh != "" {
+		return true // Git for Windows has GNU's
+	}
 	gnuOnce.Do(func() {
 		nativeGNU = exec.Command("/bin/ls", "-dn", "--time-style=+%s", "--quoting-style=literal", "/").Run() == nil
 	})

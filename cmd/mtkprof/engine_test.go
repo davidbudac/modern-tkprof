@@ -90,7 +90,7 @@ func TestEngineProcess(t *testing.T) {
 		b, _ := io.ReadAll(r.Body)
 		return r.StatusCode, b
 	}
-	code, body := call("POST", "/engine/sessions", `{"paths":["`+trc+`"]}`)
+	code, body := call("POST", "/engine/sessions", `{"paths":["`+filepath.ToSlash(trc)+`"]}`)
 	if code != 202 {
 		t.Fatalf("open: %d %s", code, body)
 	}

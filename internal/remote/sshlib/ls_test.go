@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -35,8 +36,11 @@ func TestLsByCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	sftpBefore := srv.SFTPRequests()
-	for _, p := range []string{dir, dir + "/", filepath.Join(dir, "linkdir"), filepath.Join(dir, "sub"), filepath.Join(dir, "a.trc"),
-		filepath.Join(dir, "link.trc"), filepath.Join(dir, ".hidden"), filepath.Join(dir, "caf\u00e9.trc")} {
+	paths := []string{dir, dir + "/", path.Join(dir, "sub"), path.Join(dir, "a.trc"), path.Join(dir, ".hidden"), path.Join(dir, "caf\u00e9.trc")}
+	if !lstest.Windows {
+		paths = append(paths, path.Join(dir, "linkdir"), path.Join(dir, "link.trc"))
+	}
+	for _, p := range paths {
 		got, err := c.Ls(ctx, p)
 		if err != nil {
 			t.Fatalf("%s: %v", p, err)
@@ -51,11 +55,11 @@ func TestLsByCommand(t *testing.T) {
 		sftpBefore = srv.SFTPRequests()
 		t.Run(strings.TrimPrefix(p, dir), func(t *testing.T) { lstest.Equal(t, got, want, 0) })
 	}
-	// Execs[0] is Test's uname; then one command for each of the 8 listings, and the host's ls is tried
+	// Execs[0] is Test's uname; then one command for each of the listings, and the host's ls is tried
 	// (on `/`, by the script itself) in the first only: the style is known after it
 	ex := srv.Execs()
-	if len(ex) != 9 || !strings.Contains(ex[1], "ls -dn $f /") || strings.Contains(ex[2], "ls -dn $f /") {
-		t.Errorf("%d commands, want 9; first and second script:\n%s\n%s", len(ex), ex[1], ex[2])
+	if len(ex) != 1+len(paths) || !strings.Contains(ex[1], "ls -dn $f /") || strings.Contains(ex[2], "ls -dn $f /") {
+		t.Errorf("%d commands, want %d; first and second script:\n%s\n%s", len(ex), 1+len(paths), ex[1], ex[2])
 	}
 }
 
@@ -152,9 +156,9 @@ func TestLsNotThere(t *testing.T) {
 	c, srv := lsClient(t, sshtest.Options{Ls: sshtest.LsGNU})
 	ctx := context.Background()
 	dir := lstest.Tree(t)
-	cases := map[string]error{filepath.Join(dir, "nope"): fs.ErrNotExist, filepath.Join(dir, "a.trc", "x"): fs.ErrNotExist, filepath.Join(dir, "nope") + "/": fs.ErrNotExist}
-	if os.Getuid() != 0 {
-		cases[filepath.Join(dir, "noread")] = fs.ErrPermission
+	cases := map[string]error{path.Join(dir, "nope"): fs.ErrNotExist, path.Join(dir, "a.trc", "x"): fs.ErrNotExist, path.Join(dir, "nope") + "/": fs.ErrNotExist}
+	if os.Getuid() != 0 && !lstest.Windows {
+		cases[path.Join(dir, "noread")] = fs.ErrPermission
 	}
 	for p, is := range cases {
 		_, want := c.sftpLs(ctx, p)
@@ -226,7 +230,7 @@ func TestLsTooLarge(t *testing.T) {
 func TestLsNewlineInName(t *testing.T) {
 	c, srv := lsClient(t, sshtest.Options{Ls: sshtest.LsGNU})
 	ctx := context.Background()
-	odd := t.TempDir()
+	odd := sshtest.HostDir(t)
 	for _, n := range []string{"two\nlines.trc", "plain.trc", "fake\n-rw-r--r--. 1 0 0 7 1797876003 b.trc"} {
 		if err := os.WriteFile(filepath.Join(odd, n), []byte("x"), 0o640); err != nil {
 			t.Skip("this file system has no names with newlines:", err)

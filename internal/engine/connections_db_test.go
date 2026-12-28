@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -496,7 +497,7 @@ func TestDBFetchJob(t *testing.T) {
 		t.Errorf("fetched from lines %v", d.froms)
 	}
 	d.mu.Unlock()
-	if fi, _ := os.Stat(local); fi.Mode().Perm() != 0o600 {
+	if fi, _ := os.Stat(local); runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("mode %v", fi.Mode())
 	}
 	if k := a.kinds(); !slices.Equal(k, []string{"password"}) {

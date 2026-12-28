@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -37,7 +38,7 @@ type remoteInputs struct {
 func newRemoteInputs(t *testing.T) *remoteInputs {
 	t.Helper()
 	srv, fp := sshFixture(t)
-	r := &remoteInputs{t: t, srv: srv, fp: fp, cache: t.TempDir(), log: &bytes.Buffer{}, host: t.TempDir()}
+	r := &remoteInputs{t: t, srv: srv, fp: fp, cache: t.TempDir(), log: &bytes.Buffer{}, host: sshtest.HostDir(t)}
 	t.Setenv("MTKPROF_CACHE", r.cache)
 	oldTransport := remoteTransport // the tests that call resolveInputs themselves do not register the flag
 	remoteTransport = "lib"
@@ -62,7 +63,7 @@ func (r *remoteInputs) put(fixture, dir, name string) string {
 	if err != nil {
 		r.t.Fatal(err)
 	}
-	p := filepath.Join(r.host, dir, name)
+	p := path.Join(r.host, dir, name)
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 		r.t.Fatal(err)
 	}
@@ -390,7 +391,7 @@ func TestRemoteInputSeveral(t *testing.T) {
 func TestRemoteInputRefused(t *testing.T) {
 	r := newRemoteInputs(t)
 	host := r.put("basic_binds.trc", "dir", "x.trc")
-	dir := filepath.Dir(host)
+	dir := path.Dir(host)
 	err := cmdReport([]string{r.spec(dir), "-transport", "lib", "-o", filepath.Join(t.TempDir(), "o.txt")})
 	if err == nil || !strings.Contains(err.Error(), "name the trace files") || !strings.Contains(err.Error(), dir) {
 		t.Errorf("remote directory: %v", err)
@@ -400,7 +401,7 @@ func TestRemoteInputRefused(t *testing.T) {
 			t.Errorf("a directory left %v in the cache", es)
 		}
 	}
-	missing := filepath.Join(dir, "missing.trc")
+	missing := path.Join(dir, "missing.trc")
 	err = cmdReport([]string{r.spec(missing), "-transport", "lib", "-o", filepath.Join(t.TempDir(), "o.txt")})
 	if err == nil || !strings.Contains(err.Error(), missing) {
 		t.Errorf("missing file: %v", err)
@@ -778,7 +779,7 @@ func TestRemoteInputOfflineChain(t *testing.T) {
 	if !strings.Contains(r.log.String(), "is unreachable") || strings.Contains(r.log.String(), "note:") {
 		t.Errorf("stderr %q", r.log.String())
 	}
-	if want := r.spec(filepath.Join(filepath.Dir(part1), "cdb1_ora_134416_mtk_midtrace_start.trc")); off.File.Files[1].Path != want {
+	if want := r.spec(path.Join(path.Dir(part1), "cdb1_ora_134416_mtk_midtrace_start.trc")); off.File.Files[1].Path != want {
 		t.Errorf("the part is shown as %q, want %q", off.File.Files[1].Path, want)
 	}
 }
@@ -801,8 +802,8 @@ func namesOf(fs []struct{ Name, Path string }) []string {
 func TestRemoteInputInsideArchive(t *testing.T) {
 	r := newRemoteInputs(t)
 	plain := r.put("basic_binds.trc", "src", "a.trc")
-	arch := filepath.Join(r.host, "arch", "x.zip")
-	os.MkdirAll(filepath.Dir(arch), 0o755)
+	arch := path.Join(r.host, "arch", "x.zip")
+	os.MkdirAll(path.Dir(arch), 0o755)
 	packtest.Zip(t, arch, packtest.Member{Name: "a.trc", Src: plain}, packtest.Member{Name: "sub/b.trc", Src: plain})
 	out := filepath.Join(t.TempDir(), "o.txt")
 	target := "oracle@" + r.srv.Host + ":" + strconv.Itoa(r.srv.Port)
@@ -847,7 +848,7 @@ func TestRemoteInputInsideArchive(t *testing.T) {
 		t.Errorf("no copy of the file in the directory x.zip: %v", err)
 	}
 	// a file that is not there, below a real directory x.zip and below a name that does not exist
-	for _, p := range []string{filepath.Join(r.host, "real", "x.zip", "gone.trc"), filepath.Join(r.host, "real", "none.zip", "a.trc")} {
+	for _, p := range []string{path.Join(r.host, "real", "x.zip", "gone.trc"), path.Join(r.host, "real", "none.zip", "a.trc")} {
 		err := cmdReport([]string{r.spec(p), "-transport", "lib", "-o", out})
 		if err == nil || !strings.Contains(err.Error(), p) || strings.Contains(err.Error(), "is inside the archive") {
 			t.Errorf("%s: %v: want a missing file", p, err)
@@ -855,7 +856,7 @@ func TestRemoteInputInsideArchive(t *testing.T) {
 	}
 
 	// a compressed file named as the input: the same two commands
-	gz := packtest.Gzip(t, filepath.Dir(plain), plain)
+	gz := filepath.ToSlash(packtest.Gzip(t, filepath.Dir(plain), plain))
 	err := cmdReport([]string{r.spec(gz), "-transport", "lib", "-o", out})
 	if err == nil || !strings.Contains(err.Error(), "a compressed file is not opened from a host") ||
 		!strings.Contains(err.Error(), "mtkprof fetch "+target+" "+gz+" -o dir, then mtkprof report dir/a.trc.gz") {

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -200,8 +201,8 @@ func TestLiveFollowRemoteChain(t *testing.T) {
 	e, ts := newServed(t)
 	autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "lab", "kind": "ssh", "host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
-	hostDir := t.TempDir()
-	h1, h2 := filepath.Join(hostDir, "part1.trc"), filepath.Join(hostDir, next)
+	hostDir := sshtest.HostDir(t)
+	h1, h2 := path.Join(hostDir, "part1.trc"), path.Join(hostDir, next)
 	os.WriteFile(h1, part1, 0o640) // complete: ends with the marker
 	r := call(t, ts, "POST", "/engine/connections/lab/follow", map[string]any{"path": h1, "options": map[string]any{"batchMs": 50}})
 	if r.code != 202 {
@@ -267,8 +268,8 @@ func TestLiveFollowRemoteChainBackward(t *testing.T) {
 	e, ts := newServed(t)
 	autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "lab", "kind": "ssh", "host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
-	hostDir := t.TempDir()
-	h1, h2 := filepath.Join(hostDir, "part1.trc"), filepath.Join(hostDir, next)
+	hostDir := sshtest.HostDir(t)
+	h1, h2 := path.Join(hostDir, "part1.trc"), path.Join(hostDir, next)
 	os.WriteFile(h1, part1, 0o640)
 	cut := lineCuts(part2, 0.4)[0]
 	os.WriteFile(h2, part2[:cut], 0o640)

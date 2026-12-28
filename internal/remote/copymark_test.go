@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -117,7 +118,7 @@ func TestCopyMarkLifecycle(t *testing.T) {
 	if !ok || mk.Size != 900 || mk.RemoteSize != 900 || !mk.RemoteModified.Equal(m.mtime) || mk.CopiedAt.Before(before) || mk.Version != markVersion {
 		t.Fatalf("mark after a complete copy: %+v %v", mk, ok)
 	}
-	if fi, err := os.Stat(MarkPath(local)); err != nil || fi.Mode().Perm() != 0o600 {
+	if fi, err := os.Stat(MarkPath(local)); err != nil || runtime.GOOS != "windows" && fi.Mode().Perm() != 0o600 {
 		t.Errorf("marker file: %v %v, want 0600", fi, err)
 	}
 	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(local), ".mtkprof-mark-*")); len(left) > 0 {

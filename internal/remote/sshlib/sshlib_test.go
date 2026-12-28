@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -150,7 +151,7 @@ func TestKeyWithPassphrase(t *testing.T) {
 	if k := fp.Kinds(); !slices.Equal(k, []string{"hostkey", "passphrase", "passphrase"}) {
 		t.Errorf("prompts %v", k)
 	}
-	if p := fp.Prompts()[1]; !strings.Contains(p.Text, "Enter passphrase for key '"+filepath.Join(home, ".ssh", "id_ed25519")+"'") {
+	if p := fp.Prompts()[1]; !strings.Contains(p.Text, "Enter passphrase for key '"+home+"/.ssh/id_ed25519'") {
 		t.Errorf("passphrase prompt %q", p.Text)
 	}
 	// the key is not asked for when the server does not take it
@@ -250,42 +251,52 @@ func TestPromptCancelled(t *testing.T) {
 }
 
 func TestOps(t *testing.T) {
-	base := t.TempDir()
-	os.MkdirAll(filepath.Join(base, "diag/rdbms/cdb1/cdb1/trace"), 0o755)
+	base := sshtest.HostDir(t)
+	os.MkdirAll(path.Join(base, "diag/rdbms/cdb1/cdb1/trace"), 0o755)
 	srv := sshtest.Start(t, sshtest.Options{Env: []string{"ORACLE_BASE=" + base}})
 	c := client(t, srv, t.TempDir(), &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes"}})
 	ctx := context.Background()
 
 	dirs, err := c.Diag(ctx)
-	if err != nil || len(dirs) == 0 || dirs[0] != base+"/diag/rdbms/cdb1/cdb1/trace" {
+	if err != nil || len(dirs) == 0 || dirs[0] != sshtest.ShellPath(base+"/diag/rdbms/cdb1/cdb1/trace") {
 		t.Errorf("diag %v %v", dirs, err)
 	}
 
-	dir := t.TempDir()
+	dir := sshtest.HostDir(t)
 	want, _ := os.ReadFile(fixture)
-	p := filepath.Join(dir, "basic binds.trc")
+	p := path.Join(dir, "basic binds.trc")
 	os.WriteFile(p, want, 0o640)
 	os.Mkdir(filepath.Join(dir, "sub"), 0o750)
-	os.Symlink("basic binds.trc", filepath.Join(dir, "link.trc"))
+	links := 1
+	if err := os.Symlink("basic binds.trc", path.Join(dir, "link.trc")); err != nil {
+		if runtime.GOOS != "windows" { // where it needs a privilege
+			t.Fatal(err)
+		}
+		links = 0
+	}
 	os.WriteFile(filepath.Join(dir, ".hidden"), nil, 0o600)
 	ents, err := c.Ls(ctx, dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ents) != 3 {
+	if len(ents) != 2+links {
 		t.Fatalf("ls %+v", ents)
 	}
+	fileMode, dirMode := "-rw-r-----", "drwxr-x---"
 	byName := map[string]remote.Entry{}
 	for _, e := range ents {
+		if runtime.GOOS == "windows" { // no such permissions: only the type
+			fileMode, dirMode, e.Mode = "-", "d", e.Mode[:1]
+		}
 		byName[e.Name] = e
 	}
-	if e := byName["basic binds.trc"]; e.Size != int64(len(want)) || e.Mode != "-rw-r-----" || e.Path != p || e.Dir || e.Link {
+	if e := byName["basic binds.trc"]; e.Size != int64(len(want)) || e.Mode != fileMode || e.Path != p || e.Dir || e.Link {
 		t.Errorf("file %+v", e)
 	}
-	if e := byName["sub"]; !e.Dir || e.Mode != "drwxr-x---" {
+	if e := byName["sub"]; !e.Dir || e.Mode != dirMode {
 		t.Errorf("dir %+v", e)
 	}
-	if e := byName["link.trc"]; !e.Link || e.Mode[0] != 'l' {
+	if e := byName["link.trc"]; links > 0 && (!e.Link || e.Mode[0] != 'l') {
 		t.Errorf("link %+v", e)
 	}
 	if one, err := c.Ls(ctx, p); err != nil || len(one) != 1 || one[0].Path != p {
@@ -318,7 +329,7 @@ func TestOps(t *testing.T) {
 	}
 
 	// follow
-	live := filepath.Join(dir, "live.trc")
+	live := path.Join(dir, "live.trc")
 	os.WriteFile(live, []byte("0123456789"), 0o644)
 	r, err := c.Follow(ctx, live, 3)
 	if err != nil {
@@ -407,10 +418,14 @@ Match host foo
 	if got := readConfig(strings.NewReader("Host=x\nPort = 7\nUser=u\n"), "x"); got.Port != 7 || got.User != "u" {
 		t.Errorf("= syntax: %+v", got)
 	}
-	if p := expand("%d/.ssh/id_%r", "/home/me", "me", "h", "oracle", 22); p != "/home/me/.ssh/id_oracle" {
+	home := "/home/me"
+	if runtime.GOOS == "windows" {
+		home = "C:/Users/me"
+	}
+	if p := expand("%d/.ssh/id_%r", home, "me", "h", "oracle", 22); p != home+"/.ssh/id_oracle" {
 		t.Errorf("expand %q", p)
 	}
-	if p := expand("lab_key", "/home/me", "me", "h", "oracle", 22); p != filepath.Join("/home/me", ".ssh", "lab_key") {
+	if p := expand("lab_key", home, "me", "h", "oracle", 22); p != filepath.Join(home, ".ssh", "lab_key") {
 		t.Errorf("expand relative %q", p)
 	}
 }
@@ -513,11 +528,11 @@ func TestUnreachableErrors(t *testing.T) {
 	_, err = mk(t, tg, &remote.FakePrompter{Err: errors.New("cancelled")}).Test(ctx)
 	check("a prompt that was cancelled", err, false)
 	c := mk(t, tg, &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"}})
-	_, err = remote.Stat(ctx, c, filepath.Join(t.TempDir(), "gone.trc"))
+	_, err = remote.Stat(ctx, c, path.Join(sshtest.HostDir(t), "gone.trc"))
 	check("a file that is gone", err, false)
-	_, err = remote.Stat(ctx, c, t.TempDir())
+	_, err = remote.Stat(ctx, c, sshtest.HostDir(t))
 	check("a directory", err, false)
-	if err := c.Fetch(ctx, filepath.Join(t.TempDir(), "gone.trc"), io.Discard, remote.FetchOptions{}); err == nil || remote.Unreachable(err) {
+	if err := c.Fetch(ctx, path.Join(sshtest.HostDir(t), "gone.trc"), io.Discard, remote.FetchOptions{}); err == nil || remote.Unreachable(err) {
 		t.Errorf("fetch of a missing file: %v", err)
 	}
 	// the host goes away after the connection was made: the next call redials, and the dial is refused

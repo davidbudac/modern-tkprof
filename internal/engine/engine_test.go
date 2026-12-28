@@ -838,6 +838,7 @@ func TestSlowSubscriberDropped(t *testing.T) {
 func TestIdleFor(t *testing.T) {
 	t.Parallel()
 	e := newEnv(t)
+	time.Sleep(5 * time.Millisecond) // the clock of Windows does not move between two calls
 	if e.srv.IdleFor() <= 0 {
 		t.Errorf("a new engine is not idle")
 	}

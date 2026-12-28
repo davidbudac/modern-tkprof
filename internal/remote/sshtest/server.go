@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -63,7 +64,7 @@ const (
 )
 
 // Server is an in-process SSH server on 127.0.0.1. Exec requests run with
-// `sh -c` on this machine; the sftp subsystem serves the local file system.
+// `sh -c` on this machine (Windows: Git for Windows' sh); the sftp subsystem serves the local file system.
 type Server struct {
 	Host    string
 	Port    int
@@ -386,13 +387,18 @@ func (s *Server) exec(ch ssh.Channel, reqs <-chan *ssh.Request, cmd string) {
 	if _, err := os.Stat("/bin/sh"); err == nil {
 		// as sshd: a default PATH, whatever the test set
 		shell, env = "/bin/sh", append(env, "PATH=/usr/local/bin:/usr/bin:/bin")
+	} else if windowsSh != "" {
+		shell, env = windowsSh, append(env, "PATH="+filepath.Dir(windowsSh))
 	}
 	run := cmd
 	if s.o.ForceCommand != "" {
 		run, env = s.o.ForceCommand, append(env, "SSH_ORIGINAL_COMMAND="+cmd)
 	}
-	p := exec.Command(shell, "-c", run)
-	p.Env = append(env, s.o.Env...)
+	p := exec.Command(shell, "-c", ShellPath(run))
+	p.Env = env
+	for _, kv := range s.o.Env {
+		p.Env = append(p.Env, ShellPath(kv))
+	}
 	if s.lsDir != "" {
 		p.Env = append(p.Env, "PATH="+s.lsDir+string(os.PathListSeparator)+pathOf(p.Env))
 		if s.o.Ls == LsNone {

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/json"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -84,4 +85,10 @@ func (s *setup) useFakes(bin string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.ssh, s.sftp = filepath.Join(bin, "ssh"), filepath.Join(bin, "sftp")
+}
+
+// jsonPath is the path p as a JSON document has it (Windows: the backslashes doubled).
+func jsonPath(p string) []byte {
+	b, _ := json.Marshal(p)
+	return b[1 : len(b)-1]
 }

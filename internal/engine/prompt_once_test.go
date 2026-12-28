@@ -3,6 +3,7 @@ package engine
 import (
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -87,7 +88,7 @@ func newPromptLab(t *testing.T, transport string, o sshtest.Options, m map[strin
 		}
 		return map[string]any{"cancel": true}
 	})
-	l := &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), jobs: watchJobs(t, ts), srv: srv}
+	l := &remoteLab{t: t, e: e, ts: ts, host: sshtest.HostDir(t), jobs: watchJobs(t, ts), srv: srv}
 	l.connect("lab", map[string]any{"host": srv.Host, "port": srv.Port, "user": "oracle", "transport": transport})
 	return &promptLab{l, asked, ans}
 }
@@ -172,7 +173,7 @@ func TestFirstUsesTogetherAskOnce(t *testing.T) {
 				return post("/engine/sessions", map[string]any{"paths": []string{p}, "remote": map[string]any{"connection": "lab"}})
 			}
 			rs := concurrently(t,
-				get(filepath.Dir(a)), get(filepath.Dir(a)),
+				get(path.Dir(a)), get(path.Dir(a)),
 				post("/engine/connections/lab/peek", map[string]any{"paths": []string{b}}),
 				post("/engine/connections/lab/test", nil),
 				open(a), open(c))
@@ -205,7 +206,7 @@ func TestFirstUsesCancelledAskOnce(t *testing.T) {
 			skipNoSSH(t, tr)
 			l := newPromptLab(t, tr, sshtest.Options{Password: "pw"}, map[string]string{remote.KindHostKey: "yes"}) // no password: cancelled
 			a := l.copyTo("traces/19c/level_1.trc", "d", "a.trc")
-			ls := func() resp { return call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+filepath.Dir(a), nil) }
+			ls := func() resp { return call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+path.Dir(a), nil) }
 			rs := concurrently(t, ls, ls, ls)
 			for i, r := range rs {
 				if r.code != 409 && r.code != 502 { // the system ssh reports its failed login as remote, the library knows the prompt was cancelled
@@ -243,7 +244,7 @@ func TestFirstUsesWrongPassword(t *testing.T) {
 			skipNoSSH(t, tr)
 			l := newPromptLab(t, tr, sshtest.Options{Password: "right"}, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "wrong"})
 			a := l.copyTo("traces/19c/level_1.trc", "d", "a.trc")
-			ls := func() resp { return call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+filepath.Dir(a), nil) }
+			ls := func() resp { return call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+path.Dir(a), nil) }
 			for i, r := range concurrently(t, ls, ls, ls) {
 				if r.code != 502 {
 					t.Errorf("request %d: %d %s", i, r.code, r.body)

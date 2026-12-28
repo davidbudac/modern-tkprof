@@ -136,7 +136,11 @@ func TestCappedPartialAgreesWithFile(t *testing.T) {
 			}
 		}
 	}
-	if partial["10046"] < 40 || partial["10053"] < 20 || partial["both"] < 5 || partial["diag"] < 10 {
+	min10053 := 20
+	if fs, _ := filepath.Glob(filepath.Join("..", "..", "testdata", "opt", "*", "antognini_*.trc")); len(fs) == 0 {
+		min10053 = 10 // a clone without the licensed traces (.gitignore)
+	}
+	if partial["10046"] < 40 || partial["10053"] < min10053 || partial["both"] < 5 || partial["diag"] < 10 {
 		t.Errorf("partial cases by kind %v: the caps are too big to test the kinds", partial)
 	}
 }

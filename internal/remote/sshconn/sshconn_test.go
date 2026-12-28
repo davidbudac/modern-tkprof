@@ -86,6 +86,10 @@ func TestAutoSwitchesOnIgnoredAskpass(t *testing.T) {
 func TestAutoWithoutSSH(t *testing.T) {
 	t.Setenv("PATH", t.TempDir())
 	srv := sshtest.Start(t, sshtest.Options{})
+	root := os.Getenv("SystemRoot")
+	if runtime.GOOS == "windows" { // where Locate also looks for Windows' own ssh.exe
+		t.Setenv("SystemRoot", t.TempDir())
+	}
 	c, err := New(remote.Target{Host: srv.Host, Port: srv.Port}, Options{
 		Prompter: &remote.FakePrompter{ByKind: map[string]string{remote.KindHostKey: "yes"}}, Lib: &sshlib.Options{Home: t.TempDir()}})
 	if err != nil {
@@ -95,11 +99,14 @@ func TestAutoWithoutSSH(t *testing.T) {
 	if c.Transport() != Lib {
 		t.Errorf("no ssh: %s", c.Transport())
 	}
-	if _, err := c.Test(context.Background()); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := New(remote.Target{Host: "h"}, Options{Transport: CLI}); err == nil {
 		t.Errorf("cli without ssh accepted")
+	}
+	if runtime.GOOS == "windows" { // the host's shell needs the real one
+		t.Setenv("SystemRoot", root)
+	}
+	if _, err := c.Test(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := New(remote.Target{Host: "h"}, Options{Transport: "telnet"}); err == nil {
 		t.Errorf("bad transport accepted")

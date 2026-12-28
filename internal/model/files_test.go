@@ -78,6 +78,12 @@ func TestChainFollowedFromEitherEnd(t *testing.T) {
 	}
 	back.File.Files[0].Followed = false
 	back.Diag.Notes, m.Diag.Notes = nil, nil
+	for _, x := range []*Model{back, m} { // Windows: the file that was found has `\` in its path, the named one `/`
+		x.File.Path = filepath.ToSlash(x.File.Path)
+		for i := range x.File.Files {
+			x.File.Files[i].Path = filepath.ToSlash(x.File.Files[i].Path)
+		}
+	}
 	if !reflect.DeepEqual(back, m) {
 		t.Errorf("second file alone: the model differs from the pair's")
 	}

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"runtime"
@@ -325,9 +326,9 @@ func TestFetchAndFollowLib(t *testing.T) {
 	a := autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes", remote.KindPassword: "pw"})
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "lab", "kind": "ssh", "host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
 
-	dir := t.TempDir()
+	dir := sshtest.HostDir(t)
 	want, _ := os.ReadFile(traces + "basic_binds.trc")
-	src := filepath.Join(dir, "basic_binds.trc")
+	src := path.Join(dir, "basic_binds.trc")
 	os.WriteFile(src, want, 0o640)
 	r := call(t, ts, "GET", "/engine/connections/lab/ls?path="+dir, nil)
 	if r.code != 200 {
@@ -395,7 +396,7 @@ func TestFetchAndFollowLib(t *testing.T) {
 	}
 
 	// follow: mirror, append, cancel
-	live := filepath.Join(dir, "live.trc")
+	live := path.Join(dir, "live.trc")
 	os.WriteFile(live, []byte("line 1\n"), 0o640)
 	r = call(t, ts, "POST", "/engine/connections/lab/follow", map[string]any{"path": live})
 	if r.code != 202 {

@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -42,9 +43,9 @@ func (l *remoteLab) copyTo(rel, subdir, name string) string {
 	if err != nil {
 		l.t.Fatal(err)
 	}
-	dir := filepath.Join(l.host, subdir)
+	dir := path.Join(l.host, subdir)
 	os.MkdirAll(dir, 0o755)
-	p := filepath.Join(dir, name)
+	p := path.Join(dir, name)
 	if err := os.WriteFile(p, b, 0o640); err != nil {
 		l.t.Fatal(err)
 	}
@@ -121,10 +122,13 @@ func TestPeekConnection(t *testing.T) {
 	opt := l.copyTo("opt/19c/opt_part.trc", "d", "opt_part.trc")           // 310 KB, a 10053 trace
 	dump := l.copyTo("diag/19c/diag_hang.trc", "d", "diag_hang.trc")       // 14 KB, dumps
 	bigdump := l.copyTo("diag/19c/diag_heap_sub.trc", "d", "heap_sub.trc") // 1 MB, dumps
-	empty := filepath.Join(l.host, "d", "empty.trc")
+	empty := path.Join(l.host, "d", "empty.trc")
 	os.WriteFile(empty, nil, 0o640)
-	os.Mkdir(filepath.Join(l.host, "d", "sub.trc"), 0o755)
-	os.Symlink(small, filepath.Join(l.host, "d", "link.trc"))
+	os.Mkdir(path.Join(l.host, "d", "sub.trc"), 0o755)
+	linkErr := os.Symlink(small, path.Join(l.host, "d", "link.trc"))
+	if linkErr != nil && runtime.GOOS != "windows" { // where it needs a privilege
+		t.Fatal(linkErr)
+	}
 	secret := l.copyTo("traces/19c/level_4.trc", "d", "secret.trc")
 	os.Chmod(secret, 0)
 	t.Cleanup(func() { os.Chmod(secret, 0o640) })
@@ -136,7 +140,7 @@ func TestPeekConnection(t *testing.T) {
 		return err == nil
 	}()
 
-	paths := []string{small, big, opt, dump, bigdump, empty, filepath.Join(l.host, "d", "sub.trc"), filepath.Join(l.host, "d", "link.trc"), secret, filepath.Join(l.host, "d", "gone.trc")}
+	paths := []string{small, big, opt, dump, bigdump, empty, path.Join(l.host, "d", "sub.trc"), path.Join(l.host, "d", "link.trc"), secret, path.Join(l.host, "d", "gone.trc")}
 	before := traffic(l)
 	a, r := l.peek("lab", paths...)
 	if r.code != 200 {
@@ -186,6 +190,9 @@ func TestPeekConnection(t *testing.T) {
 	}
 	// each file's own failure is its own row
 	for i, want := range map[int]string{6: "is a directory", 7: "symbolic link", 9: "no such file"} {
+		if i == 7 && linkErr != nil {
+			want = "no such file"
+		}
 		if !strings.Contains(a.Files[i].Error, want) {
 			t.Errorf("%s: error %q, want %q", paths[i], a.Files[i].Error, want)
 		}
@@ -210,13 +217,14 @@ func TestPeekConnection(t *testing.T) {
 
 	// a second request is answered from what the connection keeps: nothing crosses the wire (a file that failed is tried again, so it is left out)
 	again := append(append([]string{}, paths[:8]...), paths[9])
+	first := append(append([]peek.Summary{}, a.Files[:8]...), a.Files[9])
 	before = traffic(l)
 	b, r := l.peek("lab", again...)
 	if r.code != 200 || traffic(l) != before {
 		t.Errorf("repeat: %d, %d more bytes", r.code, traffic(l)-before)
 	}
 	for i := range b.Files {
-		if a.Files[i].Error == "" && jsonOf(t, a.Files[i]) != jsonOf(t, b.Files[i]) {
+		if first[i].Error == "" && jsonOf(t, first[i]) != jsonOf(t, b.Files[i]) {
 			t.Errorf("repeat: %s differs", again[i])
 		}
 	}
@@ -229,7 +237,7 @@ func TestPeekConnectionRefusals(t *testing.T) {
 	if r := call(t, l.ts, "POST", "/engine/connections", map[string]any{"id": "ora", "kind": "db", "host": "dbhost", "port": 1521, "user": "u", "service": "s"}); r.code != 200 {
 		t.Fatalf("db connection: %d %s", r.code, r.body)
 	}
-	p := filepath.Join(l.host, "a.trc")
+	p := path.Join(l.host, "a.trc")
 	for name, c := range map[string]struct {
 		conn  string
 		paths []string
@@ -289,7 +297,7 @@ func TestPeekConnectionListingsAndWorkers(t *testing.T) {
 	f.WriteString("*** 2026-10-22T11:35:37.800000+00:00\n")
 	f.Close()
 	fi, _ := os.Stat(p)
-	if r := call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+filepath.Dir(p), nil); r.code != 200 {
+	if r := call(t, l.ts, "GET", "/engine/connections/lab/ls?path="+path.Dir(p), nil); r.code != 200 {
 		t.Fatal(r.code, r.body)
 	}
 	lsBefore, fetchBefore := c.ls.Load(), c.fetches.Load()
@@ -360,7 +368,7 @@ func TestPeekConnectionLoginRefused(t *testing.T) {
 	l := newRemoteLab(t)
 	srv2 := sshtest.Start(t, sshtest.Options{Password: "another"})
 	l.connect("other", map[string]any{"host": srv2.Host, "port": srv2.Port, "user": "oracle", "transport": "lib"}) // the answerer says "pw"
-	r := call(t, l.ts, "POST", "/engine/connections/other/peek", map[string]any{"paths": []string{filepath.Join(l.host, "a.trc")}})
+	r := call(t, l.ts, "POST", "/engine/connections/other/peek", map[string]any{"paths": []string{path.Join(l.host, "a.trc")}})
 	if r.code != 502 {
 		t.Errorf("wrong password: %d %s", r.code, r.body)
 	}
@@ -372,9 +380,9 @@ func TestPeekConnectionPromptCancelled(t *testing.T) {
 	srv := sshtest.Start(t, sshtest.Options{Password: "pw"})
 	e, ts := newServed(t)
 	autoAnswer(t, e, ts, map[string]string{remote.KindHostKey: "yes"}) // no password: the prompt is cancelled
-	l := &remoteLab{t: t, e: e, ts: ts, host: t.TempDir(), srv: srv}
+	l := &remoteLab{t: t, e: e, ts: ts, host: sshtest.HostDir(t), srv: srv}
 	l.connect("lab", map[string]any{"host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
-	r := call(t, ts, "POST", "/engine/connections/lab/peek", map[string]any{"paths": []string{filepath.Join(l.host, "a.trc")}})
+	r := call(t, ts, "POST", "/engine/connections/lab/peek", map[string]any{"paths": []string{path.Join(l.host, "a.trc")}})
 	if r.code != 409 || !strings.Contains(string(r.body), `"cancelled"`) {
 		t.Errorf("cancelled prompt: %d %s", r.code, r.body)
 	}
@@ -430,15 +438,15 @@ func TestPeekConnectionCLI(t *testing.T) {
 func TestPeekConnectionCompressed(t *testing.T) {
 	t.Parallel()
 	l := newRemoteLab(t)
-	dir := filepath.Join(l.host, "d")
+	dir := path.Join(l.host, "d")
 	small := l.copyTo("traces/19c/level_1.trc", "d", "small.trc") // 7 KB
 	big := l.copyTo("traces/19c/io_waits.trc", "d", "io_waits.trc")
-	smallGz := packtest.Gzip(t, dir, small)
-	bigGz := packtest.Gzip(t, dir, big)
-	otherGz := filepath.Join(dir, "alert.log.gz")
+	smallGz := filepath.ToSlash(packtest.Gzip(t, dir, small))
+	bigGz := filepath.ToSlash(packtest.Gzip(t, dir, big))
+	otherGz := path.Join(dir, "alert.log.gz")
 	os.WriteFile(otherGz, []byte("not read"), 0o640)
-	arch := packtest.Zip(t, filepath.Join(dir, "set.zip"), packtest.Member{Name: "a.trc", Src: small}, packtest.Member{Name: "b.trc", Src: big})
-	fakeGz := filepath.Join(dir, "fake.trc.gz")
+	arch := packtest.Zip(t, path.Join(dir, "set.zip"), packtest.Member{Name: "a.trc", Src: small}, packtest.Member{Name: "b.trc", Src: big})
+	fakeGz := path.Join(dir, "fake.trc.gz")
 	os.WriteFile(fakeGz, []byte("this is not gzip data at all"), 0o640)
 	paths := []string{smallGz, bigGz, otherGz, arch, fakeGz}
 	before := traffic(l)

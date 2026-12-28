@@ -194,7 +194,7 @@ func TestCacheHitAfterMoveAndRename(t *testing.T) {
 	if bytes.Equal(got, want) {
 		t.Errorf("document still shows the old path")
 	}
-	if back := bytes.ReplaceAll(bytes.ReplaceAll(got, []byte(b), []byte(a)), []byte(`"b.trc"`), []byte(`"a.trc"`)); !bytes.Equal(back, want) {
+	if back := bytes.ReplaceAll(bytes.ReplaceAll(got, jsonPath(b), jsonPath(a)), []byte(`"b.trc"`), []byte(`"a.trc"`)); !bytes.Equal(back, want) {
 		t.Errorf("document differs beyond the path")
 	}
 }

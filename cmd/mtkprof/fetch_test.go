@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -35,8 +36,8 @@ func TestCLIFetch(t *testing.T) {
 	srv, fp := sshFixture(t)
 	spec := "oracle@" + srv.Host + ":" + strconv.Itoa(srv.Port)
 	want, _ := os.ReadFile("../../testdata/traces/19c/basic_binds.trc")
-	rdir := t.TempDir()
-	a, b := filepath.Join(rdir, "a.trc"), filepath.Join(rdir, "b.trc")
+	rdir := sshtest.HostDir(t)
+	a, b := path.Join(rdir, "a.trc"), path.Join(rdir, "b.trc")
 	os.WriteFile(a, want, 0o644)
 	os.WriteFile(b, want[:5000], 0o644)
 	out := filepath.Join(t.TempDir(), "got")
@@ -64,7 +65,7 @@ func TestCLIFetch(t *testing.T) {
 	if k := fp.Kinds(); !slices.Equal(k, []string{"hostkey", "password", "password"}) {
 		t.Errorf("prompts after resume %v", k)
 	}
-	if err := fetchMain([]string{spec, filepath.Join(rdir, "missing.trc"), "-o", out, "-transport", "lib"}, &stdout, &stderr); err == nil {
+	if err := fetchMain([]string{spec, path.Join(rdir, "missing.trc"), "-o", out, "-transport", "lib"}, &stdout, &stderr); err == nil {
 		t.Errorf("missing remote file: no error")
 	}
 	if err := fetchMain([]string{spec, a, filepath.Join(t.TempDir(), "a.trc"), "-o", out}, &stdout, &stderr); err == nil {
@@ -75,7 +76,7 @@ func TestCLIFetch(t *testing.T) {
 func TestCLIFollow(t *testing.T) {
 	srv, _ := sshFixture(t)
 	spec := "oracle@" + srv.Host + ":" + strconv.Itoa(srv.Port)
-	live := filepath.Join(t.TempDir(), "live.trc")
+	live := path.Join(sshtest.HostDir(t), "live.trc")
 	os.WriteFile(live, []byte("one\n"), 0o644)
 	ctx, cancel := context.WithCancel(context.Background())
 	old := cliContext

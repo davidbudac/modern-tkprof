@@ -6,13 +6,20 @@ package lstest
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/davidbudac/modern-tkprof/internal/remote"
+	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
 )
+
+// Windows: the host is a Windows machine (see Tree and Equal).
+const Windows = runtime.GOOS == "windows"
 
 // Tree makes a directory holding, with times that have seconds and one that is
 // older than six months:
@@ -21,10 +28,12 @@ import (
 //	  (names a listing must keep), .hidden (not listed), sub/ (with in.trc),
 //	link.trc (a link to a.trc), linkdir (a link to sub), old.trc (2023)
 //
-// and returns it. noread/ is added unless the tests run as root.
+// and returns it (its name on the host, sshtest.HostDir). noread/ is added
+// unless the tests run as root. Windows has no star*.trc and "a -> b.trc" (not
+// names there), no links (they need a privilege) and no noread/ (no such mode).
 func Tree(t testing.TB) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := sshtest.HostDir(t)
 	must := func(err error) {
 		t.Helper()
 		if err != nil {
@@ -34,7 +43,10 @@ func Tree(t testing.TB) string {
 	recent := time.Now().Add(-3 * time.Hour).Truncate(time.Minute).Add(37 * time.Second)
 	for name, size := range map[string]int{"a.trc": 5, "with space.trc": 2, "it's.trc": 1, "star*.trc": 1, "-dash.trc": 1,
 		"caf\u00e9.trc": 3, "a -> b.trc": 4, ".hidden": 1, "old.trc": 6} {
-		p := filepath.Join(dir, name)
+		if Windows && strings.ContainsAny(name, "*>") {
+			continue
+		}
+		p := path.Join(dir, name)
 		must(os.WriteFile(p, make([]byte, size), 0o640))
 		mt := recent
 		if name == "old.trc" {
@@ -44,6 +56,9 @@ func Tree(t testing.TB) string {
 	}
 	must(os.Mkdir(filepath.Join(dir, "sub"), 0o755))
 	must(os.WriteFile(filepath.Join(dir, "sub", "in.trc"), []byte("12345"), 0o640))
+	if Windows {
+		return dir
+	}
 	must(os.Symlink("a.trc", filepath.Join(dir, "link.trc")))
 	must(os.Symlink("sub", filepath.Join(dir, "linkdir")))
 	if os.Getuid() != 0 {
@@ -57,7 +72,7 @@ func Tree(t testing.TB) string {
 // Big makes a directory of n files with the names of a trace directory.
 func Big(t testing.TB, n int) string {
 	t.Helper()
-	dir := t.TempDir()
+	dir := sshtest.HostDir(t)
 	for i := 0; i < n; i++ {
 		name := fmt.Sprintf("cdb1_ora_%06d.trc", 100000+i)
 		if i%2 == 1 {
@@ -77,7 +92,8 @@ const POSIX time.Duration = -1
 // order): names, paths, sizes, modes, the directory and link flags, and times
 // that are equal once both are cut to precision: 0 for exactly, a minute for
 // a listing that has no seconds, POSIX for the precision of a POSIX ls (a
-// minute, a day for a file that is older than six months).
+// minute, a day for a file that is older than six months). On Windows only the
+// type of the mode counts: ls and Go make up different permissions there.
 func Equal(t testing.TB, got, want []remote.Entry, precision time.Duration) {
 	t.Helper()
 	sorted := func(es []remote.Entry) []remote.Entry {
@@ -94,6 +110,12 @@ func Equal(t testing.TB, got, want []remote.Entry, precision time.Duration) {
 		return es
 	}
 	got, want = sorted(got), sorted(want)
+	mode := func(e remote.Entry) string {
+		if Windows && e.Mode != "" {
+			return e.Mode[:1]
+		}
+		return e.Mode
+	}
 	cut := func(tm time.Time) time.Time {
 		switch {
 		case precision == POSIX && time.Since(tm) > 200*24*time.Hour:
@@ -111,7 +133,7 @@ func Equal(t testing.TB, got, want []remote.Entry, precision time.Duration) {
 	}
 	for i := 0; i < min(len(got), len(want)); i++ {
 		g, w := got[i], want[i]
-		if g.Name != w.Name || g.Path != w.Path || g.Size != w.Size || g.Mode != w.Mode || g.Dir != w.Dir || g.Link != w.Link || !cut(g.ModTime).Equal(cut(w.ModTime)) {
+		if g.Name != w.Name || g.Path != w.Path || g.Size != w.Size || mode(g) != mode(w) || g.Dir != w.Dir || g.Link != w.Link || !cut(g.ModTime).Equal(cut(w.ModTime)) {
 			t.Errorf("entry %d:\n got %+v\nwant %+v", i, g, w)
 		}
 	}

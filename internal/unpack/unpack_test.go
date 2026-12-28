@@ -151,7 +151,7 @@ func TestZip(t *testing.T) {
 		if _, err := unpack.Stat(p); err != nil {
 			t.Errorf("Stat %s: %v", p, err)
 		}
-		if s := inputs(t, base, p); len(s.Files) != 1 || !strings.HasSuffix(trimGz(s.Labels[s.Files[0]]), trimGz(m)) {
+		if s := inputs(t, base, p); len(s.Files) != 1 || !strings.HasSuffix(filepath.ToSlash(trimGz(s.Labels[s.Files[0]])), trimGz(m)) {
 			t.Errorf("%s: %v", m, s.Labels)
 		}
 	}

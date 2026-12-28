@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -14,6 +15,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/davidbudac/modern-tkprof/internal/remote/sshtest"
 )
 
 // syncBuf is a bytes.Buffer safe for a writer and a reader goroutine.
@@ -45,8 +48,8 @@ func TestCLIFollowServe(t *testing.T) {
 	part1, _ := os.ReadFile("../../testdata/traces/19c/midtrace_start_part1.trc")
 	part2, _ := os.ReadFile("../../testdata/traces/19c/midtrace_start.trc")
 	next := filepath.Base(strings.TrimSuffix(strings.TrimSpace(regexp.MustCompile(`CONTINUES IN FILE (\S+)`).FindStringSubmatch(string(part1))[1]), "***"))
-	host := t.TempDir()
-	h1 := filepath.Join(host, "part1.trc")
+	host := sshtest.HostDir(t)
+	h1 := path.Join(host, "part1.trc")
 	half := bytes.IndexByte(part1[len(part1)/2:], '\n') + len(part1)/2 + 1
 	os.WriteFile(h1, part1[:half], 0o640)
 
@@ -136,7 +139,7 @@ func TestCLIFollowServe(t *testing.T) {
 		t.Fatal("long poll did not answer")
 	}
 
-	os.WriteFile(filepath.Join(host, next), part2, 0o640)
+	os.WriteFile(path.Join(host, next), part2, 0o640)
 	waitDoc(func(d doc) bool {
 		return len(d.File.Files) == 2 && d.File.Files[0].Size == int64(len(part1)) && d.File.Files[1].Size == int64(len(part2))
 	})

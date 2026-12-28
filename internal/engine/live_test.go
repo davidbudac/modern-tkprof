@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -130,7 +131,7 @@ func TestLivePrefixesMatchOpen(t *testing.T) {
 				os.WriteFile(pre, data[:c], 0o644)
 				ref, m := reference(t, []string{pre}, model.BindsKeep, "")
 				doc := le.req("GET", "/s/"+le.id+"/api/doc", nil)
-				want := bytes.ReplaceAll(get(ref, "/api/doc").body, []byte(pre), []byte(le.path))
+				want := bytes.ReplaceAll(get(ref, "/api/doc").body, jsonPath(pre), jsonPath(le.path))
 				if !bytes.Equal(generatedRe.ReplaceAll(want, nil), generatedRe.ReplaceAll(doc.body, nil)) {
 					t.Fatalf("cut %d (%d bytes): document differs (%d vs %d bytes)", k, c, len(want), len(doc.body))
 				}
@@ -291,7 +292,7 @@ func TestLivePartialLine(t *testing.T) {
 	pre := filepath.Join(t.TempDir(), "io_waits.trc")
 	os.WriteFile(pre, data[:end], 0o644)
 	ref, _ := reference(t, []string{pre}, model.BindsKeep, "")
-	want := bytes.ReplaceAll(get(ref, "/api/doc").body, []byte(pre), []byte(le.path))
+	want := bytes.ReplaceAll(get(ref, "/api/doc").body, jsonPath(pre), jsonPath(le.path))
 	if doc := le.req("GET", "/s/"+le.id+"/api/doc", nil).body; !bytes.Equal(generatedRe.ReplaceAll(want, nil), generatedRe.ReplaceAll(doc, nil)) {
 		t.Errorf("document after the completed line differs")
 	}
@@ -447,7 +448,7 @@ func TestLiveFollowRemote(t *testing.T) {
 	call(t, ts, "POST", "/engine/connections", map[string]any{"id": "lab", "kind": "ssh", "host": srv.Host, "port": srv.Port, "user": "oracle", "transport": "lib"})
 	data, _ := os.ReadFile(traces + "io_waits.trc")
 	cuts := lineCuts(data, 0.3, 0.6)
-	hostFile := filepath.Join(t.TempDir(), "io_waits.trc")
+	hostFile := path.Join(sshtest.HostDir(t), "io_waits.trc")
 	os.WriteFile(hostFile, data[:cuts[0]], 0o640)
 
 	r := call(t, ts, "POST", "/engine/connections/lab/follow", map[string]any{"path": hostFile})

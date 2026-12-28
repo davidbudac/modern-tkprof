@@ -257,7 +257,7 @@ func TestDumpFixtures(t *testing.T) {
 					t.Errorf("dumps overlap: %+v", st.Dumps)
 				}
 			}
-			if strings.Contains(f, "testdata/opt/") != (st.FileKind() == FileKind10053) {
+			if strings.Contains(filepath.ToSlash(f), "testdata/opt/") != (st.FileKind() == FileKind10053) {
 				t.Errorf("file kind %s", st.FileKind())
 			}
 		})
