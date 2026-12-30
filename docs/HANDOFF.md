@@ -492,9 +492,9 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 
 ### Five more views (2026-12-30; `docs/PLAN-VIEWS-2.md`)
 
-Planned, not started: Swarm, Client rhythm, Queue, Cursor ledger, Object matrix, from the round 5 mock-ups in
+Planned, not started: Swarm, Client rhythm, Queue, Cursor ledger, Object map (graph and matrix), from the round 5 mock-ups in
 `docs/viz-concepts/round5/` (acceptance numbers in its `acceptance.md`). Four need a new GET endpoint; none needs a
-cache-format bump. Four questions for the user are in the plan's § 10.
+cache-format bump. The user's answers to its four questions are in the plan's § 10.
 
 ### Trace sets: clocks and the set check (2026-12-16; DESIGN § Inputs, ARCHITECTURE § Trace sets)
 

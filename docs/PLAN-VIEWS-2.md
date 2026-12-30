@@ -1,4 +1,4 @@
-# Five more views: implementation plan (Swarm, Client rhythm, Queue, Cursor ledger, Object matrix)
+# Five more views: implementation plan (Swarm, Client rhythm, Queue, Cursor ledger, Object map)
 
 Written 2026-12-30 from round 5 of the concept study (`docs/viz-concepts/round5/`: five mock-ups on real
 fixture data, the user asked for all five). Nothing is implemented. § 11 is the status table: fill it in
@@ -18,7 +18,7 @@ this text is right (the definitions were changed to match the app's, § 2).
 | Client rhythm | `round5/3-client-rhythm/rhythm-light.png` | `3-client-rhythm/extract.py` |
 | Queue | `round5/1-queue/queue-light.png` | `1-queue/extract.py` |
 | Cursor ledger | `round5/5-cursor-ledger/cursors-light.png` | `5-cursor-ledger/extract.py` |
-| Object matrix | `round5/4-object-map/objects-light.png` (the matrix under the graph) | `4-object-map/extract.py` |
+| Object map | `round5/4-object-map/objects-light.png` (graph and matrix) | `4-object-map/extract.py` |
 
 Every number in § 2 comes from `docs/viz-concepts/round5/acceptance.md`, which names the file and
 rule behind each.
@@ -31,7 +31,7 @@ rule behind each.
 | **Client rhythm** | Sessions view, a "Client gaps" section above the experience list | new `GET /s/{id}/api/gaps` | yes |
 | **Queue** | Timeline, a third mode `by lock` beside `by statement \| by session` | new `GET /s/{id}/api/locks/waits`, `doc.transactions` | yes |
 | **Cursor ledger** | Timeline, a fourth mode `by cursor` | new `GET /s/{id}/api/cursors/lives` | yes |
-| **Object matrix** | Statements view, a `Statements \| Objects` toggle on the list | `doc.plans`, `doc.planLines` (in the document in every mode) | no |
+| **Object map** | Statements view, a `Statements \| Objects` toggle on the list | `doc.plans`, `doc.planLines` (in the document in every mode) | no |
 
 No new tab: the tab bar and the chords stay as they are, and the assistant's view lists
 (`internal/assist/tools_show.go`, `tools_state.go`, `system_prompt.md`) need no change.
@@ -57,10 +57,12 @@ CLOSE: a hard parse, a soft parse or no parse call at its start, the close type 
 shows the session cursor cache taking over, literal SQL parsed hard each time, and PL/SQL
 re-executing with no parse call.
 
-**Object matrix.** One row per table (its indexes folded under it), one column per access path
-(full scan, by rowid, index unique, index range, DML, other), each cell the statements that touch
-the object that way with their rows, consistent gets and self time. The graph of the mock-up is
-not in this plan (§ 9).
+**Object map.** Two parts over the same data. The **graph**: one node per table (its indexes
+folded into it) or sequence, sized by plan self time and ringed by access path, joined by an edge
+where plans join the two tables. The **matrix** under it: one row per table, one column per
+access path (full scan, by rowid, index unique, index range, DML, other), each cell the
+statements that touch the object that way with their rows, consistent gets and self time. The
+user asked for both (2026-12-30) knowing the graph is thin on the fixtures.
 
 ## 2. Acceptance numbers
 
@@ -135,7 +137,7 @@ next call on that cursor number): § 6 says what to use.
 In `cursor_cache.trc` the closes of `b1v4pxf9jszu1` and of `cj8rvwsf0srvp` read 0, 0, 1, then 3.
 No life in any fixture has more than one EXEC, and no fixture has a close of type 2.
 
-### Object matrix: `testdata/sets/workload`
+### Object map: `testdata/sets/workload`
 
 | object | path | statements | rows | cr (self) | self time |
 |---|---|---|---|---|---|
@@ -152,6 +154,9 @@ No life in any fixture has more than one EXEC, and no fixture has a close of typ
 Also: 479 plan lines in 93 dumps of 57 statements; 301 lines name no object; plan self time
 604,841 µs, of which 523,268 µs (86.5 %) is on lines that name no object; 44 object names, 4 of
 them the application's. Dumps are summed, not deduplicated.
+
+The graph on the same set: 4 nodes (MTK_ORDERS, MTK_CUST, MTK_AUDIT, the sequence MTK_SEQ), 1 join
+edge (MTK_CUST to MTK_ORDERS, from 2 statements), 2 sequence feeds; MTK_AUDIT has no edge.
 
 ## 3. Rules that apply to all five
 
@@ -190,7 +195,7 @@ hover-only, explicit empty and degraded states, layout math in the data module).
 - **Scope.** Requests carry `scopeParams(scope, …)` (`source.ts:526`); the query key holds
   everything the request reads (`scopeKey` / `waitScopeKey`, `data/scopedstmts.ts`), fetched with
   `useSourceQuery`. A view that does not apply the event filter (`events`) says so on the figure,
-  as `Sessions.tsx:57` does. The Object matrix reads the document and is scoped only by files and
+  as `Sessions.tsx:57` does. The Object map reads the document and is scoped only by files and
   contexts (§ 9).
 - **Clocks.** `tim` of two files compares only when their `FileEntry.clock` is equal; tims are not
   shifted. A view with a time axis over several sessions draws the clock with the most sessions
@@ -228,7 +233,7 @@ Small, lib only, no visible change. One commit.
    it.
 4. **Class of a wait for colour.** `roleOfClass` (`components/colors.ts:15`) folds Application
    into `other`, so a row lock wait is "Other waits". Keep that (one mapping for the whole app);
-   the views name the largest event in their tooltips and legends. § 10 lists the alternative.
+   the views name the largest event in their tooltips and legends (the user's decision, § 10).
 
 Done when: `pnpm test`, `pnpm typecheck`, `go test ./internal/report` pass.
 
@@ -559,10 +564,11 @@ Done when § 2's table is reproduced in both shells; `cursor_cache.trc` shows th
 from square to notch to dot along the two 20-life lanes; `pinx_worker_w01.trc` (4,768 lives)
 draws without delay and reads as hollow starts and dot ends.
 
-## 9. Package O: Object matrix
+## 9. Package O: Object map (graph and matrix)
 
-Lib only. The graph of the mock-up is left out: on the workload set it is 3 tables and 1 join
-edge, and 86.5 % of plan self time is on lines that name no object.
+Lib only. Both parts ship together. Expect the graph to be small on most traces (the workload set:
+4 nodes, 1 join edge) and 86.5 % of that set's plan self time to be on lines that name no object:
+the view writes that share on the figure rather than hiding it.
 
 ### O1 Definition
 
@@ -591,8 +597,7 @@ edge, and 86.5 % of plan self time is on lines that name no object.
   no committed fixture does. For this view: move the private `splitOp` of `sqlheat.ts:734-747`
   (it strips ` PARTITION: \S+(?: \S+)?$`) into `objnames.ts`, export it, use it here and in SQL
   heat, and unit-test it with single hand-written STAT lines (allowed for single-line tests).
-  Fixing the two parsers is a separate decision (§ 10): it changes golden output and cached
-  sessions.
+  The two parsers are left as they are (§ 10, the user's decision).
 
 ### O2 Data: `web/src/lib/data/objmatrix.ts` + test
 
@@ -601,13 +606,43 @@ export type Path = 'full' | 'rowid' | 'iunique' | 'irange' | 'dml' | 'other'
 export interface ObjCell { stmts: ID[]; lines: number; rows: number; cr: number; pr: number; pw: number; selfUs: number; ops: string[] }
 export interface ObjRow { obj: number; name: string; owner: string; kind: 'table' | 'index' | 'other'; children: ObjRow[]; cells: Partial<Record<Path, ObjCell>>; selfUs: number }
 export function objMatrix(doc: TraceDoc, scope: Scope): { rows: ObjRow[]; noObject: { lines: number; selfUs: number; share: number; top: { op: string; selfUs: number }[] }; dumps: number; stmts: number; unscopedWindow: boolean }
+
+export interface ObjEdge { a: number; b: number; kind: 'join' | 'feed'; stmts: ID[]; methods: Record<string, number> }   // indexes into nodes
+export interface ObjGraph { nodes: { row: ObjRow; x: number; y: number; r: number }[]; edges: ObjEdge[]; hidden: number }
+export function objGraph(m: ReturnType<typeof objMatrix>, doc: TraceDoc, o: { max: number; dictionary: boolean }): ObjGraph
 ```
+
+Graph rules (the mock-up's, `extract.py` lines 52-137):
+- **Nodes**: the matrix's top-level rows (tables with their indexes folded in, sequences), the
+  `max` (default 24) with the most self time; `hidden` counts the rest. Dictionary objects only
+  when asked for.
+- **Join edge** between two nodes: in one plan dump, the lowest common ancestor of a line of each
+  is a join operation (`NESTED LOOPS`, `HASH JOIN`, `MERGE JOIN`, by prefix). The edge carries the
+  distinct statements and the join methods with their counts. Two lines of the same node make no
+  edge.
+- **Feed edge**: a `SEQUENCE` line under a DML line of table T (walk up to the first DML line with
+  an object) is "sequence feeds T", drawn dashed; it is not a join.
+- **Layout**: deterministic, no library. A spring layout with a fixed-seed generator (a small
+  `mulberry32`, seed 7): 600 steps of repulsion between all nodes, a pull to the centre, and
+  springs on the edges (joins twice as stiff as feeds), cooling linearly; then rotate the
+  principal axis to horizontal, scale to the box, and mirror so the node with the most self time
+  is on the left. The same input gives the same picture. Positions are in the unit square;
+  `r` = `sqrt(selfUs)` scaled, with a minimum. Unit-test: stable output, no overlapping nodes for
+  up to 24, the largest on the left.
 
 ### O3 Component: `web/src/lib/views/ObjectMatrix.tsx` + `styles/objmatrix.css`
 
 - Mounted in `Statements.tsx` behind a `Statements | Objects` segment over the list (persisted in
-  localStorage); the inspector pane then shows the selected cell.
-- DOM table, no chart. Rows sorted by self time; dictionary objects (owner SYS, or without a
+  localStorage); the inspector pane then shows the selected cell, node or edge.
+- **Graph** on top, SVG: a node is a disc sized by self time with a ring whose segments are the
+  access paths by self time (the matrix's column colours), labelled with the object name and its
+  self time; a join edge's width is its statement count, labelled with the methods ("HASH JOIN
+  × 2"); feeds dashed. Selecting a node selects its matrix row and the reverse; selecting an edge
+  lists its statements in the inspector with the join line (`StmtLink`, open with Row flow).
+  With fewer than two nodes the graph is replaced by one line saying so; with no edges it still
+  draws the nodes and says "no joins between these objects in the plan dumps". The caption gives
+  the share of plan self time on lines that name no object.
+- **Matrix** under it: DOM table, no chart. Rows sorted by self time; dictionary objects (owner SYS, or without a
   bundle a name containing `$`) collapsed into "N dictionary objects" unless asked for. A cell:
   the statement count, rows, and a bar for self time on one scale across the matrix; a full-scan
   cell with many rows from several statements is the signal (6 statements, 400,062 rows on
@@ -621,8 +656,10 @@ export function objMatrix(doc: TraceDoc, scope: Scope): { rows: ObjRow[]; noObje
 ### O4 Tests and done-when
 
 TS: `objMatrix` on the workload document = § 2's table (with and without folding indexes);
-`splitOp` cases; the clamped self values; a statement with two dumps counted once.
-Done when § 2's Object matrix table is reproduced in both shells, light and dark.
+`splitOp` cases; the clamped self values; a statement with two dumps counted once; `objGraph` on
+the same document = 4 nodes, 1 join edge, 2 feeds; a synthetic three-table plan (two joins, one
+self-join that makes no edge); layout stability.
+Done when § 2's Object map table and graph figures are reproduced in both shells, light and dark.
 
 ## 10. Decisions taken here, and open ones
 
@@ -641,17 +678,14 @@ Taken:
 - **No rule calls a distribution bimodal or a queue abnormal.** Counts per decade, tail share,
   depth and drain are written; the reader judges.
 
-Open (routine ones: decide from the app's patterns; the four marked for the user are worth a
-question before the package starts):
-- *For the user:* the object graph of the mock-up is not planned, only the matrix under it (§ 9
-  says why). If the graph is wanted, it is a further package on top of `objMatrix`.
-- *For the user:* fix the `KEY` object name in the two parsers (golden output changes, cached
-  sessions rebuild) or keep the display-side `splitOp` only.
-- *For the user:* a swarm fixture with a top-level two-population statement would need a new lab
-  scenario (`testdata/gen/run_gen.sh` on dbmint; the VMs must be started). The lock set covers the
-  acceptance numbers without it.
-- *For the user:* give the Application wait class its own colour role across the app (row lock
-  waits would stop being "Other waits" everywhere), or keep the mapping.
+Answered by the user (2026-12-30):
+- **Graph and matrix together** in the Object map package.
+- **The `KEY` object name is fixed on the display side only** (the shared `splitOp`); the parsers,
+  golden output and caches are not touched. Exports and the Trace view keep showing `KEY`.
+- **Row lock waits stay "Other waits"**: no new colour role for the Application class.
+- **No new lab fixture for the Swarm**: the lock set is the acceptance case.
+
+Open (routine: decide from the app's patterns):
 - Whether `by lock` and `by cursor` persist per tab like `timelineBy` does today (in memory) or in
   the URL hash (`shell/urlstate.ts` would need a key).
 - A swarm row per statement in the Statements list (a sparkline column) once the endpoint exists.
@@ -673,10 +707,10 @@ separate step: ask).
 | 3 | C Client rhythm | open | | |
 | 4 | Q Queue | open | | |
 | 5 | L Cursor ledger | open | | |
-| 6 | O Object matrix | open | | |
+| 6 | O Object map | open | | |
 
 Swarm first (the strongest picture), then Client rhythm (it improves the experiences' cut), then
-the two Timeline modes, then the matrix (no engine work, the least new information). The packages
+the two Timeline modes, then the Object map (no engine work, the least new information). The packages
 after G are independent: any can be dropped or reordered.
 
 ## 12. Seen on the way (not part of this plan)
@@ -691,6 +725,6 @@ after G are independent: any can be dropped or reordered.
 
 ## 13. Later
 
-The object graph (when a trace has enough joins to need it); a whole-trace swarm (one lane per
+A whole-trace swarm (one lane per
 statement); a queue view fed by a holder's own trace (matching commits to releases was tried in
 an earlier round and dropped: no null to test it against); ledger lanes grouped by literal-SQL family.
