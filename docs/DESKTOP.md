@@ -531,6 +531,18 @@ Click a bar to list its gaps (each with its trace line and the line of the call 
 it (or use the arrow keys) and the experiences below are cut again; its flag says how many gaps are
 at or above it. Not narrowed by the event filter. With fewer than 20 gaps the section is one line
 with a *Show* button.
+**Object map.** In Statements, switch *Statements | Objects* above the list: the objects the plans
+of the trace touch. The map draws each table as a disc (its area is the time the plan lines spent
+on it and its indexes, the ring shows how it was reached: full scan, by rowid, index unique, index
+range, DML) and a line between two objects whose row sources a plan joins, as wide as the number of
+statements that do, labelled with the join methods; a dashed line is a sequence feeding an insert.
+The table below has one row per object and one column per access path: statements, rows, self time.
+Click a disc, a row, a cell or a line for its statements on the right, each with the trace line of
+its plan and *Row flow*, which opens that statement on that plan dump; Esc clears the selection.
+Indexes are counted with their table (*own rows* shows them apart); dictionary objects are summed
+in one row until you show them. The note under the map says how much of the plan time is on
+operations that name no object (sorts, joins, parallel execution): the map does not cover that part.
+It reads every plan dump of the selected files and sessions; the time window does not narrow it.
 
 ## The 10053 view
 

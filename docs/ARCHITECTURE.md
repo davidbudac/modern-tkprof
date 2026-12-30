@@ -2899,3 +2899,27 @@ statement inspector's executions section behind `List | Swarm`.
 - **Tests**: `internal/analyze/execswarm_test.go` (the lock set's figures, roll-up, scope, sampling, the shared
   case), `internal/slice/execswarm_test.go` (model against spill, the parameters), `data/swarm.test.ts` (the twin,
   the acceptance numbers on `findings-lock_episodes_big`, components, layout, time layout, brush and keys).
+### Object map (`web/src/lib/views/ObjectMatrix.tsx`, `data/objmatrix.ts`, `styles/objmatrix.css`)
+
+The second pane of Statements (`Statements.tsx` is the switch, `mtkprof.stmt.pane`). Lib only: it reads `doc.plans` and
+`doc.planLines`, which every document carries, so there is no endpoint and no source method.
+
+- `objMatrix(doc, scope)`: the dumps of the contexts in scope (not the window), each through `rowFlow` for self time;
+  every line with an object becomes a record (object key, path of `pathOf`, statement, plan). Index lines are folded
+  into their table by plan evidence (`tableOfIndexLine`), dictionary objects are marked, rows are sorted by self time.
+  It returns the rows (`ObjRow`: `cells` with the folded indexes, `own` without, `children`, `uses`), the links (join:
+  the lowest common ancestor of two object lines is a join; feed: a SEQUENCE under a DML line) and the totals with the
+  share of the lines that name no object.
+- `objGraph(m, { max, dictionary })` picks the nodes (the rows, at most `GRAPH_MAX`) and the edges between them and
+  places them with `springLayout` (seeded, deterministic, unit square); `graphLayout(g, { width })` turns that into
+  pixels: discs, name labels on the free side, edge labels clear of nodes. `ringOf` and `arcPath` draw a node's ring.
+- The view draws the SVG (nodes and edges are buttons), the matrix (`table.om-tbl`, a button per cell) and the pane
+  on the right (`MapSummary`, `RowDetail`, `CellDetail`, `EdgeDetail`). Its links: `StmtLink`, `LineRef`, and *Row flow*
+  through `actions.openPlanFlow` (`State.planGo`, taken by `Plans` in `StatementDetail.tsx`).
+- `splitOp` (operation and object of a plan line, without the partition range) is in `data/objnames.ts`, shared with
+  SQL heat.
+- Tests: `data/objmatrix.test.ts` (the figures of `docs/PLAN-VIEWS-2.md` §2 on `findings-workload.json.gz`, io_waits'
+  hash join, the rules on hand-built plans, the layout), `data/objnames.test.ts` (`splitOp`).
+
+Repository layout, in addition to the lines above: `web/src/lib/views/ObjectMatrix.tsx` (the Objects pane of
+Statements), `web/src/lib/data/objmatrix.ts` (+ `objmatrix.test.ts`), `web/src/lib/styles/objmatrix.css`.

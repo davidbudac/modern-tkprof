@@ -104,6 +104,9 @@ export interface LinesView {
   keep?: boolean
 }
 
+/** A request to the statement inspector: show statement `stmt`'s plan dump `plan` as Row flow; a new `seq` is a new request (the object map's links). */
+export interface PlanGo { stmt: ID; plan: ID; seq: number }
+
 export interface State {
   /** the document the views show: with `compare`, the active side */
   doc: TraceDoc | null
@@ -179,6 +182,10 @@ export interface State {
   live: LiveStatus | null
   /** the cursor ledger's filter (the Timeline's `by cursor`): only this statement's lives (null = all); set by the links into it (`showLedger`) */
   ledgerStmt: ID | null
+  /** the statement inspector: a request to show a plan dump as Row flow; the plan sections take it when they are on screen (`Plans`) */
+  planGo: PlanGo | null
+  /** counts the requests to show a statement (`selectStmt`, `openStmtOn`, `openPlanFlow`): the Statements view leaves its object map for the list when it grows */
+  stmtAsk: number
 }
 
 const initial: State = {
@@ -195,6 +202,8 @@ const initial: State = {
   refImport: false,
   rev: 0, live: null,
   ledgerStmt: null,
+  planGo: null,
+  stmtAsk: 0,
 }
 
 /** The statement of the other side that matches `stmt` of side `from` (via the Go diff), else null. */
@@ -308,7 +317,7 @@ function makeActions(setState: Store['setState']) {
     /** The dump the 10053 view shows changed. */
     setOptDump(optDump: number) { setState((s) => (s.optDump === optDump ? {} : { optDump })) },
     /** Select a statement; selecting one opens it in the Statements workbench. */
-    selectStmt(stmt: ID | null) { setState((s) => ({ view: stmt === null ? s.view : 'statements', selection: { ...s.selection, stmt, event: stmt === null ? s.selection.event : null, call: null, exec: null } })) },
+    selectStmt(stmt: ID | null) { setState((s) => ({ view: stmt === null ? s.view : 'statements', stmtAsk: s.stmtAsk + (stmt === null ? 0 : 1), selection: { ...s.selection, stmt, event: stmt === null ? s.selection.event : null, call: null, exec: null } })) },
     /** Select a statement without leaving the current view (list navigation inside the workbench). */
     pickStmt(stmt: ID) { setState((s) => ({ selection: { ...s.selection, stmt, event: null, call: null, exec: null } })) },
     selectEvent(event: ID | null) { setState((s) => ({ selection: { ...s.selection, event } })) }, // keeps the statement: the Statements view re-picks one when it is null, which closed the inspector at once
@@ -323,8 +332,8 @@ function makeActions(setState: Store['setState']) {
     /** Open a statement of side `side` in the Statements workbench. */
     openStmtOn(side: Side, stmt: ID) {
       setState((s) => {
-        if (!s.compare) return { view: 'statements', block: null, selection: { stmt, event: null, call: null, exec: null } }
-        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null }, ledgerStmt: null }
+        if (!s.compare) return { view: 'statements', stmtAsk: s.stmtAsk + 1, block: null, selection: { stmt, event: null, call: null, exec: null } }
+        return { side, stmtAsk: s.stmtAsk + 1, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null }, ledgerStmt: null }
       })
     },
     /** Open the I/O map (view `blocks`) showing only this statement's and/or event's block I/O (neither: all of it), unzoomed. */
@@ -484,6 +493,8 @@ function makeActions(setState: Store['setState']) {
     showLedger(stmt: ID | null = null) { setState({ view: 'timeline', timelineBy: 'cursor', ledgerStmt: stmt }) },
     /** Change the cursor ledger's statement filter without navigating. */
     setLedgerStmt(stmt: ID | null) { setState({ ledgerStmt: stmt }) },
+    /** Open a statement in the Statements workbench with its plan dump `plan` as Row flow (the object map's links). */
+    openPlanFlow(stmt: ID, plan: ID) { setState((s) => ({ view: 'statements', selection: { ...s.selection, stmt, event: null, call: null, exec: null }, planGo: { stmt, plan, seq: (s.planGo?.seq ?? 0) + 1 }, stmtAsk: s.stmtAsk + 1 })) },
   }
 }
 

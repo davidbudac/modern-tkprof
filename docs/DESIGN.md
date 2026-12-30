@@ -2588,3 +2588,52 @@ experiences is chosen.
 - **Not done.** The call before is looked for in the gap's own context (the plan's rule), not its session: a gap that
   is the first row of a new context (the session's module or action changed just before it) has none, though the session
   made calls earlier. On the fixtures the two rules give the same answer. No pivot dimension for gaps, no export.
+## Object map (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` package O)
+
+- **What it answers.** Which objects the row-source plans touch, how each is reached and which the plans join: a
+  second pane of Statements (`Statements | Objects`, the choice kept), not a tab. The graph and the matrix ship together
+  (the user's answer in the plan): the graph says who is joined with whom, the matrix how each object is reached.
+- **Source and scope.** The plan dumps (`doc.plans`, `doc.planLines`), which every document has (html, serve, engine
+  session, `-facts=false`, `-aggregate`): the view is lib only, no endpoint. It follows the files and the sessions; the
+  time window is **not** applied, because a dump covers the executions before it, and the view says so. Every dump in
+  scope is counted (summed, not deduplicated, as §2 of the plan counts them: 479 lines in 93 dumps of 57 statements for
+  the workload set). The event filter does not apply either: a plan line has no wait event. No waits per object: the
+  trace does not attribute a wait to a plan line.
+- **Self time** is Row flow's (`rowFlow`: a line's time minus its children's, 0 where it reports less); the lines a dump
+  leaves out there (a repeated id, no parent) are left out here and counted in a note.
+- **The name of an object** is the bundle's for the obj#, else the plan line's without the partition range (`splitOp`,
+  moved from `sqlheat.ts` to `objnames.ts`: `KEY KEY`, `1 1048575`). The engine's `PlanLine.Object` is unchanged (it
+  feeds tkprof parity); the fix is display-side only. Rows are keyed by `OWNER.NAME` with a bundle, by name without.
+- **Access paths** (`pathOf`, in this order in the matrix): full scan (a table or a materialized view, an index
+  fast full scan), by rowid, index unique, index range (every other index operation: range, full, skip, bitmap and
+  domain index), DML (LOAD, INSERT, UPDATE, DELETE, MERGE but
+  not MERGE JOIN, MULTI-TABLE INSERT, DIRECT LOAD INTO), other (SEQUENCE, FIXED TABLE …). A cell: the statements whose
+  plans use the path, the rows those lines produced, their consistent gets and self time.
+- **Index folding** is by plan evidence only (the reference bundle has no index → table relation, so "the bundle wins"
+  of the plan cannot be done): an index line belongs to the table whose by-rowid access (or UPDATE / DELETE) is its
+  parent, through bitmap conversions, INLIST ITERATOR, PARTITION and PX BLOCK ITERATOR lines, or to the by-rowid table
+  of a batched nested loop (`NESTED LOOPS(NESTED LOOPS(outer, index), TABLE ACCESS BY ROWID t)`). Seen under several
+  tables: the first by name, the others named on the row. An object the plans also read as a table (an IOT) is not
+  folded. An index without evidence is a row of its own. `indexes folded | own rows` shows either sum.
+- **Dictionary objects** are hidden by default and summed in one row ("show them" beside it): owner SYS with a bundle;
+  without one, a name with `$`, or an object every statement of which is recursive SQL parsed by SYS (the list's
+  "no SYS" test). The second rule is an addition to the plan: with `$` alone, `I_OBJ5` and `I_USER#` of the workload set
+  would be application nodes (6 nodes, not the plan's 4).
+- **Edges.** A join edge between two objects: a statement has a plan line of each whose lowest common ancestor is a
+  join (NESTED LOOPS, HASH JOIN, MERGE JOIN); its width is the number of statements, its label the methods. It says
+  "the plans join their row sources", never "a foreign key". A dashed feed: a SEQUENCE line under a DML line of the
+  object. A self-join draws nothing.
+- **The share without an object** is always on screen (caption, last matrix row, inspector): 86.5 % of the plan self
+  time of the workload set is on lines that name no object (PX COORDINATOR, HASH GROUP BY …), so the map covers 13.5 %.
+- **Graph layout** is in the data module and deterministic (`springLayout`: seeded spring embedder, rotated to its
+  long axis, mirrored so the largest object is on the left; `graphLayout`: pixels, labels and edge labels placed
+  clear of nodes and edges). At most 24 nodes (`GRAPH_MAX`), the rest counted; fewer than two nodes: a line instead of a
+  figure. Disc area = self time (√ scale, a minimum radius), ring = the paths by self time. Colours are the theme's
+  class tokens (`--c-userio` full scan, `--c-sysio` by rowid, `--c-cpu` index range and a lighter mix for unique,
+  `--c-other` DML, `--ink-3` other).
+- **Selection** (a node or a row, a cell, an edge; Esc clears) fills the pane on the right: the statements with their
+  lines' operations, rows, gets, self time, the trace line of the plan (`LineRef`) and *Row flow*, which opens the
+  statement with that dump as Row flow (`State.planGo`, `openPlanFlow`, taken once per tab like `optGo`). Asking for a
+  statement anywhere (`selectStmt`, `openStmtOn`, counted in `State.stmtAsk`) leaves the Objects pane for the list.
+- **Not done (open)**: predicates and the join columns (the trace has none), waits or block reads per object, a
+  per-execution map, the graph for more than 24 objects, export.

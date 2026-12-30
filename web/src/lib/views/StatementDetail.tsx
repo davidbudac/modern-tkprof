@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from '
 import type { TraceDoc } from '../data/doc'
 import type { ID, StmtStats, CallStats, Plan } from '../data/types'
 import { fmtDur, fmtInt, fmtPct, fmtWall, fmtCompact, oraErr } from '../data/format'
-import { useStore, useActions } from '../state/session'
+import { useStore, useActions, useStoreApi } from '../state/session'
 import { SqlText } from '../components/SqlText'
 import { ProfileBar } from '../components/ProfileBar'
 import { DataTable, type Column } from '../components/DataTable'
@@ -14,7 +14,7 @@ import { ColumnChooser } from '../components/ColumnChooser'
 import { usePersisted } from '../state/persist'
 import { scopeKey, useScope, useResponseBase, stmtInScope } from '../data/scopedstmts'
 import { responseShare, responseUs, shareNote } from '../data/response'
-import type { Scope } from '../state/store'
+import type { Scope, Store } from '../state/store'
 import { ExecCompare } from './ExecCompare'
 import { Dialogue } from './Dialogue'
 import { Replay } from './Replay'
@@ -457,21 +457,42 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
     return all.filter((p) => keep.has(p.id))
   }, [doc, id, inScope])
   useEffect(() => { if (jump && (jump.to === 'flow' || jump.to === 'heat')) setView(jump.to) }, [jump?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
+  // a request for one dump as Row flow (the object map's links, `State.planGo`): taken once per tab, like the 10053 view's `optGo`
+  const store = useStoreApi()
+  const go = useStore((s) => s.planGo)
+  const since = useRef(planGoTaken.get(store) ?? 0)
+  const [asked, setFlowGo] = useState<{ stmt: ID; plan: ID; seq: number } | null>(null)
+  const flowGo = asked && asked.stmt === id ? asked : null // kept in state, not reset by an effect: effects run twice under StrictMode
+  useEffect(() => {
+    if (!go) return
+    planGoTaken.set(store, go.seq)
+    if (go.seq <= since.current || go.stmt !== id) return
+    since.current = go.seq
+    setView('flow')
+    setFlowGo({ stmt: go.stmt, plan: go.plan, seq: go.seq })
+  }, [store, go, id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (plans.length === 0) return null
   const byHash = new Map<number, Plan[]>()
   for (const p of plans) { const l = byHash.get(p.planHash); if (l) l.push(p); else byHash.set(p.planHash, [p]) }
-  return <>{[...byHash.entries()].map(([h, dumps], i) => <PlanSection key={`${id}:${h}`} doc={doc} hash={h} dumps={dumps} view={view} onView={setView} flowScale={flowScale} onFlowScale={setFlowScale} scrollSeq={i === 0 ? jump?.seq ?? 0 : 0} />)}</>
+  return <>{[...byHash.entries()].map(([h, dumps], i) => <PlanSection key={`${id}:${h}`} doc={doc} hash={h} dumps={dumps} view={view} onView={setView} flowScale={flowScale} onFlowScale={setFlowScale}
+    scrollSeq={(i === 0 ? jump?.seq ?? 0 : 0) + (flowGo && dumps.some((d) => d.id === flowGo.plan) ? 1e6 * flowGo.seq : 0)} go={flowGo} />)}</>
 }
+
+/** The seq of the last `planGo` request a mounted statement inspector has taken, per tab: one that mounts again starts where it was, not at the old request. */
+const planGoTaken = new WeakMap<Store, number>()
 
 type PlanView = 'table' | 'flow' | 'heat'
 const PLAN_VIEWS: readonly PlanView[] = ['table', 'flow', 'heat']
 
-function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, scrollSeq }: {
+function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, scrollSeq, go }: {
   doc: TraceDoc; hash: number; dumps: Plan[]; view: PlanView; onView(v: PlanView): void; flowScale: FlowScale; onFlowScale(s: FlowScale): void; scrollSeq: number
+  /** show this dump, when it is one of this section's */
+  go: { plan: ID; seq: number } | null
 }) {
   const secRef = useRef<HTMLElement>(null)
   useScrollOn(scrollSeq, secRef)
   const [pick, setPick] = useState(dumps.length - 1) // latest by default
+  useEffect(() => { const i = go ? dumps.findIndex((d) => d.id === go.plan) : -1; if (i >= 0) setPick(i) }, [go?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
   const plan = dumps[Math.min(pick, dumps.length - 1)]
   const lines = useMemo(() => doc.planLines.slice(plan.first, plan.first + plan.n), [doc, plan])
   const hasStats = useMemo(() => lines.some((l) => l.hasStats), [lines])

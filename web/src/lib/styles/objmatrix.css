@@ -1,0 +1,128 @@
+/* The object map (views/ObjectMatrix.tsx): the Statements view's other pane. The access paths have one colour each, in the
+   graph's rings, the matrix's column heads and its bars: full scans the I/O hue, the two index paths the CPU blue (unique the
+   lighter), by rowid the green, DML the violet, the rest a grey. They are the paths' own key (the legend names them), not the
+   wait classes those tokens stand for elsewhere. */
+.om {
+  --om-full: var(--c-userio);
+  --om-rowid: var(--c-sysio);
+  --om-iunique: color-mix(in oklch, var(--c-cpu) 50%, var(--surface-raised));
+  --om-irange: var(--c-cpu);
+  --om-dml: var(--c-other);
+  --om-other: var(--ink-3);
+  --om-dim: 0.22;
+}
+.om .p-full { --p: var(--om-full); } .om .p-rowid { --p: var(--om-rowid); } .om .p-iunique { --p: var(--om-iunique); }
+.om .p-irange { --p: var(--om-irange); } .om .p-dml { --p: var(--om-dml); } .om .p-other { --p: var(--om-other); }
+
+/* the map takes the room, the selection's detail a column on the right */
+.wb.wb-objects { grid-template-columns: minmax(0, 1fr) clamp(18rem, 30%, 27rem); }
+.wb-objects .wb-list { background: var(--surface); }
+.wb-objects .wb-head { background: var(--surface-raised); }
+.wb-objects .wb-detail { padding: var(--sp-4) var(--sp-4) var(--sp-6); gap: var(--sp-4); background: var(--surface-raised); }
+.wb-objects .wb-detail .title h1 { font-size: var(--text-lg); font-weight: 600; overflow-wrap: anywhere; }
+.wb-objects .wb-detail .section { gap: var(--sp-2); }
+.wb-objects .wb-detail .section > header h2 { font-size: var(--text-md); }
+.om-scope { margin: 0; line-height: 1.45; max-inline-size: 70rem; }
+.om-scroll { padding: var(--sp-4) var(--sp-5) var(--sp-6); display: flex; flex-direction: column; gap: var(--sp-4); }
+.om-scroll > * { flex-shrink: 0; }
+.om-lead { margin: 0; margin-block-start: calc(-1 * var(--sp-2)); line-height: 1.45; overflow-wrap: anywhere; }
+
+/* ---- the graph ---- */
+.om-fig { margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.om-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); color: var(--ink-2); }
+.om-key { display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.om-sw { display: inline-block; inline-size: 0.65rem; block-size: 0.65rem; border-radius: 2px; flex: none; background: var(--p); }
+.om-key-join, .om-key-feed { display: inline-block; inline-size: 1.3rem; block-size: 0; flex: none; border-block-start: 3px solid var(--ink-3); }
+.om-key-feed { border-block-start: 1.5px dashed var(--ink-2); }
+.om-graph { border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface-raised); overflow: clip; min-block-size: 9rem; }
+.om-svg { display: block; direction: ltr; }
+.om-nograph { margin: 0; padding: var(--sp-3) var(--sp-4); border: 1px solid var(--hairline); border-radius: var(--radius); background: var(--surface-raised); }
+.om-cap { margin: 0; color: var(--ink-2); line-height: 1.5; max-inline-size: 70rem; }
+
+.om-node, .om-edge { cursor: pointer; transition: opacity var(--dur); outline: none; }
+.om-disc { fill: var(--surface-sunken); }
+.om-arc { fill: none; stroke: var(--p); }
+.om-halo { fill: none; stroke: none; stroke-width: 2; }
+.om-node.sel .om-halo { stroke: var(--ink); }
+.om-node:focus-visible .om-halo { stroke: var(--focus); stroke-dasharray: 3 2; }
+.om-name { font-family: var(--font-mono); font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+.om-sub { font-size: 11px; fill: var(--ink-2); text-anchor: middle; font-variant-numeric: tabular-nums; }
+/* a veil of the surface under the letters, so an edge passing under a label does not cross them */
+.om-name, .om-sub, .om-elabel text { paint-order: stroke; stroke: var(--surface-raised); stroke-width: 3px; stroke-linejoin: round; }
+.om-line { stroke: var(--ink-3); stroke-linecap: round; }
+.om-edge.feed .om-line { stroke: var(--ink-2); stroke-dasharray: 5 4; }
+.om-hit { stroke: transparent; stroke-width: 14; }
+.om-edge.sel .om-line, .om-edge:focus-visible .om-line { stroke: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .om-edge:hover .om-line { stroke: var(--ink-2); } .om-edge.sel:hover .om-line { stroke: var(--ink); } }
+.om-elabel { pointer-events: none; transition: opacity var(--dur); }
+.om-elabel rect { fill: var(--surface-raised); stroke: var(--hairline-strong); }
+.om-elabel text { font-size: 11px; fill: var(--ink-2); text-anchor: middle; stroke-width: 0; }
+.om-node.dim, .om-edge.dim, .om-elabel.dim { opacity: var(--om-dim); }
+
+/* ---- the matrix ---- */
+.om-tblwrap { flex: none; }
+.om-tbl { border-collapse: collapse; }
+.om-tcap { caption-side: top; text-align: start; padding: var(--sp-2) var(--sp-3); font-size: var(--text-sm); color: var(--ink-2); border-block-end: 1px solid var(--hairline); }
+.om-tbl th, .om-tbl td { padding: 0.3rem var(--sp-2); text-align: start; vertical-align: top; }
+.om-tbl th:first-child, .om-tbl td:first-child { padding-inline-start: var(--sp-3); }
+.om-tbl th:last-child, .om-tbl td:last-child { padding-inline-end: var(--sp-3); }
+.om-tbl thead th { font-weight: 500; color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; border-block-end: 1px solid var(--hairline-strong); }
+.om-tbl thead th .om-sw { margin-inline-end: 0.35rem; }
+.om-tbl thead th.num, .om-tbl td.num { text-align: end; }
+.om-tbl tbody th { font-weight: 400; white-space: nowrap; }
+.om-tbl tbody tr[aria-selected="true"] { background: var(--wash); box-shadow: inset 2px 0 0 var(--ink); }
+.om-tbl .om-kind { display: block; color: var(--ink-3); }
+.om-child .om-kind { padding-inline-start: 1.2rem; }
+.om-twig { color: var(--ink-3); }
+.om-owner { color: var(--ink-3); }
+.om-none { color: var(--ink-3); }
+.om-total { white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr:not(.om-child) > .om-total { font-weight: 600; }
+.om-dictrow td { color: var(--ink-2); font-size: var(--text-sm); white-space: normal; }
+.om-tbl tfoot th, .om-tbl tfoot td { border-block-start: 1px solid var(--hairline-strong); }
+.om-tbl tfoot th { font-weight: 600; white-space: nowrap; }
+.om-tbl tfoot td { font-weight: 400; white-space: normal; color: var(--ink-2); }
+.om-tbl tfoot td.om-total { color: var(--ink); font-weight: 600; white-space: nowrap; }
+
+/* a button that reads as text: no fill on hover, press or pressed (base.css fills a pressed button); the selection is a rule and a wash */
+.om .om-obj, .om .om-cell { border: 0; border-radius: var(--radius); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.om .om-obj { padding: 0; font-size: var(--text-sm); font-weight: 600; }
+.om .om-child .om-obj { font-weight: 400; }
+.om .om-obj[aria-pressed="true"] { background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.om .om-cell { display: flex; flex-direction: column; gap: 1px; inline-size: 100%; min-inline-size: 5.2rem; padding: 0.15rem 0.35rem; margin: -0.15rem -0.35rem; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.om .om-cell[aria-pressed="true"] { background: var(--wash-strong); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+@media (hover: hover) and (pointer: fine) { .om .om-obj:hover { background: none; text-decoration: underline; text-underline-offset: 3px; } .om .om-cell:hover { background: var(--wash); } .om .om-cell[aria-pressed="true"]:hover { background: var(--wash-strong); } }
+.om-c1 { display: flex; flex-wrap: wrap; column-gap: 0.4rem; }
+.om-c1 > span { white-space: nowrap; }
+.om-c1 > span + span { color: var(--ink-2); }
+.om-tbl td { white-space: normal; }
+.om-c2 { color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
+.om-c3 { display: flex; align-items: center; gap: 0.4rem; color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; }
+.om-bar { flex: 0 1 4.5rem; min-inline-size: 1.5rem; block-size: 6px; border-radius: 1px; background: var(--wash); overflow: clip; }
+.om-bar > b { display: block; block-size: 100%; min-inline-size: 2px; background: var(--p); }
+
+/* ---- the inspector ---- */
+.om-pathchip { display: inline-flex; align-items: center; gap: 0.35rem; font-size: var(--text-sm); color: var(--ink-2); white-space: nowrap; }
+.om-rel { font-weight: 400; color: var(--ink-2); font-size: var(--text-md); }
+.om-insp .kv { gap: 0.15rem var(--sp-3); }
+.om-insp .kv dd { font-variant-numeric: tabular-nums; }
+.om-ops dt { font-size: var(--text-xs); color: var(--ink); }
+.om-paths, .om-uses { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.om-paths li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-2); padding-block: 0.3rem; border-block-start: 1px solid var(--hairline); font-size: var(--text-sm); }
+.om-paths li:first-child, .om-uses li:first-child { border-block-start: 0; }
+.om-paths li > button { justify-self: start; display: inline-flex; align-items: center; gap: 0.35rem; text-align: start; overflow-wrap: anywhere; }
+.om-paths li > .xs { grid-column: 1; color: var(--ink-2); overflow-wrap: anywhere; }
+.om-paths li > .om-use-n { grid-column: 2; grid-row: 1; }
+.om-uses li { display: flex; flex-direction: column; gap: 1px; padding-block: 0.4rem; border-block-start: 1px solid var(--hairline); font-size: var(--text-sm); min-inline-size: 0; }
+.om-use-h { display: flex; align-items: baseline; gap: var(--sp-2); }
+.om-use-n { margin-inline-start: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.om-use-n.mono { font-size: var(--text-xs); color: var(--ink-2); }
+.om-use-sql { font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; overflow: clip; text-overflow: ellipsis; }
+.om-use-f { color: var(--ink-2); overflow-wrap: anywhere; }
+.om-use-a { display: flex; gap: var(--sp-3); color: var(--ink-2); }
+
+/* narrow: the detail goes under the map */
+@media (max-width: 56rem) {
+  .wb.wb-objects { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); }
+  .wb-objects .wb-list { border-inline-end: 0; border-block-end: 1px solid var(--hairline); }
+}

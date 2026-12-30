@@ -1,5 +1,5 @@
 import { useConsoleLayout } from './consoleLayout'
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { TraceDoc } from '../data/doc'
 import { StmtLink } from '../components/StmtLink'
@@ -7,7 +7,7 @@ import { OptMark } from '../components/OptMark'
 import { DumpMark } from '../components/DumpMark'
 import type { StmtStats } from '../data/types'
 import { fmtDur, fmtInt, fmtPct, fmtWall, preview, fmtCompact } from '../data/format'
-import { useStore, useActions } from '../state/session'
+import { useStore, useActions, useStoreApi } from '../state/session'
 import { quickSegments } from '../data/derive'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { StatementDetail } from './StatementDetail'
@@ -19,19 +19,46 @@ import { responseShare, responseUs, shareNote } from '../data/response'
 import type { CSSProperties } from 'react'
 import { enterFrom } from '../components/motion'
 import { filterStatements, rankStatements, stmtSorts } from '../data/stmtsearch'
-import type { StmtSortKey } from '../state/store'
+import type { StmtSortKey, Store } from '../state/store'
 import { pinnedFirst, markCss } from '../data/marks'
 import { StmtMarkControls, useDocMarks, PinIcon } from '../components/StmtMark'
 import { stmtRef } from '../data/annotations'
+import { ObjectMatrix } from './ObjectMatrix'
 
 const ROW_H = 76
+
+type StmtPane = 'statements' | 'objects'
+
+/** `State.stmtAsk` as of the last time a tab showed the object map: a larger count since means a statement was asked for. */
+const askSeen = new WeakMap<Store, number>()
+
+/**
+ * The Statements view: the statement list with the selected statement, or (the `Statements | Objects` segment over the list, kept in
+ * localStorage) the object map (views/ObjectMatrix.tsx). A request to show a statement (a sql_id link, a jump from another view, the object
+ * map's own "Row flow" links: `State.stmtAsk`) brings the list back, so no link lands on the map.
+ */
+export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; consoleLayout?: boolean }) {
+  const consoleLayout = useConsoleLayout(layout)
+  const store = useStoreApi()
+  const ask = useStore((s) => s.stmtAsk)
+  const [stored, setPane] = usePersisted<StmtPane>('mtkprof.stmt.pane', 'statements')
+  const asked = stored === 'objects' && ask > (askSeen.get(store) ?? 0)
+  const pane: StmtPane = stored === 'objects' && !asked ? 'objects' : 'statements'
+  useEffect(() => { if (asked) setPane('statements'); else if (pane === 'objects') askSeen.set(store, ask) }, [asked, pane, ask, store]) // eslint-disable-line react-hooks/exhaustive-deps
+  const switcher = (
+    <span className="seg wb-pane" role="group" aria-label="Statements view">
+      <button aria-pressed={pane === 'statements'} onClick={() => setPane('statements')} title="the statements, ranked, with the selected one's detail">Statements</button>
+      <button aria-pressed={pane === 'objects'} onClick={() => { askSeen.set(store, ask); setPane('objects') }} title="the object map: the tables, indexes and sequences the plans touch, how each is reached and which are joined">Objects</button>
+    </span>
+  )
+  return pane === 'objects' ? <ObjectMatrix doc={doc} consoleLayout={consoleLayout} switcher={switcher} /> : <StatementList doc={doc} consoleLayout={consoleLayout} switcher={switcher} />
+}
 
 /**
  * Two panes: the ranked statement list and the selected statement (its context is a section of the detail).
  * `consoleLayout` (the desktop's console) marks the root `wb-console` and lays the detail out as panels; the list and its keys are the same.
  */
-export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; consoleLayout?: boolean }) {
-  const consoleLayout = useConsoleLayout(layout)
+function StatementList({ doc, consoleLayout, switcher }: { doc: TraceDoc; consoleLayout: boolean; switcher: ReactNode }) {
   const actions = useActions()
   const sel = useStore((s) => s.selection.stmt)
   const inclusive = useStore((s) => s.inclusive)
@@ -100,7 +127,7 @@ export function Statements({ doc, consoleLayout: layout }: { doc: TraceDoc; cons
     <div className={'wb' + (consoleLayout ? ' wb-console' : '')} style={listW ? ({ '--list-w': `${listW}px` } as CSSProperties) : undefined}>
       <aside className="wb-list" aria-label="Statements">
         <div className="wb-head">
-          <div className="t"><h2>Statements</h2><span className="dim">{narrowed ? rows.length : rows.length === doc.statements.length ? rows.length : `${rows.length} of ${doc.statements.length}`}</span></div>
+          <div className="t">{switcher}<span className="dim">{narrowed ? rows.length : rows.length === doc.statements.length ? rows.length : `${rows.length} of ${doc.statements.length}`}</span></div>
           {narrowed && <p className="xs dim" title="window, selected files and session contexts">{rows.length} of {ss.total} statements in scope{ss.loading ? ' …' : ''}</p>}
           {pinnedHidden > 0 && <p className="xs dim mk-hidden" title="a pin keeps a statement at the top of the list; the filter text, no SYS and the scope (window, files, sessions) still hide it"><PinIcon /> {pinnedHidden} pinned {pinnedHidden === 1 ? 'statement is' : 'statements are'} not listed (filter or scope)</p>}
           {ss.notice && <p className="xs callout">{ss.notice}</p>}

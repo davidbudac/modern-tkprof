@@ -147,3 +147,30 @@ export function objText(info: ObjInfo, opts: NameOpts, pdb?: string): string {
   const p = objParts(info, opts, pdb)
   return `${p.pdb ? `${p.pdb}/` : ''}${p.owner ? `${p.owner}.` : ''}${p.name}${p.sub ? `.${p.sub}` : ''}${p.num !== undefined ? ` #${p.num}` : ''}`
 }
+
+/** access operations that name an object after them */
+const ACCESS = /^(TABLE ACCESS (?:BY (?:LOCAL |GLOBAL )?INDEX ROWID(?: BATCHED)?|BY USER ROWID|BY ROWID RANGE|FULL|CLUSTER|HASH|SAMPLE|STORAGE FULL|INMEMORY FULL)|INDEX (?:RANGE SCAN(?: DESCENDING)?|UNIQUE SCAN|FULL SCAN(?: DESCENDING)?|FAST FULL SCAN|SKIP SCAN|(?:FULL|RANGE) SCAN \(MIN\/MAX\)|SAMPLE FAST FULL SCAN)|BITMAP INDEX (?:SINGLE VALUE|RANGE SCAN|FULL SCAN|FAST FULL SCAN)|FIXED TABLE (?:FULL|FIXED INDEX)|MAT_VIEW (?:REWRITE )?ACCESS (?:FULL|BY INDEX ROWID)) (\S+)$/i
+
+/**
+ * A line's operation and object. The trace's text is "op object", and the model does not always split it where it should:
+ * a line without an obj# keeps the object in its operation ("FIXED TABLE FULL X$KXFPSST"), and a partitioned line's
+ * "PARTITION: start stop" takes the place of the object ("TABLE ACCESS FULL SALES_P PARTITION: KEY" + "1048575", or
+ * "… SALES_P PARTITION: KEY" + "KEY": both parsers take the last word). So: the partition bounds go, a known access
+ * operation takes the word after it, else the line's own object, else a last word that operation words never look like
+ * (with $, #, _ or a digit). SQL heat (data/sqlheat.ts) and the object map (data/objmatrix.ts) read a line through it; the
+ * parsers, the exports and the Trace view keep what the model has.
+ */
+export const splitOp = (l: Pick<PlanLine, 'op' | 'object'>): { op: string; obj: string } => {
+  const own = (l.object ?? '').trim()
+  const full = `${l.op} ${own}`.replace(/\s+/g, ' ').trim().replace(/ PARTITION: \S+(?: \S+)?$/i, '')
+  let op = full, obj = ''
+  const k = ACCESS.exec(full)
+  if (k) { op = k[1]; obj = k[2] }
+  else if (own && full.toUpperCase().endsWith(' ' + own.toUpperCase())) { op = full.slice(0, -own.length - 1); obj = own }
+  else {
+    const m = /^(.+) (\S*[$#_0-9]\S*)$/.exec(full)
+    if (m && !/[()/:]/.test(m[2])) { op = m[1]; obj = m[2] }
+  }
+  if (obj.includes('.')) obj = obj.slice(obj.lastIndexOf('.') + 1)
+  return { op: op.toUpperCase(), obj: obj.replace(/"/g, '') }
+}
