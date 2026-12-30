@@ -262,6 +262,7 @@ func TestContractSchemas(t *testing.T) {
 		"ExpEvent": analyze.ExpEvent{}, "ExpComponent": analyze.ExpComponent{}, "CallStats": analyze.CallStats{}, "Link": analyze.Link{},
 		"IOMap": analyze.IOMap{}, "IOMapFile": analyze.IOMapFile{}, "IOHot": analyze.IOHot{}, "IOHotRun": analyze.IOHotRun{},
 		"IOObjStat": analyze.IOObjStat{}, "IOStmtStat": analyze.IOStmtStat{}, "IODensity": analyze.IODensity{}, "IODensityPanel": analyze.IODensityPanel{},
+		"Gaps": analyze.Gaps{}, "GapCell": analyze.GapCell{}, "GapEvent": analyze.GapEvent{}, "GapRow": analyze.GapRow{},
 		"RefCounts": report.RefCounts{}, "RefStatus": RefStatus{}, "RefScript": RefScript{}, "RefPasteRequest": RefPasteRequest{}, "RefPasted": RefPasted{},
 		"CutPlan": cut.Plan{}, "CutPiece": cut.Piece{}, "CutRun": cut.Run{}, "CutFileRuns": cut.FileRuns{}, "CutStmt": cut.StmtCut{}, "CutCheck": cut.Check{},
 		"ListedFile": ListedFile{}, "FileList": FileList{}, "TracePeek": peek.Summary{}, "PeekSession": peek.Session{}, "PeekSection": peek.SectionCount{},

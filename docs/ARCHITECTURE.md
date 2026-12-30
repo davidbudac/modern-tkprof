@@ -574,6 +574,7 @@ Every row that carries a trace `line` also carries `ctx` (the context id; `/api/
 | `/api/lines/delta?file&min&limit` | `{lines:[[line,us]],truncated}`: the lines of the file whose Δ, the `tim` minus the `tim` of the timed line before (calls, waits, PARSING IN CURSOR lines and XCTENDs in line order, a line in two tables once, `tim=0` neither a Δ nor a reference), is at least `min` µs (default 1000), at most `limit` (default 20 000, max 100 000): the largest are kept (earlier line on a tie), listed in line order. The Lines view's Δ filter (highlight or filter). One merge walk over the four sorted sources (`lines_delta.go`) |
 | `/api/lines/events?file&ids&limit` | `{total,lines,matches,calls,runs:[[from,to]],truncated}`: the lines the event filter keeps in a file: the kept calls' lines with their waits and BINDS blocks, and a matching wait between calls with the line on either side (`lines_events.go`). `matches` = WAIT lines of the events, `calls` = calls they happened in; `runs` merged, in line order, at most `limit` (default 100 000), the earliest kept. `ids` required; an unknown one is a 400 |
 | `/api/lines/stmts?file&ids&limit&union&bins` | The lines of a file that belong to a set of statements, by the same predicate as the per-line `s` id of `annot=2` pages (the Trace pane's highlight): default `{total,stmts:[{id,lines,runs:[[from,to]]}],truncated}` (one entry per requested id, in order; runs merged, in line order, at most `limit` (default 100 000, max 500 000) in all, the earliest kept; `lines` is the whole-file count); `union=1` `{total,lines,runs,truncated}` (the ids together, the statement filter); `bins=B` (1..2000, the layout of `lines/profile`) `{total,buckets,size,stmts:[{id,lines,counts}]}` (the map of the highlighted statements, no truncation). Built without reading the file: `lines_stmts.go` sweeps the call rows (a call's statement holds from its line to the next call row: annot2's "the call before" rule), the wait rows and the claims whose lines annot2 gives by kind (a cursor's PARSING IN CURSOR block read from its line to END OF STMT, a failed parse's PARSE ERROR line and text, the `=====` rule directly above a cursor's first line (the cursor's, not the call before's), a plan's STAT lines, a BINDS block to the call it is attached to: `bindOwner`'s rule resolved in one pass), into runs `(start, statement)` kept per file in the `Server` and rebuilt when the file grows or its rows change. Checked against annot=2 for every line of every fixture (`TestStmtMapMatchesAnnot`; the SQLT trace's first PL/SQL block has a `len=` its text does not reach, so the parser reads three PARSING IN CURSOR blocks as statement text and the model has no cursor for them: ~100 lines where annot=2 says the cursor before and the map the call before). 28 ms on the 112 k-line SQLT trace |
+| `/api/gaps?top=&bin=` (+ `from`, `to`, `contexts`) | `analyze.GapsOn` (`gaps.go`, docs/DESIGN.md § Client gaps): the idle waits between calls in scope as an exact histogram of their length (`cells`: bin = `floor(10·log10(µs))` × kind and rows bucket of the call before × statement, with count, time, min and max), their idle events, the 50 statements with the most gap time and the `top` longest gaps (default 500, at most 5,000) with the WAIT line and the line of the call before. `bin` restricts only `top` to the gaps of one bin. `events` and `idle` are accepted and change nothing (a gap is an idle wait; the event filter does not narrow them). |
 
 `FactSource` gained `RowsOfContext`, `CallAt` and `WaitAt` for this: a binary search reads single fixed-width spill records, it never scans. `at` assumes the calls of one file are adjacent rows in line order, which holds for the builder's output; a plan's file is inferred (see `files()` in `at.go`) because `Plan` has no context.
 
@@ -1844,6 +1845,20 @@ co-stall (`found`) with its `beaten` count and verdict, which nothing shows (kep
 chance test still runs on every parse; it stops early when nothing can pass (the control sets: 14 and 111
 rotations).
 
+#### Client gaps (`gaps.go`)
+
+`GapsOn(ctx, m, src, f, top, bin)` answers the Client gaps section of the Sessions view (docs/DESIGN.md § Client gaps)
+in two passes over `src`, never nested (the disk source has two scan slots): the waits first, keeping for every gap
+(`Between` and `Idle`, in f's window and contexts, not of a PX slave attached to a coordinator in scope) 16 bytes in a
+chain per context, the idle events and a min-heap of the `top` longest; then the calls of those contexts, where the last
+`dep=0` call on an earlier line settles each gap's kind, rows bucket and statement and adds it to its cell. Statements
+beyond the 50 with the most gap time fold into id −1. `gapBin` compares against exact integer edges (`math/big`), since
+`math.Log10` is not exact at them. The browser's twin is `data/gaps2.ts` (`gapsOf`, and the figure's arithmetic:
+`spectrum`, `gapModes`, `gapAfter`, `gapMedians`, `caughtBy`, `gapAxis`, `gapBars`, `placeLabels`);
+`web/src/lib/data/testdata/gaps-case.json` (written by `TestGapsCaseCurrent -update-gaps-case`) keeps the two equal.
+The view is `views/ClientGaps.tsx` with `styles/clientgaps.css`; `DataSource.gaps` answers `null` for an engine without
+the endpoint (404).
+
 ## Repository layout
 
 ```
@@ -1874,6 +1889,7 @@ web/                Vite + TypeScript UI (web/vendor/ora-plan-core: vendored sha
                     testdata/ the cases shared with Go (iomap-case.json, findings-*.json.gz, …)
                     lockqueue.ts (views/LockQueues.tsx, styles/lockqueues.css: the Timeline by lock), testdata/lockwaits-case.json
                     cursorlives.ts: the cursor ledger (views/CursorLedger.tsx, styles/cursorledger.css): the twin of CursorLivesOn, its lanes and marks
+                    ClientGaps.tsx + data/gaps2.ts + styles/clientgaps.css: the client gaps of the Sessions view (internal/analyze/gaps.go, internal/slice/gaps.go: /api/gaps; testdata/gaps-case.json)
   web/dev/          dev harnesses outside the production build (opt.html: the 10053 view on a model and a trace of the repository)
   web/src/lib/shell/ the shell behaviour both front ends share (view table, tabs, keys, panes, inspector, URL hash, error boundary)
   web/src/app/      the standalone shell (App, TopBar, main) used by html and serve

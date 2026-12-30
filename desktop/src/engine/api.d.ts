@@ -2306,6 +2306,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/gaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The client gaps in scope (idle waits between calls) by length, and the longest (the Sessions view's Client gaps)
+         * @description `analyze.GapsOn` (docs/DESIGN.md § Client gaps): a gap is a wait between calls of the Idle class, in practice `SQL*Net message from client`. Every gap in scope (not a sample) is counted into `cells`: its length bin (`floor(10 · log10(µs))`) and, of the call before it, the kind, the rows and the statement. The call before a gap is the last depth-0 call of the gap's context on an earlier trace line; it is not the wait's own call, which is the next call on its cursor number. A gap is in the window when its `[tim − ela, tim]` overlaps it; the call before it is found whether or not it is in the window. The gaps of a PX slave attached to a coordinator in scope are left out. The `top` longest gaps (with `bin`, of that bin) come as rows with their trace line. `idle` and `events` are accepted and change nothing: a gap is an idle wait, and the event filter does not narrow them.
+         */
+        get: operations["sliceGaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6290,6 +6310,62 @@ export interface components {
             parseUs: number;
             us: number;
         };
+        /** @description analyze.Gaps, the answer of api/gaps */
+        Gaps: {
+            /** @description gaps in scope */
+            n: number;
+            /** @description Σ their time, µs */
+            us: number;
+            /** @description every gap counted, sparse, by bin, kind, rowsBucket and stmt */
+            cells: components["schemas"]["GapCell"][];
+            /** @description the 50 statements with the most gap time after their calls, most first; a cell of another statement has stmt -1 */
+            stmts: number[];
+            /** @description the wait events of the gaps, most time first */
+            events: components["schemas"]["GapEvent"][];
+            /** @description the longest gaps (of one bin when the request names one), longest first, then in trace order */
+            top: components["schemas"]["GapRow"][];
+        };
+        /** @description analyze.GapCell, the gaps of one length bin after one kind of call; a gap with no earlier call has kind, rowsBucket and stmt -1 */
+        GapCell: {
+            /** @description floor(10 · log10(ela µs)), 0 for a gap under 1 µs */
+            bin: number;
+            /** @description the kind of the call before (trace.CallKind) */
+            kind: number;
+            /** @description its rows (0 none, 1 one, 2 2 to 10, 3 11 to 100, 4 101 to 1,000, 5 more) */
+            rowsBucket: number;
+            /** @description its statement when it is one of Gaps.stmts, else -1 */
+            stmt: number;
+            n: number;
+            us: number;
+            /** @description the shortest gap of the cell, µs */
+            min: number;
+            /** @description the longest, µs */
+            max: number;
+        };
+        /** @description analyze.GapEvent, a wait event of the gaps */
+        GapEvent: {
+            event: number;
+            n: number;
+            us: number;
+        };
+        /** @description analyze.GapRow, one gap (its WAIT line) and the call before it (kind -1, stmt -1, r 0, prevLine 0 when there is none) */
+        GapRow: {
+            /** @description the trace line of the wait (in the file of ctx) */
+            line: number;
+            ctx: number;
+            /** @description the end of the gap */
+            tim: number;
+            ela: number;
+            event: number;
+            /** @description the kind of the call before (trace.CallKind) */
+            kind: number;
+            /** @description its statement */
+            stmt: number;
+            /** @description its rows */
+            r: number;
+            /** @description its trace line */
+            prevLine: number;
+        };
     };
     responses: {
         /** @description bad request */
@@ -9624,6 +9700,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CursorLives"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
+        };
+    };
+    sliceGaps: {
+        parameters: {
+            query?: {
+                /** @description the longest gaps listed at most */
+                top?: number;
+                /** @description list the longest gaps of this bin only (cells, n and us stay those of every bin); absent = of every bin */
+                bin?: number;
+                /** @description scope start, tim in µs (a row is in when its [tim-ela, tim] overlaps the scope) */
+                from?: components["parameters"]["From"];
+                /** @description scope end, tim in µs (0 = open; not before from) */
+                to?: components["parameters"]["To"];
+                /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
+                contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
+                /** @description include idle waits */
+                idle?: components["parameters"]["Idle"];
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the gaps in scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Gaps"];
                 };
             };
             400: components["responses"]["SliceBadRequest"];

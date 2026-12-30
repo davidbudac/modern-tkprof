@@ -28,13 +28,14 @@
 //	/api/io/hot          block reads per block: the hottest runs of blocks, exact numbers per object and statement
 //	/api/locks/waits     the enqueue waits in scope with the lock each names (the Timeline's lock queues)
 //	/api/cursors/lives   the cursor lives in scope: first call to CLOSE, with the parse and the close type (the cursor ledger)
+//	/api/gaps            the client gaps (idle waits between calls) by length, and the longest
 //
 // Common scope parameters: from, to (tim in µs, a row is in when its
 // [tim-ela, tim] interval overlaps), contexts (comma separated ids), stmt,
 // event (waits only) and idle=0|1 (waits; default 1). events (comma separated
 // ids) is the app-wide event filter: only the calls one of these events happened
-// in, whole, and the events' own waits (analyze.EventKeep). /api/findings and
-// /api/experiences do not apply it; /api/cut refuses it.
+// in, whole, and the events' own waits (analyze.EventKeep). /api/findings,
+// /api/experiences and /api/gaps do not apply it; /api/cut refuses it.
 package slice
 
 import (
@@ -229,6 +230,7 @@ func (s *Server) routes() map[string]func(context.Context, url.Values) (any, err
 		"/api/locks/waits":       s.lockWaits,
 		"/api/exec/swarm":        s.execSwarm,
 		"/api/cursors/lives":     s.cursorLives,
+		"/api/gaps":              s.gaps,
 	}
 	if s.lis != nil {
 		routes["/api/lines/at"] = s.linesAt

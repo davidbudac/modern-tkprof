@@ -19,11 +19,21 @@ function decade(us: number): number {
   return d
 }
 
-/** The bin of a duration: floor(10 · log10(us)), 0 for a value under 1 µs. A power of ten always starts its bin (1,000 µs is bin 30). */
+/**
+ * The bin of a duration: floor(10 · log10(us)), 0 for a value under 1 µs. A power of ten always starts its bin (1,000 µs is bin 30).
+ * A whole value so near a bin edge that the rounding of log10 would decide (251,188,643,150,958 µs is the last of bin 143) is placed
+ * by whole-number arithmetic, so the bin is the engine's for every whole duration (analyze.gapBin).
+ */
 export function logBin(us: number): number {
   if (!(us >= 1)) return 0
   const d = decade(us)
-  return 10 * d + Math.min(9, Math.max(0, Math.floor(10 * Math.log10(us / pow10(d)))))
+  const t = 10 * Math.log10(us / pow10(d)), k = Math.min(9, Math.max(0, Math.floor(t)))
+  if (Math.abs(t - Math.round(t)) < 1e-9 && Number.isSafeInteger(us)) {
+    // bin b holds us when 10^b ≤ us^10: try the edge the value is near
+    const edge = 10 * d + Math.round(t)
+    return BigInt(us) ** 10n >= 10n ** BigInt(edge) ? edge : edge - 1
+  }
+  return 10 * d + k
 }
 
 /** The lower edge of a bin, 10^(bin / 10): a whole power of ten where the bin starts a decade. */

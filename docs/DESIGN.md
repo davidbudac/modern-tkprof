@@ -2544,3 +2544,47 @@ the workload set 343 / 130 / 75 / 32, 50 / 36 / 0 / 253, 4.
 
 **Not done (open)**: the mode in the URL hash; a lane per session; an MCP tool; lives in an aggregate document without
 facts.
+## Client gaps (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` package C, Client rhythm)
+
+The pauses between database calls by length, in the Sessions view above the user experiences: what the client does
+between calls (network round trips, row processing, a person thinking), and the figure in which the think time of the
+experiences is chosen.
+
+- **Where.** No new tab (plan § 10): a section of the Sessions view, beside the experiences, whose threshold it sets.
+- **A gap** is an idle wait between two calls (`waits.flags`: `Between` and `Idle`; in the fixtures every one is
+  `SQL*Net message from client`, a trace can hold others and the header then names them with their counts). Its length
+  is the wait's `ela`. Gaps of PX slaves attached to a coordinator in scope are left out, as their lanes are elsewhere.
+- **The call before a gap** is the last top-level call (`dep=0`) of the gap's *context* on an earlier trace line; never
+  the wait's own call, which is the next call on that cursor number. A gap before any top-level call of its context has
+  none ("no earlier call", hatched in every colouring).
+- **Exact histogram on the server** (plan § 10): bin = `floor(10·log10(µs))`, ten bins a decade, the same in Go
+  (`gapBin`, exact integer edges `ceil(10^(b/10))`) and in the browser (`logBin`, made exact at the edges for this).
+  A cell is one (bin, kind of the call before, rows bucket, statement) with its count, time and shortest and longest gap;
+  rows buckets are none, 1, 2–10, 11–100, 101–1,000, more. The 50 statements with the most gap time keep their id, the
+  others fold into one. The figure never samples: every gap is in a cell.
+- **Scope.** The window (a gap is in when `[tim − ela, tim]` overlaps it) and the session selection. The event filter
+  and the idle toggle are not applied (a gap is an idle wait by definition; the header says "not narrowed by the event
+  filter"), as with the experiences.
+- **No rule calls a distribution bimodal** (plan § 10). Modes are only a way to label: the counts per bin smoothed 1-2-1,
+  cut where a valley is under half the lower of its two neighbouring peaks. Each label states counts, the share of the
+  gap time, the shortest and longest gap, and what the gaps mostly follow (the commonest kind of call, with its statement
+  when one has more than half of that kind).
+- **Medians only when exact.** A label gives the median gap and median rows only when the listed gaps hold every gap of
+  the mode (a trace with more gaps than rows listed has the longest only); otherwise the range alone.
+- **The think-time cut** is the store's `thinkUs`, drawn as a line: drag it (or the arrow keys, ten round steps a decade)
+  and the experiences recompute on release. Its flag counts the gaps at or above it: exact from the listed gaps when they
+  reach down to the cut, otherwise from the cells and marked "about". A dragged cut is rounded to two significant digits.
+- **Every mark leads to its trace lines.** A bar is a button: it restricts the table under the figure to the gaps of that
+  bin (asked from the source with `bin=`, so a bar of a large trace lists its own gaps, not the longest of all); each row
+  links the WAIT line and the line of the call before. Nothing is hover-only: the counts are in the legend, the labels
+  and the table.
+- **Colourings.** Rows of the call before (one ramp of the CPU hue), its kind (the Timeline's phase shades), its
+  statement (the categorical colours, seven hues in up to four shades for the 50; the folded rest grey). Bar height is
+  the time in the gaps or their count; the other is the strip underneath.
+- **Under 20 gaps** the section is a header line with a *Show* button (a spectrum of a handful says little).
+- **Differences from the plan's shape.** `Gaps` also carries `events` (the idle events of the gaps), `min`/`max` per
+  cell and the event of each listed gap; the request takes `bin`; `GapsOn` takes the model (PX slaves) and the bin. The
+  mock-up's per-statement table is not built (the statement colouring and the table's Statement column cover it).
+- **Not done.** The call before is looked for in the gap's own context (the plan's rule), not its session: a gap that
+  is the first row of a new context (the session's module or action changed just before it) has none, though the session
+  made calls earlier. On the fixtures the two rules give the same answer. No pivot dimension for gaps, no export.

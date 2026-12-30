@@ -520,6 +520,17 @@ the selection. Lives too close to draw apart are one thicker bar: click it for i
 over it to narrow the window and split it. Click a life for its numbers and its trace line. The
 statement inspector's Parse row and the findings about parsing and closing have *show in cursor
 ledger*, which opens this for their statement.
+**Client gaps.** In Sessions, above the user experiences: every pause between two database calls
+(the session waiting for the client), by length on a log scale. Bars are the time spent in gaps of
+that length (*Count* shows how many instead; the other is the strip underneath), coloured by the rows
+the call before the gap returned, by its kind, or by its statement. Labels above the groups say how
+many gaps they hold, their share of the gap time, their range and what they mostly follow: thousands
+of gaps of a millisecond after fetches of 500 rows are round trips, a few of seconds are a person.
+Click a bar to list its gaps (each with its trace line and the line of the call before); Esc or
+*All bins* lists the longest again. The dashed line is the think time of the user experiences: drag
+it (or use the arrow keys) and the experiences below are cut again; its flag says how many gaps are
+at or above it. Not narrowed by the event filter. With fewer than 20 gaps the section is one line
+with a *Show* button.
 
 ## The 10053 view
 

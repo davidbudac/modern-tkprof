@@ -3991,6 +3991,50 @@ paths:
                 $ref: "#/components/schemas/CursorLives"
         "400":
           $ref: "#/components/responses/SliceBadRequest"
+  /s/{id}/api/gaps:
+    get:
+      operationId: sliceGaps
+      summary: The client gaps in scope (idle waits between calls) by length, and the longest (the Sessions view's Client gaps)
+      description: >-
+        `analyze.GapsOn` (docs/DESIGN.md § Client gaps): a gap is a wait between calls of the Idle class, in practice
+        `SQL*Net message from client`. Every gap in scope (not a sample) is counted into `cells`: its length bin
+        (`floor(10 · log10(µs))`) and, of the call before it, the kind, the rows and the statement. The call before a gap
+        is the last depth-0 call of the gap's context on an earlier trace line; it is not the wait's own call, which is
+        the next call on its cursor number. A gap is in the window when its `[tim − ela, tim]` overlaps it; the call
+        before it is found whether or not it is in the window. The gaps of a PX slave attached to a coordinator in scope
+        are left out. The `top` longest gaps (with `bin`, of that bin) come as rows with their trace line. `idle` and
+        `events` are accepted and change nothing: a gap is an idle wait, and the event filter does not narrow them.
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - name: top
+          in: query
+          description: the longest gaps listed at most
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5000
+            default: 500
+        - name: bin
+          in: query
+          description: list the longest gaps of this bin only (cells, n and us stay those of every bin); absent = of every bin
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 189
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
+        - $ref: "#/components/parameters/Idle"
+      responses:
+        "200":
+          description: the gaps in scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Gaps"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
 components:
   securitySchemes:
     bearer:
@@ -11367,3 +11411,101 @@ components:
           type: integer
         us:
           type: integer
+    Gaps:
+      type: object
+      description: analyze.Gaps, the answer of api/gaps
+      required: [n, us, cells, stmts, events, top]
+      properties:
+        n:
+          type: integer
+          description: gaps in scope
+        us:
+          type: integer
+          description: Σ their time, µs
+        cells:
+          type: array
+          description: every gap counted, sparse, by bin, kind, rowsBucket and stmt
+          items:
+            $ref: "#/components/schemas/GapCell"
+        stmts:
+          type: array
+          description: the 50 statements with the most gap time after their calls, most first; a cell of another statement has stmt -1
+          items:
+            type: integer
+        events:
+          type: array
+          description: the wait events of the gaps, most time first
+          items:
+            $ref: "#/components/schemas/GapEvent"
+        top:
+          type: array
+          description: the longest gaps (of one bin when the request names one), longest first, then in trace order
+          items:
+            $ref: "#/components/schemas/GapRow"
+    GapCell:
+      type: object
+      description: analyze.GapCell, the gaps of one length bin after one kind of call; a gap with no earlier call has kind, rowsBucket and stmt -1
+      required: [bin, kind, rowsBucket, stmt, n, us, min, max]
+      properties:
+        bin:
+          type: integer
+          description: floor(10 · log10(ela µs)), 0 for a gap under 1 µs
+        kind:
+          type: integer
+          description: the kind of the call before (trace.CallKind)
+        rowsBucket:
+          type: integer
+          description: its rows (0 none, 1 one, 2 2 to 10, 3 11 to 100, 4 101 to 1,000, 5 more)
+        stmt:
+          type: integer
+          description: its statement when it is one of Gaps.stmts, else -1
+        n:
+          type: integer
+        us:
+          type: integer
+        min:
+          type: integer
+          description: the shortest gap of the cell, µs
+        max:
+          type: integer
+          description: the longest, µs
+    GapEvent:
+      type: object
+      description: analyze.GapEvent, a wait event of the gaps
+      required: [event, n, us]
+      properties:
+        event:
+          type: integer
+        n:
+          type: integer
+        us:
+          type: integer
+    GapRow:
+      type: object
+      description: analyze.GapRow, one gap (its WAIT line) and the call before it (kind -1, stmt -1, r 0, prevLine 0 when there is none)
+      required: [line, ctx, tim, ela, event, kind, stmt, r, prevLine]
+      properties:
+        line:
+          type: integer
+          description: the trace line of the wait (in the file of ctx)
+        ctx:
+          type: integer
+        tim:
+          type: integer
+          description: the end of the gap
+        ela:
+          type: integer
+        event:
+          type: integer
+        kind:
+          type: integer
+          description: the kind of the call before (trace.CallKind)
+        stmt:
+          type: integer
+          description: its statement
+        r:
+          type: integer
+          description: its rows
+        prevLine:
+          type: integer
+          description: its trace line

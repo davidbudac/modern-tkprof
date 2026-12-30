@@ -34,6 +34,7 @@ import { experiencesOf, longestExperiences, type Experiences } from './experienc
 import { lockWaitsOf, type LockWaits } from './lockqueue'
 import { swarmOf, SWARM_LIMIT, type ExecSwarm } from './swarm'
 import { cursorLivesOf, type CursorLives } from './cursorlives'
+import { gapsOf, type Gaps } from './gaps2'
 
 export type Maybe<T> = T | Promise<T>
 
@@ -211,6 +212,12 @@ export interface DataSource {
    * available (no facts, or an engine without `api/cursors/lives`).
    */
   cursorLives(scope: Scope, o: { stmt?: ID; limit: number }, signal?: AbortSignal): Maybe<CursorLives | null>
+  /**
+   * The client gaps in scope (window and contexts; the event filter and the idle toggle do not apply): the idle waits between
+   * calls counted by length and by the call before each, and the `top` longest, of every bin or of `bin` only (data/gaps2.ts).
+   * null = not available (no facts, or an engine without `api/gaps`).
+   */
+  gaps(scope: Scope, top: number, bin?: number, signal?: AbortSignal): Maybe<Gaps | null>
   /**
    * Where names from the names script go (data/refimport.ts): the server behind the document; null = none (a document
    * on its own). A server without the routes (`mtkprof serve`, an older engine) answers its calls with a 404.
@@ -539,6 +546,17 @@ export class LocalSource implements DataSource {
   cursorLives(scope: Scope, o: { stmt?: ID; limit: number }): CursorLives | null {
     return this.doc.hasFacts ? cursorLivesOf(this.doc, scope, o) : null
   }
+  private lastGaps: { key: string; out: Gaps }[] = []
+  gaps(scope: Scope, top: number, bin?: number): Gaps | null {
+    if (!this.doc.hasFacts) return null
+    const key = `${scope.window ? `${scope.window.startTim}:${scope.window.endTim}` : ''}|${scope.contexts ? [...scope.contexts].sort((a, b) => a - b).join(',') : '*'}|${top}|${bin ?? -1}`
+    let hit = this.lastGaps.find((x) => x.key === key)
+    if (!hit) { // the figure and its table ask for the same scope, one with a bin
+      hit = { key, out: gapsOf(this.doc, scope, top, bin ?? -1) }
+      this.lastGaps = [hit, ...this.lastGaps].slice(0, 2)
+    }
+    return hit.out
+  }
 }
 
 /** the experiences a source lists at most (the longest): a strip draws no more, a list shows fewer */
@@ -590,6 +608,7 @@ export class RemoteSource implements DataSource {
   private noExecSwarm = false
   /** the same for `api/cursors/lives` */
   private noCursorLives = false
+  private noGaps = false
 
   readonly refs: RefImporter
 
@@ -900,6 +919,16 @@ export class RemoteSource implements DataSource {
       return await this.get<CursorLives>('cursors/lives', { limit: Math.max(1, Math.floor(o.limit)), stmt: o.stmt, ...p }, signal)
     } catch (err) {
       if (err instanceof HttpError && err.status === 404) { this.noCursorLives = true; return null }
+      throw err
+    }
+  }
+  async gaps(scope: Scope, top: number, bin?: number, signal?: AbortSignal): Promise<Gaps | null> {
+    if (this.noGaps) return null
+    try {
+      // the event filter does not narrow the gaps: left out, so one answer serves with and without it
+      return await this.get<Gaps>('gaps', { top: Math.max(1, Math.floor(top)), bin, ...scopeParams({ ...scope, events: null }, false) }, signal)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) { this.noGaps = true; return null }
       throw err
     }
   }
