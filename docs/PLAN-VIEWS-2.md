@@ -320,7 +320,7 @@ shows one tight group.
 
 ### C1 Definition
 
-- A **gap** is a wait flagged between **and** idle (`waits.flags` bits 1 and 2; model
+- A **gap** is a wait flagged between **and** idle (`waits.flags` values 1 and 2; model
   `Wait.Between`, `Wait.Idle`, `model.go:251-252`). In the fixtures these are all
   `SQL*Net message from client`; other idle between-call events (`PL/SQL lock timer` is in-call,
   `SQL*Net message from dblink` could occur) are kept and named in the legend.
@@ -390,8 +390,8 @@ Go: `GapsOn` on `io_waits.trc` and `think_time.trc` gives § 2; the call before 
 wait's `call` in those fixtures; a gap with no earlier call gets bucket −1; spill parity; shared
 case. TS: `gapsOf` = the case; `gapModes` on both fixtures; `caughtBy` at 1 s = 3 gaps and at
 1 ms = 6 on `think_time`.
-Done when § 2's table is reproduced in both shells and dragging the cut to 100 ms on
-`think_time.trc` turns three experiences into six.
+Done when § 2's table is reproduced in both shells and dragging the cut from 1 s to 100 ms on
+`think_time.trc` changes "gaps at or above the cut" from 3 to 6 and the experience list recomputes.
 
 ## 7. Package Q: Queue
 
@@ -449,8 +449,12 @@ Only the clock with the most enqueue waits is drawn; `otherClocks` is written on
 ### Q4 Component: `web/src/lib/views/LockQueues.tsx` + `styles/lockqueues.css`
 
 - Mounted in `Timeline.tsx` at line 199 as a third value of `timelineBy` (`store.ts:123`):
-  `by statement | by session | by lock`, the last shown only when the trace has enqueue waits
-  (ask the endpoint once; cache per scope). It shares the Minimap, the window bar and the
+  `by statement | by session | by lock`. Today the segment is drawn only for more than one session
+  (`manySessions`, `Timeline.tsx:43, 186`): change that so the segment is drawn whenever it has two
+  or more values, with `by session` still needing more than one session, `by lock` needing enqueue
+  waits (ask the endpoint once; cache per scope) and `by cursor` (§ 8) always there. A
+  single-session trace then shows `by statement | by cursor`, plus `by lock` when it has enqueue
+  waits. A stored value the trace cannot show falls back to `by statement`. It shares the Minimap, the window bar and the
   experience strip above it. `EventDetail.tsx` gets a "Lock queues" link in its Facts for an
   enqueue event, as it has an I/O map link at line 105 for block I/O.
 - The mock-up's overview was sparse (a queue lasts a second in a minute of trace). So the layout
@@ -477,7 +481,7 @@ Go: the decoder; `LockWaitsOn` on `lock_episodes_big` = 123 waits, 36,443,068 µ
 shared case. TS: 42 resources, 18 queues, the distribution of § 2, drain 1,286 µs, order; TM and
 mode-4 synthetic cases; a `p1` above 2³¹; two clocks.
 Done when § 2's Queue table is reproduced in both shells and expanding `TX 9.1.26468` shows ten
-bars that end within about half a millisecond.
+bars whose ends lie within the 1,286 µs bound of § 2.
 
 ## 8. Package L: Cursor ledger
 
@@ -529,7 +533,8 @@ the "other" lane: its cell shows the hard share, and the lane expands to the lis
 
 ### L4 Component: `web/src/lib/views/CursorLedger.tsx` + `styles/cursorledger.css`
 
-- Mounted in `Timeline.tsx` as the fourth value of `timelineBy`: `by cursor`. One clock (§ 3);
+- Mounted in `Timeline.tsx` as the fourth value of `timelineBy`: `by cursor`, shown for every
+  10046 trace including a single session (§ 7 Q4 has the segment's rule). One clock (§ 3);
   for several sessions the lanes are still per statement, and a tooltip names the sessions.
 - SVG per lane (canvas if a lane exceeds 5,000 marks). A life: a bar from start to end at low
   contrast; its start cap: hollow for no parse, filled light for soft, filled dark with a tick for
@@ -573,13 +578,16 @@ edge, and 86.5 % of plan self time is on lines that name no object.
   (INDEX UNIQUE SCAN), `irange` (INDEX RANGE / SKIP / FULL SCAN), `dml` (LOAD, INSERT, UPDATE,
   DELETE, MERGE), `other`.
 - **Object of a line**: `objInfo` / `objParts` (`data/objnames.ts:103-146`: reference bundle, then
-  the plan line's name, then `obj# N`). An index folds under its table only when the reference
-  bundle says which table it belongs to; without a bundle, indexes are their own rows and a note
-  offers "Import names". Lines with no object are summed into one "no object" footer row with its
+  the plan line's name, then `obj# N`). An index folds under its table by evidence from the
+  plans, as the mock-up did (`extract.py` lines 28-41): an INDEX line whose parent line is a
+  TABLE ACCESS BY … ROWID, UPDATE or DELETE of table T belongs to T (when the plans name several
+  tables for one index, the first by name, and the cell's tooltip lists the others); the
+  reference bundle, when it names the index's table, wins. An index with neither stays its own
+  row. § 2's table is folded this way; the workload set has no bundle. Lines with no object are summed into one "no object" footer row with its
   share of self time, so the reader sees how much of the plan time the matrix does not cover.
 - **The partition suffix.** `Builder.Stat` (`builder.go:929-957`) and its TS twin `parseStat`
   (`readable.ts:176-177`) take the last word of the operation as the object, so
-  `… TG_1 PARTITION: KEY KEY` gives the object `KEY`. Only private traces show it (3,101 lines);
+  `… T_PART PARTITION: KEY KEY` (an invented name) gives the object `KEY`. Only private traces show it (3,101 lines);
   no committed fixture does. For this view: move the private `splitOp` of `sqlheat.ts:734-747`
   (it strips ` PARTITION: \S+(?: \S+)?$`) into `objnames.ts`, export it, use it here and in SQL
   heat, and unit-test it with single hand-written STAT lines (allowed for single-line tests).
@@ -632,10 +640,11 @@ Taken:
 - **No holder is named in the Queue**; other sessions' commits are drawn as candidates.
 - **No rule calls a distribution bimodal or a queue abnormal.** Counts per decade, tail share,
   depth and drain are written; the reader judges.
-- **Matrix, not graph**, for objects.
 
-Open (routine ones: decide from the app's patterns; the three marked for the user are worth a
+Open (routine ones: decide from the app's patterns; the four marked for the user are worth a
 question before the package starts):
+- *For the user:* the object graph of the mock-up is not planned, only the matrix under it (§ 9
+  says why). If the graph is wanted, it is a further package on top of `objMatrix`.
 - *For the user:* fix the `KEY` object name in the two parsers (golden output changes, cached
   sessions rebuild) or keep the display-side `splitOp` only.
 - *For the user:* a swarm fixture with a top-level two-population statement would need a new lab
