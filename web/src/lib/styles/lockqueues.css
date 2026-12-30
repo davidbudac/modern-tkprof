@@ -78,4 +78,9 @@ span.lq-tick { cursor: default; }
 .lq-tick span { position: absolute; inset-block-start: 1px; inset-inline-start: 9px; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; }
 .lq-tick span.left { inset-inline-start: auto; inset-inline-end: 9px; }
 
+/* the candidates in words: who, when, how long before the first release, the trace line */
+.lq-cands { display: flex; flex-direction: column; align-items: flex-start; gap: 0.15rem; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.lq-cands .dim { color: var(--ink-2); }
+.lq-cands ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.1rem; }
+.lq-cands .mono { font-family: var(--font-mono); font-size: 0.92em; }
 .lq-caption { color: var(--ink-2); font-size: var(--text-sm); max-inline-size: 100ch; }

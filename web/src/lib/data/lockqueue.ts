@@ -87,7 +87,21 @@ export function lockWaitsOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contex
   const win = scope.window, ctxs = scope.contexts
   const keep = scope.events && eventKeep(doc, scope.events)
   const out: LockWaits = { total: 0, us: 0, partial: false, rows: [] }
-  let ids: number[] = []
+  const max = Math.max(1, Math.floor(limit) || 1)
+  // at most `max` wait ids are held, as on the server: a min-heap whose root is the first to go (the shortest; of equal ones the later)
+  const ids: number[] = []
+  const worse = (a: number, b: number) => w.ela[a] < w.ela[b] || (w.ela[a] === w.ela[b] && a > b)
+  const down = (k: number) => {
+    for (;;) {
+      let m = k
+      const l = 2 * k + 1, r = l + 1
+      if (l < ids.length && worse(ids[l], ids[m])) m = l
+      if (r < ids.length && worse(ids[r], ids[m])) m = r
+      if (m === k) return
+      const t = ids[k]; ids[k] = ids[m]; ids[m] = t
+      k = m
+    }
+  }
   for (let i = 0; i < w.n; i++) {
     const ev = w.event[i]
     if (ev < 0 || ev >= enq.length || !enq[ev]) continue
@@ -97,13 +111,12 @@ export function lockWaitsOf(doc: TraceDoc, scope: Pick<Scope, 'window' | 'contex
     if (keep && !keep.wait(i)) continue
     out.total++
     out.us += w.ela[i]
-    ids.push(i)
+    if (ids.length < max) {
+      ids.push(i)
+      if (ids.length === max) for (let k = (max >> 1) - 1; k >= 0; k--) down(k) // full: from here on it is a heap
+    } else if (worse(ids[0], i)) { ids[0] = i; down(0) }
   }
-  const max = Math.max(1, Math.floor(limit) || 1)
-  if (ids.length > max) {
-    ids = ids.sort((a, b) => w.ela[b] - w.ela[a] || a - b).slice(0, max)
-    out.partial = true
-  }
+  out.partial = out.total > max
   ids.sort((a, b) => w.tim[a] - w.ela[a] - (w.tim[b] - w.ela[b]) || a - b)
   out.rows = ids.map((i) => {
     const { type, mode } = enqueueOf(w.p1[i])
@@ -124,9 +137,9 @@ export interface LockGroup {
   /** distinct sessions */
   sessions: number
   us: number
-  /** last release − first release, -1 for one wait */
+  /** last release − first release, -1 when one session waited (nothing drains) */
   drainUs: number
-  /** released in arrival order (null for one wait) */
+  /** released in arrival order (null when one session waited) */
   inOrder: boolean | null
 }
 
@@ -150,7 +163,7 @@ export interface LockResource {
   to: number
   /** the longest single wait */
   longest: number
-  /** most waits open at once */
+  /** most sessions waiting at once (two waits of one session that overlap count once) */
   depth: number
   /** last release − first release of the final group, -1 for one waiter */
   drainUs: number
@@ -230,7 +243,7 @@ export function lockResources(w: Pick<LockWaits, 'rows'>, doc: TraceDoc): LockRe
     }
     res.sessions = sess.size
     res.modes = [...modes].sort((a, b) => a - b)
-    res.depth = depthOf(ws)
+    res.depth = depthOf(ws, of)
     res.groups = groupsOf(ws, of)
     const last = res.groups[res.groups.length - 1]
     res.drainUs = last.drainUs; res.inOrder = last.inOrder
@@ -240,14 +253,20 @@ export function lockResources(w: Pick<LockWaits, 'rows'>, doc: TraceDoc): LockRe
   return { clock, otherClocks: w.rows.length - on, sessions: waiting.size, resources }
 }
 
-/** The most waits open at once (a wait that ends when another starts is closed first). */
-function depthOf(ws: readonly LockWait[]): number {
-  const ends = ws.map((x) => x.tim).sort((a, b) => a - b)
+/** The most sessions waiting at once (a wait that ends when another starts is closed first). */
+function depthOf(ws: readonly LockWait[], of: Int32Array): number {
+  const byEnd = ws.map((_, i) => i).sort((a, b) => ws[a].tim - ws[b].tim)
+  const open = new Map<number, number>() // session → its waits open
   let depth = 0, e = 0
-  ws.forEach((x, i) => { // by start
-    while (e < ends.length && ends[e] <= x.tim - x.ela) e++
-    depth = Math.max(depth, i + 1 - e)
-  })
+  for (const x of ws) { // by start
+    for (; e < byEnd.length && ws[byEnd[e]].tim <= x.tim - x.ela; e++) {
+      const s = of[ws[byEnd[e]].ctx], n = (open.get(s) ?? 0) - 1
+      if (n > 0) open.set(s, n); else open.delete(s)
+    }
+    const s = of[x.ctx]
+    open.set(s, (open.get(s) ?? 0) + 1)
+    depth = Math.max(depth, open.size)
+  }
   return depth
 }
 
@@ -259,11 +278,12 @@ function groupsOf(ws: readonly LockWait[], of: Int32Array): LockGroup[] {
     const g = ws.slice(first, to)
     const ends = g.map((x) => x.tim)
     const sorted = [...ends].sort((a, b) => a - b)
+    const sessions = new Set(g.map((x) => of[x.ctx])).size
     out.push({
-      first, n: g.length, from: g[0].tim - g[0].ela, to: sorted[sorted.length - 1], sessions: new Set(g.map((x) => of[x.ctx])).size,
+      first, n: g.length, from: g[0].tim - g[0].ela, to: sorted[sorted.length - 1], sessions,
       us: g.reduce((s, x) => s + x.ela, 0),
-      drainUs: g.length > 1 ? sorted[sorted.length - 1] - sorted[0] : -1,
-      inOrder: g.length > 1 ? ends.every((t, i) => i === 0 || t >= ends[i - 1]) : null,
+      drainUs: sessions > 1 ? sorted[sorted.length - 1] - sorted[0] : -1,
+      inOrder: sessions > 1 ? ends.every((t, i) => i === 0 || t >= ends[i - 1]) : null,
     })
   }
   ws.forEach((x, i) => {
@@ -279,7 +299,8 @@ function groupsOf(ws: readonly LockWait[], of: Int32Array): LockGroup[] {
 /** One bar of a strip, px: a wait, or several of one lane that fall on the same pixels. */
 export interface StripBar { x: number; w: number; y: number; h: number; n: number; mode: number }
 
-export interface StripRow { key: string; bars: StripBar[]; lanes: number }
+/** `lanes`: the waits open at once at most; `rows`: the lanes drawn (fewer when they would not fit the height: lanes then share a row). */
+export interface StripRow { key: string; bars: StripBar[]; lanes: number; rows: number }
 
 /** The least a bar is wide and high, px: a wait of microseconds on an axis of minutes is still seen. */
 export const MIN_BAR_W = 2
@@ -289,24 +310,32 @@ const MAX_BAR_H = 5
 /**
  * One strip per resource on the shared axis `[from, to]`, `width` px wide and `rowH` high: a bar per wait from its start to its
  * end, stacked by arrival (a wait takes the first free lane from the top, so a queue reads as a staircase that ends together), clipped to
- * the axis. Bars of one lane that would start on the pixel the one before them ends on are merged (`n` waits), so a strip never
- * holds more bars than lanes × pixels. Waits outside the axis get no bar.
+ * the axis. Every bar lies inside the strip: more lanes than fit `rowH` at the least bar height share rows (lane k of n is drawn in
+ * row ⌊k · rows / n⌋). Bars of one row that would start on the pixels of the one before them are merged (`n` waits), so a strip never
+ * holds more bars than rows × pixels. Waits outside the axis get no bar.
  */
-export function queueLayout(resources: readonly Pick<LockResource, 'key' | 'waits' | 'depth'>[], o: { from: number; to: number; width: number; rowH: number }): StripRow[] {
+export function queueLayout(resources: readonly Pick<LockResource, 'key' | 'waits'>[], o: { from: number; to: number; width: number; rowH: number }): StripRow[] {
   const span = o.to - o.from
   return resources.map((r) => {
-    const lanes = Math.max(1, r.depth)
-    const h = Math.min(MAX_BAR_H, Math.max(MIN_BAR_H, (o.rowH - 2) / lanes))
-    const top = Math.max(1, (o.rowH - lanes * h) / 2)
     const free: number[] = [] // per lane: the tim it is free from
-    const last: (StripBar | undefined)[] = []
-    const bars: StripBar[] = []
-    if (!(span > 0) || !(o.width > 0)) return { key: r.key, bars, lanes }
-    for (const x of r.waits) {
+    const laneOf = r.waits.map((x) => {
       const s = x.tim - x.ela
       let lane = free.findIndex((t) => t <= s)
       if (lane < 0) lane = free.length
       free[lane] = x.tim
+      return lane
+    })
+    const lanes = Math.max(1, free.length)
+    const room = Math.max(1, o.rowH - 2)
+    const rows = Math.min(lanes, Math.max(1, Math.floor(room / MIN_BAR_H)))
+    const h = Math.min(MAX_BAR_H, room / rows)
+    const top = (o.rowH - rows * h) / 2
+    const last: (StripBar | undefined)[] = []
+    const bars: StripBar[] = []
+    if (!(span > 0) || !(o.width > 0)) return { key: r.key, bars, lanes, rows }
+    for (let i = 0; i < r.waits.length; i++) {
+      const x = r.waits[i], s = x.tim - x.ela
+      const lane = Math.floor((laneOf[i] * rows) / lanes)
       if (x.tim < o.from || s > o.to) continue
       const x0 = ((Math.max(s, o.from) - o.from) / span) * o.width
       const x1 = ((Math.min(x.tim, o.to) - o.from) / span) * o.width
@@ -320,7 +349,7 @@ export function queueLayout(resources: readonly Pick<LockResource, 'key' | 'wait
       bars.push(bar)
       last[lane] = bar
     }
-    return { key: r.key, bars, lanes }
+    return { key: r.key, bars, lanes, rows }
   })
 }
 
@@ -347,6 +376,8 @@ export interface StairTick {
   session: number
   rollback: boolean
   line: number
+  /** µs from the first release of the group to it: negative before the release, where a candidate lies */
+  fromFirstUs: number
   /** on the queue's axis, 0 to 1 (null: outside it) */
   x: number | null
   /** on the release axis, 0 to 1 (null: outside it) */
@@ -362,18 +393,20 @@ export interface Staircase {
   /** the release axis: from a little before the first release to a little after the last */
   zFrom: number
   zTo: number
+  /** the first release of the group (tim): what the candidate ticks are read against */
+  release0: number
   /** by arrival; at most `max` (the first to arrive) */
   bars: StairBar[]
   /** waits of the group in all */
   n: number
   /** first arrival to last arrival */
   arrivalsUs: number
-  /** last release − first release, -1 for one wait */
+  /** last release − first release, -1 when one session waited */
   drainUs: number
   inOrder: boolean | null
   /** the commits and rollbacks of the other sessions on either axis, by time; at most `MAX_STAIR_TICKS` */
   ticks: StairTick[]
-  /** of them, how many were found (the drawn ones are those nearest the releases) */
+  /** of them, how many were found (the kept ones are those nearest a release, the last before the first release always among them) */
   ticksTotal: number
 }
 
@@ -420,18 +453,27 @@ export function staircase(r: Pick<LockResource, 'waits'>, g: LockGroup, doc: Pic
   for (const t of doc.transactions) {
     if (!(t.tim >= Math.min(from, zFrom) && t.tim <= Math.max(to, zTo))) continue
     if (waiting.has(of[t.context]) || clockOf(t.context) !== clock) continue
-    ticks.push({ tim: t.tim, ctx: t.context, session: of[t.context], rollback: t.rollback > 0, line: t.line,
+    ticks.push({ tim: t.tim, ctx: t.context, session: of[t.context], rollback: t.rollback > 0, line: t.line, fromFirstUs: t.tim - first,
       x: t.tim >= from && t.tim <= to ? fx(t.tim) : null, z: t.tim >= zFrom && t.tim <= zTo ? fz(t.tim) : null, label: false })
   }
   const ticksTotal = ticks.length
   if (ticks.length > MAX_STAIR_TICKS) {
-    const mid = (first + last) / 2
-    ticks = ticks.sort((a, b) => Math.abs(a.tim - mid) - Math.abs(b.tim - mid)).slice(0, MAX_STAIR_TICKS)
+    // the nearest to a release stay (not to the middle of the releases: a commit just before the first one is the candidate)
+    const near = (t: number) => {
+      let lo = 0, hi = ends.length // the first end ≥ t
+      while (lo < hi) { const m = (lo + hi) >> 1; if (ends[m] < t) lo = m + 1; else hi = m }
+      return Math.min(lo < ends.length ? ends[lo] - t : Infinity, lo > 0 ? t - ends[lo - 1] : Infinity)
+    }
+    let before: StairTick | undefined // the last one at or before the first release
+    for (const t of ticks) if (t.tim <= first && (!before || t.tim > before.tim)) before = t
+    const dist = new Map(ticks.map((t) => [t, near(t.tim)]))
+    ticks = ticks.sort((a, b) => dist.get(a)! - dist.get(b)! || a.tim - b.tim || a.line - b.line).slice(0, MAX_STAIR_TICKS)
+    if (before && !ticks.includes(before)) ticks[ticks.length - 1] = before
   }
   ticks.sort((a, b) => a.tim - b.tim || a.line - b.line)
   let written = -Infinity
   for (const t of ticks) if (t.z !== null && t.z - written >= TICK_LABEL_GAP) { t.label = true; written = t.z }
-  return { from, to, zFrom, zTo, bars, n: ws.length, arrivalsUs: ws[ws.length - 1].tim - ws[ws.length - 1].ela - from, drainUs: g.drainUs, inOrder: g.inOrder, ticks, ticksTotal }
+  return { from, to, zFrom, zTo, release0: first, bars, n: ws.length, arrivalsUs: ws[ws.length - 1].tim - ws[ws.length - 1].ela - from, drainUs: g.drainUs, inOrder: g.inOrder, ticks, ticksTotal }
 }
 
 /** A tick of a staircase axis: where it is (0 to 1) and its offset from the axis's origin, µs. */
@@ -450,4 +492,12 @@ export function offsetTicks(from: number, to: number, origin: number, target = 5
   const ticks: OffsetTick[] = []
   for (let k = Math.ceil((from - origin) / step); origin + k * step <= to; k++) ticks.push({ at: (origin + k * step - from) / span, us: k * step || 0 }) // no -0
   return { step, ticks }
+}
+
+/**
+ * The answer a view may show: `useSourceQuery` keeps the previous scope's answer while the next loads (`stale`), and its totals
+ * are not this scope's, so it counts as not there yet. A live refresh of the same scope is not stale and stays.
+ */
+export function freshAnswer<T>(q: { data: T | undefined; stale: boolean }): T | undefined {
+  return q.stale ? undefined : q.data
 }

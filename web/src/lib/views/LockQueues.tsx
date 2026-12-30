@@ -17,13 +17,15 @@ import { LineRef } from '../components/LineRef'
 import { clockOffsetUs } from '../data/sessionlanes'
 import { DEFAULT_NAME_OPTS, objInfo, objText } from '../data/objnames'
 import {
-  lockIdNames, lockModeName, lockResources, offsetTicks, queueLayout, staircase, LOCK_WAIT_ROWS,
+  freshAnswer, lockIdNames, lockModeName, lockResources, offsetTicks, queueLayout, staircase, LOCK_WAIT_ROWS,
   type LockGroup, type LockResource, type StairTick, type StripRow,
 } from '../data/lockqueue'
 import '../styles/lockqueues.css'
 
 const ROW_H = 24
 const AXIS_H = 20
+/** the candidate commits and rollbacks a staircase lists in words at first */
+const TICKS_LISTED = 8
 /** resources listed at first, and added by "show more" */
 const PAGE = 100
 
@@ -48,7 +50,8 @@ export function LockQueues({ doc }: { doc: TraceDoc }) {
   const source = sourceOf(doc)
   const q = useSourceQuery(source, `lockwaits:${waitScopeKey(scope)}`,
     (signal) => (source.ready ? source.lockWaits(scope, LOCK_WAIT_ROWS, signal) : null), 'lockwaits')
-  const lr = useMemo(() => (q.data ? lockResources(q.data, doc) : null), [q.data, doc])
+  const data = freshAnswer(q) // the answer of the scope before this one is not shown under this one's words
+  const lr = useMemo(() => (data ? lockResources(data, doc) : null), [data, doc])
   const [sort, setSort] = useState<SortState>({ key: 'us', dir: 'desc' })
   const [open, setOpen] = useState<string | null>(null)
   const [shown, setShown] = useState(PAGE)
@@ -132,13 +135,13 @@ export function LockQueues({ doc }: { doc: TraceDoc }) {
 
   if (!source.ready) return <p className="callout">No fact tables (<code>-facts=false</code>): no enqueue waits. Regenerate with facts or open with <code>mtkprof serve -facts=false</code>.</p>
   if (q.error) return <p className="callout">{`The lock queues failed to load: ${q.error}`}</p>
-  if (q.data === null) return <p className="callout">The lock queues need the engine route <code>api/locks/waits</code>, which this engine does not serve: update mtkprof.</p>
-  if (!q.data || !lr) return <p className="muted small"><Shimmer>Loading…</Shimmer></p>
+  if (data === null) return <p className="callout">The lock queues need the engine route <code>api/locks/waits</code>, which this engine does not serve: update mtkprof.</p>
+  if (!data || !lr) return <p className="muted small"><Shimmer>Loading…</Shimmer></p>
   const where = win ? 'in the window' : state.contexts || state.files ? 'in the selection' : state.events ? 'with the event filter' : 'in this trace'
-  if (q.data.total === 0) return <p className="muted small">{`No enqueue waits ${where}.`}</p>
+  if (data.total === 0) return <p className="muted small">{`No enqueue waits ${where}.`}</p>
   if (span <= 0) return <p className="muted small">No time information.</p>
 
-  const w = q.data
+  const w = data
   const queues = lr.resources.filter((r) => r.queue).length
   const drag = dragRef.current
   const dragRect = drag ? { left: Math.max(0, Math.min(drag.x0, drag.x1) - drag.left), width: Math.min(drag.width, Math.abs(drag.x1 - drag.x0)) } : null
@@ -282,7 +285,7 @@ function Stairs({ doc, r, role, hatch, solid, wall }: { doc: TraceDoc; r: LockRe
   const g: LockGroup = r.groups[gi]
   const st = useMemo(() => staircase(r, g, doc), [r, g, doc])
   const xt = useMemo(() => offsetTicks(st.from, st.to, st.from, 5), [st])
-  const release0 = st.to - Math.max(0, st.drainUs) // the first release
+  const release0 = st.release0
   const zt = useMemo(() => offsetTicks(st.zFrom, st.zTo, release0, 4), [st, release0])
   const who = (ctx: ID) => { const c = doc.contexts[ctx]; return c ? sessionLabel(c) : '–' }
   const whoTitle = (ctx: ID) => {
@@ -290,16 +293,21 @@ function Stairs({ doc, r, role, hatch, solid, wall }: { doc: TraceDoc; r: LockRe
     return c ? [c.clientId && `client id ${c.clientId}`, c.module && `module ${c.module}`, c.action && `action ${c.action}`, f && f.name].filter(Boolean).join(' · ') : ''
   }
   const color = `var(--c-${role})`
+  const fromFirst = (t: StairTick) => (t.fromFirstUs === 0 ? 'at the first release' : `${fmtDur(Math.abs(t.fromFirstUs))} ${t.fromFirstUs < 0 ? 'before' : 'after'} the first release`)
+  // the candidates in words (a tick alone says who and when only on hover): the nearest the first release, all on request
+  const [allTicks, setAllTicks] = useState(false)
+  const listed = useMemo(() => (allTicks || st.ticks.length <= TICKS_LISTED ? st.ticks
+    : [...st.ticks].sort((a, b) => Math.abs(a.fromFirstUs) - Math.abs(b.fromFirstUs)).slice(0, TICKS_LISTED).sort((a, b) => a.tim - b.tim || a.line - b.line)), [st, allTicks])
   const onX = st.ticks.filter((t) => t.x !== null), onZ = st.ticks.filter((t) => t.z !== null)
   const tick = (t: StairTick, at: number, labelled: boolean) => {
     const what = `${t.rollback ? 'rollback' : 'commit'} of ${who(t.ctx)}`
-    const title = `${what} at ${wall(t.tim)}\n${fmtDur(Math.abs(release0 - t.tim))} ${t.tim <= release0 ? 'before' : 'after'} the first release\nline ${fmtInt(t.line)}${openLine ? ': view the trace line' : ''}`
+    const title = `${what} at ${wall(t.tim)}\n${fromFirst(t)}\nline ${fmtInt(t.line)}${openLine ? ': view the trace line' : ''}`
     const name = labelled && t.label && <span className={at > 0.7 ? 'left' : undefined}>{`${who(t.ctx)}${t.rollback ? ' rollback' : ''}`}</span>
     const cls = 'lq-tick' + (t.rollback ? ' rb' : '')
     return openLine
       ? <button key={`${t.ctx}:${t.line}`} type="button" className={cls} style={{ left: `${100 * at}%` }} title={title} aria-label={`${what}, line ${t.line}`}
         onClick={(e) => openLine(t.line, doc.fileOfCtx(t.ctx), e.shiftKey)}>{name}</button>
-      : <span key={`${t.ctx}:${t.line}`} className={cls} style={{ left: `${100 * at}%` }} title={title}>{name}</span>
+      : <span key={`${t.ctx}:${t.line}`} className={cls} style={{ left: `${100 * at}%` }} title={title} role="img" aria-label={`${what}, line ${t.line}`}>{name}</span>
   }
   return (
     <div className="lq-stairs">
@@ -308,7 +316,8 @@ function Stairs({ doc, r, role, hatch, solid, wall }: { doc: TraceDoc; r: LockRe
         <span>
           {st.n === 1
             ? `one wait of ${fmtDur(g.us)}, from ${wall(st.from)}`
-            : `${fmtInt(st.n)} waits of ${fmtInt(g.sessions)} session${g.sessions === 1 ? '' : 's'}, ${fmtDur(g.us)} · arrivals over ${fmtDur(st.arrivalsUs)} from ${wall(st.from)} · released within ${fmtDur(st.drainUs)}, ${st.inOrder ? 'in the order of arrival' : 'not in the order of arrival'}`}
+            : `${fmtInt(st.n)} waits of ${fmtInt(g.sessions)} session${g.sessions === 1 ? '' : 's'}, ${fmtDur(g.us)} · arrivals over ${fmtDur(st.arrivalsUs)} from ${wall(st.from)}`
+              + (st.inOrder === null ? ' · one session: no queue' : ` · released within ${fmtDur(st.drainUs)}, ${st.inOrder ? 'in the order of arrival' : 'not in the order of arrival'}`)}
         </span>
         {r.groups.length > 1 && (
           <span className="lq-step" role="group" aria-label="Groups of waits that overlap">
@@ -368,6 +377,24 @@ function Stairs({ doc, r, role, hatch, solid, wall }: { doc: TraceDoc; r: LockRe
         </tbody>
       </table>
       {st.n > st.bars.length && <p className="muted small">{`The first ${fmtInt(st.bars.length)} of ${fmtInt(st.n)} waits by arrival.`}</p>}
+      {st.ticks.length > 0 && (
+        <div className="lq-cands">
+          <span className="dim">{`Commits and rollbacks of other sessions${listed.length < st.ticksTotal ? ` (the ${fmtInt(listed.length)} nearest ${allTicks ? 'a release' : 'the first release'} of ${fmtInt(st.ticksTotal)})` : ''}:`}</span>
+          <ul>
+            {listed.map((t) => (
+              <li key={`${t.ctx}:${t.line}`}>
+                <span className="mono" title={whoTitle(t.ctx)}>{who(t.ctx)}</span>{` ${t.rollback ? 'rollback' : 'commit'} at ${wall(t.tim)}, ${fromFirst(t)} · line `}
+                <LineRef line={t.line} file={doc.fileOfCtx(t.ctx)} bare />
+              </li>
+            ))}
+          </ul>
+          {st.ticks.length > TICKS_LISTED && (
+            <button type="button" className="link" aria-expanded={allTicks} onClick={() => setAllTicks((v) => !v)}>
+              {allTicks ? `show the ${fmtInt(TICKS_LISTED)} nearest the first release` : `show ${st.ticks.length < st.ticksTotal ? `the ${fmtInt(st.ticks.length)} drawn` : `all ${fmtInt(st.ticks.length)}`}`}
+            </button>
+          )}
+        </div>
+      )}
       <p className="lq-caption">
         The trace records who waited and when, not who held the lock: no holder is named here. A commit or rollback of another session
         just before the first release is a candidate, no more. The time from such a commit to a release is the lock’s hand-off plus the

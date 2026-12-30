@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { TraceDoc } from './doc'
-import { enqueueOf, isEnqueue, lockIdNames, lockLabel, lockModeName, lockResources, lockWaitsOf, offsetTicks, queueLayout, staircase, LOCK_WAIT_ROWS, MIN_BAR_W, type LockWait, type LockWaits } from './lockqueue'
+import { enqueueOf, freshAnswer, isEnqueue, lockIdNames, lockLabel, lockModeName, lockResources, lockWaitsOf, offsetTicks, queueLayout, staircase, LOCK_WAIT_ROWS, MAX_STAIR_TICKS, MIN_BAR_W, type LockWait, type LockWaits } from './lockqueue'
 import type { ApiClient } from './client'
 import { LocalSource, RemoteSource } from './source'
 import { makeDoc, type WaitSpec } from './testdoc'
@@ -89,7 +89,15 @@ describe('the lock queues of lock_episodes_big', () => {
   it('has 42 resources, 18 of them queues, with the waiters of the plan', async () => {
     const { doc, w } = await answer()
     const { resources, clock, otherClocks, sessions } = lockResources(w, doc)
-    expect([clock, otherClocks]).toEqual([0, 0]) // one clock: the 11 files' wall − tim lie within 703 µs
+    expect([clock, otherClocks]).toEqual([0, 0])
+    // one clock: the 11 files' wall clock − tim lie within 460 µs of each other at their first stamp, within 698 µs over their
+    // first and last (PLAN-VIEWS-2 § 2 writes 703 µs; the document keeps these two stamps per file)
+    const files = doc.file.files!
+    expect(files).toHaveLength(11)
+    expect(files.every((f) => (f.clock ?? 0) === 0 && f.firstWallUs > 0 && f.firstTim > 0 && f.lastWallUs > 0 && f.lastTim > 0)).toBe(true)
+    const spread = (x: number[]) => Math.max(...x) - Math.min(...x)
+    const first = files.map((f) => f.firstWallUs - f.firstTim), last = files.map((f) => f.lastWallUs - f.lastTim)
+    expect([spread(first), spread([...first, ...last])]).toEqual([460, 698])
     expect(sessions).toBe(10) // w1 to w10; the eleventh session of the set never waits
     expect(resources).toHaveLength(42)
     expect(resources.filter((r) => r.sessions >= 2)).toHaveLength(18)
@@ -170,6 +178,21 @@ describe('the lock queues of lock_episodes_big', () => {
     expect(lockWaitsOf(doc, { ...all, events: new Set([idle]) }, LOCK_WAIT_ROWS)).toEqual({ total: 0, us: 0, partial: false, rows: [] })
     // the filter on the row lock event keeps them all
     expect(lockWaitsOf(doc, { ...all, events: new Set([w.rows[0].event]) }, LOCK_WAIT_ROWS).total).toBe(123)
+  })
+
+  it('holds no more than the limit: the probe for one wait gets the longest, the earlier of equal ones', async () => {
+    const { doc, w } = await answer()
+    const longest = [...w.rows].sort((a, b) => b.ela - a.ela)[0]
+    expect(lockWaitsOf(doc, all, 1)).toEqual({ total: 123, us: 36443068, partial: true, rows: [longest] })
+    // every limit gives what sorting them all gave: by wait, of equal ones the earlier in the trace; rows by start
+    const id = new Map(w.rows.map((r) => [r, doc.waits.line.indexOf(r.line)]))
+    for (const limit of [2, 7, 50, 122, 123, 124]) {
+      const want = [...w.rows].sort((a, b) => b.ela - a.ela || id.get(a)! - id.get(b)!).slice(0, limit).sort((a, b) => a.tim - a.ela - (b.tim - b.ela) || id.get(a)! - id.get(b)!)
+      expect(lockWaitsOf(doc, all, limit)).toEqual({ total: 123, us: 36443068, partial: limit < 123, rows: want })
+    }
+    const events = [ev(0, 'enq: TX - row lock contention', 'name|mode')]
+    const tie = await makeDoc([], { events, waits: [10, 20, 30, 40].map((line) => ({ ctx: 0, stmt: 0, event: 0, p1: TX6, p2: 1, p3: 1, ela: 5, tim: 100 + line, line })) })
+    expect(lockWaitsOf(tie, all, 2).rows.map((r) => r.line)).toEqual([10, 20])
   })
 
   it('keeps the longest above the limit and says so', async () => {
@@ -293,6 +316,21 @@ describe('lockResources', () => {
     expect(resources[0].groups.map((g) => g.n)).toEqual([1, 1, 1])
   })
 
+  it('counts sessions, not waits: two contexts of one process that overlap are no queue', async () => {
+    // contexts 0 and 1 are one process (one file), 2 another
+    const one = { files: [file(0, 0), file(1, 0)], contexts: [{ fileIdx: 0, sessionId: '10.1' }, { fileIdx: 0, sessionId: '10.2' }, { fileIdx: 1, sessionId: '11.1' }] }
+    const alone = await makeDoc([], { ...one, events, waits: [wait(0, 0, TX6, 65536, 1, 1000, 2000), wait(1, 0, TX6, 65536, 1, 1500, 2600)] })
+    const [r] = lockResources(lockWaitsOf(alone, all, LOCK_WAIT_ROWS), alone).resources
+    expect(r).toMatchObject({ sessions: 1, depth: 1, queue: false, drainUs: -1, inOrder: null })
+    expect(r.groups).toEqual([{ first: 0, n: 2, from: 1000, to: 2600, sessions: 1, us: 2100, drainUs: -1, inOrder: null }])
+    expect(staircase(r, r.groups[0], alone)).toMatchObject({ n: 2, drainUs: -1, inOrder: null, release0: 2000 })
+    // with another session waiting at the same time it is a queue of two sessions, three waits deep in lanes only
+    const both = await makeDoc([], { ...one, events, waits: [wait(0, 0, TX6, 65536, 1, 1000, 2000), wait(1, 0, TX6, 65536, 1, 1500, 2600), wait(2, 0, TX6, 65536, 1, 1700, 2650)] })
+    const [q] = lockResources(lockWaitsOf(both, all, LOCK_WAIT_ROWS), both).resources
+    expect(q).toMatchObject({ sessions: 2, depth: 2, queue: true, drainUs: 650, inOrder: true })
+    expect(queueLayout([q], { from: 1000, to: 2650, width: 300, rowH: 24 })[0].lanes).toBe(3)
+  })
+
   it('draws the clock with the most enqueue waits and counts the others', async () => {
     const two = { files: [file(0, 0), file(1, 1), file(2, 1)], contexts: [{ fileIdx: 0 }, { fileIdx: 1 }, { fileIdx: 2 }] }
     const doc = await makeDoc([], {
@@ -345,6 +383,35 @@ describe('staircase', () => {
     expect(st.ticks.map((t) => [t.line, t.rollback, t.x !== null, t.z, t.label])).toEqual([[5, true, true, null, false], [7, false, true, 150 / 700, true]])
   })
 
+  it('says how far each candidate is from the first release', async () => {
+    const doc = await makeDoc([], {
+      events, contexts, waits: [wait(0, 100000, 500000), wait(2, 200000, 500400)],
+      transactions: [{ tim: 499900, context: 3, line: 7 }, { tim: 500000, context: 3, line: 8 }, { tim: 500300, context: 3, line: 9, rollback: 1 }],
+    })
+    const r = lockResources(lockWaitsOf(doc, all, LOCK_WAIT_ROWS), doc).resources[0]
+    const st = staircase(r, r.groups[0], doc)
+    expect(st.release0).toBe(500000)
+    expect(st.ticks.map((t) => [t.line, t.fromFirstUs, t.rollback])).toEqual([[7, -100, false], [8, 0, false], [9, 300, true]])
+  })
+
+  it('keeps the ticks nearest a release, and always the last one before the first release', async () => {
+    // releases at 5000 and 6000; a commit at 4999; 200 commits at 5400 to 5599, nearer the middle of the releases than it is
+    const crowd = Array.from({ length: 200 }, (_, i) => ({ tim: 5400 + i, context: 3, line: 100 + i }))
+    const doc = await makeDoc([], { events, contexts, waits: [wait(0, 1000, 5000), wait(2, 2000, 6000)], transactions: [{ tim: 4999, context: 3, line: 7 }, ...crowd] })
+    const r = lockResources(lockWaitsOf(doc, all, LOCK_WAIT_ROWS), doc).resources[0]
+    const st = staircase(r, r.groups[0], doc)
+    expect([st.ticksTotal, st.ticks.length]).toEqual([201, MAX_STAIR_TICKS])
+    expect(st.ticks[0]).toMatchObject({ tim: 4999, line: 7, fromFirstUs: -1 })
+    expect(st.ticks.some((t) => t.tim === 5500)).toBe(false) // the one farthest from both releases went
+    // the last before the first release stays even when 200 others are nearer a release
+    const late = Array.from({ length: 200 }, (_, i) => ({ tim: 6000 + i % 40, context: 3, line: 100 + i }))
+    const far = await makeDoc([], { events, contexts, waits: [wait(0, 1000, 5000), wait(2, 2000, 6000)], transactions: [{ tim: 3000, context: 3, line: 5 }, { tim: 4700, context: 3, line: 7 }, ...late] })
+    const fr = lockResources(lockWaitsOf(far, all, LOCK_WAIT_ROWS), far).resources[0]
+    const ft = staircase(fr, fr.groups[0], far)
+    expect([ft.ticksTotal, ft.ticks.length]).toEqual([202, MAX_STAIR_TICKS])
+    expect(ft.ticks.filter((t) => t.tim < 5000).map((t) => t.line)).toEqual([7])
+  })
+
   it('writes a session beside a tick of the release axis only where there is room', async () => {
     const doc = await makeDoc([], {
       events, contexts, waits: [wait(0, 100000, 500000), wait(2, 200000, 500400)],
@@ -368,7 +435,7 @@ describe('queueLayout', () => {
   const axis = { from: 0, to: 1000, width: 500, rowH: 22 }
 
   it('stacks a queue by arrival into a staircase that ends together', () => {
-    const [row] = queueLayout([{ key: 'a', depth: 3, waits: [lw(100, 900), lw(300, 902), lw(500, 904)] }], axis)
+    const [row] = queueLayout([{ key: 'a', waits: [lw(100, 900), lw(300, 902), lw(500, 904)] }], axis)
     expect(row.lanes).toBe(3)
     expect(row.bars.map((b) => [b.x, b.w, b.n])).toEqual([[50, 400, 1], [150, 301, 1], [250, 202, 1]])
     expect(row.bars.map((b) => b.y)).toEqual([3.5, 8.5, 13.5]) // three lanes of 5 px, centred in the 22 px row
@@ -376,28 +443,45 @@ describe('queueLayout', () => {
   })
 
   it('reuses a lane once its wait has ended, and keeps a short wait visible', () => {
-    const [row] = queueLayout([{ key: 'a', depth: 1, waits: [lw(0, 1), lw(400, 401), lw(990, 1000)] }], axis)
+    const [row] = queueLayout([{ key: 'a', waits: [lw(0, 1), lw(400, 401), lw(990, 1000)] }], axis)
     expect(row.lanes).toBe(1)
     expect(row.bars.map((b) => [b.x, b.w, b.y])).toEqual([[0, MIN_BAR_W, 8.5], [200, MIN_BAR_W, 8.5], [495, 5, 8.5]])
   })
 
   it('merges the waits of a lane that fall on the same pixels, and not across modes', () => {
     const many = Array.from({ length: 300 }, (_, i) => lw(100 + i, 100 + i + 1)) // 300 µs of back-to-back waits: 150 px
-    const [row] = queueLayout([{ key: 'a', depth: 1, waits: many }], axis)
+    const [row] = queueLayout([{ key: 'a', waits: many }], axis)
     expect(row.bars).toHaveLength(1)
     expect(row.bars[0]).toMatchObject({ x: 50, w: 150, n: 300 })
-    const [mixed] = queueLayout([{ key: 'a', depth: 1, waits: [lw(100, 101, 4), lw(101, 102, 6)] }], axis)
+    const [mixed] = queueLayout([{ key: 'a', waits: [lw(100, 101, 4), lw(101, 102, 6)] }], axis)
     expect(mixed.bars.map((b) => [b.mode, b.n])).toEqual([[4, 1], [6, 1]])
   })
 
   it('clips to the axis and leaves out the waits outside it', () => {
-    const [row] = queueLayout([{ key: 'a', depth: 2, waits: [lw(0, 100), lw(50, 400), lw(900, 2000)] }], { ...axis, from: 200, to: 1200 })
+    const [row] = queueLayout([{ key: 'a', waits: [lw(0, 100), lw(50, 400), lw(900, 2000)] }], { ...axis, from: 200, to: 1200 })
     expect(row.bars.map((b) => [b.x, b.w])).toEqual([[0, 100], [350, 150]])
     expect(row.lanes).toBe(2)
   })
 
+  it('keeps every bar inside the strip however many wait at once', () => {
+    for (const n of [4, 5, 14, 15, 20, 60, 500]) {
+      const waits = Array.from({ length: n }, (_, i) => lw(100 + i, 900 + i))
+      for (const rowH of [24, 22, 12]) {
+        const [row] = queueLayout([{ key: 'a', waits }], { ...axis, rowH })
+        expect(row.lanes).toBe(n)
+        expect(row.rows).toBeLessThanOrEqual(n)
+        expect(row.bars.reduce((s, b) => s + b.n, 0)).toBe(n) // every wait is in a bar
+        expect(row.bars.every((b) => b.y >= 1 && b.y + b.h <= rowH - 1 + 1e-9 && b.h >= 1)).toBe(true)
+      }
+    }
+    // 20 at once in 24 px: 14 rows of 22 / 14 px; lanes that share a row are one bar
+    const [row] = queueLayout([{ key: 'a', waits: Array.from({ length: 20 }, (_, i) => lw(100 + i, 900 + i)) }], { ...axis, rowH: 24 })
+    expect([row.lanes, row.rows, row.bars.length]).toEqual([20, 14, 14])
+    expect(Math.max(...row.bars.map((b) => b.y + b.h))).toBeLessThanOrEqual(23)
+  })
+
   it('draws nothing on an axis without a length or a width', () => {
-    const r = [{ key: 'a', depth: 1, waits: [lw(0, 100)] }]
+    const r = [{ key: 'a', waits: [lw(0, 100)] }]
     expect(queueLayout(r, { ...axis, to: 0 })[0].bars).toEqual([])
     expect(queueLayout(r, { ...axis, width: 0 })[0].bars).toEqual([])
   })
@@ -414,5 +498,15 @@ describe('offsetTicks', () => {
     expect(z.ticks[0].at).toBeCloseTo(250 / 1600)
     expect(offsetTicks(9000, 11000, 10000, 4).ticks.map((t) => t.us)).toEqual([-1000, -500, 0, 500, 1000])
     expect(offsetTicks(5, 5, 5).ticks).toEqual([])
+  })
+})
+
+describe('freshAnswer', () => {
+  it('shows no answer of another scope while this one loads, and keeps a live refresh', () => {
+    const w: LockWaits = { total: 1, us: 1, partial: false, rows: [] }
+    expect(freshAnswer({ data: w, stale: true })).toBeUndefined()
+    expect(freshAnswer({ data: w, stale: false })).toBe(w)
+    expect(freshAnswer<LockWaits | null>({ data: null, stale: false })).toBeNull() // "not available" stays that
+    expect(freshAnswer<LockWaits>({ data: undefined, stale: false })).toBeUndefined()
   })
 })
