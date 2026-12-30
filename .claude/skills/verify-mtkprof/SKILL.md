@@ -12,11 +12,11 @@ Evidence root: **`/tmp/verify-mtkprof/evidence/<UTC-timestamp>/`** (set `VERIFY_
 ## Launch
 
 ```sh
-S=/Users/davidbudac/claude_projects/modern-tkprof/.claude/skills/verify-mtkprof/scripts
+S=<repo>/.claude/skills/verify-mtkprof/scripts   # absolute
 $S/launch.sh        # prints "ready: ..." and URL=...; exit 0 only when usable
 ```
 
-What it does: picks two free ports, makes a 48-hex-char token (engine needs `MTKPROF_TOKEN` of 32+ chars), starts the prebuilt `binaries/mac-arm64/mtkprof-engine engine -detach -listen 127.0.0.1:<p> -cache <fresh dir> -allow-origin http://127.0.0.1:<vite port>` and `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port <p> --strictPort`, records PIDs in `/tmp/verify-mtkprof/state.env`, and waits until `/engine/health` answers and vite serves `/`. A fresh cache dir means an empty data dir; no seed data or migrations exist.
+What it does: picks two free ports, makes a 48-hex-char token (engine needs `MTKPROF_TOKEN` of 32+ chars), starts the prebuilt `binaries/<os>-<arch>/mtkprof-engine engine -detach -listen 127.0.0.1:<p> -cache <fresh dir> -allow-origin http://127.0.0.1:<vite port>` and `node node_modules/vite/bin/vite.js --host 127.0.0.1 --port <p> --strictPort`, records PIDs in `/tmp/verify-mtkprof/state.env`, and waits until `/engine/health` answers and vite serves `/`. A fresh cache dir means an empty data dir; no seed data or migrations exist.
 
 - **Engine stdin gotcha:** without `-detach` the engine prints `stopping (stdin closed)` and exits as soon as stdin closes (nohup/background launches). launch.sh passes `-detach` and `</dev/null`. If you launch by hand, either add `-detach` or hold stdin open: `... < <(sleep 7200) &`.
 - **Vite PID gotcha:** `node_modules/.bin/vite` and `pnpm dev` are wrappers; the recorded PID would be the wrapper and the real server would outlive cleanup. Hence the direct `node .../vite.js`.
@@ -34,11 +34,11 @@ Checks: both PIDs alive, each port listened on by exactly our PID, `/engine/heal
 
 ## Drive
 
-Headless Playwright, imported from `/Users/davidbudac/.claude/skills/deck-to-pptx/node_modules/playwright/index.mjs` (Chromium builds in `~/Library/Caches/ms-playwright`). Run node from outside the repo (e.g. `cd /tmp`). Each invocation uses a fresh browser context (no trace open, empty localStorage).
+Headless Playwright, which is not a dependency of the repo: `$VERIFY_MTKPROF_PW` (a `.../node_modules/playwright/index.mjs`), else the first known install (`~/.claude/skills/deck-to-pptx/…` on the Macs, `~/github/awr-capacity-forecast/app/…` on dbmint); Chromium builds in `~/Library/Caches/ms-playwright` or `~/.cache/ms-playwright`. Run node from outside the repo (e.g. `cd /tmp`). Each invocation uses a fresh browser context (no trace open, empty localStorage).
 
 ```sh
 cd /tmp
-T=/Users/davidbudac/claude_projects/modern-tkprof/testdata/traces/19c
+T=<repo>/testdata/traces/19c
 node $S/drive.mjs --open $T/level_8.trc --view Trace --name lines          # open, switch view, screenshot
 node $S/drive.mjs --page Settings --name settings                          # no trace needed
 node $S/drive.mjs --open $T/level_8.trc,$T/level_4.trc --view Waits --name two

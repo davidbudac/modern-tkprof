@@ -21,7 +21,7 @@ ENGINE_PID=
 VITE_PID=
 URL="$ORIGIN/?engine=127.0.0.1:$EP&token=$TOKEN&mock=db"
 EOS
-setkv() { sed -i '' "s|^$1=.*|$1=$2|" "$STATE"; }
+setkv() { sed "s|^$1=.*|$1=$2|" "$STATE" > "$STATE.tmp" && mv "$STATE.tmp" "$STATE"; }   # no sed -i: BSD and GNU differ
 # -detach: engine would otherwise quit when stdin closes ("stopping (stdin closed)"). </dev/null + -detach is enough;
 # MTKPROF_TOKEN must be 32+ chars.
 MTKPROF_TOKEN="$TOKEN" nohup "$ENGINE_BIN" engine -detach -listen "127.0.0.1:$EP" -cache "$RUN/cache" -allow-origin "$ORIGIN" </dev/null >"$RUN/engine.log" 2>&1 &

@@ -6,7 +6,9 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-const PW = '/Users/davidbudac/.claude/skills/deck-to-pptx/node_modules/playwright/index.mjs'
+// Playwright is not a dependency of the repo: $VERIFY_MTKPROF_PW, else the first of the known installs (_common.sh has the same list).
+const PW = [process.env.VERIFY_MTKPROF_PW, `${process.env.HOME}/.claude/skills/deck-to-pptx/node_modules/playwright/index.mjs`, `${process.env.HOME}/github/awr-capacity-forecast/app/node_modules/playwright/index.mjs`].find((p) => p && fs.existsSync(p))
+if (!PW) { console.error('playwright not found: set VERIFY_MTKPROF_PW to .../node_modules/playwright/index.mjs'); process.exit(2) }
 const { chromium } = await import(pathToFileURL(PW).href)
 
 const a = process.argv.slice(2)
@@ -22,11 +24,12 @@ for (const p of paths) if (!path.isAbsolute(p)) { console.error(`path must be ab
 // Playwright's pinned headless shell may not be the installed one: fall back to the newest chromium_headless_shell-* in the cache.
 async function launchBrowser() {
   try { return await chromium.launch({ headless: true }) } catch (e) {
-    const cache = path.join(process.env.HOME, 'Library/Caches/ms-playwright')
+    for (const cache of [path.join(process.env.HOME, 'Library/Caches/ms-playwright'), path.join(process.env.HOME, '.cache/ms-playwright')]) {
     const dirs = fs.existsSync(cache) ? fs.readdirSync(cache).filter((d) => d.startsWith('chromium_headless_shell-')).sort((x, y) => Number(y.split('-')[1]) - Number(x.split('-')[1])) : []
     for (const d of dirs) for (const sub of ['chrome-headless-shell-mac-arm64', 'chrome-headless-shell-mac-x64', 'chrome-headless-shell-linux64']) {
       const exe = path.join(cache, d, sub, 'chrome-headless-shell')
       if (fs.existsSync(exe)) return chromium.launch({ headless: true, executablePath: exe })
+    }
     }
     throw e
   }
