@@ -1,0 +1,53 @@
+/* The Swarm of a statement's executions (views/Swarm.tsx): the figures, the legend, the plot (a canvas of dots under an SVG of
+   the axis, the marks and what is selected), the range and the notes. Colours are the theme's tokens only. */
+.swm { display: grid; gap: var(--sp-2); min-inline-size: 0; }
+.swm[data-loading] .swm-plot { opacity: 0.6; }
+.swm-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2) var(--sp-4); }
+.swm-head .seg { margin-inline-start: auto; }
+.swm-stats { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin: 0; color: var(--ink-2); }
+.swm-stats b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.swm-legend { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-4); margin: 0; padding: 0; list-style: none; }
+.swm-legend li { display: inline-flex; align-items: center; gap: 0.35rem; }
+.swm-legend b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.swm-swatch { display: inline-block; border-radius: 50%; }
+/* the token of unaccounted is near the surface's: an edge keeps it in sight, as on its dots */
+.swm-swatch.unaccounted { box-shadow: inset 0 0 0 1px var(--ink-3); }
+.swm-ring { inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; border: 1px solid var(--ink); box-sizing: border-box; flex: none; }
+
+.swm-plot { position: relative; inline-size: 100%; min-inline-size: 0; border-radius: var(--radius); }
+.swm-plot canvas, .swm-plot svg { position: absolute; inset-block-start: 0; inset-inline-start: 0; display: block; }
+.swm-plot svg { cursor: crosshair; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.swm-plot text { font-size: var(--text-xs); fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.swm-axis { stroke: var(--c-axis); stroke-width: 1; }
+.swm-grid { stroke: var(--c-grid); stroke-width: 1; }
+.swm-plot text.swm-decade { fill: var(--ink); font-weight: 600; }
+.swm-plot text.swm-count { fill: var(--ink); font-weight: 600; }
+.swm-mark { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 3 3; }
+.swm-mark-t { fill: var(--ink-2); }
+.swm-plot text.swm-mark-l { fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+.swm-brush { fill: var(--wash-strong); stroke: var(--hairline-strong); stroke-width: 1; pointer-events: none; }
+.swm-sel { pointer-events: none; }
+.swm-sel circle { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+.swm-sel.hover circle { stroke: var(--ink-2); stroke-width: 1; }
+.swm-sel.pick circle { stroke-width: 1.5; stroke-dasharray: 2 2; }
+.swm-sel.in-bar circle { fill: var(--surface); }
+.swm-plot .swm-sel text { fill: var(--ink); font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; }
+
+.swm-cap, .swm-range { margin: 0; }
+.swm-range { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.swm-range b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.swm-notes { margin: 0; padding-inline-start: var(--sp-4); display: grid; gap: 2px; }
+
+.swm-tip { position: fixed; z-index: 60; pointer-events: none; inline-size: max-content; max-inline-size: min(30rem, calc(100vw - 2rem)); padding: var(--sp-1) var(--sp-2); border: 1px solid var(--hairline-strong); border-radius: var(--radius); background: var(--surface-raised); color: var(--ink); box-shadow: 0 4px 14px color-mix(in oklch, var(--ink) 14%, transparent); }
+.stmt-pop.swm-pop { display: grid; gap: var(--sp-2); padding-inline-end: 1.8rem; inline-size: max-content; min-inline-size: 15rem; max-inline-size: min(24rem, calc(100vw - 2rem)); }
+.stmt-pop.swm-pop .stmt-pop-x { position: absolute; inset-block-start: var(--sp-1); inset-inline-end: var(--sp-1); }
+.swm-pop-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.swm-pop-facts { display: grid; gap: 2px; margin: 0; }
+.swm-pop-facts > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-4); }
+.swm-pop-facts > div.wide { flex-direction: column; align-items: stretch; gap: 0; }
+.swm-pop-facts dt { color: var(--ink-2); display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+.swm-pop-facts dd { margin: 0; font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: anywhere; }
+.swm-pop-bar { display: flex; block-size: 6px; border-radius: 3px; overflow: clip; background: var(--c-unaccounted); }
+.swm-pop-bar span { min-inline-size: 1px; }
+.swm-pop-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); }

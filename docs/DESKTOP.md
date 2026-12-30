@@ -498,6 +498,18 @@ click or drag there to jump, ⏮ ⏭ (or ← → with the figure focused) go by 
 pauses. Numbers marked ≈ are inferred (the note under the lanes says how); without the plan's row
 source statistics for this execution, only the waits are replayed.
 
+**Swarm.** In Statements, the *Swarm* button of a statement (or *Swarm* beside *List* over its
+executions; the choice is kept) draws every execution as a dot at its elapsed time on a log axis,
+coloured by what most of it was: CPU, a wait class, or time neither accounts for. A statement
+that is sometimes fast and sometimes slow shows as two groups; the line above gives the median,
+the 95th percentile and how much of the elapsed time the slowest 5 % hold, and the numbers under
+the axis count the executions in each decade. Where the dots of one column would not fit they are
+a bar with its count. A ring marks a hard parse. Click a dot for its figures and its binds,
+Dialogue and Replay below; shift-click two to compare them; drag for a range with its count, time
+and share (`Esc` clears it). ← and → step through the executions with the figure focused. *Over
+time* puts the same dots at their start time, the elapsed time upwards, to see when the slow ones
+happened. The event filter does not narrow the Swarm: an execution is drawn with all its waits.
+
 ## The 10053 view
 
 An optimizer trace (event 10053) is the optimizer's log of one hard parse: the statistics it read, the estimates it

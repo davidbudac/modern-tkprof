@@ -37,9 +37,12 @@ import { isBlockIO } from '../data/iomap'
 import { Shimmer } from '../components/motion'
 import { OptMark } from '../components/OptMark'
 import { DumpMark } from '../components/DumpMark'
+import { Swarm, swarmKey } from './Swarm'
+import type { ExecSwarmRow } from '../data/swarm'
+import { NONE } from '../data/types'
 
-/** A request from the statement's view buttons: show the plan as a Row flow or as SQL heat, or the slowest execution's Dialogue (`seq` repeats a click). */
-type Jump = { to: 'flow' | 'heat' | 'dialogue'; seq: number }
+/** A request from the statement's view buttons: show the plan as a Row flow or as SQL heat, the slowest execution's Dialogue, or the executions as a Swarm (`seq` repeats a click). */
+type Jump = { to: 'flow' | 'heat' | 'dialogue' | 'swarm'; seq: number }
 
 /** Scroll `el` into view once `seq` changes to a non-zero value (the jump that asked for it), and again while what it
  *  shows loads and grows (a Dialogue, a flow), for a second at most: the first scroll stops short when the page is still too short. */
@@ -124,6 +127,10 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
             <button onClick={() => actions.showBlocks({ stmt: id })} title="I/O map: the file blocks this statement read and wrote (opens the I/O map, filtered to it; ⌘I / Ctrl+I opens it unfiltered)">
               <BlocksIcon /> I/O map</button>
           )}
+          {ready && stats.executions > 1 && (
+            <button onClick={() => go('swarm')} title="Swarm: every execution a dot at its elapsed time, coloured by what most of it was (CPU, a wait class, unaccounted)">
+              <SwarmIcon /> Swarm</button>
+          )}
         </span>
       </div>
       <StmtNote stmt={ref} open={noteOpen} setOpen={setNoteOpen} title={doc.label(st)} />
@@ -138,7 +145,7 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
       {consoleLayout && ready ? (
         <StatementBreakdown doc={doc} id={id} stats={stats} scope={scope} onSlowest={stats.executions > 0 ? () => go('dialogue') : undefined} />
       ) : <StatementWaits doc={doc} id={id} narrowed={narrowed} />}
-      <Plans doc={doc} id={id} inScope={narrowed ? stats.plans ?? [] : null} jump={jump && jump.to !== 'dialogue' ? jump : null} />
+      <Plans doc={doc} id={id} inScope={narrowed ? stats.plans ?? [] : null} jump={jump && (jump.to === 'flow' || jump.to === 'heat') ? jump : null} />
       {st.refPlan && (
         <section className="section">
           <details>
@@ -149,7 +156,8 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
       )}
       {consoleLayout ? <div className="stmt-findings-slot"><StatementFindings doc={doc} id={id} narrowed={narrowed} /></div> : <StatementFindings doc={doc} id={id} narrowed={narrowed} />}
       <CallTable stats={stats} />
-      {ready && <Executions key={id} doc={doc} id={id} scope={scope} jump={jump?.to === 'dialogue' ? jump.seq : 0} />}
+      {ready ? <Executions key={id} doc={doc} id={id} scope={scope} jump={jump?.to === 'dialogue' ? jump.seq : 0} swarmJump={jump?.to === 'swarm' ? jump.seq : 0} />
+        : stats.executions > 1 && <section className="section"><header><h2>Executions</h2></header><Swarm doc={doc} id={id} scope={scope} selKey={null} picked={[]} onSelect={() => {}} onPick={() => {}} /></section>}
       <Errors doc={doc} id={id} />
       {consoleLayout ? <div className="stmt-context-slot"><StatementContext doc={doc} id={id} stats={stats} narrowed={narrowed} /></div> : <StatementContext doc={doc} id={id} stats={stats} narrowed={narrowed} />}
     </>
@@ -262,8 +270,20 @@ function CallTable({ stats }: { stats: StmtStats }) {
   )
 }
 
-/** `jump`: a new value opens the slowest execution's Dialogue and scrolls to it. A statement of one execution opens it. */
-function Executions({ doc, id, scope, jump }: { doc: TraceDoc; id: ID; scope: Scope; jump: number }) {
+/** What the executions section shows: the list, or the Swarm (one choice for every statement, kept across sessions). */
+type ExecView = 'list' | 'swarm'
+
+/** The execution a swarm row is, for one the list does not hold (over the engine a long list is its slowest 5,000): what its binds, Dialogue and comparison ask by. */
+const execOfRow = (r: ExecSwarmRow): Execution => ({
+  line: r.line, cursor: r.cursor, execNo: r.execNo, exec: -1, fetches: 0, startTim: r.startTim, endTim: r.endTim, e: r.e, c: r.c, p: 0, cr: 0, cu: 0, r: r.r,
+  waitEla: r.w.reduce((a, v) => a + v, 0), idleEla: 0, bindSet: NONE, ctx: r.ctx,
+})
+
+/**
+ * `jump`: a new value opens the slowest execution's Dialogue and scrolls to it. `swarmJump`: a new value shows the Swarm and scrolls to it.
+ * A statement of one execution opens it.
+ */
+function Executions({ doc, id, scope, jump, swarmJump }: { doc: TraceDoc; id: ID; scope: Scope; jump: number; swarmJump: number }) {
   const actions = useActions()
   const source = sourceOf(doc)
   const page = useSourceQuery(source, `executions:${id}:${scopeKey(scope)}`, (signal) => source.executions(id, scope, signal), `executions:${id}`)
@@ -272,6 +292,14 @@ function Executions({ doc, id, scope, jump }: { doc: TraceDoc; id: ID; scope: Sc
   const wanted = useStore((s) => s.selection.exec)
   const [sel, setSel] = useState<Execution | null>(null)
   const [picked, setPicked] = useState<string[]>([]) // up to two execution keys: A (older pick) and B
+  const [view, setView] = usePersisted<ExecView>('mtkprof.exec.view', 'list')
+  const [extra, setExtra] = useState<Execution[]>([]) // executions opened or picked in the Swarm that the list does not hold
+  const headRef = useRef<HTMLElement>(null)
+  const [headSeq, setHeadSeq] = useState(0)
+  useScrollOn(headSeq, headRef)
+  const swarmDone = useRef(0)
+  // as the Dialogue's jump below: one arriving before the page loaded is handled once it has (the section to scroll to is there then)
+  useEffect(() => { if (swarmJump && swarmJump !== swarmDone.current && page.data) { swarmDone.current = swarmJump; setView('swarm'); setHeadSeq((n) => n + 1) } }) // eslint-disable-line react-hooks/exhaustive-deps
   const notesOn = useStore((s) => s.annotationsEnabled)
   const ref = useMemo(() => stmtRef(doc.statements[id]), [doc, id])
   const notes = execNotes(useStore((s) => s.annotations), ref)
@@ -279,7 +307,7 @@ function Executions({ doc, id, scope, jump }: { doc: TraceDoc; id: ID; scope: Sc
   // another document (the other side of a comparison): drop the open and picked executions; before the `wanted`
   // effect, so an execution named by a link still opens. Another statement remounts this (key = id), so no render
   // pairs the new statement with the previous one's execution (its Binds or Dialogue would query that pair).
-  useEffect(() => { setNoteFor(null); setSel(null); setPicked([]) }, [id, doc])
+  useEffect(() => { setNoteFor(null); setSel(null); setPicked([]); setExtra([]) }, [id, doc])
   useEffect(() => { if (wanted) { const e = exs.find((x) => x.cursor === wanted.cursor && x.execNo === wanted.execNo); if (e) setSel(e) } }, [wanted, exs])
   // one execution: nothing to choose, so its detail is open (its Binds | Dialogue switch in sight)
   useEffect(() => { if (exs.length === 1 && !wanted) setSel(exs[0]) }, [exs, wanted])
@@ -304,7 +332,16 @@ function Executions({ doc, id, scope, jump }: { doc: TraceDoc; id: ID; scope: Sc
   const bindsFor = (e: Execution) => e.binds ?? bindsOf(doc, e.bindSet)
   const keyOf = (e: Execution) => `${e.cursor}:${e.execNo}`
   const togglePick = (e: Execution) => setPicked((p) => (p.includes(keyOf(e)) ? p.filter((k) => k !== keyOf(e)) : [...p.slice(-1), keyOf(e)]))
-  const pa = exs.find((e) => keyOf(e) === picked[0]), pb = exs.find((e) => keyOf(e) === picked[1])
+  const byKey = (k: string | undefined) => (k === undefined ? undefined : exs.find((e) => keyOf(e) === k) ?? extra.find((e) => keyOf(e) === k))
+  const pa = byKey(picked[0]), pb = byKey(picked[1])
+  // a swarm row as the list's execution: the list's own when it holds it, else one made of the row (and kept, so a pick still resolves)
+  const ofRow = (r: ExecSwarmRow): Execution => {
+    const k = swarmKey(r), had = byKey(k)
+    if (had) return had
+    const made = execOfRow(r)
+    setExtra((x) => (x.some((e) => keyOf(e) === k) ? x : [...x, made]))
+    return made
+  }
   const pickCol: Column<Execution> = {
     key: 'pick', header: '', className: 'pick', title: 'tick two executions to compare them (or shift-click rows)',
     render: (e) => <input type="checkbox" checked={picked.includes(keyOf(e))} aria-label={`Compare execution #${e.execNo}`} onClick={(ev) => ev.stopPropagation()} onChange={() => togglePick(e)} />,
@@ -335,13 +372,26 @@ function Executions({ doc, id, scope, jump }: { doc: TraceDoc; id: ID; scope: Sc
   const editing = noteFor ? notes.get(execKey(doc.cursors[noteFor.cursor]?.line, noteFor.execNo)) : undefined
   const { total, avgE: avg, slowest: slow } = page.data
   return (
-    <section className="section">
-      <header><h2>Executions</h2><span className="hint">{page.data.partial ? `${exs.length} slowest of ${total}` : total} · avg {fmtDur(avg)} · max {fmtDur(slow?.e ?? 0)}{' '}
+    <section className="section" ref={headRef}>
+      <header><h2>Executions</h2><span className="hint">{view === 'list' && page.data.partial ? `${exs.length} slowest of ${total}` : total} · avg {fmtDur(avg)} · max {fmtDur(slow?.e ?? 0)}{' '}
         {exs.length > 1 && slowestEx ? <button className="link" onClick={() => openSlowest(false)} title="open the slowest execution">(#{slow?.execNo})</button> : `(#${slow?.execNo})`}
-        {exs.length > 1 && ' · click a row for its binds, Dialogue and Replay · tick two to compare'}</span>
-        <span className="tools"><ColumnChooser all={all.filter((c) => c.key !== 'n').map((c) => ({ key: c.key, label: c.header }))} hidden={hidden} onChange={setHidden} /></span></header>
-      <DataTable label="Executions" columns={cols} rows={exs} rowKey={(e) => `${e.cursor}:${e.execNo}`} maxHeight="22rem" rowHeight={28}
-        selectedKey={sel ? `${sel.cursor}:${sel.execNo}` : null} onRowClick={(e, ev) => (ev?.shiftKey ? togglePick(e) : setSel(sel && sel.exec === e.exec ? null : e))} />
+        {exs.length > 1 && (view === 'list' ? ' · click a row for its binds, Dialogue and Replay · tick two to compare' : ' · click a dot for its binds, Dialogue and Replay')}</span>
+        <span className="tools">
+          {total > 1 && (
+            <span className="seg" role="group" aria-label="Executions as">
+              <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
+              <button type="button" aria-pressed={view === 'swarm'} onClick={() => setView('swarm')} title="Swarm: every execution a dot at its elapsed time, coloured by what most of it was">Swarm</button>
+            </span>
+          )}
+          {view === 'list' && <ColumnChooser all={all.filter((c) => c.key !== 'n').map((c) => ({ key: c.key, label: c.header }))} hidden={hidden} onChange={setHidden} />}
+        </span></header>
+      {view === 'swarm' && total > 1 ? (
+        <Swarm doc={doc} id={id} scope={scope} selKey={sel ? keyOf(sel) : null} picked={picked}
+          onSelect={(r) => setSel(r ? ofRow(r) : null)} onPick={(r) => togglePick(ofRow(r))} />
+      ) : (
+        <DataTable label="Executions" columns={cols} rows={exs} rowKey={(e) => `${e.cursor}:${e.execNo}`} maxHeight="22rem" rowHeight={28}
+          selectedKey={sel ? `${sel.cursor}:${sel.execNo}` : null} onRowClick={(e, ev) => (ev?.shiftKey ? togglePick(e) : setSel(sel && sel.exec === e.exec ? null : e))} />
+      )}
       {noteFor && (notesOn ? (
         <NoteEditor key={keyOf(noteFor)} draftKey={`exec:${ref.sqlId}:${ref.hash}:${keyOf(noteFor)}`} label={`Note on execution #${noteFor.execNo}`} title={`Note on execution #${noteFor.execNo}`} text={editing?.note}
           onSave={(t) => {
@@ -405,7 +455,7 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
     const keep = new Set(inScope)
     return all.filter((p) => keep.has(p.id))
   }, [doc, id, inScope])
-  useEffect(() => { if (jump && jump.to !== 'dialogue') setView(jump.to) }, [jump?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (jump && (jump.to === 'flow' || jump.to === 'heat')) setView(jump.to) }, [jump?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
   if (plans.length === 0) return null
   const byHash = new Map<number, Plan[]>()
   for (const p of plans) { const l = byHash.get(p.planHash); if (l) l.push(p); else byHash.set(p.planHash, [p]) }
@@ -558,6 +608,9 @@ function FlowIcon() {
 }
 function HeatIcon() {
   return <svg className="ico" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor"><rect x="1" y="2" width="9" height="2.2" rx="1" /><rect x="3" y="6" width="10" height="2.2" rx="1" opacity=".45" /><rect x="1" y="10" width="6" height="2.2" rx="1" opacity=".7" /></svg>
+}
+function SwarmIcon() {
+  return <svg className="ico" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="currentColor"><circle cx="3" cy="7" r="1.5" /><circle cx="3" cy="3.4" r="1.5" /><circle cx="3" cy="10.6" r="1.5" /><circle cx="6.6" cy="5.2" r="1.5" /><circle cx="6.6" cy="8.8" r="1.5" /><circle cx="11.5" cy="7" r="1.5" /></svg>
 }
 function DialogueIcon() {
   return <svg className="ico" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4"><path d="M2 1v12M12 1v12M2 4h9M11 4l-1.5-1.2M12 9H3M3 9l1.5 1.2" /></svg>

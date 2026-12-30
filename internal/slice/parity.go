@@ -49,6 +49,11 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 		"/api/experiences?contexts=-", fmt.Sprintf("/api/experiences?think=20000&contexts=%d", len(m.Contexts)-1),
 		"/api/io/density", "/api/io/density?x=time&xbins=40&ybins=16", fmt.Sprintf("/api/io/density?x=time&from=%d&contexts=0", mid), "/api/io/density?contexts=-")
 	q = append(q, "/api/locks/waits", "/api/locks/waits?limit=2", "/api/locks/waits?contexts=0&idle=0", fmt.Sprintf("/api/locks/waits?from=%d", mid), "/api/locks/waits?contexts=-")
+	for s := range m.Statements { // the swarm: all, sampled, in a scope
+		q = append(q, fmt.Sprintf("/api/exec/swarm?stmt=%d", s), fmt.Sprintf("/api/exec/swarm?stmt=%d&limit=3", s),
+			fmt.Sprintf("/api/exec/swarm?stmt=%d&contexts=0&from=%d&to=%d&limit=5&idle=0", s, mid, m.Span.LastTim))
+	}
+	q = append(q, "/api/exec/swarm?stmt=0&contexts=-")
 	for e := range m.Events {
 		q = append(q, fmt.Sprintf("/api/waits?event=%d", e), fmt.Sprintf("/api/waits/hist?event=%d", e),
 			fmt.Sprintf("/api/waits/scatter?event=%d&max=3", e), fmt.Sprintf("/api/waits/by?event=%d&by=p1", e),

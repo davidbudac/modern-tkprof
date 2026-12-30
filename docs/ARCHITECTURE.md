@@ -555,6 +555,7 @@ sends for "None"), `stmt`, `event` (waits only) and
 | `/api/io/density?x=order\|time&xs=a.b.n,…&xbins=&p=key:file.lo.hi.n,…&ybins=` (+ scope, `stmt`, `event`) | every block I/O wait in scope counted into cells (`analyze.IODensityOn`): x = its index among the matches (order) or its midpoint `tim − ela/2` (time, clamped into the domain) over the `xs` segments (absent: `xbins` bins, default 200, over the matches); one panel per repeated `p` (the key selects the waits like the view's panels: `f<file>`, `o<obj>` non-temp, `t<file>` temp, `n<file>` no object, `rest` objects with no `o` panel; segments `[file, lo, hi, bins]`; absent: the first 64 files over their ranges with `ybins` bins, default 64, fewer when the grid would pass the cells limit). A wait counts in every y bin its blocks touch: waits + 1, blocks + its blocks in the bin, µs + ela × that share. `cells` `[panel, x, y, waits, blocks, us, event, eventWaits]` (the event with most waits, lower id on a tie), sorted; `panels` with the segments as binned (bins ≤ hi − lo; order bins ≤ b − a), `waits` binned and `out` (selected but outside every segment or x bin). One pass with `xs` and `p`, else a first pass for the domain and the files; memory = the cells with waits. TS twin `ioDensityOf` (`data/iodensity.ts`). Shared case of the three: `web/src/lib/data/testdata/ioblocks-case.json` (`go test ./internal/analyze -run IOBlocksSharedCase -update-ioblocks-case`) | 64 x segments, 4 000 x bins; 64 panels × 64 segments, 2 000 y bins each; 1,048,576 cells; blocks in [0, 2^40], x within ±2^53 |
 | `/api/locks/waits?limit=` (+ scope) | the enqueue waits in scope (`analyze.LockWaitsOn`; the Timeline's lock queues): a wait is one when its event's p1 is `name\|mode` (`analyze.IsEnqueue`); each row is `{line, ctx, stmt, call, tim, ela, event, type, mode, id1, id2, obj}` with `type` / `mode` decoded from p1 (`analyze.EnqueueOf`), `id1` / `id2` = p2 / p3; rows by start, `limit` 20,000 by default and 200,000 at most; over it the longest are kept and `partial` is set; `total` and `us` are of all | spill: one scan of the waits |
 | `/api/plan?stmt\|sql_id&plh&exec` | the rows of one STAT dump as `mtkprof plan` prints them (`report.PlanRow`; several plan hashes without `plh`: `{hash: rows}`); needs only the model | |
+| `/api/exec/swarm?stmt=&limit=` (+ `from`, `to`, `contexts`) | every execution of one statement with its components (`analyze.ExecSwarmOn`, `execswarm.go`; the Swarm, § Swarm below): `rows` by start `{line, cursor, execNo, ctx, startTim, endTim, e, c, r, mis, w, ev, evUs}` (`w` = in-call wait µs per class in the order of `classes`, the waits of descendant calls rolled up; `ev` / `evUs` the largest wait event), and over **all** executions in scope `total`, `sumE`, `minE`, `maxE`, `medianE`, `p95E`, `tailN` / `tailE` (the slowest 5 %) and `decades` (executions per decade of elapsed). Above `limit` every k-th execution by start is kept and the 1,000 slowest all are, `step` = k. An execution is in scope when its EXEC is; `events` and `idle` are accepted and ignored. TS twin `swarmOf` (`data/swarm.ts`), shared case `web/src/lib/data/testdata/swarm-case.json` (`go test ./internal/analyze -run TestExecSwarmCaseCurrent -update-swarm-case`) | `limit` 20 000 (max 100 000); two passes over all calls and all waits |
 
 Every row that carries a trace `line` also carries `ctx` (the context id; `/api/executions` rows and `executions/detail` have it too), so the UI maps it to the input file with `doc.fileOfCtx` and line links open the right file of a multi-file trace set. `stmt/spans` has no lines, hence no `ctx`.
 
@@ -1859,6 +1860,8 @@ web/                Vite + TypeScript UI (web/vendor/ora-plan-core: vendored sha
   web/src/app/      the standalone shell (App, TopBar, main) used by html and serve
 testdata/           real 19c/21c/23ai fixtures (+ tkprof output as golden reference), generator scripts; opt/19c: the 10053 fixtures
 docs/               this file, trace-format-19c.md, ROADMAP.md
+internal/analyze/execswarm.go, internal/slice/execswarm.go    the Swarm: ExecSwarmOn and /api/exec/swarm
+web/src/lib/views/Swarm.tsx, data/swarm.ts, styles/swarm.css  the Swarm of a statement's executions (docs/PLAN-VIEWS-2.md § 5), mounted in views/StatementDetail.tsx
 ```
 
 ### Shell module (`web/src/lib/shell`)
@@ -2817,3 +2820,47 @@ processes (45,000 lines) 14 ms, 40,000 (360,000 lines) 46 ms; the path of a line
 processes of a 20,000-process dump (its summary is 20,000 lines). The 10046 parser on 1.2 GB of traces without
 sections: 668-671 MB/s before and after (`BenchmarkParseFile`). A fresh open of a 1 GB system state was not measured
 (no such file).
+
+### Swarm (`web/src/lib/views/Swarm.tsx`, `data/swarm.ts`, `styles/swarm.css`, `internal/analyze/execswarm.go`)
+
+The executions of one statement as dots on a log axis of their elapsed time (docs/DESIGN.md § Swarm), in the
+statement inspector's executions section behind `List | Swarm`.
+
+- **Engine** (`analyze.ExecSwarmOn(ctx, m, facts, filter, stmt, opts)`): pass 1 scans every call (`Scan{}`, whatever
+  the scope). An EXEC of the statement in scope (window and contexts through the filter's matcher; attached PX slaves
+  left out) starts an execution, a FETCH of the same cursor and `execNo` joins the cursor's latest one
+  (`EachExecutionIn`'s rule). A child call comes before its parent in the fact table, so a call with in-call waits
+  (`Call.WaitEla` > 0) that is not the statement's own waits in `pending[parent]`, with the descendants it collected,
+  until the parent is scanned; when that is a call of an execution they all become its `owner`s. Pass 2 scans every
+  wait: an in-call wait (not `Between`, `ela` > 0) of an owned call adds to its execution per event. Then: the classes
+  with time (named by `ClassOf`, sorted) are the columns of `w`, the rows sort by (start, EXEC call id), the figures
+  are taken over all rows, and above the limit the rows are thinned (every k-th by start, k = ceil(total / limit),
+  plus the slowest 1,000). Memory: one row per execution and one map entry per call with waits under it.
+  `internal/slice/execswarm.go` is the handler (`stmt` required, `limit` 1 to 100,000); the spill parity queries are in
+  `ParityQueries`.
+- **Browser twin** (`swarmOf(doc, stmt, scope, opts?)`): the same two passes over `doc.calls` and `doc.waits`;
+  `LocalSource.execSwarm` answers with it, `RemoteSource.execSwarm` asks the engine (a 404 from an older engine is
+  `null`: the view says it is not available). `swarm-case.json` keeps the two equal on four trace sets.
+- **Derived in `data/swarm.ts`** (all unit-tested, no DOM): `components` / `dominant` / `unaccounted` (a row's time
+  per colour role and the largest), `swarmRoles` (each row's role and the legend: executions per role and the event
+  most often their largest wait), `swarmStats` (the header's numbers and the decades from the first that has one),
+  `swarmNegative`, `swarmRange` (count, elapsed and share of a range by elapsed or by start), `sampleNote`.
+- **Layout** (`swarmLayout`): the axis is whole decades around the rows (`swarmAxis`); x = `logX(e)` snapped to
+  columns one dot and 1 px wide; the dots of a column stack about the centre line in start order. The radius is the
+  largest of 3, 2 and 1.5 px at which every column fits `maxHeight`; at 1.5 px a column that still does not fit is one
+  bar of the full height with its rows counted per role (`overflow`), and `counts` holds one label per run of adjacent
+  bars (runs under `SWARM_COUNT_GAP` px apart share one). Σ dots + Σ bar counts = rows. `swarmTimeLayout` is Over
+  time: x = start on the scope's axis (the rows' own extent when one starts outside it), y = `logX(e)` upwards, one
+  tim clock. `hitDot` finds the dot under a point; `swarmBrush` / `swarmBrushPx` turn a drag into a range and back;
+  `swarmOrder` is the order the arrow keys walk.
+- **View**: a canvas for the bars and dots (redrawn on `useThemeTick()`; colours from `cssColor(role)`, the
+  unaccounted dots with an `--ink-3` edge, a hard parse a ring) under an SVG with the axis, the median and p95 marks,
+  the counts per decade, the rings of the open, picked and hovered executions and the range. The SVG takes the
+  pointer: a click opens the execution and pins its figures (`usePopover`; elapsed, CPU, waits per class, unaccounted,
+  the largest event, rows, start, a `LineRef` to the EXEC), shift-click picks it for A | B, a drag is a range.
+  `StatementDetail.tsx`'s `Executions` owns the selection: a swarm row the list does not hold (over the engine a long
+  list is its slowest 5,000) becomes an `Execution` made of the row (`execOfRow`), which is all the binds, Dialogue,
+  Replay and comparison requests need (cursor and `execNo`).
+- **Tests**: `internal/analyze/execswarm_test.go` (the lock set's figures, roll-up, scope, sampling, the shared
+  case), `internal/slice/execswarm_test.go` (model against spill, the parameters), `data/swarm.test.ts` (the twin,
+  the acceptance numbers on `findings-lock_episodes_big`, components, layout, time layout, brush and keys).

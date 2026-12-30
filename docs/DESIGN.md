@@ -2422,3 +2422,62 @@ mode draws that: a row per locked resource, and one resource opened as a stairca
   in the deepest three. `io_waits.trc`: three KO waits of one session.
 - **Not done (open)**: a pivot dimension for the lock; the holder from `v$lock` or an ASH sample (not in a 10046
   trace); a lane per waiter coloured by statement; the mode in the URL hash.
+## Swarm (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` § 5)
+
+Every execution of one statement as a dot at its elapsed time on a log axis, coloured by the largest of its CPU, its
+waits per class and what neither accounts for. It answers "is this statement always like this, or are there two kinds
+of execution": the average of the executions list cannot.
+
+- **No new tab.** It is the executions section of the statement inspector behind a `List | Swarm` segment (kept in
+  localStorage, `mtkprof.exec.view`), with a *Swarm* button beside Row flow, SQL heat, Dialogue and I/O map. It shares
+  the list's selection: a clicked dot opens that execution's binds, Dialogue and Replay, two shift-clicked dots are the
+  A | B comparison.
+- **The app's execution, not the mock-up's.** An execution is what the list shows: the EXEC and the FETCHes of its
+  cursor and `execNo`; PARSE and CLOSE are not part, so the swarm's elapsed is the list's. A hard parse (the EXEC's
+  `mis` > 0) is a ring on the dot. Attached PX slaves are left out, as in the list.
+- **Child waits roll up to the caller.** The components are CPU (`c`), the in-call waits per wait class of the
+  execution's calls **and of all their descendant calls** (elapsed and CPU include the recursive calls, the calls'
+  own wait time does not), and unaccounted = `e − c − Σ waits`, kept when negative (the figure counts those executions
+  and says so). The descendants are followed wherever the scope ends: an execution is in scope when its EXEC is, and
+  is then drawn whole.
+- **Largest component** = the largest of CPU, each colour role (the classes folded with `roleOfClass`) and unaccounted
+  when positive; of equal ones the first in `roleOrder`; an execution with no time counts as unaccounted. Computed in
+  TS from the components, so both sources agree.
+- **Row lock waits stay "Other waits"** (the user, 2026-12-30): no colour role for the Application class. The legend
+  names the event that is most often the largest wait of the role's executions (`enq: TX - row lock contention`), and
+  the pinned figures name the class.
+- **No rule calls a distribution bimodal.** The figure writes the executions per decade of elapsed under the axis,
+  the median, the 95th percentile and the share of the elapsed held by the slowest 5 % (rounded up); the reader judges.
+- **Deterministic sample.** Above `limit` (20,000, at most 100,000) every k-th execution by start is kept **and** the
+  1,000 slowest; the figure says "1 in k shown, the slowest 1,000 all shown". The list could not be reused: over the
+  engine a long list is its slowest 5,000, a biased sample without components.
+- **No new lab fixture** (the user, 2026-12-30): `testdata/sets/lock_episodes_big`, statement `d9hwy62gq06du`, is the
+  acceptance case (932 executions, 36,514,970 µs, 28 / 43 / 298,706 / 1,163,517 µs, 810 / 20 / 6 / 16 / 77 / 3 per
+  decade from 10 µs, the slowest 47 hold 79.6 %, largest component CPU 827 / Other waits 100 / unaccounted 4 /
+  User I/O 1, 123 with negative unaccounted); `bj3vuf8xjj7px` (1,859, all Commit, 11.8 %) is the flat one.
+
+Decided while implementing (where the code differs from the plan):
+
+- **The answer carries the figures of all executions**, not only `sumE`, `minE`, `maxE`: `medianE` (the mean of the
+  two middle values), `p95E` (nearest rank), `tailN` / `tailE` (the slowest 5 %) and `decades`. Computed in the
+  browser from the rows they would be a sample's above the limit, and with more than 20,000 executions the slowest
+  5 % are more than the 1,000 kept.
+- **Each row names its largest wait event** (`ev`, `evUs`: the event with the most in-call wait time, descendants
+  included; the lowest id of equal ones), so the legend and the pinned figures can say which event a role is.
+  `dominant` returns the role and its µs; the event is the row's.
+- **The event filter and the idle toggle are not applied**: an execution is drawn with all its waits (an in-call wait
+  of the Idle class is part of its elapsed). The request accepts `events` and `idle` and ignores them, the UI does not
+  send `events`, and the figure says so while an event filter is on.
+- **A column that does not fit is a whole bar**, not dots with a bar for the surplus: at the smallest radius (1.5 px)
+  a column taller than the figure is drawn as one bar of the full height, segmented by role, with its count written
+  over it (the mock-up's rule; half a column of dots under a bar reads as fewer executions than a short column).
+  Counts nearer than 34 px share one. A click on a bar selects the range of its column; its executions are opened
+  from the list or with the arrow keys.
+- **Over time** draws one tim clock, the one with the most executions (`FileEntry.clock`), on the scope's axis (the
+  window, else the selected files' range); the executions of other clocks are counted in a note.
+- **Keys.** With the figure focused ← and → step through the executions by elapsed (by start in Over time), Enter
+  pins the open one's figures. `Esc` closes the pinned figures, then clears the range, then closes the open execution
+  (a `document` listener ahead of the shell's escape chain, not while the line viewer is open).
+- **A document without facts** shows an Executions section with the written callout (it showed none before).
+- **Not done**: a swarm column in the Statements list, a link from a range to the list (filter the list to the range),
+  a measurement on a large trace (the endpoint scans every call and wait once per request, whatever the scope).

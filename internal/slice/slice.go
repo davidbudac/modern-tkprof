@@ -226,6 +226,7 @@ func (s *Server) routes() map[string]func(context.Context, url.Values) (any, err
 		"/api/plan":              s.plan,
 		"/api/experiences":       s.experiences,
 		"/api/locks/waits":       s.lockWaits,
+		"/api/exec/swarm":        s.execSwarm,
 	}
 	if s.lis != nil {
 		routes["/api/lines/at"] = s.linesAt

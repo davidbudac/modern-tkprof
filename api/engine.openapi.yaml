@@ -3703,6 +3703,51 @@ paths:
                 $ref: "#/components/schemas/IODensity"
         "400":
           $ref: "#/components/responses/SliceBadRequest"
+  /s/{id}/api/exec/swarm:
+    get:
+      operationId: sliceExecSwarm
+      summary: Every execution of one statement in scope with its time taken apart (the statement inspector's Swarm)
+      description: >-
+        `analyze.ExecSwarmOn`: an execution is what `api/executions` lists without the event filter (an EXEC in scope and
+        the FETCHes of its cursor and execNo that are; PARSE and CLOSE are not part; attached PX slaves are left out), so
+        `e` is that list's. Its components are `c`, the in-call waits of its calls and of all their descendant calls per
+        wait class (`w`: `e` and `c` include the recursive calls, so their waits are rolled up through the parent call,
+        wherever the scope ends), and what is left of `e`, which is negative when the parts measure more than the whole.
+        Rows are in order of start. Above `limit` every k-th execution by start is kept and the slowest 1,000 all are
+        (`step` = k); `total`, the sums, the quantiles, the tail and `decades` are over all executions in scope. Two
+        passes over all calls and waits, whatever the scope. `events` and `idle` are accepted and change nothing: the
+        event filter is not applied, and an in-call wait of the Idle class is part of the elapsed time.
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - name: stmt
+          in: query
+          required: true
+          description: the statement id
+          schema:
+            type: integer
+            minimum: 0
+        - name: limit
+          in: query
+          description: rows before every k-th execution is kept (the slowest 1,000 come on top)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100000
+            default: 20000
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
+        - $ref: "#/components/parameters/Idle"
+      responses:
+        "200":
+          description: the executions in scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExecSwarm"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
   /s/{id}/api/cut:
     get:
       operationId: sessionCut
@@ -9557,6 +9602,96 @@ components:
         out:
           type: integer
           description: waits its key selects that no segment or x bin holds
+    ExecSwarm:
+      type: object
+      description: analyze.ExecSwarm, the answer of api/exec/swarm; every number beside rows is over all executions in scope
+      required: [total, step, classes, rows, sumE, minE, maxE, medianE, p95E, tailN, tailE, decades]
+      properties:
+        total:
+          type: integer
+          description: executions in scope
+        step:
+          type: integer
+          description: 1, or k when every k-th execution by start was kept (and the slowest 1,000)
+        classes:
+          type: array
+          description: "the wait classes with time, by name (Idle for an idle event, unknown for an event without a class): the columns of a row's w"
+          items:
+            type: string
+        rows:
+          type: array
+          description: by start (equal starts by the EXEC's place in the trace)
+          items:
+            $ref: "#/components/schemas/ExecSwarmRow"
+        sumE:
+          type: integer
+          description: Σ elapsed µs
+        minE:
+          type: integer
+        maxE:
+          type: integer
+        medianE:
+          type: integer
+          description: the median elapsed (the mean of the two middle values, rounded down)
+        p95E:
+          type: integer
+          description: the 95th percentile of elapsed (nearest rank)
+        tailN:
+          type: integer
+          description: the slowest 5 % of the executions, rounded up
+        tailE:
+          type: integer
+          description: their elapsed µs
+        decades:
+          type: array
+          description: executions with 10^d ≤ e < 10^(d+1) µs at index d (index 0 also holds what is under 1 µs), up to the decade of maxE
+          items:
+            type: integer
+    ExecSwarmRow:
+      type: object
+      description: analyze.ExecSwarmRow, one execution (an EXEC and its FETCHes)
+      required: [line, cursor, execNo, ctx, startTim, endTim, e, c, r, mis, w, ev, evUs]
+      properties:
+        line:
+          type: integer
+          description: trace line of the EXEC (in the file of ctx)
+        cursor:
+          type: integer
+        execNo:
+          type: integer
+          description: with cursor, the execution's identity (as in api/executions)
+        ctx:
+          type: integer
+          description: the session context of the EXEC
+        startTim:
+          type: integer
+          description: tim − e of the EXEC
+        endTim:
+          type: integer
+          description: tim of its last call
+        e:
+          type: integer
+          description: elapsed µs of its calls (recursive calls included)
+        c:
+          type: integer
+          description: CPU µs of its calls (recursive calls included)
+        r:
+          type: integer
+          description: rows
+        mis:
+          type: integer
+          description: "library cache misses of the EXEC: above 0 it was parsed hard at execution"
+        w:
+          type: array
+          description: in-call wait µs of its calls and their descendants per wait class, in the order of classes
+          items:
+            type: integer
+        ev:
+          type: integer
+          description: the event with the most of that wait time (the lowest id of equals), -1 without a wait
+        evUs:
+          type: integer
+          description: its µs
     ErrorCode:
       type: string
       enum: [bad_request, unauthorized, not_found, conflict, cancelled, needs_prompt, internal, remote]

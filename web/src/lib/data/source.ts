@@ -32,6 +32,7 @@ import { densityParams, ioDensityOf, type DensityReq, type IODensity } from './i
 import { engineRefImporter, type RefImporter } from './refimport'
 import { experiencesOf, longestExperiences, type Experiences } from './experiences'
 import { lockWaitsOf, type LockWaits } from './lockqueue'
+import { swarmOf, SWARM_LIMIT, type ExecSwarm } from './swarm'
 
 export type Maybe<T> = T | Promise<T>
 
@@ -197,6 +198,12 @@ export interface DataSource {
    * available (no facts, or an engine without `api/experiences`).
    */
   experiences(thinkUs: number, contexts: ReadonlySet<ID> | null, signal?: AbortSignal): Maybe<Experiences | null>
+  /**
+   * Every execution of a statement in scope (window and contexts; the event filter and the idle toggle do not apply) with its
+   * time taken apart, by start; above `SWARM_LIMIT` rows every k-th and the slowest (the statement inspector's Swarm). null =
+   * not available (no facts, or an engine without `api/exec/swarm`).
+   */
+  execSwarm(stmt: ID, scope: Scope, signal?: AbortSignal): Maybe<ExecSwarm | null>
   /**
    * Where names from the names script go (data/refimport.ts): the server behind the document; null = none (a document
    * on its own). A server without the routes (`mtkprof serve`, an older engine) answers its calls with a 404.
@@ -519,6 +526,9 @@ export class LocalSource implements DataSource {
   lockWaits(scope: Scope, limit: number): LockWaits | null {
     return this.doc.hasFacts ? lockWaitsOf(this.doc, scope, limit) : null
   }
+  execSwarm(stmt: ID, scope: Scope): ExecSwarm | null {
+    return this.doc.hasFacts ? swarmOf(this.doc, stmt, scope) : null
+  }
 }
 
 /** the experiences a source lists at most (the longest): a strip draws no more, a list shows fewer */
@@ -566,6 +576,8 @@ export class RemoteSource implements DataSource {
   private noIODensity = false
   private noExperiences = false
   private noLockWaits = false
+  /** the same for `api/exec/swarm` */
+  private noExecSwarm = false
 
   readonly refs: RefImporter
 
@@ -859,6 +871,17 @@ export class RemoteSource implements DataSource {
       throw err
     }
   }
+  async execSwarm(stmt: ID, scope: Scope, signal?: AbortSignal): Promise<ExecSwarm | null> {
+    if (this.noExecSwarm) return null
+    try {
+      // the swarm does not apply the event filter: it is not sent, so one answer serves every filter
+      return await this.get<ExecSwarm>('exec/swarm', { stmt, limit: SWARM_LIMIT, ...scopeParams({ ...scope, events: null }, false) }, signal)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) { this.noExecSwarm = true; return null }
+      throw err
+    }
+  }
+
 }
 
 // ---- hook ----------------------------------------------------------------------

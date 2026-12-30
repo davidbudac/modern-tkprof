@@ -2186,6 +2186,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/exec/swarm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every execution of one statement in scope with its time taken apart (the statement inspector's Swarm)
+         * @description `analyze.ExecSwarmOn`: an execution is what `api/executions` lists without the event filter (an EXEC in scope and the FETCHes of its cursor and execNo that are; PARSE and CLOSE are not part; attached PX slaves are left out), so `e` is that list's. Its components are `c`, the in-call waits of its calls and of all their descendant calls per wait class (`w`: `e` and `c` include the recursive calls, so their waits are rolled up through the parent call, wherever the scope ends), and what is left of `e`, which is negative when the parts measure more than the whole. Rows are in order of start. Above `limit` every k-th execution by start is kept and the slowest 1,000 all are (`step` = k); `total`, the sums, the quantiles, the tail and `decades` are over all executions in scope. Two passes over all calls and waits, whatever the scope. `events` and `idle` are accepted and change nothing: the event filter is not applied, and an in-call wait of the Idle class is part of the elapsed time.
+         */
+        get: operations["sliceExecSwarm"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/s/{id}/api/cut": {
         parameters: {
             query?: never;
@@ -5254,6 +5274,59 @@ export interface components {
             waits: number;
             /** @description waits its key selects that no segment or x bin holds */
             out: number;
+        };
+        /** @description analyze.ExecSwarm, the answer of api/exec/swarm; every number beside rows is over all executions in scope */
+        ExecSwarm: {
+            /** @description executions in scope */
+            total: number;
+            /** @description 1, or k when every k-th execution by start was kept (and the slowest 1,000) */
+            step: number;
+            /** @description the wait classes with time, by name (Idle for an idle event, unknown for an event without a class): the columns of a row's w */
+            classes: string[];
+            /** @description by start (equal starts by the EXEC's place in the trace) */
+            rows: components["schemas"]["ExecSwarmRow"][];
+            /** @description Σ elapsed µs */
+            sumE: number;
+            minE: number;
+            maxE: number;
+            /** @description the median elapsed (the mean of the two middle values, rounded down) */
+            medianE: number;
+            /** @description the 95th percentile of elapsed (nearest rank) */
+            p95E: number;
+            /** @description the slowest 5 % of the executions, rounded up */
+            tailN: number;
+            /** @description their elapsed µs */
+            tailE: number;
+            /** @description executions with 10^d ≤ e < 10^(d+1) µs at index d (index 0 also holds what is under 1 µs), up to the decade of maxE */
+            decades: number[];
+        };
+        /** @description analyze.ExecSwarmRow, one execution (an EXEC and its FETCHes) */
+        ExecSwarmRow: {
+            /** @description trace line of the EXEC (in the file of ctx) */
+            line: number;
+            cursor: number;
+            /** @description with cursor, the execution's identity (as in api/executions) */
+            execNo: number;
+            /** @description the session context of the EXEC */
+            ctx: number;
+            /** @description tim − e of the EXEC */
+            startTim: number;
+            /** @description tim of its last call */
+            endTim: number;
+            /** @description elapsed µs of its calls (recursive calls included) */
+            e: number;
+            /** @description CPU µs of its calls (recursive calls included) */
+            c: number;
+            /** @description rows */
+            r: number;
+            /** @description library cache misses of the EXEC: above 0 it was parsed hard at execution */
+            mis: number;
+            /** @description in-call wait µs of its calls and their descendants per wait class, in the order of classes */
+            w: number[];
+            /** @description the event with the most of that wait time (the lowest id of equals), -1 without a wait */
+            ev: number;
+            /** @description its µs */
+            evUs: number;
         };
         /** @enum {string} */
         ErrorCode: "bad_request" | "unauthorized" | "not_found" | "conflict" | "cancelled" | "needs_prompt" | "internal" | "remote";
@@ -9212,6 +9285,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IODensity"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
+        };
+    };
+    sliceExecSwarm: {
+        parameters: {
+            query: {
+                /** @description the statement id */
+                stmt: number;
+                /** @description rows before every k-th execution is kept (the slowest 1,000 come on top) */
+                limit?: number;
+                /** @description scope start, tim in µs (a row is in when its [tim-ela, tim] overlaps the scope) */
+                from?: components["parameters"]["From"];
+                /** @description scope end, tim in µs (0 = open; not before from) */
+                to?: components["parameters"]["To"];
+                /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
+                contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
+                /** @description include idle waits */
+                idle?: components["parameters"]["Idle"];
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the executions in scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExecSwarm"];
                 };
             };
             400: components["responses"]["SliceBadRequest"];
