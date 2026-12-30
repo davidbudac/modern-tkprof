@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client rhythm</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+:root {
+  --h1: light-dark(#2a78d6, #4a95ea);
+  --h2: light-dark(#e2622b, #e8743f);
+  --h3: light-dark(#14966a, #2bb585);
+  --h4: light-dark(#7a52cc, #a78bea);
+  --h5: light-dark(#c2417a, #e06a9d);
+  --h6: light-dark(oklch(74% 0.012 250), oklch(48% 0.012 240));
+}
+.legend { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 3px 18px; }
+.legend span { white-space: nowrap; }
+section { padding-bottom: 12px; margin-bottom: 12px; }
+.legend b { font: 500 11.5px var(--font-mono); color: var(--ink); font-weight: 500; }
+svg { display: block; overflow: visible; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="sub">Every pause between two database calls, drawn by its length and coloured by the statement the client had just been answered for.</p>
+  <section>
+    <div class="head"><h2>Gap spectrum</h2><div class="legend" id="leg1"></div></div>
+    <svg id="spec" width="1340" height="434"></svg>
+    <p class="cap" id="cap1"></p>
+  </section>
+  <section>
+    <div class="head"><h2>What the client did after each statement</h2>
+      <div class="legend"><span><i style="background:var(--c-idle)"></i>client time in the gaps after its calls</span><span><i style="background:var(--c-cpu)"></i>database time in its own calls (CPU and waits)</span><span>both bars on one linear scale</span></div></div>
+    <svg id="tab"></svg>
+    <p class="cap" id="cap2"></p>
+  </section>
+  <section>
+    <div class="head"><h2 id="h3"></h2><div class="legend" id="leg3"></div></div>
+    <svg id="human" width="1340" height="168"></svg>
+    <p class="cap" id="cap3"></p>
+  </section>
+</main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent)
+const NS = 'http://www.w3.org/2000/svg'
+const el = (p, tag, a = {}, text) => {
+  const e = document.createElementNS(NS, tag)
+  for (const k in a) e.setAttribute(k, a[k])
+  if (text !== undefined) e.textContent = text
+  p.appendChild(e)
+  return e
+}
+const txt = (p, x, y, s, a = {}) => el(p, 'text', { x, y, 'font-size': 11, fill: 'var(--ink-2)', ...a }, s)
+const num = (v) => v.toLocaleString('en-US')
+const sig = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))
+const dur = (us) => us >= 1e6 ? sig(us / 1e6) + ' s' : us >= 1e3 ? sig(us / 1e3) + ' ms' : Math.round(us) + ' µs'
+const pct = (v) => Math.round(v * 100) + '%'
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s
+
+const X0 = 62, X1 = 1322, L0 = 1, L1 = 8
+const x = (us) => X0 + (Math.log10(us) - L0) / (L1 - L0) * (X1 - X0)
+const TICKS = [[10, '10 µs'], [100, '100 µs'], [1e3, '1 ms'], [1e4, '10 ms'], [1e5, '100 ms'], [1e6, '1 s'], [1e7, '10 s'], [1e8, '100 s']]
+
+// top five statements by gap time get a hue, the rest is "other"
+function palette(f) {
+  const top = f.by_statement.slice(0, 5).map((r) => r.st)
+  const rank = (st) => { const i = top.indexOf(st); return i < 0 ? 5 : i }
+  return { top, rank, color: (st) => `var(--h${rank(st) + 1})` }
+}
+function legend(id, f, pal) {
+  const host = document.getElementById(id)
+  const add = (i, code, rest) => {
+    const s = document.createElement('span')
+    const sw = document.createElement('i'); sw.style.background = `var(--h${i + 1})`; s.appendChild(sw)
+    if (code) { const b = document.createElement('b'); b.textContent = code; s.appendChild(b) }
+    s.appendChild(document.createTextNode(' ' + rest))
+    host.appendChild(s)
+  }
+  pal.top.forEach((st, i) => add(i, f.statements[st].sql_id, cut(f.statements[st].text, 34)))
+  const others = f.by_statement.length - pal.top.length
+  const start = f.gaps.filter((g) => g.st < 0).length
+  add(5, '', `other (${others} statements${start ? `, and ${start} gap at trace start` : ''})`)
+}
+
+// ---- spectrum
+const M = D.main, P = palette(M)
+document.getElementById('title').textContent = `Client rhythm · ${M.name}`
+legend('leg1', M, P)
+{
+  const s = document.getElementById('spec')
+  const bins = new Map()
+  for (const g of M.gaps) {
+    if (!bins.has(g.bin)) bins.set(g.bin, { n: [0, 0, 0, 0, 0, 0], t: [0, 0, 0, 0, 0, 0] })
+    const b = bins.get(g.bin), r = P.rank(g.st)
+    b.n[r]++; b.t[r] += g.us
+  }
+  const sum = (a) => a.reduce((p, q) => p + q, 0)
+  const panel = (key, y0, h, label, fmt, nice) => {
+    const max = Math.max(...[...bins.values()].map((b) => sum(b[key])))
+    const step = nice(max), top = Math.ceil(max / step) * step
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      const y = y0 + h - v / top * h
+      el(s, 'line', { x1: X0, x2: X1, y1: y, y2: y, stroke: v ? 'var(--ruling)' : 'var(--hairline-strong)' })
+      txt(s, X0 - 8, y + 4, fmt(v), { 'text-anchor': 'end' })
+    }
+    for (const [k, b] of bins) {
+      const a = x(10 ** (k / M.per_decade)) + 0.75, w = x(10 ** ((k + 1) / M.per_decade)) - a - 0.75
+      let y = y0 + h
+      b[key].forEach((v, i) => {
+        if (!v) return
+        const bh = Math.max(v / top * h, 1.5)
+        y -= bh
+        el(s, 'rect', { x: a, y, width: w, height: bh, fill: `var(--h${i + 1})` })
+      })
+    }
+    txt(s, X0 - 48, y0 - 10, label, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  }
+  const stepOf = (max) => { const p = 10 ** Math.floor(Math.log10(max / 3)); return [1, 2, 5, 10].map((m) => m * p).find((v) => max / v <= 4) }
+  panel('n', 84, 156, 'number of gaps per bin', (v) => num(v), stepOf)
+  panel('t', 278, 120, 'time in those gaps per bin', (v) => v ? dur(v) : '0', stepOf)
+
+  for (const [us, l] of TICKS) {
+    for (const y of [240, 398]) el(s, 'line', { x1: x(us), x2: x(us), y1: y, y2: y + 4, stroke: 'var(--hairline-strong)' })
+    txt(s, x(us), 414, l, { 'text-anchor': us === 1e8 ? 'end' : 'middle' })
+  }
+  txt(s, X1, 430, 'gap length, log scale, 10 bins per decade', { 'text-anchor': 'end', fill: 'var(--ink-3)' })
+
+  // mode brackets
+  M.modes.forEach((m, i) => {
+    const a = x(10 ** (m.bin_lo / M.per_decade)), b = x(10 ** ((m.bin_hi + 1) / M.per_decade))
+    const y = 58
+    el(s, 'path', { d: `M${a} ${y + 7}V${y}H${b}V${y + 7}`, fill: 'none', stroke: 'var(--ink-3)' })
+    const tx = a
+    txt(s, tx, 14, `${num(m.n)} gaps · ${dur(m.min)} to ${dur(m.max)}`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+    txt(s, tx, 30, `median ${dur(m.median)} · ${dur(m.us)} in total`, { fill: 'var(--ink)' })
+    txt(s, tx, 46, `${pct(m.pair.share)} after ${m.pair.pk} of ${M.statements[m.pair.st].sql_id}`, { fill: 'var(--ink)' })
+  })
+
+  // pause cut
+  el(s, 'line', { x1: x(1e6), x2: x(1e6), y1: 58, y2: 398, stroke: 'var(--ink-2)', 'stroke-dasharray': '5 4' })
+  txt(s, x(1e6) + 8, 72, 'pause cut (user experiences), 1 s', { fill: 'var(--ink)' })
+  const longest = Math.max(...M.gaps.map((g) => g.us))
+  const mid = (x(longest) + x(1e6)) / 2
+  txt(s, mid, 190, `no gap longer than ${dur(longest)}`, { 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink-3)' })
+
+  const hi = M.modes[M.modes.length - 1], lo = M.modes[0]
+  document.getElementById('cap1').textContent =
+    `Two rhythms. ${num(lo.n)} short gaps (median ${dur(lo.median)}) hold ${dur(lo.us)}; ${num(hi.n)} gaps around ${dur(hi.median)} hold ${dur(hi.us)}, ` +
+    `${pct(hi.us / M.total_us)} of the ${dur(M.total_us)} spent between calls. The longer rhythm is one fetch loop with ${num(hi.rows)} rows per fetch; ` +
+    `the shorter one is mostly a loop with ${num(lo.rows)} rows per fetch, and with one loop per rhythm the picture cannot say whether the statement or the batch size sets the gap.`
+}
+
+// ---- table
+{
+  const s = document.getElementById('tab')
+  const rows = M.by_statement.slice(0, 8)
+  const H = 36, Y = 30
+  s.setAttribute('width', 1340); s.setAttribute('height', Y + rows.length * H + 2)
+  const BX = 710, BW = 500
+  const max = Math.max(...rows.map((r) => Math.max(r.us, r.own_us)))
+  const head = (xx, l, a = 'end') => txt(s, xx, 14, l, { 'text-anchor': a, fill: 'var(--ink-3)' })
+  head(0, 'statement whose call preceded the gap', 'start'); head(440, 'calls followed by a gap'); head(540, 'median gap'); head(660, 'median rows per call')
+  head(BX, 'time', 'start'); head(1338, 'client ÷ database')
+  rows.forEach((r, i) => {
+    const y = Y + i * H, st = M.statements[r.st]
+    el(s, 'line', { x1: 0, x2: 1340, y1: y - 6, y2: y - 6, stroke: 'var(--hairline)' })
+    el(s, 'rect', { x: 0, y: y + 3, width: 10, height: 10, rx: 2, fill: P.color(r.st) })
+    txt(s, 18, y + 12, st.sql_id, { class: 'm', 'font-size': 12, fill: 'var(--ink)' })
+    txt(s, 18, y + 26, cut(st.text, 62), {})
+    const n = (xx, v) => txt(s, xx, y + 19, v, { 'text-anchor': 'end', class: 'm', 'font-size': 12, fill: 'var(--ink)' })
+    n(440, num(r.n)); n(540, dur(r.median)); n(660, num(r.rows))
+    const bar = (v, dy, fill) => {
+      const w = Math.max(v / max * BW, 1)
+      el(s, 'rect', { x: BX, y: y + dy, width: w, height: 11, fill })
+      txt(s, BX + w + 6, y + dy + 10, dur(v), { class: 'm', fill: 'var(--ink)' })
+    }
+    bar(r.us, 2, 'var(--c-idle)'); bar(r.own_us, 17, 'var(--c-cpu)')
+    const q = r.us / r.own_us
+    txt(s, 1338, y + 19, (q < 0.01 ? '<0.01' : sig(q)) + '×', { 'text-anchor': 'end', class: 'm', 'font-size': 12, fill: 'var(--ink)', 'font-weight': q > 1 ? 500 : 400 })
+  })
+  const big = rows[0]
+  const over = M.by_statement.filter((r) => r.us > r.own_us && r.us >= 1000)
+  document.getElementById('cap2').textContent =
+    `The client spent ${dur(big.us)} digesting ${M.statements[big.st].sql_id}, but the database spent ${dur(big.own_us)} producing it (${sig(big.us / big.own_us)}×). ` +
+    (over.length
+      ? `Of the statements with at least 1 ms after them, only ${over.map((r) => `${M.statements[r.st].sql_id} cost more on the client side (${dur(r.us)} against ${dur(r.own_us)})`).join('; ')}. `
+      : 'No statement with at least 1 ms after it cost more on the client side. ') +
+    `Across the whole trace the gaps add ${dur(M.total_us)} to ${dur(M.calls_us)} of database call time.`
+}
+
+// ---- human session
+{
+  const f = D.human, pal = palette(f)
+  document.getElementById('h3').textContent = `A session with a human · ${f.name}`
+  legend('leg3', f, pal)
+  const s = document.getElementById('human')
+  const base = 134, R = 8.5
+  const sorted = [...f.gaps].sort((a, b) => a.us - b.us)
+  const stack = new Map()
+  const gs = sorted.map((g) => g.us)
+  let holeA = 0, holeB = 0
+  for (let i = 1; i < gs.length; i++) if (!holeA || gs[i] / gs[i - 1] > holeB / holeA) { holeA = gs[i - 1]; holeB = gs[i] }
+  el(s, 'rect', { x: x(holeA) + 12, y: 46, width: x(holeB) - x(holeA) - 24, height: base - 46, fill: 'var(--surface-sunken)' })
+  txt(s, (x(holeA) + x(holeB)) / 2, 94, `no gap between ${dur(holeA)} and ${dur(holeB)}`, { 'text-anchor': 'middle', 'font-size': 12 })
+  el(s, 'line', { x1: X0, x2: X1, y1: base, y2: base, stroke: 'var(--hairline-strong)' })
+  for (const g of sorted) {
+    const k = g.bin, n = stack.get(k) || 0
+    stack.set(k, n + 1)
+    const cx = x(10 ** ((k + 0.5) / f.per_decade))
+    el(s, 'circle', { cx, cy: base - R - 2 - n * (2 * R - 2.5), r: R - 1.5, fill: pal.color(g.st) })
+    if (g.us >= holeB) {
+      const j = sorted.filter((q) => q.us >= holeB).indexOf(g)
+      const ly = base - 2 * R - 8 - (j % 2) * 18
+      txt(s, cx, ly, dur(g.us), { 'text-anchor': 'middle', class: 'm', fill: 'var(--ink)' })
+    }
+  }
+  for (const [us, l] of TICKS) {
+    el(s, 'line', { x1: x(us), x2: x(us), y1: base, y2: base + 4, stroke: 'var(--hairline-strong)' })
+    txt(s, x(us), base + 18, l, { 'text-anchor': us === 1e8 ? 'end' : 'middle' })
+  }
+  el(s, 'line', { x1: x(1e6), x2: x(1e6), y1: 24, y2: base, stroke: 'var(--ink-2)', 'stroke-dasharray': '5 4' })
+  txt(s, x(1e6) + 8, 34, 'pause cut, 1 s', { fill: 'var(--ink)' })
+  const long = gs.filter((v) => v >= holeB), short = gs.filter((v) => v <= holeA)
+  const cutN = long.filter((v) => v >= 1e6).length
+  txt(s, x(short[0]), 34, `${short.length} machine gaps`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  txt(s, x(long[0]) - 8, 34, `${long.length} long pauses`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  const tot = long.reduce((a, b) => a + b, 0)
+  document.getElementById('cap3').textContent =
+    `One dot per gap. The lab script imitates think time with host sleeps. ${long.length} pauses from ${dur(long[0])} to ${dur(long[long.length - 1])} hold ${(tot / f.total_us * 100).toFixed(2)}% of the ${dur(f.total_us)} between calls; the other ${short.length} gaps are all ${dur(short[short.length - 1])} or less. ` +
+    `A 1 s cut catches ${cutN} of the ${long.length} pauses; any threshold inside the empty span, ${dur(holeA)} to ${dur(holeB)}, would separate all of them.`
+}
+</script>
+</body>
+</html>

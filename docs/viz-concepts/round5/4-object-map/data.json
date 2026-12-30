@@ -1,0 +1,1497 @@
+{
+ "edges": [
+  {
+   "a": "I_OBJ5",
+   "b": "I_USER#",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "I_OBJ5",
+   "b": "OBJ$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "I_OBJ5",
+   "b": "TRIGGER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "I_OBJ5",
+   "b": "USER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "I_USER#",
+   "b": "OBJ$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "I_USER#",
+   "b": "TRIGGER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "MTK_CUST",
+   "b": "MTK_ORDERS",
+   "cross": false,
+   "dict": false,
+   "methods": {
+    "HASH JOIN": 1,
+    "NESTED LOOPS OUTER": 1
+   },
+   "st": 2,
+   "statements": [
+    31,
+    84
+   ]
+  },
+  {
+   "a": "OBJ$",
+   "b": "TRIGGER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "OBJ$",
+   "b": "USER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  },
+  {
+   "a": "TRIGGER$",
+   "b": "USER$",
+   "cross": false,
+   "dict": true,
+   "methods": {
+    "NESTED LOOPS": 1
+   },
+   "st": 1,
+   "statements": [
+    5
+   ]
+  }
+ ],
+ "feeds": [
+  {
+   "seq": "MTK_SEQ",
+   "st": 1,
+   "table": "MTK_AUDIT"
+  },
+  {
+   "seq": "MTK_SEQ",
+   "st": 1,
+   "table": "MTK_ORDERS"
+  }
+ ],
+ "fixture": "workload",
+ "nodes": [
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_ARGUMENT2",
+     "own": {
+      "irange": {
+       "cr": 4,
+       "ops": [],
+       "rows": 2,
+       "st": 1,
+       "us": 410
+      }
+     },
+     "st": 1,
+     "us": 410,
+     "wait_us": 348
+    }
+   ],
+   "kind": "table",
+   "name": "ARGUMENT$",
+   "own": {
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 200
+    }
+   },
+   "rows": 2,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 4,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 410
+    },
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 200
+    }
+   },
+   "us": 610,
+   "wait_us": 521
+  },
+  {
+   "dict": true,
+   "indexes": [],
+   "kind": "table",
+   "name": "AUD_OBJECT_OPT$",
+   "own": {
+    "full": {
+     "cr": 16,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 134
+    }
+   },
+   "rows": 0,
+   "st": 1,
+   "total": {
+    "full": {
+     "cr": 16,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 134
+    }
+   },
+   "us": 134,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "PK_COL_GROUP_USAGE$",
+     "own": {
+      "iunique": {
+       "cr": 4,
+       "ops": [],
+       "rows": 0,
+       "st": 2,
+       "us": 268
+      }
+     },
+     "st": 2,
+     "us": 268,
+     "wait_us": 188
+    }
+   ],
+   "kind": "table",
+   "name": "COL_GROUP_USAGE$",
+   "own": {
+    "dml": {
+     "cr": 1,
+     "ops": [
+      "MERGE"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 460
+    },
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 2,
+     "us": 1
+    }
+   },
+   "rows": 0,
+   "st": 2,
+   "total": {
+    "dml": {
+     "cr": 1,
+     "ops": [
+      "MERGE"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 460
+    },
+    "iunique": {
+     "cr": 4,
+     "ops": [],
+     "rows": 0,
+     "st": 2,
+     "us": 268
+    },
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 2,
+     "us": 1
+    }
+   },
+   "us": 729,
+   "wait_us": 420
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_EXP_HEAD$",
+     "own": {
+      "iunique": {
+       "cr": 4,
+       "ops": [],
+       "rows": 2,
+       "st": 1,
+       "us": 1515
+      }
+     },
+     "st": 1,
+     "us": 1515,
+     "wait_us": 2060
+    }
+   ],
+   "kind": "table",
+   "name": "EXP_HEAD$",
+   "own": {
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 10
+    }
+   },
+   "rows": 2,
+   "st": 1,
+   "total": {
+    "iunique": {
+     "cr": 4,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 1515
+    },
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 10
+    }
+   },
+   "us": 1525,
+   "wait_us": 2359
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_HH_OBJ#_INTCOL#",
+     "own": {
+      "irange": {
+       "cr": 2,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 432
+      }
+     },
+     "st": 1,
+     "us": 432,
+     "wait_us": 261
+    }
+   ],
+   "kind": "table",
+   "name": "HIST_HEAD$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 147
+    }
+   },
+   "rows": 1,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 2,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 432
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 147
+    }
+   },
+   "us": 579,
+   "wait_us": 361
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_IDL_CHAR1",
+     "own": {
+      "irange": {
+       "cr": 6,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 30
+      }
+     },
+     "st": 1,
+     "us": 30,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "IDL_CHAR$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 13
+    }
+   },
+   "rows": 1,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 6,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 30
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 13
+    }
+   },
+   "us": 43,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_IDL_SB41",
+     "own": {
+      "irange": {
+       "cr": 10,
+       "ops": [],
+       "rows": 4,
+       "st": 1,
+       "us": 50
+      }
+     },
+     "st": 1,
+     "us": 50,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "IDL_SB4$",
+   "own": {
+    "rowid": {
+     "cr": 4,
+     "ops": [],
+     "rows": 4,
+     "st": 1,
+     "us": 16
+    }
+   },
+   "rows": 4,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 10,
+     "ops": [],
+     "rows": 4,
+     "st": 1,
+     "us": 50
+    },
+    "rowid": {
+     "cr": 4,
+     "ops": [],
+     "rows": 4,
+     "st": 1,
+     "us": 16
+    }
+   },
+   "us": 66,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_IDL_UB11",
+     "own": {
+      "irange": {
+       "cr": 9,
+       "ops": [],
+       "rows": 5,
+       "st": 1,
+       "us": 56
+      }
+     },
+     "st": 1,
+     "us": 56,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "IDL_UB1$",
+   "own": {
+    "rowid": {
+     "cr": 5,
+     "ops": [],
+     "rows": 5,
+     "st": 1,
+     "us": 18
+    }
+   },
+   "rows": 5,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 9,
+     "ops": [],
+     "rows": 5,
+     "st": 1,
+     "us": 56
+    },
+    "rowid": {
+     "cr": 5,
+     "ops": [],
+     "rows": 5,
+     "st": 1,
+     "us": 18
+    }
+   },
+   "us": 74,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_IDL_UB21",
+     "own": {
+      "irange": {
+       "cr": 7,
+       "ops": [],
+       "rows": 2,
+       "st": 1,
+       "us": 39
+      }
+     },
+     "st": 1,
+     "us": 39,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "IDL_UB2$",
+   "own": {
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 3
+    }
+   },
+   "rows": 2,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 7,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 39
+    },
+    "rowid": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 3
+    }
+   },
+   "us": 42,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "IM_DOMAIN_UK",
+     "own": {
+      "iunique": {
+       "cr": 0,
+       "ops": [],
+       "rows": 0,
+       "st": 1,
+       "us": 0
+      }
+     },
+     "st": 1,
+     "us": 0,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "IM_DOMAIN$",
+   "own": {
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 4
+    }
+   },
+   "rows": 0,
+   "st": 1,
+   "total": {
+    "iunique": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 0
+    },
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 4
+    }
+   },
+   "us": 4,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [],
+   "kind": "index",
+   "name": "I_OBJ5",
+   "own": {
+    "irange": {
+     "cr": 6,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 30
+    }
+   },
+   "rows": 2,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 6,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 30
+    }
+   },
+   "us": 30,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [],
+   "kind": "index",
+   "name": "I_USER#",
+   "own": {
+    "iunique": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 2
+    }
+   },
+   "rows": 1,
+   "st": 1,
+   "total": {
+    "iunique": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 2
+    }
+   },
+   "us": 2,
+   "wait_us": 0
+  },
+  {
+   "dict": false,
+   "indexes": [],
+   "kind": "table",
+   "name": "MTK_AUDIT",
+   "own": {
+    "dml": {
+     "cr": 32,
+     "ops": [
+      "LOAD"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 10874
+    }
+   },
+   "rows": 0,
+   "st": 1,
+   "total": {
+    "dml": {
+     "cr": 32,
+     "ops": [
+      "LOAD"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 10874
+    }
+   },
+   "us": 10874,
+   "wait_us": 25,
+   "x": 1.0,
+   "y": 1.0
+  },
+  {
+   "dict": false,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "MTK_CUST_PK",
+     "own": {
+      "irange": {
+       "cr": 5,
+       "ops": [],
+       "rows": 43,
+       "st": 2,
+       "us": 22
+      },
+      "iunique": {
+       "cr": 4,
+       "ops": [],
+       "rows": 2,
+       "st": 1,
+       "us": 28
+      }
+     },
+     "st": 3,
+     "us": 50,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "MTK_CUST",
+   "own": {
+    "full": {
+     "cr": 1212,
+     "ops": [],
+     "rows": 20000,
+     "st": 1,
+     "us": 5680
+    },
+    "rowid": {
+     "cr": 4,
+     "ops": [],
+     "rows": 42,
+     "st": 2,
+     "us": 20
+    }
+   },
+   "rows": 20042,
+   "st": 4,
+   "total": {
+    "full": {
+     "cr": 1212,
+     "ops": [],
+     "rows": 20000,
+     "st": 1,
+     "us": 5680
+    },
+    "irange": {
+     "cr": 5,
+     "ops": [],
+     "rows": 43,
+     "st": 2,
+     "us": 22
+    },
+    "iunique": {
+     "cr": 4,
+     "ops": [],
+     "rows": 2,
+     "st": 1,
+     "us": 28
+    },
+    "rowid": {
+     "cr": 4,
+     "ops": [],
+     "rows": 42,
+     "st": 2,
+     "us": 20
+    }
+   },
+   "us": 5750,
+   "wait_us": 0,
+   "x": 0.0,
+   "y": 0.9152
+  },
+  {
+   "dict": false,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "MTK_ORDERS_CUST_IX",
+     "own": {
+      "irange": {
+       "cr": 14,
+       "ops": [],
+       "rows": 266,
+       "st": 24,
+       "us": 176
+      }
+     },
+     "st": 24,
+     "us": 176,
+     "wait_us": 0
+    },
+    {
+     "evidence": [
+      "dml"
+     ],
+     "name": "MTK_ORDERS_PK",
+     "own": {
+      "iunique": {
+       "cr": 2,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 15
+      }
+     },
+     "st": 1,
+     "us": 15,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "MTK_ORDERS",
+   "own": {
+    "dml": {
+     "cr": 54,
+     "ops": [
+      "DELETE",
+      "LOAD",
+      "UPDATE"
+     ],
+     "rows": 1,
+     "st": 3,
+     "us": 30382
+    },
+    "full": {
+     "cr": 3435,
+     "ops": [],
+     "rows": 400062,
+     "st": 6,
+     "us": 24500
+    },
+    "rowid": {
+     "cr": 259,
+     "ops": [],
+     "rows": 259,
+     "st": 23,
+     "us": 645
+    }
+   },
+   "rows": 400321,
+   "st": 31,
+   "total": {
+    "dml": {
+     "cr": 54,
+     "ops": [
+      "DELETE",
+      "LOAD",
+      "UPDATE"
+     ],
+     "rows": 1,
+     "st": 3,
+     "us": 30382
+    },
+    "full": {
+     "cr": 3435,
+     "ops": [],
+     "rows": 400062,
+     "st": 6,
+     "us": 24500
+    },
+    "irange": {
+     "cr": 14,
+     "ops": [],
+     "rows": 266,
+     "st": 24,
+     "us": 176
+    },
+    "iunique": {
+     "cr": 2,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 15
+    },
+    "rowid": {
+     "cr": 259,
+     "ops": [],
+     "rows": 259,
+     "st": 23,
+     "us": 645
+    }
+   },
+   "us": 55718,
+   "wait_us": 3738,
+   "x": 0.2903,
+   "y": 0.1788
+  },
+  {
+   "dict": false,
+   "indexes": [],
+   "kind": "sequence",
+   "name": "MTK_SEQ",
+   "own": {
+    "other": {
+     "cr": 3,
+     "ops": [],
+     "rows": 2,
+     "st": 2,
+     "us": 2041
+    }
+   },
+   "rows": 0,
+   "st": 2,
+   "total": {
+    "other": {
+     "cr": 3,
+     "ops": [],
+     "rows": 2,
+     "st": 2,
+     "us": 2041
+    }
+   },
+   "us": 2041,
+   "wait_us": 0,
+   "x": 0.719,
+   "y": 0.0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_OBJ1",
+     "own": {
+      "irange": {
+       "cr": 2,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 15
+      }
+     },
+     "st": 1,
+     "us": 15,
+     "wait_us": 0
+    },
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_OBJ2",
+     "own": {
+      "irange": {
+       "cr": 3,
+       "ops": [],
+       "rows": 0,
+       "st": 1,
+       "us": 26
+      }
+     },
+     "st": 1,
+     "us": 26,
+     "wait_us": 1286
+    }
+   ],
+   "kind": "table",
+   "name": "OBJ$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 2,
+     "us": 8
+    }
+   },
+   "rows": 1,
+   "st": 2,
+   "total": {
+    "irange": {
+     "cr": 5,
+     "ops": [],
+     "rows": 1,
+     "st": 2,
+     "us": 41
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 2,
+     "us": 8
+    }
+   },
+   "us": 49,
+   "wait_us": 1286
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_PROCEDUREC$",
+     "own": {
+      "irange": {
+       "cr": 2,
+       "ops": [],
+       "rows": 0,
+       "st": 2,
+       "us": 138
+      }
+     },
+     "st": 2,
+     "us": 138,
+     "wait_us": 94
+    }
+   ],
+   "kind": "table",
+   "name": "PROCEDUREC$",
+   "own": {
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 0
+    }
+   },
+   "rows": 0,
+   "st": 2,
+   "total": {
+    "irange": {
+     "cr": 2,
+     "ops": [],
+     "rows": 0,
+     "st": 2,
+     "us": 138
+    },
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 0
+    }
+   },
+   "us": 138,
+   "wait_us": 94
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_PROCEDUREINFO1",
+     "own": {
+      "irange": {
+       "cr": 3,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 1031
+      }
+     },
+     "st": 1,
+     "us": 1031,
+     "wait_us": 704
+    }
+   ],
+   "kind": "table",
+   "name": "PROCEDUREINFO$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 5
+    }
+   },
+   "rows": 1,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 3,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 1031
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 5
+    }
+   },
+   "us": 1036,
+   "wait_us": 958
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_PROCEDUREJAVA$",
+     "own": {
+      "irange": {
+       "cr": 2,
+       "ops": [],
+       "rows": 0,
+       "st": 2,
+       "us": 1514
+      }
+     },
+     "st": 2,
+     "us": 1514,
+     "wait_us": 1472
+    }
+   ],
+   "kind": "table",
+   "name": "PROCEDUREJAVA$",
+   "own": {
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 0
+    }
+   },
+   "rows": 0,
+   "st": 2,
+   "total": {
+    "irange": {
+     "cr": 2,
+     "ops": [],
+     "rows": 0,
+     "st": 2,
+     "us": 1514
+    },
+    "rowid": {
+     "cr": 0,
+     "ops": [],
+     "rows": 0,
+     "st": 1,
+     "us": 0
+    }
+   },
+   "us": 1514,
+   "wait_us": 1472
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_PROCEDUREPLSQL$",
+     "own": {
+      "irange": {
+       "cr": 5,
+       "ops": [],
+       "rows": 2,
+       "st": 2,
+       "us": 378
+      }
+     },
+     "st": 2,
+     "us": 378,
+     "wait_us": 309
+    }
+   ],
+   "kind": "table",
+   "name": "PROCEDUREPLSQL$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 120
+    }
+   },
+   "rows": 1,
+   "st": 2,
+   "total": {
+    "irange": {
+     "cr": 5,
+     "ops": [],
+     "rows": 2,
+     "st": 2,
+     "us": 378
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 120
+    }
+   },
+   "us": 498,
+   "wait_us": 400
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "dml",
+      "rowid"
+     ],
+     "name": "I_SEQ1",
+     "own": {
+      "iunique": {
+       "cr": 2,
+       "ops": [],
+       "rows": 2,
+       "st": 2,
+       "us": 10
+      }
+     },
+     "st": 2,
+     "us": 10,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "SEQ$",
+   "own": {
+    "dml": {
+     "cr": 0,
+     "ops": [
+      "UPDATE"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 79
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 6
+    }
+   },
+   "rows": 1,
+   "st": 2,
+   "total": {
+    "dml": {
+     "cr": 0,
+     "ops": [
+      "UPDATE"
+     ],
+     "rows": 0,
+     "st": 1,
+     "us": 79
+    },
+    "iunique": {
+     "cr": 2,
+     "ops": [],
+     "rows": 2,
+     "st": 2,
+     "us": 10
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 6
+    }
+   },
+   "us": 95,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [
+    {
+     "evidence": [
+      "rowid"
+     ],
+     "name": "I_TRIGGER1",
+     "own": {
+      "irange": {
+       "cr": 2,
+       "ops": [],
+       "rows": 1,
+       "st": 1,
+       "us": 11
+      }
+     },
+     "st": 1,
+     "us": 11,
+     "wait_us": 0
+    }
+   ],
+   "kind": "table",
+   "name": "TRIGGER$",
+   "own": {
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 6
+    }
+   },
+   "rows": 1,
+   "st": 1,
+   "total": {
+    "irange": {
+     "cr": 2,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 11
+    },
+    "rowid": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 6
+    }
+   },
+   "us": 17,
+   "wait_us": 0
+  },
+  {
+   "dict": true,
+   "indexes": [],
+   "kind": "table",
+   "name": "USER$",
+   "own": {
+    "other": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 5
+    }
+   },
+   "rows": 0,
+   "st": 1,
+   "total": {
+    "other": {
+     "cr": 1,
+     "ops": [],
+     "rows": 1,
+     "st": 1,
+     "us": 5
+    }
+   },
+   "us": 5,
+   "wait_us": 0
+  }
+ ],
+ "totals": {
+  "all_self_us": 604841,
+  "ambiguous": {},
+  "app_self_us": 74383,
+  "app_wait_us": 3763,
+  "dict_loose_indexes": 2,
+  "dict_objects": 37,
+  "dict_st": 22,
+  "dict_tables": 18,
+  "dict_us": 7190,
+  "dict_wait_us": 7871,
+  "dumps": 93,
+  "obj_self_us": 81573,
+  "other_ops": [
+   [
+    "PX COORDINATOR",
+    127603
+   ],
+   [
+    "HASH GROUP BY",
+    126037
+   ],
+   [
+    "PX BLOCK ITERATOR",
+    106588
+   ],
+   [
+    "BUFFER SORT",
+    55059
+   ]
+  ],
+  "plan_lines": 479,
+  "stale_us": {
+   "MTK_ORDERS": 150043
+  },
+  "statements": 57,
+  "top_full": {
+   "MTK_CUST": [
+    20000
+   ],
+   "MTK_ORDERS": [
+    100003,
+    100003,
+    100002,
+    100002,
+    27,
+    25
+   ]
+  }
+ }
+}

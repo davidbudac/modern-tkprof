@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue · lock_episodes_big</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+:root {
+  --s1: light-dark(#2a78d6, #4a96ea); --s2: light-dark(#e0621f, #f07a3a); --s3: light-dark(#13946a, #2fbf8d);
+  --s4: light-dark(#c98a00, #e0a521); --s5: light-dark(#c9447a, #e86d9f); --s6: light-dark(#6250d6, #9b8ff0);
+  --s7: light-dark(#0f8fa8, #35b7d0); --s8: light-dark(#6f9a14, #95c23a); --s9: light-dark(#c23b35, #ea6660);
+  --s10: light-dark(#8a5a3c, #bd8c6c);
+}
+svg { display: block; }
+.num { font-variant-numeric: tabular-nums; }
+.legend { gap: 10px; }
+.legend i.tick { width: 2px; border-radius: 0; margin-left: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Queue · lock_episodes_big</h1>
+  <p class="sub" id="sub"></p>
+  <section>
+    <div class="head"><h2>All queues</h2><span class="muted" id="h1note"></span><span class="legend" id="leg1"></span></div>
+    <svg id="all" width="1342"></svg>
+    <p class="cap" id="cap1"></p>
+  </section>
+  <section>
+    <div class="head"><h2>Three deepest queues</h2><span class="muted">top: whole queue, ms from first arrival · bottom: drain, µs from the commit of the session whose client_id ends in “holder”</span><span class="legend" id="leg2"></span></div>
+    <svg id="zoom" width="1342"></svg>
+    <p class="cap" id="cap2"></p>
+  </section>
+</main>
+<script id="data" type="application/json">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent)
+const col = (w) => w === 'holder' ? 'var(--ink)' : `var(--s${+w.slice(1)})`
+const NS = 'http://www.w3.org/2000/svg'
+function el(p, tag, a = {}, text) {
+  const e = document.createElementNS(NS, tag)
+  for (const [k, v] of Object.entries(a)) e.setAttribute(k, v)
+  if (text != null) e.textContent = text
+  p.appendChild(e)
+  return e
+}
+const txt = (p, x, y, s, a = {}) => el(p, 'text', { x, y, 'font-size': 11, fill: 'var(--ink-2)', ...a }, s)
+const rect = (p, x, y, w, h, fill, a = {}) => el(p, 'rect', { x, y, width: w, height: h, style: `fill:${fill}`, ...a })
+const line = (p, x1, y1, x2, y2, stroke, a = {}) => el(p, 'line', { x1, y1, x2, y2, style: `stroke:${stroke}`, ...a })
+const tip = (e, s) => el(e, 'title', {}, s)
+const sec = (us, d = 2) => (us / 1e6).toFixed(d)
+const ms = (us, d = 1) => (us / 1e3).toFixed(d)
+const nth = (a) => a.join(', ')
+
+const queues = D.res.filter((r) => r.waiters >= 2)
+const singles = D.res.filter((r) => r.waiters < 2)
+const qTot = queues.reduce((a, r) => a + r.total, 0), sTot = singles.reduce((a, r) => a + r.total, 0)
+const maxRel = Math.max(...queues.map((r) => Math.max(...r.bars.map((b) => b.e)) - Math.min(...r.bars.map((b) => b.e))))
+
+document.getElementById('sub').textContent =
+  `Each row is one locked resource (a blocking transaction, TX undo segment.slot.wrap) and each bar one session waiting for it, from the start of the wait to its end: ${D.nwaits} waits, ${sec(D.total, 1)} s, ${D.nsess} waiting sessions, ${D.res.length} resources, ${D.ntraced} traced sessions.`
+document.getElementById('h1note').textContent = `${queues.length} resources with 2 or more waiters, ordered by first wait · bar height is one waiter, row height is the deepest queue`
+
+const sessions = D.labels.filter((l) => l !== 'holder')
+for (const [id, extra] of [['leg1', false], ['leg2', true]]) {
+  const L = document.getElementById(id)
+  for (const w of sessions) L.insertAdjacentHTML('beforeend', `<span><i style="background:${col(w)}"></i>${w}</span>`)
+  if (extra) L.insertAdjacentHTML('beforeend', `<span><i class="tick" style="background:var(--ink)"></i> holder commit</span>`)
+}
+
+// ---- section 1: broken time axis ----
+{
+  const svg = document.getElementById('all')
+  const PAD = 60000, JOIN = 400000, GAP = 9, X0 = 208, X1 = 1340, MINW = 30
+  const st = []
+  for (const r of queues) {
+    const last = st[st.length - 1]
+    if (last && r.s - PAD - last.b < JOIN) { last.b = Math.max(last.b, r.e + PAD); last.e = Math.max(last.e, r.e) }
+    else st.push({ a: r.s - PAD, b: r.e + PAD, s: r.s, e: r.e })
+  }
+  const span = st.reduce((a, s) => a + s.b - s.a, 0)
+  // one scale for every stretch; short stretches are widened to stay labelled
+  let k = (X1 - X0 - GAP * (st.length - 1)) / span
+  for (let i = 0; i < 20; i++) {
+    const used = st.reduce((a, s) => a + Math.max(MINW, (s.b - s.a) * k), 0) + GAP * (st.length - 1)
+    k *= (X1 - X0) / used
+  }
+  let x = X0
+  for (const s of st) { s.x = x; s.w = Math.max(MINW, (s.b - s.a) * k); x += s.w + GAP }
+  const X = (t) => { const s = st.find((s) => t >= s.a && t <= s.b); return s.x + (t - s.a) * k }
+
+  const LANE = 4, TOP = 50
+  let y = TOP
+  const rows = queues.map((r) => { const h = Math.max(16, r.maxdepth * LANE + 4); const o = { r, y, h }; y += h + 3; return o })
+  const H = y + 26
+  svg.setAttribute('height', H)
+
+  txt(svg, 0, TOP - 8, 'resource')
+  txt(svg, 126, TOP - 8, 'waiters', { 'text-anchor': 'end' })
+  txt(svg, 196, TOP - 8, 'total wait', { 'text-anchor': 'end' })
+  st.forEach((s, i) => {
+    rect(svg, s.x, TOP - 4, s.w, y - TOP + 4, 'var(--surface-sunken)')
+    const ly = i % 2 ? 26 : 12
+    const sx = s.x + (s.s - s.a) * k
+    txt(svg, sx, ly, `${sec(s.s, 1)} s`, { class: 'm num', 'font-size': 10.5 })
+    line(svg, sx + .5, ly + 4, sx + .5, TOP - 4, 'var(--hairline-strong)')
+    if (i) { // cut mark
+      const cx = s.x - GAP / 2
+      for (const d of [-2.5, 1.5]) line(svg, cx + d - 1.5, y + 5, cx + d + 1.5, y - 5, 'var(--ink-3)')
+    }
+  })
+  for (const { r, y, h } of rows) {
+    line(svg, 0, y + h + 1.5, X1, y + h + 1.5, 'var(--ruling)')
+    const mid = y + h / 2 + 4
+    txt(svg, 0, mid, r.name, { class: 'm', fill: 'var(--ink)' })
+    txt(svg, 126, mid, r.waiters, { 'text-anchor': 'end', class: 'm num' })
+    txt(svg, 196, mid, r.total < 1e6 ? `${ms(r.total)} ms` : `${sec(r.total)} s`, { 'text-anchor': 'end', class: 'm num' })
+    const off = (h - r.maxdepth * LANE) / 2
+    const lanes = []
+    for (const b of r.bars) { // arrival order; reuse a lane once its waiter has left
+      let i = lanes.findIndex((end) => end <= b.s)
+      if (i < 0) i = lanes.length
+      lanes[i] = b.e
+      const x = X(b.s), w = Math.max(2, (b.e - b.s) * k)
+      tip(rect(svg, x, y + off + i * LANE, w, LANE - .8, col(b.w)), `${b.w}: ${ms(b.d, 3)} ms`)
+    }
+    if ((r.e - r.s) * k < 2) txt(svg, X(r.s) + (X(r.s) > X1 - 70 ? -6 : 6), mid, `${ms(r.e - r.s)} ms long`, { 'font-size': 10, 'text-anchor': X(r.s) > X1 - 70 ? 'end' : 'start' })
+  }
+  txt(svg, X0, H - 6, `Broken axis: ${st.length} busy stretches, ${sec(span, 1)} s of the ${sec(D.t1, 1)} s run, one linear scale (${(k * 1e6).toFixed(0)} px per second) except stretches widened to ${MINW} px. Labels are seconds from the set's first wait.`)
+
+  const deep = [...queues].sort((a, b) => b.waiters - a.waiters || b.total - a.total)[0]
+  const long = [...queues].sort((a, b) => b.total - a.total)[0]
+  document.getElementById('cap1').innerHTML =
+    `Every row is a staircase going in and a wall going out: waiters join one by one, and in all ${queues.length} queues the last one leaves within ${ms(maxRel, 2)} ms of the first. ` +
+    `The deepest queue (${deep.name}, ${deep.waiters} waiters, ${sec(deep.total)} s) is not the most expensive one (${long.name}, ${long.waiters} waiters, ${sec(long.total)} s). ` +
+    `Not drawn: ${singles.length} resources with a single waiter, ${singles.reduce((a, r) => a + r.waits, 0)} waits, ${sec(sTot)} s together (${(100 * sTot / D.total).toFixed(1)}% of all row lock wait).`
+}
+
+// ---- section 2 ----
+{
+  const svg = document.getElementById('zoom')
+  const W = 436, GAP = 17, LH = 15, LAB = 92
+  const n = Math.max(...D.zoom.map((z) => z.bars.length))
+  const yT = 40, yA = yT + 14, yStrip = yA + n * LH + 4, yAx = yStrip + 18
+  const yIT = yAx + 36, yI = yIT + 10, yIS = yI + n * LH + 4, yIAx = yIS + 18
+  const H = yIAx + 34
+  svg.setAttribute('height', H)
+  const tmax = Math.max(...D.zoom.map((z) => z.e - z.s)) * 1.03
+  const umax = Math.ceil((Math.max(...D.zoom.map((z) => z.lasttail)) + 300) / 250) * 250
+  D.zoom.forEach((z, p) => {
+    const g = el(svg, 'g', { transform: `translate(${p * (W + GAP)},0)` })
+    if (p) line(g, -GAP / 2, 0, -GAP / 2, H, 'var(--hairline)')
+    txt(g, 0, 14, z.name, { class: 'm', 'font-size': 13, 'font-weight': 500, fill: 'var(--ink)' })
+    txt(g, W - 4, 14, `${z.bars.length} waiters · ${sec(z.total)} s`, { 'text-anchor': 'end' })
+    txt(g, 0, 31, `arrivals spread over ${ms(z.spread, 0)} ms · releases over ${ms(z.relspread, 2)} ms`)
+
+    const w = W - LAB - 6, X = (t) => LAB + (t - z.s) / tmax * w
+    for (let t = 0; t <= tmax; t += 250000) {
+      line(g, X(z.s + t), yA - 4, X(z.s + t), yAx - 4, 'var(--ruling)')
+      txt(g, X(z.s + t), yAx + 8, `${t / 1000}`, { 'text-anchor': t ? 'middle' : 'start', class: 'm num' })
+    }
+    txt(g, LAB - 8, yAx + 8, 'ms', { 'text-anchor': 'end' })
+    z.bars.forEach((b, i) => {
+      const y = yA + i * LH
+      txt(g, 0, y + 11, b.w, { class: 'm', fill: 'var(--ink)' })
+      txt(g, LAB - 8, y + 11, `${ms(b.d, 0)} ms`, { class: 'm num', 'text-anchor': 'end' })
+      rect(g, X(b.s), y + 2, Math.max(2, X(b.e) - X(b.s)), LH - 5, col(b.w), { rx: 1 })
+    })
+    line(g, LAB, yStrip, W - 6, yStrip, 'var(--hairline-strong)')
+    txt(g, 0, yStrip + 11, 'all commits')
+    for (const [t, who] of z.commits)
+      tip(rect(g, X(t) - .9, yStrip + 1, 1.8, who === 'holder' ? 13 : 10, col(who)), `${who} commit at ${ms(t - z.s, 3)} ms`)
+    // the drain window on the full axis
+    const bx = X(z.holdercommit)
+    el(g, 'path', { d: `M${bx - 3},${yA - 3}h9v${yStrip - yA + 18}h-9z`, fill: 'none', style: 'stroke:var(--ink-3)', 'stroke-dasharray': '2 2' })
+
+    // drain
+    txt(g, 0, yIT, `Drain: first wake ${z.firstlag} µs after the holder's commit, last ${z.lasttail.toLocaleString('en-US')} µs`, { fill: 'var(--ink)' })
+    const XU = (t) => LAB + (t - z.holdercommit) / umax * w
+    for (let u = 0; u <= umax; u += 500) {
+      line(g, XU(z.holdercommit + u), yI - 2, XU(z.holdercommit + u), yIAx - 4, 'var(--ruling)')
+      txt(g, XU(z.holdercommit + u), yIAx + 8, `${u}`, { 'text-anchor': 'middle', class: 'm num' })
+    }
+    txt(g, LAB - 8, yIAx + 8, 'µs', { 'text-anchor': 'end' })
+    z.bars.forEach((b, i) => {
+      const y = yI + i * LH
+      txt(g, 0, y + 11, b.w, { class: 'm', fill: 'var(--ink)' })
+      txt(g, LAB - 8, y + 11, `+${b.e - z.holdercommit}`, { class: 'm num', 'text-anchor': 'end' })
+      rect(g, LAB - 4, y + 4, XU(b.e) - LAB + 4, LH - 9, `color-mix(in oklab, ${col(b.w)} 45%, transparent)`)
+      rect(g, XU(b.e) - 2, y + 2, 2, LH - 5, col(b.w))
+      const c = z.own[i]
+      if (c != null && c - z.holdercommit > umax) {
+        line(g, XU(b.e), y + LH / 2 - .5, XU(z.holdercommit + umax) - 84, y + LH / 2 - .5, col(b.w), { 'stroke-dasharray': '1 2' })
+        txt(g, XU(z.holdercommit + umax), y + LH / 2 + 3, `ring at +${(c - z.holdercommit).toLocaleString('en-US')} →`, { 'text-anchor': 'end', 'font-size': 10 })
+      } else if (c != null) {
+        line(g, XU(b.e), y + LH / 2 - .5, XU(c), y + LH / 2 - .5, col(b.w), { 'stroke-dasharray': '1 2' })
+        tip(el(g, 'circle', { cx: XU(c), cy: y + LH / 2 - .5, r: 3.2, style: `fill:var(--surface-raised);stroke:${col(b.w)}`, 'stroke-width': 1.6 }), `${b.w} commits ${c - b.e} µs after its wake`)
+      }
+    })
+    line(g, LAB, yIS, W - 6, yIS, 'var(--hairline-strong)')
+    txt(g, 0, yIS + 11, 'all commits')
+    for (const [t, who] of z.commits) if (t >= z.holdercommit && t <= z.holdercommit + umax)
+      rect(g, XU(t) - .9, yIS + 1, 1.8, who === 'holder' ? 13 : 10, col(who))
+    line(g, XU(z.holdercommit), yI - 2, XU(z.holdercommit), yIS + 14, 'var(--ink)', { 'stroke-width': 1.5 })
+  })
+  txt(svg, 0, H - 4, 'In the drain: pale bar = still waiting · solid edge = wait ends (figure at left, µs after the holder commit) · ring = that session\'s own next commit.')
+
+  const Z = D.zoom
+  const list = (f) => nth(Z.map(f))
+  const succ = Z.flatMap((z) => z.bars.slice(1).map((b, i) => b.e - z.own[i]))
+  const before = succ.filter((v) => v < 0).length, after = succ.filter((v) => v >= 0)
+  const near = Z.flatMap((z) => z.bars.filter((b) => b.by !== 'holder').map((b) => b.lag)).sort((a, b) => a - b)
+  document.getElementById('cap2').innerHTML =
+    `Each queue drains in a ripple just over 1 ms long (${list((z) => ms(z.relspread, 2))} ms first to last release), in arrival order in ${Z.filter((z) => z.fifo).length} of 3, with ${Math.min(...Z.map((z) => z.gapmin))} to ${Math.max(...Z.map((z) => z.gapmax))} µs between successive releases. ` +
+    `The first wake follows the commit of the session labelled <span class="mono">holder</span> by ${list((z) => z.firstlag)} µs. ` +
+    `Of ${succ.length} later wakes, ${before} come before the waiter ahead has committed and ${after.length} come ${Math.min(...after)} to ${Math.max(...after)} µs after it; ` +
+    `${near.length} of ${Z.reduce((a, z) => a + z.bars.length, 0)} releases have a waiter's commit as the nearest one before them, a median ${near[near.length >> 1]} µs earlier (${near[0]} to ${near[near.length - 1]}). ` +
+    `During the drains, members also wait again, for microseconds, on other transactions (${list((z) => z.again.length)} waits), filed under other rows.`
+
+}
+</script>
+</body>
+</html>

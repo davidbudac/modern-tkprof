@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Swarm · pool</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+  svg { display: block; }
+  .h { font-size: 11px; fill: var(--ink-3); }
+  .id { font-size: 12px; font-weight: 500; fill: var(--ink); }
+  .sql { font-size: 11px; fill: var(--ink-2); }
+  .num { font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .cnt { font-size: 10px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface-raised); stroke-width: 3px; }
+  h3 { font-size: 12.5px; font-weight: 500; margin: 0; }
+  .sub { margin-bottom: 12px; }
+  .cap { max-width: 1340px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Swarm · pool</h1>
+  <p class="sub" id="sub"></p>
+  <section>
+    <div class="head"><h2>Every execution</h2><span class="muted">elapsed time, log scale · one dot each · stacked bar (with its count) where more dots share a spot than fit · ▲ = median · last column: share of the statement’s time in its slowest 5 % of executions</span><div class="legend" id="leg"></div></div>
+    <div id="rows"></div>
+    <p class="cap" id="cap1"></p>
+  </section>
+  <section>
+    <div class="head"><h2>When the slow ones happened</h2><span class="muted">the two statements with the largest max ÷ median · x = start of the execution</span></div>
+    <div id="strips"></div>
+    <p class="cap" id="cap2"></p>
+  </section>
+</main>
+<script type="application/json" id="data">/*DATA*/</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent), M = D.meta
+const ROLES = [['cpu','CPU'],['userio','User I/O'],['concurrency','Concurrency'],['commit','Commit'],['network','Network'],['sysio','System I/O'],['other','Other waits (incl. row locks)'],['idle','Idle (sleep timer)'],['off','Not accounted for']]
+const present = new Set(D.rows.flatMap(r => r.d.map(d => d[1])))
+document.getElementById('leg').innerHTML = ROLES.filter(r => present.has(r[0])).map(r => `<span><i style="background:var(--c-${r[0]})${r[0] === 'off' ? ';border:1px solid var(--c-off-ink)' : ''}"></i>${r[1]}</span>`).join('')
+const fmt = us => us >= 1e6 ? +(us / 1e6).toPrecision(3) + ' s' : us >= 1e3 ? +(us / 1e3).toPrecision(3) + ' ms' : Math.round(us) + ' µs'
+const times = x => '×' + Math.round(x).toLocaleString('en-US')
+const pct = x => Math.round(x * 100) + ' %'
+const num = n => n.toLocaleString('en-US')
+const NS = 'http://www.w3.org/2000/svg'
+function el(p, tag, at, text) {
+  const e = document.createElementNS(NS, tag)
+  for (const k in at) e.setAttribute(k, at[k])
+  if (text !== undefined) e.textContent = text
+  p.appendChild(e)
+  return e
+}
+const svg = (host, w, h) => el(document.getElementById(host), 'svg', { width: w, height: h, viewBox: `0 0 ${w} ${h}` })
+function dot(s, cx, cy, role, r) {
+  const at = { cx, cy, r, fill: `var(--c-${role})` }
+  if (role === 'off') { at.stroke = 'var(--c-off-ink)'; at['stroke-width'] = .8; at.r = r - .3 }
+  return el(s, 'circle', at)
+}
+const all = D.rows.flatMap(r => r.d.map(d => d[0]))
+const lo = Math.floor(Math.log10(Math.max(1, Math.min(...all)))), hi = Math.ceil(Math.log10(Math.max(...all)))
+const decades = Array.from({ length: hi - lo + 1 }, (_, i) => 10 ** (lo + i))
+const W = 1342
+
+// ---- section 1
+;(function () {
+  const X0 = 360, X1 = 1030, RH = 51, TOP = 34, H = TOP + RH * D.rows.length + 22
+  const x = v => X0 + (Math.log10(Math.max(1, v)) - lo) / (hi - lo) * (X1 - X0)
+  const s = svg('rows', W, H)
+  const cols = [['median', 1096], ['max', 1164], ['max ÷ median', 1252], ['slowest 5 %', 1340]]
+  for (const [t, cx] of cols) el(s, 'text', { x: cx, y: 12, 'text-anchor': 'end', class: 'h' }, t)
+  el(s, 'text', { x: 0, y: 12, class: 'h' }, 'statement · executions')
+  for (const v of decades) {
+    el(s, 'line', { x1: x(v), x2: x(v), y1: TOP - 6, y2: H - 20, stroke: 'var(--hairline)' })
+    el(s, 'text', { x: x(v), y: TOP - 12, 'text-anchor': 'middle', class: 'h' }, fmt(v))
+    el(s, 'text', { x: x(v), y: H - 6, 'text-anchor': 'middle', class: 'h' }, fmt(v))
+  }
+  const BW = 4.8, STEP = 4.6, CAP = 7
+  D.rows.forEach((r, i) => {
+    const y0 = TOP + i * RH, cy = y0 + RH / 2 + 2
+    el(s, 'line', { x1: 0, x2: W, y1: y0, y2: y0, stroke: 'var(--hairline)' })
+    const g = el(s, 'g', {})
+    el(g, 'text', { x: 0, y: cy - 4, class: 'id m' }, r.sql_id)
+    el(g, 'text', { x: 118, y: cy - 4, class: 'sql' }, `${num(r.n)} executions${r.depth ? ' · recursive, depth ' + r.depth : ''}`)
+    el(g, 'text', { x: 0, y: cy + 12, class: 'sql m' }, r.text.length > 45 ? r.text.slice(0, 45) + '…' : r.text)
+    const bins = new Map()
+    for (const d of r.d) {
+      const b = Math.floor((x(d[0]) - X0) / BW)
+      if (!bins.has(b)) bins.set(b, [])
+      bins.get(b).push(d)
+    }
+    for (const [b, ds] of bins) {
+      const cx = X0 + (b + .5) * BW
+      ds.sort((a, c) => ROLES.findIndex(q => q[0] === a[1]) - ROLES.findIndex(q => q[0] === c[1]))
+      if (ds.length <= CAP) {
+        ds.forEach((d, k) => dot(s, cx, cy + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * STEP, d[1], 2.3))
+      } else {
+        const h = CAP * STEP, n = {}
+        ds.forEach(d => n[d[1]] = (n[d[1]] || 0) + 1)
+        let y = cy - h / 2
+        for (const role in n) {
+          const hh = n[role] / ds.length * h
+          el(s, 'rect', { x: cx - BW / 2 + .4, width: BW - .8, y, height: hh, fill: `var(--c-${role})` })
+          y += hh
+        }
+      }
+    }
+    // counts of the dense bars, thinned so neighbours do not overprint
+    let last = -99
+    for (const [b, ds] of [...bins].filter(e => e[1].length > CAP).sort((a, c) => a[0] - c[0])) {
+      const cx = X0 + (b + .5) * BW
+      if (cx - last < 20) continue
+      // a run of adjacent bars gets one label with their total
+      let tot = 0, end = b
+      for (let k = b; bins.has(k) && bins.get(k).length > CAP; k++) { tot += bins.get(k).length; end = k }
+      const mid = X0 + ((b + end) / 2 + .5) * BW
+      if (mid - last < 26) continue
+      el(s, 'text', { x: mid, y: cy - CAP * STEP / 2 - 3, 'text-anchor': 'middle', class: 'cnt' }, tot)
+      last = X0 + (end + .5) * BW
+    }
+    const mx = x(r.med)
+    el(s, 'line', { x1: mx, x2: mx, y1: cy + 17, y2: cy + 23, stroke: 'var(--ink)', 'stroke-width': 2 })
+    el(s, 'path', { d: `M${mx - 4} ${cy + 23}L${mx} ${cy + 17}L${mx + 4} ${cy + 23}Z`, fill: 'var(--ink)' })
+    const vals = [fmt(r.med), fmt(r.max), times(r.ratio), pct(r.share5)]
+    vals.forEach((v, k) => el(s, 'text', { x: cols[k][1], y: cy + 3, 'text-anchor': 'end', class: 'num m', 'font-weight': k === 2 && r.ratio >= 30 ? 600 : 400 }, v))
+  })
+  el(s, 'line', { x1: 0, x2: W, y1: TOP + RH * D.rows.length, y2: TOP + RH * D.rows.length, stroke: 'var(--hairline)' })
+})()
+
+const by = id => D.rows.find(r => r.sql_id === id)
+const [A, B] = M.tails.map(by)
+
+document.getElementById('sub').textContent =
+  `Every execution of the ${D.rows.length} statements with the most time (of ${M.eligible} run at least 20 times) as one dot, coloured by what took most of it: ${num(D.rows.reduce((a, r) => a + r.n, 0))} executions from ${M.files} traced processes over ${M.span.toFixed(1)} s. Parse time is counted with the execution it precedes; time of recursive calls is inside their caller.`
+
+// ---- caption 1
+;(function () {
+  const two = D.rows.find(r => r.text.includes('demo_order_hot'))
+  const fast = two.d.filter(d => d[0] < 1000).length, slow = two.d.filter(d => d[0] >= 100000).length
+  const lock = two.d.filter(d => d[0] >= 100000 && d[1] === 'other').length
+  const sl = D.rows.find(r => r.text.includes('sleep'))
+  document.getElementById('cap1').innerHTML =
+    `<b>${two.sql_id}</b> has two kinds of execution: ${fast} of its ${two.n} executions finish under 1 ms, ${slow} take 100 ms or more (${lock === slow ? 'all' : lock} of those mostly in the row lock wait), and its median of ${fmt(two.med)} describes only the second group. ` +
+    `The sleep block (${sl.sql_id}) is the opposite, all ${sl.n} at ${fmt(Math.min(...sl.d.map(d => d[0])))} to ${fmt(sl.max)}. ` +
+    `The long tails belong to the two inserts: in <b>${A.sql_id}</b> the slowest ${A.k5} executions hold ${pct(A.share5)} of the statement's time, in <b>${B.sql_id}</b> ${pct(B.share5)}; the median of either (${fmt(A.med)}, ${fmt(B.med)}) says nothing about them.`
+})()
+
+// ---- section 2
+;[A, B].forEach(r => {
+  const host = document.getElementById('strips')
+  const h = document.createElement('h3')
+  h.innerHTML = `<span class="mono">${r.sql_id}</span> <span class="muted">${r.text.slice(0, 60).replace(/</g, '&lt;')}… · median ${fmt(r.med)} · max ${fmt(r.max)}</span>`
+  host.appendChild(h)
+  const X0 = 56, P = 14, X1 = W - 12, T = 10, Hh = 108, H = T + Hh + 24
+  const min = Math.floor(Math.log10(Math.min(...r.d.map(d => d[0])))), max = Math.ceil(Math.log10(r.max))
+  const x = t => X0 + P + t / M.span * (X1 - X0 - P), y = v => T + Hh - (Math.log10(Math.max(1, v)) - min) / (max - min) * Hh
+  const s = svg('strips', W, H)
+  for (let k = min; k <= max; k++) {
+    el(s, 'line', { x1: X0, x2: X1, y1: y(10 ** k), y2: y(10 ** k), stroke: 'var(--hairline)' })
+    el(s, 'text', { x: X0 - 8, y: y(10 ** k) + 4, 'text-anchor': 'end', class: 'h' }, fmt(10 ** k))
+  }
+  for (let t = 0; t <= M.span; t += 5) el(s, 'text', { x: x(t), y: H - 6, 'text-anchor': t ? 'middle' : 'start', class: 'h' }, t + ' s')
+  const lim = r.med * 10
+  el(s, 'line', { x1: X0, x2: X1, y1: y(r.med), y2: y(r.med), stroke: 'var(--ink)', 'stroke-width': 1 })
+  el(s, 'line', { x1: X0, x2: X1, y1: y(lim), y2: y(lim), stroke: 'var(--ink-3)', 'stroke-width': 1, 'stroke-dasharray': '3 4' })
+  for (const d of r.d) dot(s, x(d[2]), y(d[0]), d[1], d[0] > lim ? 3.6 : 2.3)
+  el(s, 'text', { x: X1, y: y(r.med) - 4, 'text-anchor': 'end', class: 'cnt' }, 'median')
+  el(s, 'text', { x: X1, y: y(lim) - 4, 'text-anchor': 'end', class: 'cnt' }, '10 × median')
+  const b = r.slow_bursts[0]
+  if (b) {
+    const slowFirst = r.d.filter(d => d[0] > lim && d[2] <= b[1] + .0006)
+    el(s, 'text', { x: x(b[1]) + 12, y: y(Math.max(...slowFirst.map(d => d[0]))) + 4, class: 'callout' },
+      `${b[2]} slow executions start ${b[0].toFixed(2)} to ${b[1].toFixed(2)} s: ${slowFirst.map(d => fmt(d[0])).join(', ')}`)
+  }
+})
+
+// ---- caption 2
+;(function () {
+  const part = r => {
+    const lim = r.med * 10, slow = r.d.filter(d => d[0] > lim), b = r.slow_bursts[0]
+    const first = slow.filter(d => d[2] <= b[1] + .0006), rest = slow.filter(d => d[2] > b[1] + .0006)
+    const share = first.reduce((a, d) => a + d[0], 0) / r.total
+    return `<b>${r.sql_id}</b>: ${slow.length} executions above 10 × median. ${b[2]} of them start together between ${b[0].toFixed(2)} and ${b[1].toFixed(2)} s and hold ${pct(share)} of the statement's time` +
+      (rest.length ? `; the other ${rest.length} come singly, at ${rest.map(d => d[2].toFixed(1) + ' s (' + fmt(d[0]) + ')').join(' and ')}.` : '; there are no others.')
+  }
+  const nested = M.nest.filter(n => n.outer !== n.inner)
+  const same = nested.length ? ` The two strips are largely one event: ${nested.length} slow executions of ${nested[0].inner} run inside slow executions of ${nested[0].outer} (the trigger's insert inside the insert that fires it), taking ${nested.map(n => fmt(n.inner_us) + ' of ' + fmt(n.outer_us)).join(', ')}.` : ''
+  document.getElementById('cap2').innerHTML = part(A) + ' ' + part(B) + same + ` The very slow ones are the first executions of the run; after ${Math.max(A.slow_bursts[0][1], B.slow_bursts[0][1]).toFixed(2)} s no execution of either statement exceeds ${fmt(Math.max(...[A, B].flatMap(r => r.d.filter(d => d[2] > r.slow_bursts[0][1] + .0006).map(d => d[0]))))}.`
+})()
+</script>
+</body>
+</html>

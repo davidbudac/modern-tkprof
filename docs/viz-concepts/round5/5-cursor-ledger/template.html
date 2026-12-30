@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cursor ledger</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+:root { --k0: light-dark(#6250d6, #9085e9); --k1: light-dark(#d99200, #e0a020); --k3: light-dark(#0a8a2a, #2fae44); }
+.sum { font-size: 12.5px; margin: 0 0 6px; font-variant-numeric: tabular-nums; }
+.sum b { font-weight: 600; }
+.sum span { margin-right: 22px; white-space: nowrap; }
+.key { display: flex; gap: 16px; white-space: nowrap; font-size: 12px; color: var(--ink-2); margin: 0 0 10px; align-items: center; font-size: 11.5px; }
+.cap { max-width: none; margin-top: 4px; }
+section { padding: 10px 16px 10px; margin-bottom: 10px; }
+.head { margin-bottom: 4px; }
+.sum { margin-bottom: 2px !important; }
+.sub { margin-bottom: 8px; }
+.key svg { vertical-align: -3px; margin-right: 5px; }
+svg { display: block; }
+</style>
+<body>
+<main>
+<h1>Cursor ledger · cursor_cache, plan_change, pinx_worker_w01, workload (orders session)</h1>
+<p class="sub">Every cursor life, from its first call to its CLOSE, one lane per statement: whether it was parsed (and hard or soft), executed, and what the CLOSE did with the cursor.</p>
+<div class="key" id="key"></div>
+<div id="out"></div>
+</main>
+<script>
+const D = /*DATA*/;
+const NS = "http://www.w3.org/2000/svg";
+const el = (p, tag, a = {}, text) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (text != null) e.textContent = text; p.appendChild(e); return e; };
+const fmt = n => n.toLocaleString("en-US");
+const pct = (a, b) => b ? (100 * a / b).toFixed(a && a / b < 0.1 ? 1 : 0) + "%" : "0%";
+const ms = us => (us / 1000).toFixed(us < 100000 ? 1 : 0) + " ms";
+const CT = { 0: "var(--k0)", 1: "var(--k1)", 3: "var(--k3)" };
+
+function marker(g, x, y, hard) {
+  el(g, "circle", hard ? { cx: x, cy: y, r: 4.2, fill: "var(--s-critical)" } : { cx: x, cy: y, r: 3.2, fill: "var(--surface-raised)", stroke: "var(--ink)", "stroke-width": 1.4 });
+}
+
+// key
+const key = document.getElementById("key");
+function item(label, draw, w = 16) {
+  const s = document.createElement("span"); key.appendChild(s);
+  const v = el(s, "svg", { width: w, height: 14, style: "display:inline-block" }); draw(v); s.append(label);
+}
+item("soft parse", v => marker(v, 8, 7, false));
+item("hard parse (miss on PARSE)", v => marker(v, 8, 7, true));
+item("no PARSE call in this life", v => el(v, "line", { x1: 8, x2: 8, y1: 0, y2: 14, stroke: "var(--ink)", "stroke-width": 2, "stroke-dasharray": "2 2" }));
+item("EXEC", v => el(v, "rect", { x: 7, y: 0, width: 1.6, height: 14, fill: "var(--ink)" }));
+item("CLOSE type 0: hard close", v => el(v, "rect", { x: 6, y: 0, width: 4, height: 14, fill: CT[0] }));
+item("type 1: put into cursor cache", v => el(v, "rect", { x: 6, y: 0, width: 4, height: 14, fill: CT[1] }));
+item("type 3: already cached" + (D.some(s => s.summary.ct[2]) ? "" : " (no type 2 occurs)"), v => el(v, "rect", { x: 6, y: 0, width: 4, height: 14, fill: CT[3] }));
+item("same PARSING IN CURSOR handle", v => el(v, "line", { x1: 0, x2: 22, y1: 7, y2: 7, stroke: "var(--hairline-strong)", "stroke-width": 1.5 }), 22);
+
+const TITLES = {
+  cursor_cache: "1 · The session cursor cache takes over",
+  plan_change: "2 · Hard parses: one-off texts, and one statement parsed hard once per plan",
+  pinx_worker_w01: "3 · Held by PL/SQL: executed again with no PARSE call",
+  workload: "4 · Order-entry loop: parsed once, then executed again without a PARSE",
+};
+
+function summaryLine(sec, S) {
+  const c = S.ct, n = S.closes;
+  const d = document.createElement("p"); d.className = "sum";
+  d.innerHTML = `<span><b>${(S.parses / S.execs).toFixed(S.parses / S.execs < 0.1 ? 3 : 2)}</b> parses per execution (${fmt(S.parses)} / ${fmt(S.execs)})</span>` +
+    `<span><b>${pct(S.hard, S.parses)}</b> of parses hard (${S.hard} / ${S.parses})</span>` +
+    `<span>closes: <b style="color:var(--k0)">${pct(c[0] || 0, n)}</b> hard · <b style="color:var(--k1)">${pct(c[1] || 0, n)}</b> put · <b style="color:var(--k3)">${pct(c[3] || 0, n)}</b> reused</span>` +
+    `<span>PARSE CPU <b>${ms(S.parseCpu)}</b> of ${ms(S.cpu)} (${pct(S.parseCpu, S.cpu)})</span>` +
+    `<span>PARSE elapsed <b>${ms(S.parseEla)}</b> of ${ms(S.ela)} (${pct(S.parseEla, S.ela)})</span>`;
+  sec.appendChild(d);
+}
+
+function fold(s) {
+  const lit = s.lanes.filter(l => /^BEGIN :cid := \d+; END;/.test(l.sql));
+  if (lit.length < 3) return s;
+  const ids = new Set(lit.map(l => l.st)), one = { st: "lit", sql_id: lit.length + " sql_ids", sql: "BEGIN :cid := N; END; (one text per N)",
+    p: lit.reduce((a, l) => a + l.p, 0), e: lit.reduce((a, l) => a + l.e, 0), h: lit.reduce((a, l) => a + l.h, 0) };
+  const lanes = s.lanes.flatMap(l => l.st === lit[0].st ? [one] : ids.has(l.st) ? [] : [l]);
+  return { ...s, lanes, lives: s.lives.map(l => ids.has(l.st) ? { ...l, st: "lit", cid: "lit" + l.cid } : l) };
+}
+
+function ledger(sec, s, opt) {
+  const W = 1342, L = 440, R = W - 10, lh = opt.lh, top = 18;
+  const H = top + lh * s.lanes.length + 4;
+  const svg = el(sec, "svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}` });
+  const X = n => L + n / s.shown * (R - L);
+  for (const [i, t] of s.ticks.entries()) {
+    const x = X(t.x), anchor = i === 0 ? "start" : i === s.ticks.length - 1 ? "end" : "middle";
+    el(svg, "line", { x1: x, x2: x, y1: top - 3, y2: H, stroke: "var(--ruling)" });
+    el(svg, "text", { x: i === s.ticks.length - 1 ? X(s.shown) : x, y: 11, "text-anchor": anchor, "font-size": 11, fill: "var(--ink-2)" }, `call ${fmt(t.x + 1)} · ${t.t}`);
+  }
+  const maxEla = Math.max(...s.lives.filter(l => l.parse).map(l => l.parse.ela));
+  s.lanes.forEach((ln, i) => {
+    const y0 = top + i * lh, y = y0 + lh - Math.min(9, lh / 2);
+    el(svg, "line", { x1: 0, x2: W, y1: y0 + lh, y2: y0 + lh, stroke: "var(--ruling)" });
+    el(svg, "text", { x: 0, y: y + 4, class: "m", "font-size": 11, fill: "var(--ink)" }, ln.sql_id);
+    let str = ln.sql_id === "(unknown)" ? "(cursor opened before tracing started)" : ln.sql.slice(0, 40);
+    if (ln.sql_id === "(unknown)") ln = { ...ln, sql: str };
+    const tx = el(svg, "text", { x: 100, y: y + 4, "font-size": 11, fill: "var(--ink-2)" }, str);
+    while (tx.getComputedTextLength() > 232 && str.length > 8) { str = str.slice(0, -1); tx.textContent = str + "…"; }
+    if (str === ln.sql.slice(0, 40) && ln.sql.length > 40) tx.textContent = str + "…";
+    while (tx.getComputedTextLength() > 232) { str = str.slice(0, -1); tx.textContent = str + "…"; }
+    el(svg, "text", { x: L - 10, y: y + 4, "text-anchor": "end", "font-size": 11, fill: "var(--ink)" }, `${ln.p} P / ${ln.e} E / `)
+      .appendChild(Object.assign(document.createElementNS(NS, "tspan"), { textContent: `${ln.h} H` })).setAttribute("fill", ln.h ? "var(--s-critical)" : "var(--ink-3)");
+    const lives = s.lives.filter(l => l.st === ln.st);
+    const span = {};
+    for (const l of lives) (span[l.cid] ||= []).push(l);
+    for (const g of Object.values(span)) if (g.length > 1)
+      el(svg, "line", { x1: X(g[0].a), x2: X(g.at(-1).b + 1), y1: y, y2: y, stroke: "var(--hairline-strong)", "stroke-width": 1.5 });
+    let labelled = 0;
+    for (const l of lives) {
+      const x1 = X(l.a), tiny = opt.glyph && !l.parse && X(l.b + 1) - x1 < 11;
+      const x2 = tiny ? x1 + 11 : l.close == null ? Math.max(X(l.b + 1), x1 + 14) : Math.max(X(l.b + 1) - 1, x1 + (opt.glyph ? 9 : 5));
+      const g = el(svg, "g");
+      el(g, "title", {}, `${ln.sql_id} calls ${l.a + 1}-${l.b + 1}: ${l.parse ? (l.parse.hard ? "hard" : "soft") + " parse " + l.parse.ela + " µs" : "no PARSE"}, ${l.close == null ? "not closed in the trace" : "CLOSE type " + l.close}`);
+      el(g, "rect", { x: x1, y: y - 4.5, width: x2 - x1, height: 9, fill: "var(--c-idle)", opacity: 0.6 });
+      for (const e of l.execs) el(g, "rect", { x: tiny ? x1 + 4 : X(e.x + 0.5) - 0.8, y: y - 6.5, width: 1.6, height: 13, fill: "var(--ink)" });
+      if (l.close != null) el(g, "rect", { x: x2 - (opt.cap), y: y - 6.5, width: opt.cap, height: 13, fill: CT[l.close] });
+      if (!l.parse) el(g, "line", { x1: x1, x2: x1, y1: y - 7, y2: y + 7, stroke: "var(--ink)", "stroke-width": 1.4, "stroke-dasharray": "2 2" });
+      else {
+        const cx = x1 + 1.5;
+        if (opt.stem) {
+          const h = l.parse.ela / maxEla * opt.stem;
+          if (h >= 2) el(g, "rect", { x: cx - 1.25, y: y - 7 - h, width: 2.5, height: h, fill: l.parse.hard ? "var(--s-critical)" : "var(--ink-2)" });
+          if (opt.values && ln.e >= 20 && labelled < 4) {
+            el(g, "text", { x: cx + 4, y: y - 9, "font-size": 10.5, fill: "var(--ink)" }, l.parse.ela + (labelled ? "" : " µs"));
+            labelled++;
+          }
+        }
+        marker(g, cx, y, l.parse.hard);
+      }
+    }
+  });
+  return svg;
+}
+
+function strip(sec, s) {
+  const W = 1342, L = 440, R = W - 6;
+  const svg = el(sec, "svg", { width: W, height: 26, viewBox: `0 0 ${W} 26`, style: "margin-top:4px" });
+  const X = n => L + n / s.summary.calls * (R - L);
+  el(svg, "text", { x: 0, y: 17, "font-size": 11, fill: "var(--ink-2)" }, `Whole trace: all ${s.summary.parses} PARSE calls in ${fmt(s.summary.calls)} calls`);
+  el(svg, "rect", { x: L, y: 6, width: R - L, height: 16, fill: "var(--surface-sunken)" });
+  el(svg, "rect", { x: L, y: 6, width: X(s.shown) - L, height: 16, fill: "none", stroke: "var(--ink)" });
+  for (const p of s.allParses) el(svg, "rect", { x: X(p.x), y: 8, width: 1.4, height: 12, fill: p.hard ? "var(--s-critical)" : "var(--ink-2)" });
+  el(svg, "text", { x: 250, y: 17, "font-size": 11, fill: "var(--ink-2)" }, "box = window above · red = hard");
+}
+
+const types = lives => { const t = [...new Set(lives.filter(l => l.close != null).map(l => l.close))].sort(); return t.length === 1 ? `every CLOSE is type ${t[0]}` : `CLOSE types ${t.join(", ")}`; };
+
+function caption(s) {
+  const S = s.summary;
+  const by = id => s.lanes.find(l => l.sql_id === id);
+  const livesOf = l => s.lives.filter(x => x.st === l.st);
+  const seq = l => livesOf(l).map(x => x.close);
+  const par = l => livesOf(l).filter(x => x.parse).map(x => x.parse.ela);
+  if (s.name === "cursor_cache") {
+    const a = by("b1v4pxf9jszu1"), b = by("cj8rvwsf0srvp"), c = by("74yw53nkbbnyr");
+    const f = l => { const q = seq(l), r = q.filter(v => v === 3).length; return `${l.sql_id} closes ${q.slice(0, 3).join(", ")}, then type 3 ${r} times`; };
+    const m = l => { const p = par(l), rest = p.slice(3).sort((x, y) => x - y); return `${p.slice(0, 3).join(", ")} µs, then a median of ${rest[rest.length >> 1]} µs`; };
+    return `${f(a)}; ${f(b)}: two hard closes, the third puts the cursor into the cache, every later one reuses it. PARSE is still called for each execution, and its elapsed time falls from ${m(a)} (${b.sql_id}: ${m(b)}). ${c.sql_id} runs only ${c.e} times and never reaches the cache. Stem height above a marker: PARSE elapsed. CPU and elapsed in every summary line are each call's own time, without its recursive SQL.`;
+  }
+  if (s.name === "plan_change") {
+    const a = by("70qh8zxg4kk69");
+    const one = s.lanes.filter(l => l.st !== a.st && l.h > 0);
+    const lit = one.filter(l => l.sql.startsWith("BEGIN :cid")).length, all = s.lanes.filter(l => l.sql.startsWith("BEGIN :cid")).length;
+    return `The changing statement ${a.sql_id} is not parsed hard again and again: ${a.h} of its ${a.p} parses are hard, one per plan, and its close sequence ${seq(a).join(" ")} starts over after the change. The other ${S.hard - a.h} of ${S.hard} hard parses belong to ${one.length} texts run once each, ${lit} of them "BEGIN :cid := N; END;" blocks that differ only in the literal N (all ${all} such blocks share one lane here). ${S.execMiss} executions also report a miss, always in a life whose PARSE was already hard.`;
+  }
+  if (s.name === "pinx_worker_w01") {
+    const win = s.lives, no = win.filter(l => !l.parse).length;
+    return `First ${fmt(s.shown)} of ${fmt(S.calls)} calls, ${win.length} of ${fmt(S.lives)} lives: ${no} have no PARSE, and ${types(win)}. In the whole trace ${fmt(S.noParse)} of ${fmt(S.lives)} lives have none; the ${S.parses} PARSE calls (${S.hard} hard) sit in the strip above. PL/SQL keeps its cursors, so the trace shows one EXEC and one CLOSE per iteration, never one long life with many executions. The summary line covers the whole trace.`;
+  }
+  const big = s.lanes.filter(l => l.e >= 25);
+  const np = s.lives.filter(l => big.some(b => b.st === l.st) && !l.parse).length, tot = big.reduce((t, l) => t + l.e, 0);
+  return `This adds what section 3 lacks, the first parse: ${big.length} statements run ${big[0].e} times each, and ${np} of their ${tot} lives have no PARSE (${types(s.lives.filter(l => !l.parse && big.some(b => b.st === l.st)))}). A long first bar holds the calls of that statement's recursive SQL, made between its PARSE and its CLOSE. Shown are the statements executed at least twice; ${s.omitted} single-execution statements are left out. The summary line covers the whole session, where ${S.hard} of ${S.parses} parses are hard.`;
+}
+
+const out = document.getElementById("out");
+for (const s of D) {
+  const sec = document.createElement("section"); out.appendChild(sec);
+  sec.innerHTML = `<div class="head"><h2>${TITLES[s.name]}</h2><span class="legend">fixture ${s.name} · x = call order in the session</span></div>`;
+  summaryLine(sec, s.summary);
+  const opt = { cursor_cache: { lh: 27, stem: 11, values: true, cap: 4 }, plan_change: { lh: 18, cap: 4 }, pinx_worker_w01: { lh: 19, cap: 2.5, glyph: true }, workload: { lh: 17, cap: 2.5, glyph: true } }[s.name];
+  ledger(sec, fold(s), opt);
+  if (s.allParses.length) strip(sec, s);
+  const p = document.createElement("p"); p.className = "cap"; p.textContent = caption(s); sec.appendChild(p);
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client rhythm</title>
+<link rel="stylesheet" href="../base.css">
+<style>
+:root {
+  --h1: light-dark(#2a78d6, #4a95ea);
+  --h2: light-dark(#e2622b, #e8743f);
+  --h3: light-dark(#14966a, #2bb585);
+  --h4: light-dark(#7a52cc, #a78bea);
+  --h5: light-dark(#c2417a, #e06a9d);
+  --h6: light-dark(oklch(74% 0.012 250), oklch(48% 0.012 240));
+}
+.legend { margin-left: 0; width: 100%; flex-wrap: wrap; gap: 3px 18px; }
+.legend span { white-space: nowrap; }
+section { padding-bottom: 12px; margin-bottom: 12px; }
+.legend b { font: 500 11.5px var(--font-mono); color: var(--ink); font-weight: 500; }
+svg { display: block; overflow: visible; }
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title"></h1>
+  <p class="sub">Every pause between two database calls, drawn by its length and coloured by the statement the client had just been answered for.</p>
+  <section>
+    <div class="head"><h2>Gap spectrum</h2><div class="legend" id="leg1"></div></div>
+    <svg id="spec" width="1340" height="434"></svg>
+    <p class="cap" id="cap1"></p>
+  </section>
+  <section>
+    <div class="head"><h2>What the client did after each statement</h2>
+      <div class="legend"><span><i style="background:var(--c-idle)"></i>client time in the gaps after its calls</span><span><i style="background:var(--c-cpu)"></i>database time in its own calls (CPU and waits)</span><span>both bars on one linear scale</span></div></div>
+    <svg id="tab"></svg>
+    <p class="cap" id="cap2"></p>
+  </section>
+  <section>
+    <div class="head"><h2 id="h3"></h2><div class="legend" id="leg3"></div></div>
+    <svg id="human" width="1340" height="168"></svg>
+    <p class="cap" id="cap3"></p>
+  </section>
+</main>
+<script id="data" type="application/json">{"main":{"name":"io_waits","per_decade":10,"gaps":[{"us":122,"st":-1,"bin":20},{"us":109,"st":1,"bin":20},{"us":100,"st":2,"bin":20},{"us":99,"st":3,"bin":19},{"us":102,"st":4,"bin":20},{"us":123,"st":5,"bin":20},{"us":263,"st":6,"bin":24},{"us":229,"st":6,"bin":23},{"us":281,"st":9,"bin":24},{"us":174,"st":9,"bin":22},{"us":112,"st":10,"bin":20},{"us":107,"st":10,"bin":20},{"us":156,"st":11,"bin":21},{"us":165,"st":12,"bin":22},{"us":96,"st":13,"bin":19},{"us":132,"st":13,"bin":21},{"us":122,"st":14,"bin":20},{"us":129,"st":13,"bin":21},{"us":175,"st":13,"bin":22},{"us":126,"st":15,"bin":21},{"us":133,"st":15,"bin":21},{"us":113,"st":15,"bin":20},{"us":111,"st":15,"bin":20},{"us":121,"st":15,"bin":20},{"us":130,"st":15,"bin":21},{"us":102,"st":15,"bin":20},{"us":107,"st":15,"bin":20},{"us":85,"st":15,"bin":19},{"us":74,"st":15,"bin":18},{"us":76,"st":15,"bin":18},{"us":63,"st":15,"bin":17},{"us":60,"st":15,"bin":17},{"us":68,"st":15,"bin":18},{"us":64,"st":15,"bin":18},{"us":59,"st":15,"bin":17},{"us":70,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":61,"st":15,"bin":17},{"us":64,"st":15,"bin":18},{"us":74,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":71,"st":15,"bin":18},{"us":60,"st":15,"bin":17},{"us":60,"st":15,"bin":17},{"us":60,"st":15,"bin":17},{"us":72,"st":15,"bin":18},{"us":78,"st":15,"bin":18},{"us":66,"st":15,"bin":18},{"us":77,"st":15,"bin":18},{"us":68,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":96,"st":15,"bin":19},{"us":95,"st":15,"bin":19},{"us":84,"st":15,"bin":19},{"us":91,"st":15,"bin":19},{"us":83,"st":15,"bin":19},{"us":71,"st":15,"bin":18},{"us":77,"st":15,"bin":18},{"us":65,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":64,"st":15,"bin":18},{"us":68,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":65,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":78,"st":15,"bin":18},{"us":81,"st":15,"bin":19},{"us":83,"st":15,"bin":19},{"us":101,"st":15,"bin":20},{"us":79,"st":15,"bin":18},{"us":84,"st":15,"bin":19},{"us":71,"st":15,"bin":18},{"us":109,"st":15,"bin":20},{"us":73,"st":15,"bin":18},{"us":63,"st":15,"bin":17},{"us":60,"st":15,"bin":17},{"us":70,"st":15,"bin":18},{"us":60,"st":15,"bin":17},{"us":59,"st":15,"bin":17},{"us":61,"st":15,"bin":17},{"us":73,"st":15,"bin":18},{"us":65,"st":15,"bin":18},{"us":64,"st":15,"bin":18},{"us":60,"st":15,"bin":17},{"us":69,"st":15,"bin":18},{"us":65,"st":15,"bin":18},{"us":60,"st":15,"bin":17},{"us":67,"st":15,"bin":18},{"us":73,"st":15,"bin":18},{"us":64,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":67,"st":15,"bin":18},{"us":84,"st":15,"bin":19},{"us":63,"st":15,"bin":17},{"us":64,"st":15,"bin":18},{"us":64,"st":15,"bin":18},{"us":99,"st":15,"bin":19},{"us":73,"st":15,"bin":18},{"us":67,"st":15,"bin":18},{"us":61,"st":15,"bin":17},{"us":61,"st":15,"bin":17},{"us":71,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":62,"st":15,"bin":17},{"us":67,"st":15,"bin":18},{"us":72,"st":15,"bin":18},{"us":65,"st":15,"bin":18},{"us":65,"st":15,"bin":18},{"us":61,"st":15,"bin":17},{"us":68,"st":15,"bin":18},{"us":69,"st":15,"bin":18},{"us":63,"st":15,"bin":17},{"us":63,"st":15,"bin":17},{"us":71,"st":15,"bin":18},{"us":87,"st":15,"bin":19},{"us":64,"st":15,"bin":18},{"us":60,"st":15,"bin":17},{"us":69,"st":15,"bin":18},{"us":67,"st":15,"bin":18},{"us":62,"st":15,"bin":17},{"us":109,"st":15,"bin":20},{"us":172,"st":16,"bin":22},{"us":138,"st":17,"bin":21},{"us":148,"st":20,"bin":21},{"us":339,"st":21,"bin":25},{"us":1629,"st":21,"bin":32},{"us":1591,"st":21,"bin":32},{"us":1534,"st":21,"bin":31},{"us":1503,"st":21,"bin":31},{"us":1529,"st":21,"bin":31},{"us":1486,"st":21,"bin":31},{"us":1527,"st":21,"bin":31},{"us":1545,"st":21,"bin":31},{"us":1497,"st":21,"bin":31},{"us":1490,"st":21,"bin":31},{"us":1466,"st":21,"bin":31},{"us":1503,"st":21,"bin":31},{"us":1482,"st":21,"bin":31},{"us":1476,"st":21,"bin":31},{"us":1521,"st":21,"bin":31},{"us":1552,"st":21,"bin":31},{"us":1488,"st":21,"bin":31},{"us":1501,"st":21,"bin":31},{"us":1517,"st":21,"bin":31},{"us":1490,"st":21,"bin":31},{"us":1492,"st":21,"bin":31},{"us":1494,"st":21,"bin":31},{"us":1457,"st":21,"bin":31},{"us":1465,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1497,"st":21,"bin":31},{"us":1465,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1483,"st":21,"bin":31},{"us":1494,"st":21,"bin":31},{"us":1505,"st":21,"bin":31},{"us":1500,"st":21,"bin":31},{"us":1463,"st":21,"bin":31},{"us":1539,"st":21,"bin":31},{"us":1487,"st":21,"bin":31},{"us":1480,"st":21,"bin":31},{"us":1514,"st":21,"bin":31},{"us":1502,"st":21,"bin":31},{"us":1467,"st":21,"bin":31},{"us":1503,"st":21,"bin":31},{"us":1497,"st":21,"bin":31},{"us":1463,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1516,"st":21,"bin":31},{"us":1501,"st":21,"bin":31},{"us":1517,"st":21,"bin":31},{"us":1487,"st":21,"bin":31},{"us":1474,"st":21,"bin":31},{"us":1736,"st":21,"bin":32},{"us":1516,"st":21,"bin":31},{"us":1500,"st":21,"bin":31},{"us":1483,"st":21,"bin":31},{"us":1481,"st":21,"bin":31},{"us":1515,"st":21,"bin":31},{"us":1484,"st":21,"bin":31},{"us":1501,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1477,"st":21,"bin":31},{"us":1480,"st":21,"bin":31},{"us":1493,"st":21,"bin":31},{"us":1470,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1502,"st":21,"bin":31},{"us":1473,"st":21,"bin":31},{"us":1481,"st":21,"bin":31},{"us":1489,"st":21,"bin":31},{"us":1478,"st":21,"bin":31},{"us":1497,"st":21,"bin":31},{"us":1485,"st":21,"bin":31},{"us":1477,"st":21,"bin":31},{"us":1478,"st":21,"bin":31},{"us":1511,"st":21,"bin":31},{"us":1585,"st":21,"bin":32},{"us":1515,"st":21,"bin":31},{"us":1528,"st":21,"bin":31},{"us":1487,"st":21,"bin":31},{"us":1489,"st":21,"bin":31},{"us":1665,"st":21,"bin":32},{"us":1507,"st":21,"bin":31},{"us":1559,"st":21,"bin":31},{"us":1484,"st":21,"bin":31},{"us":1466,"st":21,"bin":31},{"us":1486,"st":21,"bin":31},{"us":1480,"st":21,"bin":31},{"us":1481,"st":21,"bin":31},{"us":1492,"st":21,"bin":31},{"us":1483,"st":21,"bin":31},{"us":1464,"st":21,"bin":31},{"us":1493,"st":21,"bin":31},{"us":1493,"st":21,"bin":31},{"us":1466,"st":21,"bin":31},{"us":1498,"st":21,"bin":31},{"us":1479,"st":21,"bin":31},{"us":1459,"st":21,"bin":31},{"us":1496,"st":21,"bin":31},{"us":1483,"st":21,"bin":31},{"us":1471,"st":21,"bin":31},{"us":1501,"st":21,"bin":31},{"us":1490,"st":21,"bin":31},{"us":1472,"st":21,"bin":31},{"us":1499,"st":21,"bin":31},{"us":1491,"st":21,"bin":31},{"us":1483,"st":21,"bin":31},{"us":1531,"st":21,"bin":31},{"us":1492,"st":21,"bin":31},{"us":1458,"st":21,"bin":31},{"us":2132,"st":21,"bin":33},{"us":3120,"st":21,"bin":34},{"us":1741,"st":21,"bin":32},{"us":1493,"st":21,"bin":31},{"us":1527,"st":21,"bin":31},{"us":1550,"st":21,"bin":31},{"us":1555,"st":21,"bin":31},{"us":1545,"st":21,"bin":31},{"us":1531,"st":21,"bin":31},{"us":1536,"st":21,"bin":31},{"us":1548,"st":21,"bin":31},{"us":1552,"st":21,"bin":31},{"us":1531,"st":21,"bin":31},{"us":1538,"st":21,"bin":31},{"us":1583,"st":21,"bin":31},{"us":1547,"st":21,"bin":31},{"us":1582,"st":21,"bin":31},{"us":1582,"st":21,"bin":31},{"us":1546,"st":21,"bin":31},{"us":1545,"st":21,"bin":31},{"us":1550,"st":21,"bin":31},{"us":1536,"st":21,"bin":31},{"us":1692,"st":21,"bin":32},{"us":1533,"st":21,"bin":31},{"us":1544,"st":21,"bin":31},{"us":1570,"st":21,"bin":31},{"us":1540,"st":21,"bin":31},{"us":1558,"st":21,"bin":31},{"us":1541,"st":21,"bin":31},{"us":1537,"st":21,"bin":31},{"us":1659,"st":21,"bin":32},{"us":1573,"st":21,"bin":31},{"us":1551,"st":21,"bin":31},{"us":1602,"st":21,"bin":32},{"us":1540,"st":21,"bin":31},{"us":1545,"st":21,"bin":31},{"us":1537,"st":21,"bin":31},{"us":1548,"st":21,"bin":31},{"us":1577,"st":21,"bin":31},{"us":1540,"st":21,"bin":31},{"us":1517,"st":21,"bin":31},{"us":1543,"st":21,"bin":31},{"us":1555,"st":21,"bin":31},{"us":1532,"st":21,"bin":31},{"us":1522,"st":21,"bin":31},{"us":1533,"st":21,"bin":31},{"us":1556,"st":21,"bin":31},{"us":1550,"st":21,"bin":31},{"us":1535,"st":21,"bin":31},{"us":1538,"st":21,"bin":31},{"us":1602,"st":21,"bin":32},{"us":1549,"st":21,"bin":31},{"us":1554,"st":21,"bin":31},{"us":1524,"st":21,"bin":31},{"us":1522,"st":21,"bin":31},{"us":1579,"st":21,"bin":31},{"us":1554,"st":21,"bin":31},{"us":1542,"st":21,"bin":31},{"us":1536,"st":21,"bin":31},{"us":1547,"st":21,"bin":31},{"us":1555,"st":21,"bin":31},{"us":1552,"st":21,"bin":31},{"us":1522,"st":21,"bin":31},{"us":1530,"st":21,"bin":31},{"us":1544,"st":21,"bin":31},{"us":1546,"st":21,"bin":31},{"us":1574,"st":21,"bin":31},{"us":1680,"st":21,"bin":32},{"us":1594,"st":21,"bin":32},{"us":1528,"st":21,"bin":31},{"us":1549,"st":21,"bin":31},{"us":1552,"st":21,"bin":31},{"us":1545,"st":21,"bin":31},{"us":1521,"st":21,"bin":31},{"us":1541,"st":21,"bin":31},{"us":1551,"st":21,"bin":31},{"us":1548,"st":21,"bin":31},{"us":1531,"st":21,"bin":31},{"us":1565,"st":21,"bin":31},{"us":1561,"st":21,"bin":31},{"us":1558,"st":21,"bin":31},{"us":1486,"st":21,"bin":31},{"us":1492,"st":21,"bin":31},{"us":1528,"st":21,"bin":31},{"us":1508,"st":21,"bin":31},{"us":1495,"st":21,"bin":31},{"us":1517,"st":21,"bin":31},{"us":1482,"st":21,"bin":31},{"us":1795,"st":21,"bin":32},{"us":1496,"st":21,"bin":31},{"us":1490,"st":21,"bin":31},{"us":1492,"st":21,"bin":31},{"us":1498,"st":21,"bin":31},{"us":1494,"st":21,"bin":31},{"us":191,"st":21,"bin":22},{"us":239,"st":22,"bin":23},{"us":239,"st":22,"bin":23}],"statements":{"1":{"sql_id":"1h7h96h7gnvbj","text":"alter session set \"_serial_direct_read\" = always","own_us":142},"2":{"sql_id":"942xwb5hn658p","text":"alter session set workarea_size_policy = manual","own_us":166},"3":{"sql_id":"fc0b4krw7fd9v","text":"alter session set sort_area_size = 65536","own_us":162},"4":{"sql_id":"7t9g1m9fxtjuq","text":"alter session set hash_area_size = 131072","own_us":74},"5":{"sql_id":"f2xpbhw4n24pt","text":"BEGIN dbms_application_info.set_action('full_scan'); END;","own_us":508},"6":{"sql_id":"c7ry5gr75qv4b","text":"select count(*), sum(amount), max(order_date) from mtk_orders o","own_us":637543},"9":{"sql_id":"4w3wvjbkvq24v","text":"select count(*), sum(length(notes)) from mtk_cust c","own_us":2354408},"10":{"sql_id":"dx9pb9j3623tw","text":"select count(*) from mtk_orders o where status = 'PAID'","own_us":2654},"11":{"sql_id":"19pctsstqdgn5","text":"BEGIN dbms_application_info.set_action('index_range'); END;","own_us":624},"12":{"sql_id":"gpzx10kh9gr4f","text":"BEGIN :cid := 17; END;","own_us":479},"13":{"sql_id":"4r9x21mb0nhkq","text":"select o.id, o.amount from mtk_orders o where o.cust_id = :cid","own_us":780},"14":{"sql_id":"9wgtc7nfd142y","text":"BEGIN :cid := 4242; END;","own_us":466},"15":{"sql_id":"64y0jakbjfvm9","text":"select o.id, o.amount from mtk_orders o where o.cust_id between 100 and 400","own_us":5208},"16":{"sql_id":"2wmkxs5arpj0h","text":"BEGIN dbms_application_info.set_action('single_row'); END;","own_us":613},"17":{"sql_id":"dcxgz5g2j9ts2","text":"declare v_amt number; v_id number; begin for i in 1 .. 300 loop v_id := trunc(dbms_random.value(1, 20000)); select amount into v_amt from mtk_cust where id = v_id; end loop; for i in 1 .. 300 loop v_id := trunc(dbms_random.value(1, 100000)); select amount into v_amt from mtk_orders where id = v_id; end loop; end;","own_us":38681},"20":{"sql_id":"fvnvyaby642k8","text":"BEGIN dbms_application_info.set_action('sort_spill'); END;","own_us":471},"21":{"sql_id":"52nzchs09dgn1","text":"select o.id, o.cust_id, o.amount, o.order_date, o.status from mtk_orders o order by o.amount desc, o.order_date, o.id","own_us":2485509},"22":{"sql_id":"7r10y07tqpg98","text":"select count(*), sum(o.amount * c.amount) from mtk_cust c join mtk_orders o on o.cust_id = c.id","own_us":598598}},"modes":[{"n":128,"us":11800,"min":59,"max":339,"median":71.0,"bin_lo":17,"bin_hi":25,"st":{"key":15,"share":0.796875},"pk":{"key":"FETCH","share":0.90625},"nk":{"key":"FETCH","share":0.84375},"rows":15.0,"pair":{"st":15,"pk":"FETCH","share":0.796875}},{"n":200,"us":306864,"min":1457,"max":3120,"median":1516.5,"bin_lo":31,"bin_hi":34,"st":{"key":21,"share":1.0},"pk":{"key":"FETCH","share":1.0},"nk":{"key":"FETCH","share":1.0},"rows":500.0,"pair":{"st":21,"pk":"FETCH","share":1.0}}],"by_statement":[{"st":21,"n":202,"median":1516.0,"us":307394,"rows":500.0,"own_us":2485509},{"st":15,"n":102,"median":67.5,"us":7538,"rows":15.0,"own_us":5208},{"st":13,"n":4,"median":130.5,"us":532,"rows":2.5,"own_us":780},{"st":6,"n":2,"median":246.0,"us":492,"rows":0.5,"own_us":637543},{"st":22,"n":2,"median":239.0,"us":478,"rows":0.5,"own_us":598598},{"st":9,"n":2,"median":227.5,"us":455,"rows":0.5,"own_us":2354408},{"st":10,"n":2,"median":109.5,"us":219,"rows":0.5,"own_us":2654},{"st":16,"n":1,"median":172.0,"us":172,"rows":1.0,"own_us":613},{"st":12,"n":1,"median":165.0,"us":165,"rows":1.0,"own_us":479},{"st":11,"n":1,"median":156.0,"us":156,"rows":1.0,"own_us":624},{"st":20,"n":1,"median":148.0,"us":148,"rows":1.0,"own_us":471},{"st":17,"n":1,"median":138.0,"us":138,"rows":1.0,"own_us":38681},{"st":5,"n":1,"median":123.0,"us":123,"rows":1.0,"own_us":508},{"st":14,"n":1,"median":122.0,"us":122,"rows":1.0,"own_us":466},{"st":1,"n":1,"median":109.0,"us":109,"rows":0.0,"own_us":142},{"st":4,"n":1,"median":102.0,"us":102,"rows":0.0,"own_us":74},{"st":2,"n":1,"median":100.0,"us":100,"rows":0.0,"own_us":166},{"st":3,"n":1,"median":99.0,"us":99,"rows":0.0,"own_us":162}],"total_us":318664,"calls_us":6127259},"human":{"name":"think_time","per_decade":10,"gaps":[{"us":137,"st":-1,"bin":21},{"us":135,"st":1,"bin":21},{"us":154,"st":2,"bin":21},{"us":120,"st":3,"bin":20},{"us":231,"st":3,"bin":23},{"us":303574,"st":3,"bin":54},{"us":161,"st":4,"bin":22},{"us":3002736,"st":4,"bin":64},{"us":258,"st":5,"bin":24},{"us":165,"st":6,"bin":22},{"us":202832,"st":6,"bin":53},{"us":382,"st":7,"bin":25},{"us":2003112,"st":7,"bin":63},{"us":297,"st":8,"bin":24},{"us":341,"st":9,"bin":25},{"us":289,"st":9,"bin":24},{"us":226,"st":9,"bin":23},{"us":183,"st":9,"bin":22},{"us":4003074,"st":9,"bin":66},{"us":373,"st":10,"bin":25},{"us":503306,"st":11,"bin":57},{"us":170,"st":17,"bin":22},{"us":140,"st":18,"bin":21},{"us":131,"st":20,"bin":21},{"us":143,"st":21,"bin":21},{"us":542,"st":18,"bin":27}],"statements":{"1":{"sql_id":"cxtss20c39r7t","text":"BEGIN dbms_application_info.set_action('search'); END;","own_us":1045},"2":{"sql_id":"gp8hkd5r73z4y","text":"BEGIN :cid := 42; END;","own_us":5505},"3":{"sql_id":"92597g6c5qgbd","text":"select id, name, amount from mtk_cust where id between :cid and :cid + 20 order by id","own_us":2487},"4":{"sql_id":"69dc0y9fj85dv","text":"select count(*), sum(amount) from mtk_orders where cust_id between :cid and :cid + 20","own_us":7210},"5":{"sql_id":"99nd83nrj1bq1","text":"BEGIN dbms_application_info.set_action('open'); END;","own_us":3552},"6":{"sql_id":"aw3r32b1kvxqs","text":"select id, name, amount, notes from mtk_cust where id = :cid","own_us":743},"7":{"sql_id":"2zghqums5zpcu","text":"select id, order_date, amount, status from mtk_orders where cust_id = :cid order by order_date desc","own_us":12537},"8":{"sql_id":"bdp29gncssq9p","text":"BEGIN dbms_application_info.set_action('report'); END;","own_us":5906},"9":{"sql_id":"5hs171jsscb3g","text":"select trunc(o.order_date, 'MM') month, count(*), sum(o.amount) from mtk_orders o join mtk_cust c on c.id = o.cust_id where c.amount > 100 group by trunc(o.order_date, 'MM') order by 1","own_us":30943},"10":{"sql_id":"0n6qvpzakjtvb","text":"BEGIN dbms_application_info.set_action('save'); END;","own_us":10409},"11":{"sql_id":"b4t8cs11pjrgt","text":"insert into mtk_orders (id, cust_id, order_date, amount, status) values (mtk_seq.nextval, :cid, sysdate, 7, 'THINK')","own_us":10445},"17":{"sql_id":"5acqxqwgmq67g","text":"update mtk_cust set amount = amount where id = :cid","own_us":1399},"18":{"sql_id":"23wm3kz7rps5y","text":"commit","own_us":102},"20":{"sql_id":"d2xksukhx7zun","text":"BEGIN dbms_application_info.set_action('cleanup'); END;","own_us":1281},"21":{"sql_id":"bat3x782tp8a2","text":"delete from mtk_orders where status = 'THINK'","own_us":4486}},"modes":[{"n":20,"us":4578,"min":120,"max":542,"median":176.5,"bin_lo":20,"bin_hi":27,"st":{"key":9,"share":0.2},"pk":{"key":"EXEC","share":0.5},"nk":{"key":"CLOSE","share":0.55},"rows":1.0,"pair":{"st":9,"pk":"FETCH","share":0.2}},{"n":3,"us":1009712,"min":202832,"max":503306,"median":303574.0,"bin_lo":53,"bin_hi":57,"st":{"key":3,"share":0.3333333333333333},"pk":{"key":"FETCH","share":0.6666666666666666},"nk":{"key":"CLOSE","share":1.0},"rows":1.0,"pair":{"st":3,"pk":"FETCH","share":0.3333333333333333}},{"n":3,"us":9008922,"min":2003112,"max":4003074,"median":3002736.0,"bin_lo":63,"bin_hi":66,"st":{"key":4,"share":0.3333333333333333},"pk":{"key":"FETCH","share":1.0},"nk":{"key":"CLOSE","share":1.0},"rows":4.0,"pair":{"st":4,"pk":"FETCH","share":0.3333333333333333}}],"by_statement":[{"st":9,"n":5,"median":289.0,"us":4004113,"rows":15.0,"own_us":30943},{"st":4,"n":2,"median":1501448.5,"us":3002897,"rows":0.5,"own_us":7210},{"st":7,"n":2,"median":1001747.0,"us":2003494,"rows":2.5,"own_us":12537},{"st":11,"n":1,"median":503306.0,"us":503306,"rows":1.0,"own_us":10445},{"st":3,"n":3,"median":231.0,"us":303925,"rows":5.0,"own_us":2487},{"st":6,"n":2,"median":101498.5,"us":202997,"rows":0.5,"own_us":743},{"st":18,"n":2,"median":341.0,"us":682,"rows":0.0,"own_us":102},{"st":10,"n":1,"median":373.0,"us":373,"rows":1.0,"own_us":10409},{"st":8,"n":1,"median":297.0,"us":297,"rows":1.0,"own_us":5906},{"st":5,"n":1,"median":258.0,"us":258,"rows":1.0,"own_us":3552},{"st":17,"n":1,"median":170.0,"us":170,"rows":1.0,"own_us":1399},{"st":2,"n":1,"median":154.0,"us":154,"rows":1.0,"own_us":5505},{"st":21,"n":1,"median":143.0,"us":143,"rows":1.0,"own_us":4486},{"st":1,"n":1,"median":135.0,"us":135,"rows":1.0,"own_us":1045},{"st":20,"n":1,"median":131.0,"us":131,"rows":1.0,"own_us":1281}],"total_us":10023212,"calls_us":98859}}</script>
+<script>
+const D = JSON.parse(document.getElementById('data').textContent)
+const NS = 'http://www.w3.org/2000/svg'
+const el = (p, tag, a = {}, text) => {
+  const e = document.createElementNS(NS, tag)
+  for (const k in a) e.setAttribute(k, a[k])
+  if (text !== undefined) e.textContent = text
+  p.appendChild(e)
+  return e
+}
+const txt = (p, x, y, s, a = {}) => el(p, 'text', { x, y, 'font-size': 11, fill: 'var(--ink-2)', ...a }, s)
+const num = (v) => v.toLocaleString('en-US')
+const sig = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2))
+const dur = (us) => us >= 1e6 ? sig(us / 1e6) + ' s' : us >= 1e3 ? sig(us / 1e3) + ' ms' : Math.round(us) + ' µs'
+const pct = (v) => Math.round(v * 100) + '%'
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s
+
+const X0 = 62, X1 = 1322, L0 = 1, L1 = 8
+const x = (us) => X0 + (Math.log10(us) - L0) / (L1 - L0) * (X1 - X0)
+const TICKS = [[10, '10 µs'], [100, '100 µs'], [1e3, '1 ms'], [1e4, '10 ms'], [1e5, '100 ms'], [1e6, '1 s'], [1e7, '10 s'], [1e8, '100 s']]
+
+// top five statements by gap time get a hue, the rest is "other"
+function palette(f) {
+  const top = f.by_statement.slice(0, 5).map((r) => r.st)
+  const rank = (st) => { const i = top.indexOf(st); return i < 0 ? 5 : i }
+  return { top, rank, color: (st) => `var(--h${rank(st) + 1})` }
+}
+function legend(id, f, pal) {
+  const host = document.getElementById(id)
+  const add = (i, code, rest) => {
+    const s = document.createElement('span')
+    const sw = document.createElement('i'); sw.style.background = `var(--h${i + 1})`; s.appendChild(sw)
+    if (code) { const b = document.createElement('b'); b.textContent = code; s.appendChild(b) }
+    s.appendChild(document.createTextNode(' ' + rest))
+    host.appendChild(s)
+  }
+  pal.top.forEach((st, i) => add(i, f.statements[st].sql_id, cut(f.statements[st].text, 34)))
+  const others = f.by_statement.length - pal.top.length
+  const start = f.gaps.filter((g) => g.st < 0).length
+  add(5, '', `other (${others} statements${start ? `, and ${start} gap at trace start` : ''})`)
+}
+
+// ---- spectrum
+const M = D.main, P = palette(M)
+document.getElementById('title').textContent = `Client rhythm · ${M.name}`
+legend('leg1', M, P)
+{
+  const s = document.getElementById('spec')
+  const bins = new Map()
+  for (const g of M.gaps) {
+    if (!bins.has(g.bin)) bins.set(g.bin, { n: [0, 0, 0, 0, 0, 0], t: [0, 0, 0, 0, 0, 0] })
+    const b = bins.get(g.bin), r = P.rank(g.st)
+    b.n[r]++; b.t[r] += g.us
+  }
+  const sum = (a) => a.reduce((p, q) => p + q, 0)
+  const panel = (key, y0, h, label, fmt, nice) => {
+    const max = Math.max(...[...bins.values()].map((b) => sum(b[key])))
+    const step = nice(max), top = Math.ceil(max / step) * step
+    for (let v = 0; v <= top + 1e-9; v += step) {
+      const y = y0 + h - v / top * h
+      el(s, 'line', { x1: X0, x2: X1, y1: y, y2: y, stroke: v ? 'var(--ruling)' : 'var(--hairline-strong)' })
+      txt(s, X0 - 8, y + 4, fmt(v), { 'text-anchor': 'end' })
+    }
+    for (const [k, b] of bins) {
+      const a = x(10 ** (k / M.per_decade)) + 0.75, w = x(10 ** ((k + 1) / M.per_decade)) - a - 0.75
+      let y = y0 + h
+      b[key].forEach((v, i) => {
+        if (!v) return
+        const bh = Math.max(v / top * h, 1.5)
+        y -= bh
+        el(s, 'rect', { x: a, y, width: w, height: bh, fill: `var(--h${i + 1})` })
+      })
+    }
+    txt(s, X0 - 48, y0 - 10, label, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  }
+  const stepOf = (max) => { const p = 10 ** Math.floor(Math.log10(max / 3)); return [1, 2, 5, 10].map((m) => m * p).find((v) => max / v <= 4) }
+  panel('n', 84, 156, 'number of gaps per bin', (v) => num(v), stepOf)
+  panel('t', 278, 120, 'time in those gaps per bin', (v) => v ? dur(v) : '0', stepOf)
+
+  for (const [us, l] of TICKS) {
+    for (const y of [240, 398]) el(s, 'line', { x1: x(us), x2: x(us), y1: y, y2: y + 4, stroke: 'var(--hairline-strong)' })
+    txt(s, x(us), 414, l, { 'text-anchor': us === 1e8 ? 'end' : 'middle' })
+  }
+  txt(s, X1, 430, 'gap length, log scale, 10 bins per decade', { 'text-anchor': 'end', fill: 'var(--ink-3)' })
+
+  // mode brackets
+  M.modes.forEach((m, i) => {
+    const a = x(10 ** (m.bin_lo / M.per_decade)), b = x(10 ** ((m.bin_hi + 1) / M.per_decade))
+    const y = 58
+    el(s, 'path', { d: `M${a} ${y + 7}V${y}H${b}V${y + 7}`, fill: 'none', stroke: 'var(--ink-3)' })
+    const tx = a
+    txt(s, tx, 14, `${num(m.n)} gaps · ${dur(m.min)} to ${dur(m.max)}`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+    txt(s, tx, 30, `median ${dur(m.median)} · ${dur(m.us)} in total`, { fill: 'var(--ink)' })
+    txt(s, tx, 46, `${pct(m.pair.share)} after ${m.pair.pk} of ${M.statements[m.pair.st].sql_id}`, { fill: 'var(--ink)' })
+  })
+
+  // pause cut
+  el(s, 'line', { x1: x(1e6), x2: x(1e6), y1: 58, y2: 398, stroke: 'var(--ink-2)', 'stroke-dasharray': '5 4' })
+  txt(s, x(1e6) + 8, 72, 'pause cut (user experiences), 1 s', { fill: 'var(--ink)' })
+  const longest = Math.max(...M.gaps.map((g) => g.us))
+  const mid = (x(longest) + x(1e6)) / 2
+  txt(s, mid, 190, `no gap longer than ${dur(longest)}`, { 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--ink-3)' })
+
+  const hi = M.modes[M.modes.length - 1], lo = M.modes[0]
+  document.getElementById('cap1').textContent =
+    `Two rhythms. ${num(lo.n)} short gaps (median ${dur(lo.median)}) hold ${dur(lo.us)}; ${num(hi.n)} gaps around ${dur(hi.median)} hold ${dur(hi.us)}, ` +
+    `${pct(hi.us / M.total_us)} of the ${dur(M.total_us)} spent between calls. The longer rhythm is one fetch loop with ${num(hi.rows)} rows per fetch; ` +
+    `the shorter one is mostly a loop with ${num(lo.rows)} rows per fetch, and with one loop per rhythm the picture cannot say whether the statement or the batch size sets the gap.`
+}
+
+// ---- table
+{
+  const s = document.getElementById('tab')
+  const rows = M.by_statement.slice(0, 8)
+  const H = 36, Y = 30
+  s.setAttribute('width', 1340); s.setAttribute('height', Y + rows.length * H + 2)
+  const BX = 710, BW = 500
+  const max = Math.max(...rows.map((r) => Math.max(r.us, r.own_us)))
+  const head = (xx, l, a = 'end') => txt(s, xx, 14, l, { 'text-anchor': a, fill: 'var(--ink-3)' })
+  head(0, 'statement whose call preceded the gap', 'start'); head(440, 'calls followed by a gap'); head(540, 'median gap'); head(660, 'median rows per call')
+  head(BX, 'time', 'start'); head(1338, 'client ÷ database')
+  rows.forEach((r, i) => {
+    const y = Y + i * H, st = M.statements[r.st]
+    el(s, 'line', { x1: 0, x2: 1340, y1: y - 6, y2: y - 6, stroke: 'var(--hairline)' })
+    el(s, 'rect', { x: 0, y: y + 3, width: 10, height: 10, rx: 2, fill: P.color(r.st) })
+    txt(s, 18, y + 12, st.sql_id, { class: 'm', 'font-size': 12, fill: 'var(--ink)' })
+    txt(s, 18, y + 26, cut(st.text, 62), {})
+    const n = (xx, v) => txt(s, xx, y + 19, v, { 'text-anchor': 'end', class: 'm', 'font-size': 12, fill: 'var(--ink)' })
+    n(440, num(r.n)); n(540, dur(r.median)); n(660, num(r.rows))
+    const bar = (v, dy, fill) => {
+      const w = Math.max(v / max * BW, 1)
+      el(s, 'rect', { x: BX, y: y + dy, width: w, height: 11, fill })
+      txt(s, BX + w + 6, y + dy + 10, dur(v), { class: 'm', fill: 'var(--ink)' })
+    }
+    bar(r.us, 2, 'var(--c-idle)'); bar(r.own_us, 17, 'var(--c-cpu)')
+    const q = r.us / r.own_us
+    txt(s, 1338, y + 19, (q < 0.01 ? '<0.01' : sig(q)) + '×', { 'text-anchor': 'end', class: 'm', 'font-size': 12, fill: 'var(--ink)', 'font-weight': q > 1 ? 500 : 400 })
+  })
+  const big = rows[0]
+  const over = M.by_statement.filter((r) => r.us > r.own_us && r.us >= 1000)
+  document.getElementById('cap2').textContent =
+    `The client spent ${dur(big.us)} digesting ${M.statements[big.st].sql_id}, but the database spent ${dur(big.own_us)} producing it (${sig(big.us / big.own_us)}×). ` +
+    (over.length
+      ? `Of the statements with at least 1 ms after them, only ${over.map((r) => `${M.statements[r.st].sql_id} cost more on the client side (${dur(r.us)} against ${dur(r.own_us)})`).join('; ')}. `
+      : 'No statement with at least 1 ms after it cost more on the client side. ') +
+    `Across the whole trace the gaps add ${dur(M.total_us)} to ${dur(M.calls_us)} of database call time.`
+}
+
+// ---- human session
+{
+  const f = D.human, pal = palette(f)
+  document.getElementById('h3').textContent = `A session with a human · ${f.name}`
+  legend('leg3', f, pal)
+  const s = document.getElementById('human')
+  const base = 134, R = 8.5
+  const sorted = [...f.gaps].sort((a, b) => a.us - b.us)
+  const stack = new Map()
+  const gs = sorted.map((g) => g.us)
+  let holeA = 0, holeB = 0
+  for (let i = 1; i < gs.length; i++) if (!holeA || gs[i] / gs[i - 1] > holeB / holeA) { holeA = gs[i - 1]; holeB = gs[i] }
+  el(s, 'rect', { x: x(holeA) + 12, y: 46, width: x(holeB) - x(holeA) - 24, height: base - 46, fill: 'var(--surface-sunken)' })
+  txt(s, (x(holeA) + x(holeB)) / 2, 94, `no gap between ${dur(holeA)} and ${dur(holeB)}`, { 'text-anchor': 'middle', 'font-size': 12 })
+  el(s, 'line', { x1: X0, x2: X1, y1: base, y2: base, stroke: 'var(--hairline-strong)' })
+  for (const g of sorted) {
+    const k = g.bin, n = stack.get(k) || 0
+    stack.set(k, n + 1)
+    const cx = x(10 ** ((k + 0.5) / f.per_decade))
+    el(s, 'circle', { cx, cy: base - R - 2 - n * (2 * R - 2.5), r: R - 1.5, fill: pal.color(g.st) })
+    if (g.us >= holeB) {
+      const j = sorted.filter((q) => q.us >= holeB).indexOf(g)
+      const ly = base - 2 * R - 8 - (j % 2) * 18
+      txt(s, cx, ly, dur(g.us), { 'text-anchor': 'middle', class: 'm', fill: 'var(--ink)' })
+    }
+  }
+  for (const [us, l] of TICKS) {
+    el(s, 'line', { x1: x(us), x2: x(us), y1: base, y2: base + 4, stroke: 'var(--hairline-strong)' })
+    txt(s, x(us), base + 18, l, { 'text-anchor': us === 1e8 ? 'end' : 'middle' })
+  }
+  el(s, 'line', { x1: x(1e6), x2: x(1e6), y1: 24, y2: base, stroke: 'var(--ink-2)', 'stroke-dasharray': '5 4' })
+  txt(s, x(1e6) + 8, 34, 'pause cut, 1 s', { fill: 'var(--ink)' })
+  const long = gs.filter((v) => v >= holeB), short = gs.filter((v) => v <= holeA)
+  const cutN = long.filter((v) => v >= 1e6).length
+  txt(s, x(short[0]), 34, `${short.length} machine gaps`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  txt(s, x(long[0]) - 8, 34, `${long.length} long pauses`, { 'font-size': 12, 'font-weight': 600, fill: 'var(--ink)' })
+  const tot = long.reduce((a, b) => a + b, 0)
+  document.getElementById('cap3').textContent =
+    `One dot per gap. The lab script imitates think time with host sleeps. ${long.length} pauses from ${dur(long[0])} to ${dur(long[long.length - 1])} hold ${(tot / f.total_us * 100).toFixed(2)}% of the ${dur(f.total_us)} between calls; the other ${short.length} gaps are all ${dur(short[short.length - 1])} or less. ` +
+    `A 1 s cut catches ${cutN} of the ${long.length} pauses; any threshold inside the empty span, ${dur(holeA)} to ${dur(holeB)}, would separate all of them.`
+}
+</script>
+</body>
+</html>
