@@ -187,6 +187,8 @@ describe('lane block', () => {
     expect(getState().block).toBeNull()
     expect(activeBlock(getState())).toBeNull()
     actions.pickBlock(1, 10, 20)
+    actions.setWindow({ startTim: 10.4, endTim: 20.2 }) // a drag's fractions: whole µs, start down and end up (what the engine is asked)
+    expect(getState().window).toEqual({ startTim: 10, endTim: 21 })
     actions.setWindow(null)
     expect(getState().block).toBeNull()
     expect(getState().window).toBeNull()

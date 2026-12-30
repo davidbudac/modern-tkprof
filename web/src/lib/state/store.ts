@@ -340,8 +340,12 @@ function makeActions(setState: Store['setState']) {
     showBlocks(f: { stmt?: ID | null; event?: ID | null } = {}) { setState({ view: 'blocks', blocks: { stmt: f.stmt ?? null, event: f.event ?? null }, ioZoom: [] }) },
     /** Change the I/O map's filter without navigating (the zoom stays). */
     setBlocks(patch: Partial<State['blocks']>) { setState((s) => ({ blocks: { ...s.blocks, ...patch } })) },
-    /** Set or clear the time window; the I/O map's zoom (inside the old window) goes with it. */
-    setWindow(window: TimeWindow | null) { setState({ window, block: null, ioZoom: [] }) },
+    /**
+     * Set or clear the time window; the I/O map's zoom (inside the old window) goes with it. Its ends are whole µs (start
+     * down, end up): a drag gives fractions, tims are integers, and the engine is asked with whole numbers, so a document's
+     * own facts and the engine behind it select the same rows.
+     */
+    setWindow(window: TimeWindow | null) { setState({ window: window && { startTim: Math.floor(window.startTim), endTim: Math.ceil(window.endTim) }, block: null, ioZoom: [] }) },
     /** Select a lane block of the Overview: its interval becomes the window and its statement the selection (no navigation). */
     pickBlock(stmt: ID, startTim: number, endTim: number) {
       setState((s) => ({ window: { startTim, endTim }, block: { stmt, startTim, endTim }, ioZoom: [], selection: { ...s.selection, stmt, event: null, call: null, exec: null } }))
