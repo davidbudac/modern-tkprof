@@ -6,6 +6,7 @@ import { LineRef } from '../components/LineRef'
 import { fileCount, selectedCount } from '../data/fileset'
 import { useScopedFindings } from '../data/scopedfindings'
 import { stmtInScope, useScopedStatements } from '../data/scopedstmts'
+import { sourceOf } from '../data/source'
 
 /** What the selection is, for a heading: "3 of 6 files", "2 sessions", "the window", joined. */
 function selectionLabel(doc: TraceDoc, s: { files: ReadonlySet<number> | null; contexts: ReadonlySet<number> | null; window: unknown }): string {
@@ -62,8 +63,13 @@ export function findingText(doc: TraceDoc, f: Finding): string {
   return lbl && f.summary.startsWith(lbl) ? f.summary.slice(lbl.length).replace(/^[:\s]+/, '') : f.summary
 }
 
+/** The rules about parses and closes: their findings link to the Timeline's cursor ledger. */
+const LEDGER_RULES = new Set(['hard-parses', 'parse-per-exec', 'hard-closes'])
+
 function FindingItem({ doc, f, narrowed }: { doc: TraceDoc; f: Finding; narrowed: boolean }) {
+  const actions = useActions()
   const summary = findingText(doc, f)
+  const ledger = LEDGER_RULES.has(f.rule) && sourceOf(doc).ready
   return (
     <li className={`finding sev-${f.severity}`}>
       <details open={f.severity === 'serious'}>
@@ -74,6 +80,8 @@ function FindingItem({ doc, f, narrowed }: { doc: TraceDoc; f: Finding; narrowed
             {f.statement >= 0 && <> <StmtLink doc={doc} id={f.statement} /></>}
             {narrowed && f.scope === 'set' && <> <span className="chip-q" title="about the whole trace set: not narrowed to the selection">whole set</span></>}
             <span className="muted"> <LinkText doc={doc} text={summary} /></span>
+            {ledger && <> <button type="button" className="link" title={`the Timeline by cursor${f.statement >= 0 ? ', this statement only' : ''}: every cursor life with its parse and its close`}
+              onClick={(e) => { e.preventDefault(); e.stopPropagation(); actions.showLedger(f.statement >= 0 ? f.statement : null) }}>show in cursor ledger</button></>}
           </span>
         </summary>
         {f.evidence.length > 0 && (

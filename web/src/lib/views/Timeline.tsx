@@ -23,6 +23,7 @@ import { makeAnnotation } from '../data/annotations'
 import { sessionsOf } from '../data/response'
 import { SessionLanes } from './SessionLanes'
 import { LockQueues } from './LockQueues'
+import { CursorLedger } from './CursorLedger'
 import '../styles/timeline.css'
 
 echarts.use([CustomChart])
@@ -80,6 +81,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
     { key: 'statement', label: 'by statement', title: 'a lane per statement: its calls' },
     ...(manySessions ? [{ key: 'session' as const, label: 'by session', title: 'a lane per session: its CPU and waits over time' }] : []),
     ...(hasLocks ? [{ key: 'lock' as const, label: 'by lock', title: 'a row per locked resource: the sessions that waited for it, and in what order they were released' }] : []),
+    { key: 'cursor', label: 'by cursor', title: 'a lane per statement: its cursor lives, each from its first call to its CLOSE, with how it was parsed and what the CLOSE did' },
   ]
   const shown = modes.some((m) => m.key === by) ? by : 'statement'   // a stored mode the trace cannot show falls back
   const picked = useMemo(() => {
@@ -193,6 +195,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
           <span className="hint">
             {shown === 'session' ? 'a lane per session: CPU and waits by class · drag: set window · a name: only that session'
               : shown === 'lock' ? 'a row per locked resource: the waits for it, stacked by arrival · drag: set window · a resource: its queue'
+              : shown === 'cursor' ? 'a lane per statement: every cursor life from its first call to its CLOSE · drag: set window · click a life: its trace line'
               : <>{picked.sampled
                 ? `${fmtInt(picked.bars.length)} longest of ${fmtInt(picked.total)} calls; set a window for all`
                 : `${fmtInt(picked.total)} calls${win ? ' in window' : ''}`}
@@ -210,7 +213,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
         <WindowNotes doc={doc} />
         <Minimap doc={doc} height={40} />
         <ExperienceStrip doc={doc} axis={{ base: doc.span.firstTim, span: doc.spanUs() }} gutter={false} />
-        {shown === 'session' ? <SessionLanes doc={doc} /> : shown === 'lock' ? <LockQueues doc={doc} /> : <>
+        {shown === 'session' ? <SessionLanes doc={doc} /> : shown === 'lock' ? <LockQueues doc={doc} /> : shown === 'cursor' ? <CursorLedger doc={doc} /> : <>
           <div className="lane-legend" role="list" aria-label="Call kinds">
             {kindGroups.map((g) => (
               <span className="k" role="listitem" key={g.id}><i className="swatch phase-swatch" style={{ background: phaseBackground(g.id) }} />{g.label}</span>
@@ -221,7 +224,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
             : <div style={{ blockSize: height }}><Chart option={option} className="lanes" onEvents={events} /></div>}
         </>}
       </section>
-      {picked.longest.length > 0 && (
+      {shown !== 'cursor' && picked.longest.length > 0 && (
         <section className="section">
           <header><h2>Longest calls</h2><span className="hint">{[win && 'window', eventSet && 'event filter'].filter(Boolean).join(' · ') || 'whole trace'}</span></header>
           <DataTable label="Longest calls" columns={longestCols} rows={picked.longest} rowKey={(b) => b.id} maxHeight="24rem" rowHeight={28}

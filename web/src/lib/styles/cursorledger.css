@@ -1,0 +1,57 @@
+/* The cursor ledger (views/CursorLedger.tsx): the Timeline's "by cursor". Shapes carry the meaning, colour repeats it:
+   a start cap hollow / light / dark with a tick (no PARSE call / soft / hard), an end cap square / notch / dot / dashed stub
+   (hard close / put into the cache / already cached / never closed). */
+.ledger-sum { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-block: var(--sp-2) var(--sp-1); font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ledger-sum b { color: var(--ink); font-weight: 600; }
+.ledger-sum b.hot { color: var(--s-critical); }
+.ledger-legend { align-items: center; margin-block-end: var(--sp-2); }
+.ledger-keys { display: contents; }
+.ledger-legend .k { gap: 0.25rem; }
+.ledger-legend .seg { margin-inline-start: auto; }
+.ledger-filter .sqlid { font-size: inherit; }
+.ledger-empty .chip { margin-inline: 0.2rem; }
+
+.lanes.curledger { grid-template-columns: clamp(18rem, 34%, 27rem) minmax(0, 1fr) auto; }
+.lanes.curledger.stale .lane, .lanes.curledger.stale .ledger-row { opacity: 0.5; transition: opacity var(--dur); }
+.ledger-head, .ledger-row { display: flex; align-items: center; gap: var(--sp-2); font-variant-numeric: tabular-nums; }
+.ledger-head { font-size: var(--text-xs); color: var(--ink-3); border-block-end: 1px solid var(--hairline); padding-inline-end: var(--sp-3); }
+.ledger-head .t, .ledger-row .t { flex: 1 1 0; min-inline-size: 0; overflow: clip; text-overflow: ellipsis; white-space: nowrap; }
+.ledger-row button.t { text-align: start; }
+.ledger-head .n, .ledger-row .n { flex: none; inline-size: 2.4rem; text-align: end; }
+.ledger-head .n { display: inline-flex; justify-content: flex-end; align-items: center; }
+.ledger-head sup { font-size: 0.6rem; line-height: 1; }
+.ledger-row .n .z { color: var(--ink-3); }
+.ledger-row .n .hot, .ledger-rest .hot { color: var(--s-critical); font-weight: 600; }
+.ledger-rest .z { color: var(--ink-3); }
+.ledger-right .ledger-head, .ledger-right .ledger-row { padding-inline: var(--sp-2) 0; }
+
+svg.ledger-lane { display: block; overflow: visible; }
+.lg-glyph { flex: none; overflow: visible; }
+.lg-hit { fill: transparent; }
+.lg-mark { cursor: pointer; }
+.lg-mark.on .lg-hit { fill: color-mix(in oklch, var(--ink) 8%, transparent); stroke: var(--ink); stroke-width: 1.5; }
+@media (hover: hover) and (pointer: fine) { .lg-mark:hover .lg-hit { fill: color-mix(in oklch, var(--ink) 6%, transparent); } }
+.lg-bar { fill: var(--hairline-strong); }
+.lg-bar.cell { fill: color-mix(in oklch, var(--ink-3) 38%, var(--surface)); }
+.lg-bar-line { stroke: var(--hairline-strong); stroke-width: 3; }
+.lg-start { stroke-width: 1.5; }
+.lg-start.p0 { fill: var(--surface); stroke: var(--ink-2); }
+.lg-start.p1 { fill: var(--ink-3); stroke: var(--ink-3); stroke-width: 0; }
+.lg-start.p2 { fill: var(--s-critical); stroke: var(--s-critical); stroke-width: 0; }
+.lg-tick { stroke: var(--s-critical); stroke-width: 2; }
+.lg-miss { fill: var(--s-critical); }
+.lg-end.c0 { fill: var(--ink); }
+.lg-end.c1 { fill: var(--s-warning); }
+.lg-end.c3 { fill: var(--s-good); }
+.lg-end.open { stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 2 2; }
+
+.ledger-pick { margin-block-start: var(--sp-3); border: 1px solid var(--hairline-strong); border-radius: var(--radius); background: var(--surface-raised); padding: var(--sp-2) var(--sp-3); font-size: var(--text-sm); }
+.ledger-pick header { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); }
+.ledger-pick header .ledger-x { margin-inline-start: auto; }
+.ledger-pick header button + .ledger-x { margin-inline-start: 0; }
+.ledger-pick header > button:not(.link):not(.ledger-x) { margin-inline-start: auto; font-size: var(--text-xs); }
+.ledger-pick dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.15rem var(--sp-3); margin-block: var(--sp-2) 0; }
+.ledger-pick dt { color: var(--ink-3); }
+.ledger-pick dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ledger-list { margin-block-start: var(--sp-2); }
+.ledger-rest { margin-block-start: var(--sp-3); max-block-size: 22rem; overflow: auto; }

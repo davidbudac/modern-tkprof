@@ -155,7 +155,7 @@ export function StatementDetail({ doc, id, stats: scoped, narrowed = false, cons
         </section>
       )}
       {consoleLayout ? <div className="stmt-findings-slot"><StatementFindings doc={doc} id={id} narrowed={narrowed} /></div> : <StatementFindings doc={doc} id={id} narrowed={narrowed} />}
-      <CallTable stats={stats} />
+      <CallTable stats={stats} ledger={ready} />
       {ready ? <Executions key={id} doc={doc} id={id} scope={scope} jump={jump?.to === 'dialogue' ? jump.seq : 0} swarmJump={jump?.to === 'swarm' ? jump.seq : 0} />
         : stats.executions > 1 && <section className="section"><header><h2>Executions</h2></header><Swarm doc={doc} id={id} scope={scope} selKey={null} picked={[]} onSelect={() => {}} onPick={() => {}} /></section>}
       <Errors doc={doc} id={id} />
@@ -213,7 +213,7 @@ function ResponseTime({ doc, stats, narrowed, scope }: { doc: TraceDoc; stats: S
   )
 }
 
-function CallTable({ stats }: { stats: StmtStats }) {
+function CallTable({ stats, ledger }: { stats: StmtStats; ledger: boolean }) {
   const actions = useActions()
   const inclusive = useStore((s) => s.inclusive)
   const callTypes = useStore((s) => s.statementCallTypes)
@@ -253,7 +253,8 @@ function CallTable({ stats }: { stats: StmtStats }) {
         <tbody>
           {rows.map((r) => (
             <tr key={r.name} style={r.name === 'Total' ? { fontWeight: 600 } : undefined}>
-              <td>{r.name}</td>
+              <td>{r.name}{r.kind === 'parse' && ledger && <> <button type="button" className="link small" onClick={() => actions.showLedger(stats.id)}
+                title="the Timeline by cursor, this statement only: each cursor life with its parse (none, soft, hard) and what its CLOSE did">show in cursor ledger</button></>}</td>
               <td className="num">{fmtInt(r.c.count)}</td>
               <td className="num">{r.res ? fmtInt(r.c.misses) : ''}</td>
               <td className="num">{fmtDur(v(r.c, 'cpu', 'selfCpu'))}</td>

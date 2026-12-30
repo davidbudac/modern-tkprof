@@ -177,6 +177,8 @@ export interface State {
   rev: number
   /** null unless the document is a live session's */
   live: LiveStatus | null
+  /** the cursor ledger's filter (the Timeline's `by cursor`): only this statement's lives (null = all); set by the links into it (`showLedger`) */
+  ledgerStmt: ID | null
 }
 
 const initial: State = {
@@ -192,6 +194,7 @@ const initial: State = {
   ioZoom: [],
   refImport: false,
   rev: 0, live: null,
+  ledgerStmt: null,
 }
 
 /** The statement of the other side that matches `stmt` of side `from` (via the Go diff), else null. */
@@ -314,14 +317,14 @@ function makeActions(setState: Store['setState']) {
     setSide(side: Side) {
       setState((s) => {
         if (!s.compare || s.side === side) return {}
-        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), window: null, block: null, lanesZoom: [], ioZoom: [], contexts: null, files: null, lineViewer: null, bookmarks: [], blocks: { stmt: null, event: null }, selection: { stmt: counterpart(s.compare, s.side, s.selection.stmt), event: null, call: null, exec: null } }
+        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), window: null, block: null, lanesZoom: [], ioZoom: [], contexts: null, files: null, lineViewer: null, bookmarks: [], blocks: { stmt: null, event: null }, selection: { stmt: counterpart(s.compare, s.side, s.selection.stmt), event: null, call: null, exec: null }, ledgerStmt: null }
       })
     },
     /** Open a statement of side `side` in the Statements workbench. */
     openStmtOn(side: Side, stmt: ID) {
       setState((s) => {
         if (!s.compare) return { view: 'statements', block: null, selection: { stmt, event: null, call: null, exec: null } }
-        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null } }
+        return { side, doc: s.compare[side], events: eventsOn(s.doc, s.compare[side], s.events), view: 'statements', blocks: { stmt: null, event: null }, ioZoom: [], window: null, block: null, lanesZoom: [], contexts: null, files: null, lineViewer: null, selection: { stmt, event: null, call: null, exec: null }, ledgerStmt: null }
       })
     },
     /** Open the I/O map (view `blocks`) showing only this statement's and/or event's block I/O (neither: all of it), unzoomed. */
@@ -477,6 +480,10 @@ function makeActions(setState: Store['setState']) {
       const root = document.documentElement
       if (theme === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme)
     },
+    /** Open the Timeline's cursor ledger (`by cursor`), showing only this statement's lives (none: all of them). */
+    showLedger(stmt: ID | null = null) { setState({ view: 'timeline', timelineBy: 'cursor', ledgerStmt: stmt }) },
+    /** Change the cursor ledger's statement filter without navigating. */
+    setLedgerStmt(stmt: ID | null) { setState({ ledgerStmt: stmt }) },
   }
 }
 

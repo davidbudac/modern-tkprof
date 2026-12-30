@@ -33,6 +33,7 @@ import { engineRefImporter, type RefImporter } from './refimport'
 import { experiencesOf, longestExperiences, type Experiences } from './experiences'
 import { lockWaitsOf, type LockWaits } from './lockqueue'
 import { swarmOf, SWARM_LIMIT, type ExecSwarm } from './swarm'
+import { cursorLivesOf, type CursorLives } from './cursorlives'
 
 export type Maybe<T> = T | Promise<T>
 
@@ -204,6 +205,12 @@ export interface DataSource {
    * not available (no facts, or an engine without `api/exec/swarm`).
    */
   execSwarm(stmt: ID, scope: Scope, signal?: AbortSignal): Maybe<ExecSwarm | null>
+  /**
+   * The cursor lives in scope (window and contexts; the event filter and idle do not apply), each from its first call to its
+   * CLOSE, at most `limit` rows (the first by start), optionally of one statement: the Timeline's cursor ledger. null = not
+   * available (no facts, or an engine without `api/cursors/lives`).
+   */
+  cursorLives(scope: Scope, o: { stmt?: ID; limit: number }, signal?: AbortSignal): Maybe<CursorLives | null>
   /**
    * Where names from the names script go (data/refimport.ts): the server behind the document; null = none (a document
    * on its own). A server without the routes (`mtkprof serve`, an older engine) answers its calls with a 404.
@@ -529,6 +536,9 @@ export class LocalSource implements DataSource {
   execSwarm(stmt: ID, scope: Scope): ExecSwarm | null {
     return this.doc.hasFacts ? swarmOf(this.doc, stmt, scope) : null
   }
+  cursorLives(scope: Scope, o: { stmt?: ID; limit: number }): CursorLives | null {
+    return this.doc.hasFacts ? cursorLivesOf(this.doc, scope, o) : null
+  }
 }
 
 /** the experiences a source lists at most (the longest): a strip draws no more, a list shows fewer */
@@ -578,6 +588,8 @@ export class RemoteSource implements DataSource {
   private noLockWaits = false
   /** the same for `api/exec/swarm` */
   private noExecSwarm = false
+  /** the same for `api/cursors/lives` */
+  private noCursorLives = false
 
   readonly refs: RefImporter
 
@@ -878,6 +890,16 @@ export class RemoteSource implements DataSource {
       return await this.get<ExecSwarm>('exec/swarm', { stmt, limit: SWARM_LIMIT, ...scopeParams({ ...scope, events: null }, false) }, signal)
     } catch (err) {
       if (err instanceof HttpError && err.status === 404) { this.noExecSwarm = true; return null }
+      throw err
+    }
+  }
+  async cursorLives(scope: Scope, o: { stmt?: ID; limit: number }, signal?: AbortSignal): Promise<CursorLives | null> {
+    if (this.noCursorLives) return null
+    try {
+      const { events: _events, ...p } = scopeParams(scope, false) // the event filter does not apply: a life is whole or not there
+      return await this.get<CursorLives>('cursors/lives', { limit: Math.max(1, Math.floor(o.limit)), stmt: o.stmt, ...p }, signal)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) { this.noCursorLives = true; return null }
       throw err
     }
   }

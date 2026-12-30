@@ -27,6 +27,7 @@
 //	/api/io/density      every block I/O wait in scope counted into the I/O map's cells
 //	/api/io/hot          block reads per block: the hottest runs of blocks, exact numbers per object and statement
 //	/api/locks/waits     the enqueue waits in scope with the lock each names (the Timeline's lock queues)
+//	/api/cursors/lives   the cursor lives in scope: first call to CLOSE, with the parse and the close type (the cursor ledger)
 //
 // Common scope parameters: from, to (tim in µs, a row is in when its
 // [tim-ela, tim] interval overlaps), contexts (comma separated ids), stmt,
@@ -227,6 +228,7 @@ func (s *Server) routes() map[string]func(context.Context, url.Values) (any, err
 		"/api/experiences":       s.experiences,
 		"/api/locks/waits":       s.lockWaits,
 		"/api/exec/swarm":        s.execSwarm,
+		"/api/cursors/lives":     s.cursorLives,
 	}
 	if s.lis != nil {
 		routes["/api/lines/at"] = s.linesAt

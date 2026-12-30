@@ -54,6 +54,9 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 			fmt.Sprintf("/api/exec/swarm?stmt=%d&contexts=0&from=%d&to=%d&limit=5&idle=0", s, mid, m.Span.LastTim))
 	}
 	q = append(q, "/api/exec/swarm?stmt=0&contexts=-")
+	q = append(q, "/api/cursors/lives", "/api/cursors/lives?limit=7", "/api/cursors/lives?contexts=0", "/api/cursors/lives?contexts=-",
+		fmt.Sprintf("/api/cursors/lives?contexts=%d", len(m.Contexts)-1), fmt.Sprintf("/api/cursors/lives?from=%d&to=%d", mid, m.Span.LastTim),
+		fmt.Sprintf("/api/cursors/lives?to=%d&contexts=0&limit=3", mid))
 	for e := range m.Events {
 		q = append(q, fmt.Sprintf("/api/waits?event=%d", e), fmt.Sprintf("/api/waits/hist?event=%d", e),
 			fmt.Sprintf("/api/waits/scatter?event=%d&max=3", e), fmt.Sprintf("/api/waits/by?event=%d&by=p1", e),
@@ -84,6 +87,7 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 			fmt.Sprintf("/api/io/map?stmt=%d", s), fmt.Sprintf("/api/io/map?stmt=%d&limit=3&contexts=0", s),
 			fmt.Sprintf("/api/io/map?stmt=%d&limit=50&reads=1", s), fmt.Sprintf("/api/io/hot?stmt=%d", s), fmt.Sprintf("/api/io/density?stmt=%d&xbins=30&ybins=10", s),
 			fmt.Sprintf("/api/locks/waits?stmt=%d", s))
+		q = append(q, fmt.Sprintf("/api/cursors/lives?stmt=%d", s), fmt.Sprintf("/api/cursors/lives?stmt=%d&limit=2&from=%d", s, mid))
 	}
 	if len(all) > 0 {
 		q = append(q, "/api/stmt/waits?stmt="+strings.Join(all, ","), "/api/stmt/spans?stmt="+strings.Join(all, ",")+"&gap=0", "/api/stmt/spans?stmt="+strings.Join(all, ",")+"&gap=500&phases=1")

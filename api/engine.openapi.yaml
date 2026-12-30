@@ -3955,6 +3955,42 @@ paths:
                 $ref: "#/components/schemas/LockWaits"
         "400":
           $ref: "#/components/responses/SliceBadRequest"
+  /s/{id}/api/cursors/lives:
+    get:
+      operationId: sliceCursorLives
+      summary: The cursor lives in scope, first call to CLOSE, with the parse and the close type (the Timeline's cursor ledger)
+      description: >-
+        `analyze.CursorLivesOn` (docs/DESIGN.md § Cursor ledger). A life is cut per session and cursor number over the
+        calls in trace order: it ends at a CLOSE, and a new one also starts at a PARSE and when the statement on the
+        number changes; XCTEND and cursor number 0 belong to none. In scope are the lives whose first call is of one of
+        `contexts`, that overlap the window (`[start, end]`) and, with `stmt`, are that statement's; a life is cut from
+        all the calls of its session, so a scope never cuts one in two. `events` is accepted and not applied. `rows` are
+        the first `limit` lives by start (`partial` when there are more); `total`, `calls`, `maxExecs` and `stmts` are
+        over all of them.
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - name: limit
+          in: query
+          description: lives at most
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200000
+            default: 50000
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
+        - $ref: "#/components/parameters/Stmt"
+      responses:
+        "200":
+          description: the cursor lives in scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CursorLives"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
 components:
   securitySchemes:
     bearer:
@@ -11221,3 +11257,113 @@ components:
         obj:
           type: integer
           description: obj# of the WAIT line, -1 none
+    CursorLives:
+      type: object
+      description: analyze.CursorLives, the answer of api/cursors/lives
+      required: [total, calls, partial, maxExecs, stmts, rows]
+      properties:
+        total:
+          type: integer
+          description: lives in scope
+        calls:
+          type: integer
+          description: their calls
+        partial:
+          type: boolean
+          description: rows holds only the first `limit` lives by start; the other fields are of all
+        maxExecs:
+          type: integer
+          description: the most EXEC calls of one life
+        stmts:
+          type: array
+          description: per statement, by statement id
+          items:
+            $ref: "#/components/schemas/CursorStmtStat"
+        rows:
+          type: array
+          description: the lives by start, then context and line
+          items:
+            $ref: "#/components/schemas/CursorLife"
+    CursorLife:
+      type: object
+      description: analyze.CursorLife, the calls on one cursor number of a session from the first to the CLOSE
+      required: [stmt, ctx, number, line, start, end, parse, execMiss, execs, fetches, r, parseUs, us, close]
+      properties:
+        stmt:
+          type: integer
+        ctx:
+          type: integer
+          description: the context of its first call
+        number:
+          type: integer
+          description: the cursor number (#n)
+        line:
+          type: integer
+          description: the trace line of its first call
+        start:
+          type: integer
+          description: tim − e of its first call
+        end:
+          type: integer
+          description: tim of its CLOSE, of its last call when never closed
+        parse:
+          type: integer
+          enum: [0, 1, 2]
+          description: 0 no PARSE call, 1 soft, 2 hard (the PARSE's mis > 0)
+        execMiss:
+          type: integer
+          description: EXEC calls with mis > 0
+        execs:
+          type: integer
+        fetches:
+          type: integer
+        r:
+          type: integer
+          description: rows of its calls
+        parseUs:
+          type: integer
+          description: elapsed of the PARSE, its recursive SQL included
+        us:
+          type: integer
+          description: elapsed of the other calls
+        close:
+          type: integer
+          enum: [-1, 0, 1, 2, 3]
+          description: >-
+            -1 never closed, else the CLOSE's type: 0 hard close, 1 put into the session cursor cache, 2 put there in
+            place of another, 3 it was already there
+    CursorStmtStat:
+      type: object
+      description: analyze.CursorStmtStat, the lives of one statement counted (all of them, whatever the row limit)
+      required: [stmt, lives, noParse, soft, hard, execMiss, close, open, parseUs, us]
+      properties:
+        stmt:
+          type: integer
+        lives:
+          type: integer
+        noParse:
+          type: integer
+          description: lives without a PARSE call
+        soft:
+          type: integer
+          description: lives with a PARSE that found the cursor
+        hard:
+          type: integer
+          description: lives with a PARSE that missed
+        execMiss:
+          type: integer
+          description: EXEC calls with mis > 0
+        close:
+          type: array
+          description: lives by the type of their CLOSE, 0 to 3
+          minItems: 4
+          maxItems: 4
+          items:
+            type: integer
+        open:
+          type: integer
+          description: lives never closed
+        parseUs:
+          type: integer
+        us:
+          type: integer

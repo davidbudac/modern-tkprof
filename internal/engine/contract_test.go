@@ -297,6 +297,7 @@ func TestContractSchemas(t *testing.T) {
 		"DiagDeadlockRowsWaited": diag.DeadlockRowsWaited{}, "DiagDeadlockRowWaits": diag.DeadlockRowWaits{}, "DiagDeadlockDump": diag.DeadlockDump{}, "DiagPath": diag.Path{},
 		"LockWaits": analyze.LockWaits{}, "LockWait": analyze.LockWait{},
 		"ExecSwarm": analyze.ExecSwarm{}, "ExecSwarmRow": analyze.ExecSwarmRow{},
+		"CursorLives": analyze.CursorLives{}, "CursorLife": analyze.CursorLife{}, "CursorStmtStat": analyze.CursorStmtStat{},
 	} {
 		p := lookup(keys, "components", "schemas", name, "properties")
 		if p < 0 {

@@ -2481,3 +2481,66 @@ Decided while implementing (where the code differs from the plan):
 - **A document without facts** shows an Executions section with the written callout (it showed none before).
 - **Not done**: a swarm column in the Statements list, a link from a range to the list (filter the list to the range),
   a measurement on a large trace (the endpoint scans every call and wait once per request, whatever the scope).
+## Cursor ledger (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` package L)
+
+The Timeline's fourth lane mode, **by cursor**: what the session did with its cursors. One lane per statement, every
+cursor **life** a mark from its first call to its CLOSE, with a cap at each end: how it was parsed, and what the CLOSE
+did with the cursor.
+
+Decisions of the plan (§ 10) that apply:
+
+- **No new tab.** The ledger is a mode of the Timeline (`timelineBy: 'cursor'`), offered for every 10046 trace, a
+  single session included. The mode is a store value (in memory, per tab in the desktop), not a URL key; a stored mode
+  a trace cannot show falls back to `by statement`.
+- **First-by-start rows with exact per-statement totals.** `/api/cursors/lives` returns the first `limit` lives by
+  start (50,000; at most 200,000) and counts every life per statement, so the gutters and the summary line are exact
+  whatever the limit; the figure says when it draws a part.
+- **The app's execution, not the mock-up's.** PARSE is not merged into anything: a hard parse is the start cap, the EXEC
+  that repeats the miss a diamond of its own.
+
+Decided while building it:
+
+- **A life is cut per session and cursor number, not per context.** The plan's wording says context; a module or
+  action change opens a new context in the middle of a cursor's life, and cutting there gives 28 lives for
+  `plan_change.trc` and 357 for the workload set where § 2 says 26 and 343. Keyed by session (`SessionsOf`: file chain
+  + process) the four acceptance rows come out exactly. A life belongs to the context of its first call. The rule: calls
+  in trace order; cursor number 0 and XCTEND are in no life; a life ends at a CLOSE; a new one also starts at a PARSE
+  and when the statement on the number changes.
+- **Scope.** A life is whole or not there: it is in scope when its first call's context is, its `[start, end]` overlaps
+  the window and its statement matches `stmt`. The event filter does not apply (the figure says so when one is set).
+  PX slave contexts are sessions of their own and are included.
+- **Fields beyond the plan's shape**: `calls` (the calls of the lives; the trace has more: XCTEND and cursor 0) and
+  `maxExecs` (for the note "no life has more than one execution", true in every fixture). `execMiss` is a count of EXEC
+  calls with `mis` > 0, not a flag. `parseUs` and `us` are the calls' inclusive `e`. With `stmt=` the `stmts` array
+  holds that statement only.
+- **Marks by room, not by width.** The plan merges lives "narrower than 2 px"; real lives are almost all narrower than
+  that (a soft-parsed select is 15 px on an 18 ms trace, 0 px on a 25 s one), so the rule is by room: a life is at least
+  a glyph (14 px) wide so its two caps stand side by side, and a life that starts within a slot (16 px) of the mark
+  before it joins that mark, which then is a **cell**: a thicker bar with the caps most of its lives have, a tick when
+  one was parsed hard, a diamond when an EXEC missed. A lane so has at most width / 16 + 1 marks whatever it holds
+  (the 4,768 lives of `pinx_worker_w01.trc` are 200 marks in a 1440 px window), every life is in exactly one mark, and a cell splits as the window narrows. Marks
+  that truly overlap in time (several sessions) stack in up to three sub-rows. No canvas path: the bound makes it
+  unnecessary.
+- **Shapes carry the meaning, colour repeats it** (theme tokens only): start hollow / light / dark red with a tick; end
+  square (`--ink`) / notch (`--s-warning`, types 1 and 2) / dot (`--s-good`) / dashed stub (never closed).
+- **A click selects, it does not navigate.** A click on a life shows it under the lanes (its numbers and the `LineRef`
+  of its first call); on a cell, the cell's counts, its first eight lives with their line links and *Window to these*.
+  Nothing is hover-only. Esc drops the selection, then the window. Drag sets the window, and the axis zooms to it as
+  the other lanes do.
+- **Lanes**: the 40 statements with the most lives, the rest in one "N other statements" lane that opens a table with
+  an *only this* button per statement. Order: first use (default), most lives, most hard parses.
+- **Links in**: the statement inspector's Parse row and the findings `hard-parses`, `parse-per-exec`, `hard-closes`
+  have *show in cursor ledger* (`actions.showLedger`): the Timeline in this mode, narrowed to the statement when the
+  finding names one (`ledgerStmt`, a store value, reset when the comparison's side changes).
+- **One clock.** Lives of sessions on another tim clock are counted in the gutters but not drawn; a note says how many.
+- **"Longest calls" is hidden in this mode**: it lists calls, the ledger's question is lives.
+- **No cache format change, no new route family, protocol 1**: an engine without the route answers 404 and the view
+  says the route is missing.
+
+Numbers (Go and TS tests, and both shells): `cursor_cache.trc` 46 lives, 45 with a PARSE, 3 hard, 3 EXEC misses, closes
+8 / 3 / 0 / 34, 1 never closed, and the closes of `b1v4pxf9jszu1` and `cj8rvwsf0srvp` read 0, 0, 1, then 3 seventeen
+times; `plan_change.trc` 26 / 25 / 12 / 10, 16 / 5 / 0 / 4, 1; `pinx_worker_w01.trc` 4,768 / 32 / 5 / 5, all type 3;
+the workload set 343 / 130 / 75 / 32, 50 / 36 / 0 / 253, 4.
+
+**Not done (open)**: the mode in the URL hash; a lane per session; an MCP tool; lives in an aggregate document without
+facts.

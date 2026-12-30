@@ -2286,6 +2286,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/cursors/lives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cursor lives in scope, first call to CLOSE, with the parse and the close type (the Timeline's cursor ledger)
+         * @description `analyze.CursorLivesOn` (docs/DESIGN.md § Cursor ledger). A life is cut per session and cursor number over the calls in trace order: it ends at a CLOSE, and a new one also starts at a PARSE and when the statement on the number changes; XCTEND and cursor number 0 belong to none. In scope are the lives whose first call is of one of `contexts`, that overlap the window (`[start, end]`) and, with `stmt`, are that statement's; a life is cut from all the calls of its session, so a scope never cuts one in two. `events` is accepted and not applied. `rows` are the first `limit` lives by start (`partial` when there are more); `total`, `calls`, `maxExecs` and `stmts` are over all of them.
+         */
+        get: operations["sliceCursorLives"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6202,6 +6222,74 @@ export interface components {
             /** @description obj# of the WAIT line, -1 none */
             obj: number;
         };
+        /** @description analyze.CursorLives, the answer of api/cursors/lives */
+        CursorLives: {
+            /** @description lives in scope */
+            total: number;
+            /** @description their calls */
+            calls: number;
+            /** @description rows holds only the first `limit` lives by start; the other fields are of all */
+            partial: boolean;
+            /** @description the most EXEC calls of one life */
+            maxExecs: number;
+            /** @description per statement, by statement id */
+            stmts: components["schemas"]["CursorStmtStat"][];
+            /** @description the lives by start, then context and line */
+            rows: components["schemas"]["CursorLife"][];
+        };
+        /** @description analyze.CursorLife, the calls on one cursor number of a session from the first to the CLOSE */
+        CursorLife: {
+            stmt: number;
+            /** @description the context of its first call */
+            ctx: number;
+            /** @description the cursor number (#n) */
+            number: number;
+            /** @description the trace line of its first call */
+            line: number;
+            /** @description tim − e of its first call */
+            start: number;
+            /** @description tim of its CLOSE, of its last call when never closed */
+            end: number;
+            /**
+             * @description 0 no PARSE call, 1 soft, 2 hard (the PARSE's mis > 0)
+             * @enum {integer}
+             */
+            parse: 0 | 1 | 2;
+            /** @description EXEC calls with mis > 0 */
+            execMiss: number;
+            execs: number;
+            fetches: number;
+            /** @description rows of its calls */
+            r: number;
+            /** @description elapsed of the PARSE, its recursive SQL included */
+            parseUs: number;
+            /** @description elapsed of the other calls */
+            us: number;
+            /**
+             * @description -1 never closed, else the CLOSE's type: 0 hard close, 1 put into the session cursor cache, 2 put there in place of another, 3 it was already there
+             * @enum {integer}
+             */
+            close: -1 | 0 | 1 | 2 | 3;
+        };
+        /** @description analyze.CursorStmtStat, the lives of one statement counted (all of them, whatever the row limit) */
+        CursorStmtStat: {
+            stmt: number;
+            lives: number;
+            /** @description lives without a PARSE call */
+            noParse: number;
+            /** @description lives with a PARSE that found the cursor */
+            soft: number;
+            /** @description lives with a PARSE that missed */
+            hard: number;
+            /** @description EXEC calls with mis > 0 */
+            execMiss: number;
+            /** @description lives by the type of their CLOSE, 0 to 3 */
+            close: number[];
+            /** @description lives never closed */
+            open: number;
+            parseUs: number;
+            us: number;
+        };
     };
     responses: {
         /** @description bad request */
@@ -9499,6 +9587,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LockWaits"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
+        };
+    };
+    sliceCursorLives: {
+        parameters: {
+            query?: {
+                /** @description lives at most */
+                limit?: number;
+                /** @description scope start, tim in µs (a row is in when its [tim-ela, tim] overlaps the scope) */
+                from?: components["parameters"]["From"];
+                /** @description scope end, tim in µs (0 = open; not before from) */
+                to?: components["parameters"]["To"];
+                /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
+                contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
+                /** @description one statement id */
+                stmt?: components["parameters"]["Stmt"];
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the cursor lives in scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CursorLives"];
                 };
             };
             400: components["responses"]["SliceBadRequest"];

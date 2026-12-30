@@ -556,6 +556,7 @@ sends for "None"), `stmt`, `event` (waits only) and
 | `/api/locks/waits?limit=` (+ scope) | the enqueue waits in scope (`analyze.LockWaitsOn`; the Timeline's lock queues): a wait is one when its event's p1 is `name\|mode` (`analyze.IsEnqueue`); each row is `{line, ctx, stmt, call, tim, ela, event, type, mode, id1, id2, obj}` with `type` / `mode` decoded from p1 (`analyze.EnqueueOf`), `id1` / `id2` = p2 / p3; rows by start, `limit` 20,000 by default and 200,000 at most; over it the longest are kept and `partial` is set; `total` and `us` are of all | spill: one scan of the waits |
 | `/api/plan?stmt\|sql_id&plh&exec` | the rows of one STAT dump as `mtkprof plan` prints them (`report.PlanRow`; several plan hashes without `plh`: `{hash: rows}`); needs only the model | |
 | `/api/exec/swarm?stmt=&limit=` (+ `from`, `to`, `contexts`) | every execution of one statement with its components (`analyze.ExecSwarmOn`, `execswarm.go`; the Swarm, § Swarm below): `rows` by start `{line, cursor, execNo, ctx, startTim, endTim, e, c, r, mis, w, ev, evUs}` (`w` = in-call wait µs per class in the order of `classes`, the waits of descendant calls rolled up; `ev` / `evUs` the largest wait event), and over **all** executions in scope `total`, `sumE`, `minE`, `maxE`, `medianE`, `p95E`, `tailN` / `tailE` (the slowest 5 %) and `decades` (executions per decade of elapsed). Above `limit` every k-th execution by start is kept and the 1,000 slowest all are, `step` = k. An execution is in scope when its EXEC is; `events` and `idle` are accepted and ignored. TS twin `swarmOf` (`data/swarm.ts`), shared case `web/src/lib/data/testdata/swarm-case.json` (`go test ./internal/analyze -run TestExecSwarmCaseCurrent -update-swarm-case`) | `limit` 20 000 (max 100 000); two passes over all calls and all waits |
+| `/api/cursors/lives?stmt=&limit=` (+ `from`, `to`, `contexts`) | the cursor lives in scope (`analyze.CursorLivesOn`, `cursorlives.go`, docs/DESIGN.md § Cursor ledger): `{total, calls, partial, maxExecs, stmts: [{stmt, lives, noParse, soft, hard, execMiss, close: [4], open, parseUs, us}], rows: [{stmt, ctx, number, line, start, end, parse, execMiss, execs, fetches, r, parseUs, us, close}]}`. `stmts` counts every life in scope per statement; `rows` are the first `limit` by start (default 50,000, at most 200,000; `partial` when cut). `stmt` keeps one statement's lives; an event filter is a 400. The Timeline's *by cursor* (`DataSource.cursorLives`, `views/CursorLedger.tsx`) | |
 
 Every row that carries a trace `line` also carries `ctx` (the context id; `/api/executions` rows and `executions/detail` have it too), so the UI maps it to the input file with `doc.fileOfCtx` and line links open the right file of a multi-file trace set. `stmt/spans` has no lines, hence no `ctx`.
 
@@ -1756,6 +1757,21 @@ filter of one (window + session contexts), the input of `report -experience`, `b
 `pickExperience`. Tests: boundaries read off basic_binds.trc, the threshold edge, scope profile = experience on every
 fixture, aggregate = scan, sessions/PX/level 1/tim=0, and the TS twin's shared case.
 
+#### Cursor lives (`cursorlives.go`)
+
+`CursorLivesOn(ctx, m, src, f, limit)` cuts the calls into cursor lives (docs/DESIGN.md § Cursor ledger) in one pass
+over `src`'s calls in trace order. The key is session (`SessionsOf`) and cursor number, so the scan hint is every
+context of the sessions of f's contexts: a life that starts in one context and goes on in another (a module or action
+change) stays one. Number 0 and XCTEND are skipped; a CLOSE ends the life on its key, a PARSE or another statement on
+the number starts a new one. A finished life is counted into its statement's `CursorStmtStat` when it is in scope
+(first call's context, `[start, end]` against the window, `stmt`) and offered to a max-heap of `limit` rows ordered
+by (start, context, line), so memory is the open cursors plus `limit`. Lives still open at the end are reported in the
+order their keys were first used, with `close` −1. `f.Keep` (the event filter) is not read; the handler refuses it.
+`internal/slice/cursorlives.go` is the handler; `ParityQueries` has its queries, so the spill source and a cache
+round trip answer the same. Tests: the four rows of docs/PLAN-VIEWS-2.md § 2, the close sequence of cursor_cache.trc,
+the cuts on a hand-made model, and the TS twin's shared case (`web/src/lib/data/testdata/cursorlives-case.json`,
+`-update-cursorlives-case`).
+
 #### Findings (`findings.go`)
 
 `Findings(m, Statements(m))` runs fixed rules and returns `[]Finding{Rule,
@@ -1841,6 +1857,8 @@ internal/analyze/   aggregations (+ the streaming Accumulator of the aggregation
 internal/report/    text / json / csv renderers
 internal/unpack/    compressed inputs (.trc.gz, .zip) to temporary plain files; packtest/ builds archives for the tests
 internal/slice/     server-side slicing: in-memory and spill (disk, persistable) FactSources, the /api endpoints (iomap.go: /api/io/map, /api/io/hot, /api/io/density; locks.go: /api/locks/waits)
+internal/slice/     server-side slicing: in-memory and spill (disk, persistable) FactSources, the /api endpoints (iomap.go: /api/io/map, /api/io/hot, /api/io/density)
+                    cursorlives.go: /api/cursors/lives (analyze/cursorlives.go CursorLivesOn; the Timeline's by cursor)
 internal/engine/    `mtkprof engine`: control plane (sessions, jobs, SSE events, prompts), persistent index cache, content identity
 internal/binfmt/    explicit versioned binary reader/writer used by the persistence code
 internal/remote/    remote-access plumbing shared by the engine and CLI subcommands (the Prompter interface)
@@ -1855,6 +1873,7 @@ web/                Vite + TypeScript UI (web/vendor/ora-plan-core: vendored sha
                     opt*.ts for the 10053 view (opt.ts mirrors internal/opt/model.go);
                     testdata/ the cases shared with Go (iomap-case.json, findings-*.json.gz, …)
                     lockqueue.ts (views/LockQueues.tsx, styles/lockqueues.css: the Timeline by lock), testdata/lockwaits-case.json
+                    cursorlives.ts: the cursor ledger (views/CursorLedger.tsx, styles/cursorledger.css): the twin of CursorLivesOn, its lanes and marks
   web/dev/          dev harnesses outside the production build (opt.html: the 10053 view on a model and a trace of the repository)
   web/src/lib/shell/ the shell behaviour both front ends share (view table, tabs, keys, panes, inspector, URL hash, error boundary)
   web/src/app/      the standalone shell (App, TopBar, main) used by html and serve

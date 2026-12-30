@@ -509,6 +509,17 @@ Dialogue and Replay below; shift-click two to compare them; drag for a range wit
 and share (`Esc` clears it). ← and → step through the executions with the figure focused. *Over
 time* puts the same dots at their start time, the elapsed time upwards, to see when the slow ones
 happened. The event filter does not narrow the Swarm: an execution is drawn with all its waits.
+**Cursor ledger.** In Timeline, switch the lanes to *by cursor*: one lane per statement, and on it
+every life of a cursor from its first call to its CLOSE. The start of a life says how it was
+parsed: hollow for no PARSE call (the cursor was still open or cached), light for a soft parse,
+dark red with a tick for a hard parse; a small diamond under it means the EXEC missed too. The end
+says what the CLOSE did: a square is a hard close, a notch puts the cursor into the session cursor
+cache, a dot found it there already, a dashed stub was never closed in the trace. Left of a lane
+are its lives and the three parse counts, right its closes by type; the line above sums them for
+the selection. Lives too close to draw apart are one thicker bar: click it for its lives, or drag
+over it to narrow the window and split it. Click a life for its numbers and its trace line. The
+statement inspector's Parse row and the findings about parsing and closing have *show in cursor
+ledger*, which opens this for their statement.
 
 ## The 10053 view
 
