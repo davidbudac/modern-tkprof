@@ -5,6 +5,7 @@ import type { ID } from '../data/types'
 import type { Scope } from '../state/store'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { scopeKey, useAxis } from '../data/scopedstmts'
+import { sessionsOf } from '../data/response'
 import { useStoreApi } from '../state/session'
 import { usePersisted } from '../state/persist'
 import { useThemeTick } from '../components/useThemeTick'
@@ -17,7 +18,7 @@ import { fmtDur, fmtInt, fmtWall } from '../data/format'
 import { ticks, tickLabel, tickUnit } from '../data/scale'
 import { logX } from '../data/logscale'
 import {
-  components, hitDot, sampleNote, swarmBrush, swarmBrushPx, swarmLayout, swarmNegative, swarmOrder, swarmPitch, swarmRange, swarmRoles, swarmStats, swarmTimeLayout, unaccounted,
+  clockWallOffset, components, drawnNote, hitDot, sampleNote, swarmBrush, swarmBrushPx, swarmColumnX, swarmLayout, swarmNegative, swarmOrder, swarmPicks, swarmPitch, swarmRange, swarmRoles, swarmStats, swarmTimeLayout, unaccounted,
   type ExecSwarm, type ExecSwarmRow, type SwarmDot,
 } from '../data/swarm'
 import '../styles/swarm.css'
@@ -110,11 +111,17 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
   const dist = useMemo(() => (mode === 'dist' && plotW > 0 ? swarmLayout(s, { width: plotW, maxHeight: MAX_STACK }, roles) : null), [mode, plotW, s, roles])
   const base = scope.window ? scope.window.startTim : axis.base
   const span = scope.window ? scope.window.endTim - scope.window.startTim : axis.span
+  const files = doc.file.files ?? []
+  const clockOf = (ctx: ID) => files[doc.fileOfCtx(ctx)]?.clock ?? 0
   const time = useMemo(() => {
     if (mode !== 'time' || plotW <= 0) return null
-    const files = doc.file.files ?? []
-    return swarmTimeLayout(s, { width: plotW, height: TIME_H, r: 2, base, span }, (ctx) => files[doc.fileOfCtx(ctx)]?.clock ?? 0, roles)
-  }, [mode, plotW, s, roles, doc, base, span])
+    const { of } = sessionsOf(doc)
+    return swarmTimeLayout(s, { width: plotW, height: TIME_H, r: 2, base, span }, clockOf, roles, (ctx) => of[ctx] ?? ctx)
+  }, [mode, plotW, s, roles, doc, base, span]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Over time: a range and the keys are about the plotted clock's executions only
+  const shown = time ? time.plotted : null
+  // the wall clock of a tim: its own clock's offset (a set's second clock has another than the document's); 0 = unknown
+  const wallOffset = (clock: number) => clockWallOffset(files, clock, clock === 0 ? doc.wallOffsetUs : 0)
   const dots: SwarmDot[] = dist?.dots ?? time?.dots ?? []
   const dotOf = useMemo(() => new Map(dots.map((d) => [d.i, d])), [dots])
   const stackH = dist ? Math.max(dist.height, 28) : TIME_H
@@ -128,9 +135,8 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
     const d = dotOf.get(i)
     if (d) return { x: d.x, y: d.y + off, r: d.r, dot: true }
     if (!dist) return null // Over time: a row of another clock is not drawn
-    const pitch = swarmPitch(dist.r)
-    const col = Math.min(Math.max(0, Math.floor(plotW / pitch) - 1), Math.floor(logX(s.rows[i].e, dist.lo, dist.hi, plotW) / pitch))
-    return { x: (col + 0.5) * pitch, y: stackH / 2, r: dist.r, dot: false }
+    const x = swarmColumnX(s, dist, plotW, i)
+    return x === null ? null : { x, y: stackH / 2, r: dist.r, dot: false }
   }
 
   // ---- the dots
@@ -177,13 +183,16 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
   // ---- the range, the pointer and the keys
   const [range, setRange] = useState<{ by: 'e' | 'time'; from: number; to: number } | null>(null)
   const [drag, setDrag] = useState<{ x0: number; x1: number } | null>(null)
-  const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null)
-  const [pin, setPin] = useState<{ i: number; anchor: PopAnchor } | null>(null)
+  // the hovered and the pinned row are indexes into one answer's rows: `of` says which, so one kept over a refresh is not read in the next answer's rows
+  const [hoverAt, setHover] = useState<{ of: ExecSwarm; i: number; x: number; y: number } | null>(null)
+  const [pinAt, setPin] = useState<{ of: ExecSwarm; i: number; anchor: PopAnchor } | null>(null)
+  const hover = hoverAt && hoverAt.of === s && s.rows[hoverAt.i] ? hoverAt : null
+  const pin = pinAt && pinAt.of === s && s.rows[pinAt.i] ? pinAt : null
   const down = useRef<{ x: number; y: number; moved: boolean } | null>(null)
   useEffect(() => { setRange(null); setDrag(null); setHover(null); setPin(null) }, [mode])
   useEffect(() => { setHover(null); setPin(null) }, [s])
   const live = range && range.by === by ? range : null
-  const inRange = useMemo(() => (live ? swarmRange(s, live.by, live.from, live.to) : null), [s, live])
+  const inRange = useMemo(() => (live ? swarmRange(s, live.by, live.from, live.to, shown) : null), [s, live, shown])
 
   // Esc: the range first, then the open execution; before the shell's chain, and not under the line viewer (the popover takes its own)
   const escapes = !!live || selKey !== null
@@ -221,7 +230,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
       return
     }
     const k = hitDot(dots, at.x, at.y - off)
-    setHover(k < 0 ? null : { i: dots[k].i, x: e.clientX, y: e.clientY })
+    setHover(k < 0 ? null : { of: s, i: dots[k].i, x: e.clientX, y: e.clientY })
   }
   const onUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     const d = down.current
@@ -237,17 +246,20 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
     const k = hitDot(dots, at.x, at.y - off)
     if (k >= 0) {
       const i = dots[k].i
-      if (e.shiftKey) { onPick(s.rows[i]); return }
+      if (e.shiftKey) {
+        for (const k of swarmPicks(picked, selKey, swarmKey(s.rows[i]))) { const at = indexOf.get(k); if (at !== undefined) onPick(s.rows[at]) }
+        return
+      }
       onSelect(s.rows[i])
       const anchor = anchorOf(e.currentTarget, i)
-      if (anchor) setPin({ i, anchor })
+      if (anchor) setPin({ of: s, i, anchor })
       return
     }
     // a bar: the range of its column (its rows have no dot to click); anywhere else: no range
     const bar = dist && at.y >= 0 && at.y <= stackH ? dist.overflow.find((b) => Math.abs(at.x - b.x) <= swarmPitch(dist.r) / 2) : undefined
     setRange(bar ? { by: 'e', from: bar.fromUs, to: bar.toUs } : null)
   }
-  const order = useMemo(() => swarmOrder(s, by), [s, by])
+  const order = useMemo(() => swarmOrder(s, by, shown), [s, by, shown])
   const selected = selKey !== null ? indexOf.get(selKey) ?? -1 : -1
   const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
@@ -259,7 +271,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
       e.preventDefault()
       const el = e.currentTarget.querySelector('svg')
       const anchor = el && anchorOf(el, selected)
-      if (anchor) setPin({ i: selected, anchor })
+      if (anchor) setPin({ of: s, i: selected, anchor })
     }
   }
 
@@ -275,6 +287,8 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
   ].map((r) => ({ ...r, at: r.i >= 0 ? placeOf(r.i) : null })).filter((r) => r.at)
   const tk = useMemo(() => ticks(ax.span, Math.max(3, Math.min(8, Math.floor(plotW / 90)))), [ax.span, plotW])
   const sample = sampleNote(s)
+  const drawn = drawnNote(s) // the legend's counts are of the rows that came: said when they are a sample
+  const timeWall = time ? wallOffset(time.clock) : 0
   const label = `Swarm of ${plural(stats.n, 'execution')}: ${mode === 'dist' ? 'the distribution of their elapsed time' : 'their elapsed time over time'}. Median ${fmtDur(stats.median)}, 95th percentile ${fmtDur(stats.p95)}, slowest ${fmtDur(stats.max)}.`
 
   return (
@@ -295,7 +309,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
         </span>
       </div>
       <ul className="swm-legend small" aria-label="Colour: the largest component of an execution">
-        <li className="swm-legend-h muted">Largest component</li>
+        <li className="swm-legend-h muted">Largest component{drawn ? `, ${drawn}` : ''}</li>
         {legend.map((l) => (
           <li key={l.role}>
             <span className={`swatch swm-swatch ${l.role}`} style={{ background: `var(--c-${l.role})` }} aria-hidden="true" />
@@ -303,7 +317,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
             {l.event >= 0 && <span className="muted" title={`the largest wait event of ${fmtInt(l.eventN)} of these ${fmtInt(l.n)}`}> {doc.events[l.event]?.name}{l.eventN < l.n ? ` (${fmtInt(l.eventN)})` : ''}</span>}
           </li>
         ))}
-        {hard > 0 && <li><span className="swm-ring" aria-hidden="true" />hard parse <b>{fmtInt(hard)}</b></li>}
+        {hard > 0 && <li><span className="swm-ring" aria-hidden="true" />hard parse <b>{fmtInt(hard)}</b>{drawn && <span className="muted"> {drawn}</span>}</li>}
       </ul>
       <div className="swm-plot" ref={box} style={{ blockSize: height }} tabIndex={0} role="group" aria-label={label} onKeyDown={onKeyDown}>
         <canvas ref={canvas} style={{ inlineSize: width, blockSize: height }} aria-hidden="true" />
@@ -345,7 +359,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
         </svg>
       </div>
       {mode === 'dist' && <p className="swm-cap small muted">Elapsed time of an execution, log scale. Under the axis: the executions in each decade{s.step > 1 ? ', all of them counted' : ''}.{dist && dist.overflow.length > 0 ? ' Where a column of dots would be taller than the figure it is a bar with its count; click it for its executions.' : ''}</p>}
-      {mode === 'time' && <p className="swm-cap small muted">Start of an execution{doc.wallOffsetUs ? ` (from ${fmtWall(doc.wallOf(ax.base), doc.tzOffsetMin)})` : ''}, the elapsed time upwards on a log scale.</p>}
+      {mode === 'time' && <p className="swm-cap small muted">Start of an execution{timeWall ? ` (from ${fmtWall(ax.base + timeWall, doc.tzOffsetMin)})` : ''}, the elapsed time upwards on a log scale.</p>}
       {live && inRange && (
         <p className="swm-range small" role="status">
           <span>Range <b>{rangeText(live)}</b>: <b>{plural(inRange.n, 'execution')}</b>{s.step > 1 ? ' of those shown' : ''}, <b title={exact(inRange.sumE)}>{fmtDur(inRange.sumE)}</b>, <b>{pct(inRange.share)}</b> of the statement's elapsed</span>
@@ -362,7 +376,7 @@ function Figure({ doc, s, scope, selKey, picked, onSelect, onPick, loading }: Sw
         </ul>
       )}
       {hover && !pin && <HoverTip doc={doc} s={s} i={hover.i} role={roles[hover.i]} x={hover.x} y={hover.y} />}
-      {pin && s.rows[pin.i] && <PinPop doc={doc} s={s} i={pin.i} role={roles[pin.i]} anchor={pin.anchor} picked={picked.includes(swarmKey(s.rows[pin.i]))} onPick={() => onPick(s.rows[pin.i])} onClose={() => setPin(null)} />}
+      {pin && <PinPop doc={doc} s={s} i={pin.i} role={roles[pin.i]} wallOffsetUs={wallOffset(clockOf(s.rows[pin.i].ctx))} anchor={pin.anchor} picked={picked.includes(swarmKey(s.rows[pin.i]))} onPick={() => onPick(s.rows[pin.i])} onClose={() => setPin(null)} />}
     </div>
   )
 }
@@ -403,7 +417,7 @@ function HoverTip({ doc, s, i, role, x, y }: { doc: TraceDoc; s: ExecSwarm; i: n
 }
 
 /** An execution's figures, pinned at its dot: elapsed, CPU, the waits by class, what is left, the largest event, the rows, the EXEC's line. */
-function PinPop({ doc, s, i, role, anchor, picked, onPick, onClose }: { doc: TraceDoc; s: ExecSwarm; i: number; role: Role; anchor: PopAnchor; picked: boolean; onPick: () => void; onClose: () => void }) {
+function PinPop({ doc, s, i, role, wallOffsetUs, anchor, picked, onPick, onClose }: { doc: TraceDoc; s: ExecSwarm; i: number; role: Role; /** of the execution's own tim clock; 0 = unknown */ wallOffsetUs: number; anchor: PopAnchor; picked: boolean; onPick: () => void; onClose: () => void }) {
   const root = usePopover(anchor, onClose, [i])
   const row = s.rows[i]
   const left = unaccounted(row)
@@ -420,7 +434,7 @@ function PinPop({ doc, s, i, role, anchor, picked, onPick, onClose }: { doc: Tra
         <div><dt><Sw role="unaccounted" />Unaccounted</dt><dd title={exact(left)}>{fmtDur(left)}{left > 0 ? share(left) : ''}</dd></div>
         {row.ev >= 0 && <div className="wide"><dt>Largest wait event</dt><dd title={exact(row.evUs)}>{doc.events[row.ev]?.name} · {fmtDur(row.evUs)}</dd></div>}
         <div><dt>Rows</dt><dd>{fmtInt(row.r)}</dd></div>
-        <div><dt>Start</dt><dd>{doc.wallOffsetUs ? fmtWall(doc.wallOf(row.startTim), doc.tzOffsetMin) : `+${fmtDur(row.startTim - doc.span.firstTim)}`}</dd></div>
+        <div><dt>Start</dt><dd>{wallOffsetUs ? fmtWall(row.startTim + wallOffsetUs, doc.tzOffsetMin) : `+${fmtDur(row.startTim - (doc.file.files?.[doc.fileOfCtx(row.ctx)]?.firstTim ?? doc.span.firstTim))}`}</dd></div>
         {row.mis > 0 && <div><dt>Hard parse</dt><dd>on this EXEC</dd></div>}
         <div><dt>EXEC</dt><dd><LineRef line={row.line} file={doc.fileOfCtx(row.ctx)} /></dd></div>
       </dl>

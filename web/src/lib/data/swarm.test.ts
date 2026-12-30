@@ -6,9 +6,10 @@ import { TraceDoc } from './doc'
 import { CallKind, type RawDocument } from './types'
 import { makeDoc, type CallSpec, type WaitSpec } from './testdoc'
 import { roleOfClass } from '../components/colors'
+import { sourceOf } from './source'
 import {
   components, dominant, hitDot, sampleNote, swarmAxis, swarmDecade, swarmLayout, swarmOf, swarmPitch, swarmRange, swarmRoles, swarmStats, swarmTimeLayout, unaccounted,
-  swarmNegative, swarmUsAt, SWARM_COUNT_GAP, swarmBrush, swarmBrushPx, swarmOrder, SWARM_RADII, type ExecSwarm, type ExecSwarmRow,
+  clockWallOffset, drawnNote, swarmColumnX, swarmPicks, swarmNegative, swarmUsAt, SWARM_COUNT_GAP, swarmBrush, swarmBrushPx, swarmOrder, SWARM_RADII, type ExecSwarm, type ExecSwarmRow,
 } from './swarm'
 
 // The twin of internal/analyze ExecSwarmOn: testdata/swarm-case.json holds its answers for some statements of the findings
@@ -254,16 +255,17 @@ describe('swarmLayout', () => {
 describe('swarmTimeLayout', () => {
   it('puts the start on the time axis and the elapsed on a vertical log axis', () => {
     const s = swarm([row(100, 1000), row(10_000, 1500), row(1000, 2000)])
-    const l = swarmTimeLayout(s, { width: 400, height: 100, r: 2, base: 1000, span: 2000 }, () => 0)
-    expect(l.dots.map((d) => [d.i, d.x, d.y])).toEqual([[0, 0, 100], [1, 100, 0], [2, 200, 50]])
+    const l = swarmTimeLayout(s, { width: 400, height: 150, r: 2, base: 1000, span: 2000 }, () => 0)
+    expect(l.dots.map((d) => [d.i, d.x, d.y])).toEqual([[0, 0, 150], [1, 100, 50], [2, 200, 100]])
     expect([l.base, l.span, l.clock, l.otherClocks]).toEqual([1000, 2000, 0, 0])
-    expect(l.ticks.filter((t) => t.major).map((t) => [t.label, t.y])).toEqual([['100 µs', 100], ['1 ms', 50], ['10 ms', 0]])
+    // the slowest (10 ms) is under the end of the axis, not on it
+    expect(l.ticks.filter((t) => t.major).map((t) => [t.label, t.y])).toEqual([['100 µs', 150], ['1 ms', 100], ['10 ms', 50], ['100 ms', 0]])
   })
 
-  it('draws one clock, the one with the most rows, and counts the rest; rows off the axis get their own extent', () => {
-    const s = swarm([row(100, 5000, 0), row(100, 9_000_000, 1), row(100, 9_000_500, 1), row(100, 9_001_000, 1)])
-    const l = swarmTimeLayout(s, { width: 400, height: 100, r: 2, base: 1000, span: 9000 }, (ctx) => ctx)
-    expect([l.clock, l.otherClocks, l.dots.map((d) => d.i)]).toEqual([1, 1, [1, 2, 3]])
+  it('draws one clock, the one with the most sessions, and counts the rest; rows off the axis get their own extent', () => {
+    const s = swarm([row(100, 5000, 0), row(100, 9_000_000, 1), row(100, 9_000_500, 2), row(100, 9_001_000, 3)])
+    const l = swarmTimeLayout(s, { width: 400, height: 100, r: 2, base: 1000, span: 9000 }, (ctx) => (ctx > 0 ? 1 : 0))
+    expect([l.clock, l.otherClocks, l.dots.map((d) => d.i), [...l.plotted]]).toEqual([1, 1, [1, 2, 3], [1, 2, 3]])
     expect([l.base, l.span]).toEqual([9_000_000, 1000])
     expect(l.dots.map((d) => d.x)).toEqual([0, 200, 400])
   })
@@ -296,5 +298,102 @@ describe('the brush and the keys', () => {
     const s = swarm([row(30, 5), row(10, 9), row(30, 1), row(20, 7)])
     expect(swarmOrder(s, 'e')).toEqual([1, 3, 0, 2])
     expect(swarmOrder(s, 'time')).toEqual([2, 0, 3, 1])
+  })
+})
+
+describe('review fixes', () => {
+  it('the clock is chosen by its sessions, not its executions; a range and the keys are about the plotted rows', () => {
+    // clock 0: one session with five executions; clock 1: two sessions with one each
+    const s = swarm([...Array.from({ length: 5 }, (_, i) => row(100, 1000 + i, 0)), row(100, 500, 1), row(100, 600, 2)])
+    const o = { width: 400, height: 100, r: 2, base: 0, span: 2000 }
+    const l = swarmTimeLayout(s, o, (ctx) => (ctx > 0 ? 1 : 0))
+    expect([l.clock, l.otherClocks, [...l.plotted]]).toEqual([1, 5, [5, 6]])
+    // contexts 1 and 2 of one session: one session a clock, the lower clock number
+    expect(swarmTimeLayout(s, o, (ctx) => (ctx > 0 ? 1 : 0), undefined, (ctx) => (ctx > 0 ? 9 : 0)).clock).toBe(0)
+    // a drag over the whole axis: the two plotted, not the five hidden with them
+    const all = swarmBrush('time', { lo: l.lo, hi: l.hi, base: l.base, span: l.span }, 400, 0, 400)
+    expect(swarmRange(s, 'time', all.from, all.to).n).toBe(7)
+    expect(swarmRange(s, 'time', all.from, all.to, l.plotted)).toEqual({ n: 2, sumE: 200, share: 200 / 700 })
+    expect(swarmOrder(s, 'time')).toHaveLength(7)
+    expect(swarmOrder(s, 'time', l.plotted)).toEqual([5, 6])
+    expect(swarmOrder(s, 'e', null)).toHaveLength(7)
+  })
+
+  it('a call with 150,000 waited descendants does not pass the argument limit', async () => {
+    const n = 150_000
+    // the children (each with one wait) come before their parent, a PL/SQL block under the statement's EXEC
+    const calls: CallSpec[] = Array.from({ length: n }, (_, i) => call({ stmt: 1, cursor: 2, kind: CallKind.exec, e: 1, tim: 10 + i, parent: n, waitEla: 1 }))
+    calls.push(call({ stmt: 1, cursor: 3, kind: CallKind.exec, e: n, tim: 10 + n, parent: n + 1 }))
+    calls.push(call({ stmt: 0, cursor: 1, kind: CallKind.exec, e: 2 * n, tim: 20 + n, execNo: 1 }))
+    const doc = await makeDoc(calls, { events: ev, waits: Array.from({ length: n }, (_, i) => wait({ call: i, event: 0, ela: 1, stmt: 1 })) })
+    const s = swarmOf(doc, 0, all)
+    expect(s.rows).toHaveLength(1)
+    expect(s.rows[0].w.reduce((a, b) => a + b, 0)).toBe(n)
+  })
+
+  it('the median of an even count truncates towards zero, as Go does', async () => {
+    const doc = await makeDoc([call({ cursor: 1, kind: CallKind.exec, e: -1, tim: 100, execNo: 1 }), call({ cursor: 1, kind: CallKind.exec, e: 0, tim: 200, execNo: 2 })])
+    expect(swarmOf(doc, 0, all).medianE).toBe(0)
+  })
+
+  it('the slowest is under the end of the axis: the decade it starts has a width', () => {
+    expect(swarmAxis({ minE: 90, maxE: 100 })).toEqual({ lo: 10, hi: 1000 })
+    expect(swarmAxis({ minE: 10, maxE: 99 })).toEqual({ lo: 10, hi: 100 })
+    const l = swarmLayout(swarm([row(90), row(100)]), { width: 300, maxHeight: 100 })
+    expect([l.lo, l.hi]).toEqual([10, 1000])
+    expect(l.dots.map((d) => d.x)).toEqual([143.5, 150.5]) // 100 µs in the first column of its decade (150 px to 300 px)
+  })
+
+  it('a row index the answer does not have has no place', () => {
+    const s = swarm([row(40), row(4000)])
+    const l = swarmLayout(s, { width: 300, maxHeight: 100 })
+    expect(swarmColumnX(s, l, 300, 1)).toBe(l.dots[1].x)
+    expect(swarmColumnX(s, l, 300, 2)).toBeNull()
+    expect(swarmColumnX(s, l, 300, -1)).toBeNull()
+  })
+
+  it('the first shift-click takes the open execution along', () => {
+    expect(swarmPicks([], '1:1', '1:2')).toEqual(['1:1', '1:2']) // click A, shift-click B: A | B
+    expect(swarmPicks([], null, '1:2')).toEqual(['1:2'])
+    expect(swarmPicks([], '1:2', '1:2')).toEqual(['1:2'])
+    expect(swarmPicks(['1:1'], '1:1', '1:2')).toEqual(['1:2'])
+    expect(swarmPicks(['1:1', '1:2'], '1:3', '1:2')).toEqual(['1:2']) // unpick
+  })
+
+  it('counts made of a sample say so', () => {
+    expect(drawnNote({ step: 1, rows: [row(1)] })).toBe('')
+    expect(drawnNote({ step: 3, rows: Array.from({ length: 20_500 }, () => row(1)) })).toBe('of the 20,500 drawn')
+  })
+
+  it("a tim's wall clock is its own clock's", async () => {
+    const files = [{ clock: 0, firstTim: 1000, firstWallUs: 0 }, { clock: 0, firstTim: 2000, firstWallUs: 52_000 }, { clock: 1, firstTim: 900_000, firstWallUs: 60_000 }, { firstTim: 5, firstWallUs: 7 }]
+    expect(clockWallOffset(files, 0)).toBe(50_000)
+    expect(clockWallOffset(files, 1)).toBe(-840_000)
+    expect(clockWallOffset(files, 2, 11)).toBe(11)
+    expect(clockWallOffset([], 0)).toBe(0)
+    const doc = await loadDoc('lock_episodes_big') // one clock: the document's offset
+    expect(clockWallOffset(doc.file.files ?? [], 0)).toBe(doc.wallOffsetUs)
+  })
+
+  it('with an event filter the list holds fewer executions than the Swarm; the list without it holds every one, as a call the detail can read', async () => {
+    const doc = await loadDoc('lock_episodes_big')
+    const source = sourceOf(doc)
+    const stmt = doc.statements.findIndex((x) => x.sqlId === 'd9hwy62gq06du')
+    const lock = doc.events.findIndex((e) => e.name === 'enq: TX - row lock contention')
+    const scope = { window: null, files: null, contexts: null, events: new Set([lock]), includeIdle: true }
+    const swarmRows = (await source.execSwarm(stmt, scope))!.rows
+    expect(swarmRows).toHaveLength(932) // the filter does not narrow the Swarm
+    const key = (e: { cursor: number; execNo: number }) => `${e.cursor}:${e.execNo}`
+    const filtered = new Set((await source.executions(stmt, scope)).rows.map(key))
+    expect(filtered.size).toBeLessThan(932)
+    const real = new Map((await source.executions(stmt, { ...scope, events: null })).rows.map((e) => [key(e), e]))
+    for (const r of swarmRows) {
+      const e = real.get(key(r))!
+      expect(e.exec).toBeGreaterThanOrEqual(0)
+      expect([e.line, e.e]).toEqual([r.line, r.e])
+    }
+    const off = swarmRows.find((r) => !filtered.has(key(r)))!
+    const d = await source.executionDetail(stmt, real.get(key(off))!)
+    expect([d.line, d.exec.e + d.fetch.e]).toEqual([off.line, off.e]) // the detail adds the PARSE before the EXEC to its total
   })
 })

@@ -122,7 +122,7 @@ export function swarmOf(doc: TraceDoc, stmt: ID, scope: Pick<Scope, 'window' | '
     const parent = c.parent[i]
     if (parent >= 0 && (waited || desc?.length)) {
       const p = pending.get(parent) ?? []
-      if (desc) p.push(...desc)
+      if (desc) for (const d of desc) p.push(d) // not push(...desc): a call with very many waited descendants passes the argument limit
       if (waited) p.push(i)
       pending.set(parent, p)
     }
@@ -155,7 +155,7 @@ export function swarmOf(doc: TraceDoc, stmt: ID, scope: Pick<Scope, 'window' | '
   })
   es.sort()
   out.minE = es[0]; out.maxE = es[n - 1]
-  out.medianE = n % 2 === 1 ? es[(n - 1) / 2] : Math.floor((es[n / 2 - 1] + es[n / 2]) / 2)
+  out.medianE = n % 2 === 1 ? es[(n - 1) / 2] : Math.trunc((es[n / 2 - 1] + es[n / 2]) / 2) + 0 // Go's integer division: towards zero (and no -0)
   out.p95E = es[Math.ceil((95 * n) / 100) - 1]
   out.tailN = Math.ceil(n / 20)
   for (let i = n - out.tailN; i < n; i++) out.tailE += es[i]
@@ -263,10 +263,10 @@ export function swarmRoles(s: ExecSwarm, eventRole: (ev: ID) => Role): { roles: 
 /** The rows a range holds: their count, elapsed and share of the statement's elapsed (of the rows shown: a sample's range is a sample's). */
 export interface SwarmRange { n: number; sumE: number; share: number }
 
-/** The rows with `from` ≤ value < `to`, the value being the elapsed (`by` 'e') or the start (`by` 'time'). */
-export function swarmRange(s: ExecSwarm, by: 'e' | 'time', from: number, to: number): SwarmRange {
+/** The rows with `from` ≤ value < `to`, the value being the elapsed (`by` 'e') or the start (`by` 'time'); with `only`, of those rows (indexes: the plotted ones of Over time). */
+export function swarmRange(s: ExecSwarm, by: 'e' | 'time', from: number, to: number, only?: ReadonlySet<number> | null): SwarmRange {
   let n = 0, sumE = 0
-  for (const r of s.rows) { const v = by === 'e' ? r.e : r.startTim; if (v >= from && v < to) { n++; sumE += r.e } }
+  s.rows.forEach((r, i) => { if (only && !only.has(i)) return; const v = by === 'e' ? r.e : r.startTim; if (v >= from && v < to) { n++; sumE += r.e } })
   return { n, sumE, share: s.sumE > 0 ? sumE / s.sumE : 0 }
 }
 
@@ -276,11 +276,11 @@ export function swarmRange(s: ExecSwarm, by: 'e' | 'time', from: number, to: num
 export const SWARM_RADII = [3, 2, 1.5] as const
 export const swarmPitch = (r: number): number => 2 * r + 1
 
-/** The ends of the elapsed axis: whole decades around the rows, at least one decade, not under 1 µs. */
+/** The ends of the elapsed axis: whole decades around the rows, at least one decade, not under 1 µs. The slowest is under the end (its decade has a width: the counts under the axis are per decade). */
 export function swarmAxis(s: Pick<ExecSwarm, 'minE' | 'maxE'>): { lo: number; hi: number } {
   const lo = pow10(swarmDecade(s.minE)) // the decade the counts under the axis start in
   let hi = lo * 10
-  while (hi < s.maxE) hi *= 10
+  while (hi <= s.maxE) hi *= 10
   return { lo, hi }
 }
 
@@ -382,37 +382,72 @@ export interface SwarmTimeLayout {
   /** the tim clock drawn (`FileEntry.clock`) and the rows on other clocks, left out */
   clock: number
   otherClocks: number
+  /** the rows drawn (indexes): what a range and the arrow keys are about */
+  plotted: Set<number>
 }
 
 /**
  * Over time: x is the start on the time axis `[base, base + span]` (the rows' own extent when one starts outside it), y the
- * elapsed on the log axis turned vertical. Tims of two files compare only on one clock: the clock with the most rows is drawn
- * (the lowest number of equals), the rows of the others are counted in `otherClocks`.
+ * elapsed on the log axis turned vertical. Tims of two files compare only on one clock: the clock with the most sessions among
+ * the rows is drawn (as `sessionLanes`; the lowest number of equals), the rows of the others are counted in `otherClocks`.
+ * `sessionOf` is a context's session (`sessionsOf`); without it every context is one.
  */
-export function swarmTimeLayout(s: ExecSwarm, o: { width: number; height: number; r: number; base: number; span: number }, clockOf: (ctx: ID) => number, roles?: readonly Role[]): SwarmTimeLayout {
+export function swarmTimeLayout(s: ExecSwarm, o: { width: number; height: number; r: number; base: number; span: number }, clockOf: (ctx: ID) => number, roles?: readonly Role[], sessionOf: (ctx: ID) => number = (ctx) => ctx): SwarmTimeLayout {
   const { lo, hi } = swarmAxis(s)
   const roleOf = roles ?? s.rows.map((r) => dominant(r, s.classes).role)
-  const per = new Map<number, number>()
-  for (const r of s.rows) { const c = clockOf(r.ctx); per.set(c, (per.get(c) ?? 0) + 1) }
+  const per = new Map<number, Set<number>>()
+  for (const r of s.rows) { const c = clockOf(r.ctx); let ss = per.get(c); if (!ss) per.set(c, (ss = new Set())); ss.add(sessionOf(r.ctx)) }
   let clock = 0, most = -1
-  for (const [c, n] of [...per].sort((a, b) => a[0] - b[0])) if (n > most) { clock = c; most = n }
+  for (const [c, ss] of [...per].sort((a, b) => a[0] - b[0])) if (ss.size > most) { clock = c; most = ss.size }
   let first = Infinity, last = -Infinity
   for (const r of s.rows) if (clockOf(r.ctx) === clock) { first = Math.min(first, r.startTim); last = Math.max(last, r.startTim) }
   // the scope's axis when the rows start on it, else their own extent (a file of another clock than the axis's)
   const inside = o.span > 0 && first >= o.base && last <= o.base + o.span
   const from = inside || first > last ? o.base : first
   const span = Math.max(1, inside || first > last ? o.span : last - first)
-  const dots: SwarmDot[] = []
+  const dots: SwarmDot[] = [], plotted = new Set<number>()
   s.rows.forEach((r, i) => {
     if (clockOf(r.ctx) !== clock) return
+    plotted.add(i)
     dots.push({ i, x: ((r.startTim - from) / span) * o.width, y: o.height - logX(r.e, lo, hi, o.height), r: o.r, role: roleOf[i] })
   })
-  return { dots, ticks: logTicks(lo, hi).map((t) => ({ ...t, y: o.height - logX(t.us, lo, hi, o.height) })), lo, hi, base: from, span, clock, otherClocks: s.rows.length - dots.length }
+  return { dots, ticks: logTicks(lo, hi).map((t) => ({ ...t, y: o.height - logX(t.us, lo, hi, o.height) })), lo, hi, base: from, span, clock, otherClocks: s.rows.length - dots.length, plotted }
 }
 
 /** "1 in k shown, the slowest 1,000 all shown" for a sampled answer, '' for a whole one. */
 export function sampleNote(s: Pick<ExecSwarm, 'step' | 'total' | 'rows'>): string {
   return s.step > 1 ? `1 in ${s.step} shown, the slowest ${Math.min(SWARM_SLOWEST, s.total).toLocaleString('en-US')} all shown` : ''
+}
+
+/** What the counts made of the rows are about when only a sample of the executions came: "of the 21,000 drawn"; '' for a whole answer. */
+export function drawnNote(s: Pick<ExecSwarm, 'step' | 'rows'>): string {
+  return s.step > 1 ? `of the ${s.rows.length.toLocaleString('en-US')} drawn` : ''
+}
+
+/** Where row `i` is on the distribution's axis when it has no dot (a row of a bar): the middle of its column. Null for an index the rows do not have (one kept from an answer with more rows). */
+export function swarmColumnX(s: Pick<ExecSwarm, 'rows'>, l: Pick<SwarmLayout, 'r' | 'lo' | 'hi'>, width: number, i: number): number | null {
+  const row = s.rows[i]
+  if (!row) return null
+  const pitch = swarmPitch(l.r)
+  const col = Math.min(Math.max(0, Math.floor(width / pitch) - 1), Math.floor(logX(row.e, l.lo, l.hi, width) / pitch))
+  return (col + 0.5) * pitch
+}
+
+/**
+ * Shift-click on `key` with `picked` already picked and `open` the open execution: the keys to toggle, in order. The first
+ * shift-click takes the open execution along as A (click one, shift-click a second: the two are compared).
+ */
+export function swarmPicks(picked: readonly string[], open: string | null, key: string): string[] {
+  return picked.length === 0 && open !== null && open !== key ? [open, key] : [key]
+}
+
+/**
+ * The µs to add to a tim of clock `clock` for its wall-clock time: of the first file on that clock that knows its wall time
+ * (a set's files on another clock have another offset than the document's); `fallback` when none does, 0 = unknown.
+ */
+export function clockWallOffset(files: readonly { clock?: number; firstTim: number; firstWallUs: number }[], clock: number, fallback = 0): number {
+  for (const f of files) if ((f.clock ?? 0) === clock && f.firstWallUs > 0) return f.firstWallUs - f.firstTim
+  return fallback
 }
 
 /** A decade's label under the axis: "10 µs to 100 µs". */
@@ -450,8 +485,8 @@ export function swarmBrushPx(by: 'e' | 'time', a: { lo: number; hi: number; base
   return { x0: px(range.from), x1: px(range.to) }
 }
 
-/** The rows in the order the arrow keys walk them: by elapsed (`by` 'e') or by start, ties in row order. Indexes into `rows`. */
-export function swarmOrder(s: Pick<ExecSwarm, 'rows'>, by: 'e' | 'time'): number[] {
+/** The rows in the order the arrow keys walk them: by elapsed (`by` 'e') or by start, ties in row order; with `only`, those rows. Indexes into `rows`. */
+export function swarmOrder(s: Pick<ExecSwarm, 'rows'>, by: 'e' | 'time', only?: ReadonlySet<number> | null): number[] {
   const v = (i: number) => (by === 'e' ? s.rows[i].e : s.rows[i].startTim)
-  return s.rows.map((_, i) => i).sort((a, b) => v(a) - v(b) || a - b)
+  return s.rows.map((_, i) => i).filter((i) => !only || only.has(i)).sort((a, b) => v(a) - v(b) || a - b)
 }

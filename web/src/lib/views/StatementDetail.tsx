@@ -289,6 +289,13 @@ function Executions({ doc, id, scope, jump, swarmJump }: { doc: TraceDoc; id: ID
   const source = sourceOf(doc)
   const page = useSourceQuery(source, `executions:${id}:${scopeKey(scope)}`, (signal) => source.executions(id, scope, signal), `executions:${id}`)
   const exs = useMemo(() => page.data?.rows ?? [], [page.data])
+  // The Swarm draws every execution whole, whatever the event filter, while the list above holds only those with a call the filter
+  // keeps: what the Swarm opens or picks is looked up in the executions without that filter, and they say whether there is a Swarm.
+  const evFiltered = !!scope.events
+  const allPage = useSourceQuery(source, `executions-all:${id}:${evFiltered ? scopeKey({ ...scope, events: null }) : '-'}`,
+    (signal) => (evFiltered ? source.executions(id, { ...scope, events: null }, signal) : null), `executions-all:${id}`)
+  const real = evFiltered ? allPage.data ?? null : page.data ?? null
+  const swarmN = real?.total ?? 0
   const [hidden, setHidden] = usePersisted<string[]>('mtkprof.cols.executions', [])
   const wanted = useStore((s) => s.selection.exec)
   const [sel, setSel] = useState<Execution | null>(null)
@@ -329,11 +336,11 @@ function Executions({ doc, id, scope, jump, swarmJump }: { doc: TraceDoc; id: ID
     return page.error ? <section className="section"><header><h2>Executions</h2></header><p className="callout">{page.error}</p></section>
       : page.loading ? <section className="section"><header><h2>Executions</h2><span className="hint"><Shimmer>loading…</Shimmer></span></header></section> : null
   }
-  if (exs.length === 0) return null
+  if (exs.length === 0 && swarmN <= 1) return null
   const bindsFor = (e: Execution) => e.binds ?? bindsOf(doc, e.bindSet)
   const keyOf = (e: Execution) => `${e.cursor}:${e.execNo}`
   const togglePick = (e: Execution) => setPicked((p) => (p.includes(keyOf(e)) ? p.filter((k) => k !== keyOf(e)) : [...p.slice(-1), keyOf(e)]))
-  const byKey = (k: string | undefined) => (k === undefined ? undefined : exs.find((e) => keyOf(e) === k) ?? extra.find((e) => keyOf(e) === k))
+  const byKey = (k: string | undefined) => (k === undefined ? undefined : exs.find((e) => keyOf(e) === k) ?? real?.rows.find((e) => keyOf(e) === k) ?? extra.find((e) => keyOf(e) === k))
   const pa = byKey(picked[0]), pb = byKey(picked[1])
   // a swarm row as the list's execution: the list's own when it holds it, else one made of the row (and kept, so a pick still resolves)
   const ofRow = (r: ExecSwarmRow): Execution => {
@@ -374,11 +381,11 @@ function Executions({ doc, id, scope, jump, swarmJump }: { doc: TraceDoc; id: ID
   const { total, avgE: avg, slowest: slow } = page.data
   return (
     <section className="section" ref={headRef}>
-      <header><h2>Executions</h2><span className="hint">{view === 'list' && page.data.partial ? `${exs.length} slowest of ${total}` : total} · avg {fmtDur(avg)} · max {fmtDur(slow?.e ?? 0)}{' '}
+      <header><h2>Executions</h2><span className="hint">{exs.length === 0 ? `none in the event filter, ${fmtInt(swarmN)} without it` : <>{view === 'list' && page.data.partial ? `${fmtInt(exs.length)} slowest of ${fmtInt(total)}` : fmtInt(total)} · avg {fmtDur(avg)} · max {fmtDur(slow?.e ?? 0)}{' '}
         {exs.length > 1 && slowestEx ? <button className="link" onClick={() => openSlowest(false)} title="open the slowest execution">(#{slow?.execNo})</button> : `(#${slow?.execNo})`}
-        {exs.length > 1 && (view === 'list' ? ' · click a row for its binds, Dialogue and Replay · tick two to compare' : ' · click a dot for its binds, Dialogue and Replay')}</span>
+        {exs.length > 1 && (view === 'list' ? ' · click a row for its binds, Dialogue and Replay · tick two to compare' : ' · click a dot for its binds, Dialogue and Replay')}</>}</span>
         <span className="tools">
-          {total > 1 && (
+          {swarmN > 1 && (
             <span className="seg" role="group" aria-label="Executions as">
               <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}>List</button>
               <button type="button" aria-pressed={view === 'swarm'} onClick={() => setView('swarm')} title="Swarm: every execution a dot at its elapsed time, coloured by what most of it was">Swarm</button>
@@ -386,7 +393,7 @@ function Executions({ doc, id, scope, jump, swarmJump }: { doc: TraceDoc; id: ID
           )}
           {view === 'list' && <ColumnChooser all={all.filter((c) => c.key !== 'n').map((c) => ({ key: c.key, label: c.header }))} hidden={hidden} onChange={setHidden} />}
         </span></header>
-      {view === 'swarm' && total > 1 ? (
+      {view === 'swarm' && swarmN > 1 ? (
         <Swarm doc={doc} id={id} scope={scope} selKey={sel ? keyOf(sel) : null} picked={picked}
           onSelect={(r) => setSel(r ? ofRow(r) : null)} onPick={(r) => togglePick(ofRow(r))} />
       ) : (
