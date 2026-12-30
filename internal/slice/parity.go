@@ -48,6 +48,7 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 		"/api/experiences", "/api/experiences?think=1000", "/api/experiences?think=100&sort=response&limit=5", "/api/experiences?contexts=0&think=1000",
 		"/api/experiences?contexts=-", fmt.Sprintf("/api/experiences?think=20000&contexts=%d", len(m.Contexts)-1),
 		"/api/io/density", "/api/io/density?x=time&xbins=40&ybins=16", fmt.Sprintf("/api/io/density?x=time&from=%d&contexts=0", mid), "/api/io/density?contexts=-")
+	q = append(q, "/api/locks/waits", "/api/locks/waits?limit=2", "/api/locks/waits?contexts=0&idle=0", fmt.Sprintf("/api/locks/waits?from=%d", mid), "/api/locks/waits?contexts=-")
 	for e := range m.Events {
 		q = append(q, fmt.Sprintf("/api/waits?event=%d", e), fmt.Sprintf("/api/waits/hist?event=%d", e),
 			fmt.Sprintf("/api/waits/scatter?event=%d&max=3", e), fmt.Sprintf("/api/waits/by?event=%d&by=p1", e),
@@ -56,7 +57,8 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 			fmt.Sprintf("/api/profile?events=%d", e), fmt.Sprintf("/api/statements?events=%d", e), fmt.Sprintf("/api/timeline?events=%d", e),
 			fmt.Sprintf("/api/calls?events=%d&limit=50", e), fmt.Sprintf("/api/pivot?fact=calls&by=stmt&events=%d", e),
 			fmt.Sprintf("/api/pivot?fact=waits&by=event&events=%d,0&from=%d", e, mid), fmt.Sprintf("/api/executions?stmt=0&events=%d", e),
-			fmt.Sprintf("/api/stmt/roles?events=%d&contexts=0", e), fmt.Sprintf("/api/io/map?events=%d&limit=50", e))
+			fmt.Sprintf("/api/stmt/roles?events=%d&contexts=0", e), fmt.Sprintf("/api/io/map?events=%d&limit=50", e),
+			fmt.Sprintf("/api/locks/waits?event=%d", e), fmt.Sprintf("/api/locks/waits?events=%d&limit=3", e))
 	}
 	var all []string
 	for s := range m.Statements {
@@ -75,7 +77,8 @@ func ParityQueries(m *model.Model, h http.Handler) ([]string, error) {
 			fmt.Sprintf("/api/stmt/waits?stmt=%d&contexts=0", s), fmt.Sprintf("/api/stmt/spans?stmt=%d&gap=1000&contexts=0", s),
 			fmt.Sprintf("/api/waits?stmt=%d&contexts=0", s), fmt.Sprintf("/api/waits?stmt=%d&contexts=-", s),
 			fmt.Sprintf("/api/io/map?stmt=%d", s), fmt.Sprintf("/api/io/map?stmt=%d&limit=3&contexts=0", s),
-			fmt.Sprintf("/api/io/map?stmt=%d&limit=50&reads=1", s), fmt.Sprintf("/api/io/hot?stmt=%d", s), fmt.Sprintf("/api/io/density?stmt=%d&xbins=30&ybins=10", s))
+			fmt.Sprintf("/api/io/map?stmt=%d&limit=50&reads=1", s), fmt.Sprintf("/api/io/hot?stmt=%d", s), fmt.Sprintf("/api/io/density?stmt=%d&xbins=30&ybins=10", s),
+			fmt.Sprintf("/api/locks/waits?stmt=%d", s))
 	}
 	if len(all) > 0 {
 		q = append(q, "/api/stmt/waits?stmt="+strings.Join(all, ","), "/api/stmt/spans?stmt="+strings.Join(all, ",")+"&gap=0", "/api/stmt/spans?stmt="+strings.Join(all, ",")+"&gap=500&phases=1")

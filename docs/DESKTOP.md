@@ -433,6 +433,16 @@ sessions get a lane, the rest share one. A click on a lane's name narrows the vi
 window. The strip under the lanes counts the sessions that were stalling at each moment (in non-idle waits or unaccounted call time); it is a
 count, not a finding. Sessions traced on another clock (another host, or before a reboot) are left out, and a callout says how many.
 
+**Lock queues.** A trace with enqueue waits (`enq: TX - row lock contention` and the like) adds *by lock* to the
+Timeline's lane modes. It is a table with a row per locked resource (`TX usn.slot.wrap`, a table for `TM`, the type
+and its two ids otherwise): the mode asked for, how many sessions waited, the waits, their total and the longest,
+and a strip with a bar per wait on the time axis. For a resource whose waits overlapped, *Drain* is the time from the
+first release to the last and *In order* says whether the sessions were released in the order they arrived. Click a
+resource to open its queue: a bar per waiter by arrival with its session, statement and trace line, the releases on an
+axis of their own with the gap after the one before, and above them the commits and rollbacks of the sessions that
+were not waiting. The trace does not record who held the lock, so no holder is named; such a commit just before the
+first release is a candidate. Drag on a strip to set the window. With one session the table lists its waits only.
+
 **The set check.** When a set opens, a callout at the head of the Overview (and the text report's Notes line) says
 what it mixes: databases, instances, hosts, Oracle versions, clocks. Files on different clocks keep their own wall
 clock times, and a PX slave is attached only to a coordinator on its own clock and database.

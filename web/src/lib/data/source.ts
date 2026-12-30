@@ -31,6 +31,7 @@ import { ioHotOf, type IOHot, type IOHotOpts } from './iohot'
 import { densityParams, ioDensityOf, type DensityReq, type IODensity } from './iodensity'
 import { engineRefImporter, type RefImporter } from './refimport'
 import { experiencesOf, longestExperiences, type Experiences } from './experiences'
+import { lockWaitsOf, type LockWaits } from './lockqueue'
 
 export type Maybe<T> = T | Promise<T>
 
@@ -201,6 +202,11 @@ export interface DataSource {
    * on its own). A server without the routes (`mtkprof serve`, an older engine) answers its calls with a 404.
    */
   readonly refs: RefImporter | null
+  /**
+   * The enqueue waits in scope (window, contexts, event filter) with the lock each names, by start; above `limit` the longest
+   * (`partial`): the Timeline's lock queues. null = not available (no facts, or an engine without `api/locks/waits`).
+   */
+  lockWaits(scope: Scope, limit: number, signal?: AbortSignal): Maybe<LockWaits | null>
 }
 
 // ---- registry ----------------------------------------------------------------
@@ -509,6 +515,10 @@ export class LocalSource implements DataSource {
     if (this.lastExp?.key !== key) this.lastExp = { key, out: longestExperiences(experiencesOf(this.doc, thinkUs, contexts), EXP_LIMIT) }
     return this.lastExp.out
   }
+
+  lockWaits(scope: Scope, limit: number): LockWaits | null {
+    return this.doc.hasFacts ? lockWaitsOf(this.doc, scope, limit) : null
+  }
 }
 
 /** the experiences a source lists at most (the longest): a strip draws no more, a list shows fewer */
@@ -555,6 +565,7 @@ export class RemoteSource implements DataSource {
   private noIOHot = false
   private noIODensity = false
   private noExperiences = false
+  private noLockWaits = false
 
   readonly refs: RefImporter
 
@@ -839,6 +850,15 @@ export class RemoteSource implements DataSource {
     }
   }
 
+  async lockWaits(scope: Scope, limit: number, signal?: AbortSignal): Promise<LockWaits | null> {
+    if (this.noLockWaits) return null
+    try {
+      return await this.get<LockWaits>('locks/waits', { limit: Math.max(1, Math.floor(limit)), ...scopeParams(scope, true) }, signal)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 404) { this.noLockWaits = true; return null }
+      throw err
+    }
+  }
 }
 
 // ---- hook ----------------------------------------------------------------------

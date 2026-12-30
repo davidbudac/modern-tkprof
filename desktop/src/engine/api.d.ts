@@ -2246,6 +2246,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/s/{id}/api/locks/waits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The enqueue waits in scope with the lock each names (the Timeline's lock queues)
+         * @description `analyze.LockWaitsOn`: an enqueue wait is a wait whose event's first parameter is named `name|mode` (the parameter names come with the events, so no event list is kept). Each row decodes it: `type` is the two high bytes of p1 as characters (TX, TM, ...; the hex of the two bytes when they are not printable), `mode` its low 16 bits (1 null, 2 row share, 3 row exclusive, 4 share, 5 share row exclusive, 6 exclusive), `id1` and `id2` are p2 and p3 (TX: usn * 65536 + slot, and the wrap; TM: the object number, and 0 or the partition). Rows are ordered by start (`tim - ela`), then as in the trace. With more than `limit` matches the longest are kept and `partial` is set; `total` and `us` are over all of them. The grouping into locked resources and queues is the client's.
+         */
+        get: operations["sliceLockWaits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6071,6 +6091,44 @@ export interface components {
                 };
             };
         };
+        /** @description analyze.LockWaits, the answer of api/locks/waits */
+        LockWaits: {
+            /** @description enqueue waits in scope */
+            total: number;
+            /** @description their time in µs, over all of them */
+            us: number;
+            /** @description more than the limit matched (rows are then the longest ones) */
+            partial: boolean;
+            /** @description by start (tim - ela), then in trace order */
+            rows: components["schemas"]["LockWait"][];
+        };
+        /** @description analyze.LockWait, one enqueue wait and the lock its parameters name */
+        LockWait: {
+            /** @description trace line of the WAIT */
+            line: number;
+            /** @description session context */
+            ctx: number;
+            /** @description statement id, -1 none */
+            stmt: number;
+            /** @description call id, -1 none */
+            call: number;
+            /** @description the wait's end, µs */
+            tim: number;
+            /** @description µs */
+            ela: number;
+            /** @description event id */
+            event: number;
+            /** @description the lock type (TX, TM, ...), from p1 */
+            type: string;
+            /** @description the mode asked for (1 null ... 6 exclusive), from p1 */
+            mode: number;
+            /** @description p2 */
+            id1: number;
+            /** @description p3 */
+            id2: number;
+            /** @description obj# of the WAIT line, -1 none */
+            obj: number;
+        };
     };
     responses: {
         /** @description bad request */
@@ -9291,6 +9349,47 @@ export interface operations {
                     "text/plain": string;
                 };
             };
+        };
+    };
+    sliceLockWaits: {
+        parameters: {
+            query?: {
+                /** @description rows at most (the longest waits above it) */
+                limit?: number;
+                /** @description scope start, tim in µs (a row is in when its [tim-ela, tim] overlaps the scope) */
+                from?: components["parameters"]["From"];
+                /** @description scope end, tim in µs (0 = open; not before from) */
+                to?: components["parameters"]["To"];
+                /** @description comma-separated context ids (at most 10000); empty or absent = every context; `-` = no context at all (an explicit empty set: no row is in scope) */
+                contexts?: components["parameters"]["Contexts"];
+                /** @description the event filter: comma-separated event ids (at most 1000); empty or absent = no filter. Only the calls one of these events happened in (whole: their own time, CPU and other waits) and the waits of the events between calls are in scope */
+                events?: components["parameters"]["Events"];
+                /** @description one statement id */
+                stmt?: components["parameters"]["Stmt"];
+                /** @description one event id (waits only) */
+                event?: components["parameters"]["Event"];
+                /** @description include idle waits */
+                idle?: components["parameters"]["Idle"];
+            };
+            header?: never;
+            path: {
+                /** @description session id (s + 12 hex digits) */
+                id: components["parameters"]["SessionID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the enqueue waits in scope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LockWaits"];
+                };
+            };
+            400: components["responses"]["SliceBadRequest"];
         };
     };
 }

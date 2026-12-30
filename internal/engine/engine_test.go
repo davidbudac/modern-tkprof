@@ -224,7 +224,7 @@ func get(h http.Handler, path string) resp {
 
 // endpoints are the slice endpoints.
 var endpoints = []string{"pivot", "timeline", "calls", "executions", "executions/detail", "waits", "waits/hist",
-	"waits/scatter", "waits/by", "profile", "statements", "stmt/roles", "stmt/waits", "stmt/spans", "stmt/waitspans", "io/map", "io/hot", "io/density"}
+	"waits/scatter", "waits/by", "profile", "statements", "stmt/roles", "stmt/waits", "stmt/spans", "stmt/waitspans", "io/map", "io/hot", "io/density", "locks/waits"}
 
 // queries are representative requests of every slice endpoint plus lines.
 func queries(t *testing.T, m *model.Model, ref http.Handler) []string {
@@ -249,6 +249,7 @@ func queries(t *testing.T, m *model.Model, ref http.Handler) []string {
 		"/api/at?file=0", "/api/at?file=0&line=0", "/api/at?file=9&line=1", "/api/at?file=0&line=2147483647",
 		"/api/search?file=0", "/api/search?file=9&q=x", "/api/search?file=0&q=(&regex=1",
 		"/api/plan", "/api/plan?stmt=x", "/api/plan?stmt=99999", "/api/plan?sql_id=nosuch",
+		"/api/locks/waits", "/api/locks/waits?limit=2&contexts=0", "/api/locks/waits?limit=0",
 	}
 	for fi, fe := range m.File.Files {
 		last := fe.Lines

@@ -180,8 +180,8 @@ func TestContractRoutes(t *testing.T) {
 			t.Errorf("%s documents %s, which the engine does not serve", contractFile, r)
 		}
 	}
-	if n := len(slices.DeleteFunc(slices.Clone(have), func(r string) bool { return !strings.Contains(r, sessionPrefix+"/api/") })); n != 52 {
-		t.Errorf("%d session routes, want doc, report, the 22 slice endpoints, the 12 line endpoints, the 3 cut endpoints, ref (status, apply, script, paste), brief, the assist tools, the 2 opt routes and the 5 diag routes", n)
+	if n := len(slices.DeleteFunc(slices.Clone(have), func(r string) bool { return !strings.Contains(r, sessionPrefix+"/api/") })); n != 53 {
+		t.Errorf("%d session routes, want doc, report, the 23 slice endpoints, the 12 line endpoints, the 3 cut endpoints, ref (status, apply, script, paste), brief, the assist tools, the 2 opt routes and the 5 diag routes", n)
 	}
 }
 
@@ -295,6 +295,7 @@ func TestContractSchemas(t *testing.T) {
 		"DiagDeadlock": diag.Deadlock{}, "DiagDeadlockGraph": diag.DeadlockGraph{}, "DiagDeadlockRow": diag.DeadlockRow{}, "DiagDeadlockParty": diag.DeadlockParty{},
 		"DiagDeadlockCycle": diag.DeadlockCycle{}, "DiagDeadlockEdge": diag.DeadlockEdge{}, "DiagDeadlockSession": diag.DeadlockSession{}, "DiagDeadlockVictim": diag.DeadlockVictim{},
 		"DiagDeadlockRowsWaited": diag.DeadlockRowsWaited{}, "DiagDeadlockRowWaits": diag.DeadlockRowWaits{}, "DiagDeadlockDump": diag.DeadlockDump{}, "DiagPath": diag.Path{},
+		"LockWaits": analyze.LockWaits{}, "LockWait": analyze.LockWait{},
 	} {
 		p := lookup(keys, "components", "schemas", name, "properties")
 		if p < 0 {

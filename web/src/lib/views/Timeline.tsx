@@ -9,8 +9,8 @@ import { callKindName, NONE, type ID } from '../data/types'
 import { groupIndex, groupOf, kindGroups, phaseBackground } from '../data/callkinds'
 import { phasePattern } from '../components/phaseBrush'
 import { fmtDur, fmtInt, fmtWall, fmtCompact, preview, escHtml } from '../data/format'
-import { scopeOf } from '../state/store'
-import { useAxis, useScopedStatements, scopeKey, stmtInScope } from '../data/scopedstmts'
+import { scopeOf, type State } from '../state/store'
+import { useAxis, useScopedStatements, scopeKey, stmtInScope, waitScopeKey } from '../data/scopedstmts'
 import { useStore, useActions } from '../state/session'
 import { sourceOf, useSourceQuery, type Bar } from '../data/source'
 import { Chart } from '../components/Chart'
@@ -22,6 +22,7 @@ import { NoteEditor, NoteBox } from '../components/Note'
 import { makeAnnotation } from '../data/annotations'
 import { sessionsOf } from '../data/response'
 import { SessionLanes } from './SessionLanes'
+import { LockQueues } from './LockQueues'
 import '../styles/timeline.css'
 
 echarts.use([CustomChart])
@@ -68,6 +69,19 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
   const scope = scopeOf(state)
   const query = useSourceQuery(source, scopeKey(scope),
     (signal) => (source.ready ? source.calls(scope, signal) : null), 'calls')
+  // `by lock` is offered when the selection has enqueue waits: asked once per scope, without the window (dragging one on a strip
+  // must not take the mode away); while the answer is on its way a stored `by lock` stays
+  const lockScope = { ...scope, window: null }
+  const lockQ = useSourceQuery(source, `lockany:${waitScopeKey(lockScope)}`,
+    (signal) => (source.ready ? source.lockWaits(lockScope, 1, signal) : null), 'lockany')
+  const hasLocks = lockQ.data ? lockQ.data.total > 0 : by === 'lock' && lockQ.loading
+  // the lane modes this trace can show (PLAN-VIEWS-2 § 7 Q4): the segment is drawn for two or more
+  const modes: { key: State['timelineBy']; label: string; title: string }[] = [
+    { key: 'statement', label: 'by statement', title: 'a lane per statement: its calls' },
+    ...(manySessions ? [{ key: 'session' as const, label: 'by session', title: 'a lane per session: its CPU and waits over time' }] : []),
+    ...(hasLocks ? [{ key: 'lock' as const, label: 'by lock', title: 'a row per locked resource: the sessions that waited for it, and in what order they were released' }] : []),
+  ]
+  const shown = modes.some((m) => m.key === by) ? by : 'statement'   // a stored mode the trace cannot show falls back
   const picked = useMemo(() => {
     const p = query.data
     if (!p) return null
@@ -177,17 +191,17 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
         <header>
           <h2>Timeline</h2>
           <span className="hint">
-            {by === 'session' ? 'a lane per session: CPU and waits by class · drag: set window · a name: only that session'
+            {shown === 'session' ? 'a lane per session: CPU and waits by class · drag: set window · a name: only that session'
+              : shown === 'lock' ? 'a row per locked resource: the waits for it, stacked by arrival · drag: set window · a resource: its queue'
               : <>{picked.sampled
                 ? `${fmtInt(picked.bars.length)} longest of ${fmtInt(picked.total)} calls; set a window for all`
                 : `${fmtInt(picked.total)} calls${win ? ' in window' : ''}`}
               {lanes.list.length > MAX_LANES ? ` · lanes for top ${MAX_LANES} statements` : ''}</>}
           </span>
-          {manySessions && (
+          {modes.length >= 2 && (
             <span className="tools">
               <span className="seg" role="group" aria-label="Lanes">
-                <button aria-pressed={by === 'statement'} onClick={() => setBy('statement')} title="a lane per statement: its calls">by statement</button>
-                <button aria-pressed={by === 'session'} onClick={() => setBy('session')} title="a lane per session: its CPU and waits over time">by session</button>
+                {modes.map((m) => <button key={m.key} aria-pressed={shown === m.key} onClick={() => setBy(m.key)} title={m.title}>{m.label}</button>)}
               </span>
             </span>
           )}
@@ -196,7 +210,7 @@ export function Timeline({ doc }: { doc: TraceDoc }) {
         <WindowNotes doc={doc} />
         <Minimap doc={doc} height={40} />
         <ExperienceStrip doc={doc} axis={{ base: doc.span.firstTim, span: doc.spanUs() }} gutter={false} />
-        {by === 'session' && manySessions ? <SessionLanes doc={doc} /> : <>
+        {shown === 'session' ? <SessionLanes doc={doc} /> : shown === 'lock' ? <LockQueues doc={doc} /> : <>
           <div className="lane-legend" role="list" aria-label="Call kinds">
             {kindGroups.map((g) => (
               <span className="k" role="listitem" key={g.id}><i className="swatch phase-swatch" style={{ background: phaseBackground(g.id) }} />{g.label}</span>

@@ -1,0 +1,81 @@
+/* Lock queues (views/LockQueues.tsx): the Timeline's "by lock". A table of locked resources with a strip of their waits, and one
+   resource's staircase. The hue is the wait class of the event; the mode is a pattern, and only when more than one occurs. */
+.lq { display: flex; flex-direction: column; gap: var(--sp-2); }
+.lq.stale .lq-tbl { opacity: 0.6; transition: opacity var(--dur); }
+.lq-legend .dim { color: var(--ink-2); }
+.lq-legend .lq-mode { background: var(--ink-2); }
+.lq-legend .lq-mode.hatch { background: repeating-linear-gradient(135deg, var(--ink-2) 0 2px, transparent 2px 4px); }
+
+/* a main column too narrow for the columns and a strip scrolls the table sideways (wider, the header stays stuck to the page) */
+@container main (width < 56rem) { .lq-scroll { overflow-x: auto; overscroll-behavior-x: contain; } }
+/* the columns keep their content's width, the strips take the rest */
+.lq-tbl > thead > tr > th:not(.grow) { inline-size: 1%; }
+.lq-tbl > thead > tr > th { cursor: default; }
+.lq-tbl > thead > tr > th[aria-sort] { cursor: pointer; }
+.lq-tbl > tbody > tr > td { vertical-align: middle; }
+.lq-tbl > thead > tr > th.lq-axis-cell, .lq-tbl td.lq-fig { padding: 0; min-inline-size: 14rem; }
+.lq-tbl > thead > tr > th.lq-axis-cell { font-weight: 400; cursor: default; }
+.lq-tbl td.lq-fig {
+  position: relative; cursor: crosshair; user-select: none; touch-action: none;
+  background-image: linear-gradient(to right, var(--ruling) 1px, transparent 1px); background-repeat: repeat-x;
+}
+.lq-strip { display: block; inline-size: 100%; pointer-events: none; }
+.lq-strip rect { fill: currentColor; }
+.lq-strip rect.hatch { fill-opacity: 0.45; }
+
+.lq-res { display: flex; align-items: baseline; gap: var(--sp-2); }
+.lq-toggle { display: inline-flex; align-items: baseline; gap: 0.3rem; border: 0; border-radius: 2px; padding: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; }
+.lq-toggle:hover, .lq-toggle:active { background: none; }
+.lq-toggle i { font-style: normal; color: var(--ink-3); inline-size: 0.8em; }
+.lq-toggle .mono { font-family: var(--font-mono); font-size: 0.92em; text-decoration: underline; text-decoration-color: color-mix(in oklch, currentColor 30%, transparent); text-underline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .lq-toggle:hover .mono { text-decoration-color: currentColor; } }
+.lq-res .obj { font-size: var(--text-xs); }
+.lq-tbl tbody tr.lq-open { background: var(--wash); border-block-end: 0; }
+.lq-tbl tbody tr.lq-detail > td { white-space: normal; padding: var(--sp-2) var(--sp-4) var(--sp-4) var(--sp-5); background: var(--surface); }
+
+/* ---- one resource's staircase ---- */
+.lq-stairs { display: flex; flex-direction: column; gap: var(--sp-2); }
+.lq-stairs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-3); color: var(--ink-2); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.lq-stairs-head b { color: var(--ink); font-weight: 600; }
+.lq-step { margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--sp-2); }
+.lq-step button { padding: 0 0.45rem; line-height: 1.3; }
+
+.lq-stair { inline-size: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+/* it sits in a cell of the .tbl above, whose header and number rules reach it: these selectors outweigh them */
+table.lq-stair thead th { position: static; background: none; border-block-end: 1px solid var(--hairline-strong); padding: 0.15rem 0.5rem; vertical-align: bottom; white-space: nowrap; inline-size: 1%; cursor: default; }
+table.lq-stair thead th.lq-plot-h { padding: 0; inline-size: 40%; }
+table.lq-stair thead th.lq-plot-h + th.lq-plot-h { inline-size: 34%; }
+.lq-stair td { padding: 0 0.5rem; block-size: 20px; vertical-align: middle; white-space: nowrap; border-block-end: 1px solid var(--hairline); }
+.lq-stairs table.lq-stair th.num:not(.grow), .lq-stairs table.lq-stair td.num:not(.bar) { padding-inline-start: 0.5rem; }
+.lq-stair tbody tr:last-child td { border-block-end: 0; }
+.lq-stair td.mono { font-family: var(--font-mono); font-size: 0.92em; }
+.lq-stair .dim { color: var(--ink-3); }
+.lq-stair tr.lq-cand td { color: var(--ink-2); font-size: var(--text-xs); border-block-end-color: var(--hairline-strong); }
+
+/* an axis of a staircase: what it counts from, and the ticks' offsets under it */
+.lq-ax { position: relative; block-size: 2.1rem; border-inline-start: 1px solid var(--hairline); font-weight: 400; color: var(--ink-3); }
+.lq-ax i { position: absolute; inset-block-start: 0; inset-inline-start: 0.4rem; font-style: normal; }
+.lq-ax span { position: absolute; inset-block-end: 0.1rem; transform: translateX(-50%); white-space: nowrap; }
+.lq-ax span.first { transform: none; padding-inline-start: 0.25rem; }
+
+.lq-stair td.lq-plot { position: relative; padding: 0; border-inline-start: 1px solid var(--hairline); overflow-x: clip; }
+.lq-stair td.lq-plot.z { background: color-mix(in srgb, var(--surface-sunken) 60%, transparent); }
+.lq-bar { position: absolute; inset-block: 5px; min-inline-size: 2px; border-radius: 1.5px; background: currentColor; }
+.lq-bar.hatch { background: repeating-linear-gradient(135deg, currentColor 0 3px, transparent 3px 6px); }
+.lq-bar.tail { opacity: 0.4; border-radius: 0; }
+/* a release: where a wait ended */
+.lq-rel { position: absolute; inset-block: 2px; inline-size: 2px; margin-inline-start: -1px; background: currentColor; }
+.lq-stair td.lq-gapcol { color: var(--ink-2); text-align: end; }
+
+/* a commit or rollback of another session: a candidate, drawn in ink, not in the waits' hue */
+.lq-tick { position: absolute; inset-block: 2px; inline-size: 9px; margin-inline-start: -4.5px; border: 0; border-radius: 0; padding: 0; background: none; color: var(--ink); cursor: pointer; }
+span.lq-tick { cursor: default; }
+.lq-tick:hover, .lq-tick:active { background: none; }
+.lq-tick::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 3.75px; inline-size: 1.5px; background: currentColor; }
+.lq-tick.rb::before { background: repeating-linear-gradient(to bottom, currentColor 0 3px, transparent 3px 5px); }
+@media (hover: hover) and (pointer: fine) { button.lq-tick:hover::before { inline-size: 3px; inset-inline-start: 3px; } }
+.lq-tick:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.lq-tick span { position: absolute; inset-block-start: 1px; inset-inline-start: 9px; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--ink-2); white-space: nowrap; }
+.lq-tick span.left { inset-inline-start: auto; inset-inline-end: 9px; }
+
+.lq-caption { color: var(--ink-2); font-size: var(--text-sm); max-inline-size: 100ch; }

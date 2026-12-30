@@ -3871,6 +3871,45 @@ paths:
             text/plain:
               schema:
                 type: string
+  /s/{id}/api/locks/waits:
+    get:
+      operationId: sliceLockWaits
+      summary: The enqueue waits in scope with the lock each names (the Timeline's lock queues)
+      description: >-
+        `analyze.LockWaitsOn`: an enqueue wait is a wait whose event's first parameter is named `name|mode` (the
+        parameter names come with the events, so no event list is kept). Each row decodes it: `type` is the two
+        high bytes of p1 as characters (TX, TM, ...; the hex of the two bytes when they are not printable), `mode`
+        its low 16 bits (1 null, 2 row share, 3 row exclusive, 4 share, 5 share row exclusive, 6 exclusive), `id1`
+        and `id2` are p2 and p3 (TX: usn * 65536 + slot, and the wrap; TM: the object number, and 0 or the
+        partition). Rows are ordered by start (`tim - ela`), then as in the trace. With more than `limit` matches
+        the longest are kept and `partial` is set; `total` and `us` are over all of them. The grouping into locked
+        resources and queues is the client's.
+      parameters:
+        - $ref: "#/components/parameters/SessionID"
+        - name: limit
+          in: query
+          description: rows at most (the longest waits above it)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200000
+            default: 20000
+        - $ref: "#/components/parameters/From"
+        - $ref: "#/components/parameters/To"
+        - $ref: "#/components/parameters/Contexts"
+        - $ref: "#/components/parameters/Events"
+        - $ref: "#/components/parameters/Stmt"
+        - $ref: "#/components/parameters/Event"
+        - $ref: "#/components/parameters/Idle"
+      responses:
+        "200":
+          description: the enqueue waits in scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LockWaits"
+        "400":
+          $ref: "#/components/responses/SliceBadRequest"
 components:
   securitySchemes:
     bearer:
@@ -10987,3 +11026,63 @@ components:
                   type: array
                   items:
                     type: object
+    LockWaits:
+      type: object
+      description: analyze.LockWaits, the answer of api/locks/waits
+      required: [total, us, partial, rows]
+      properties:
+        total:
+          type: integer
+          description: enqueue waits in scope
+        us:
+          type: integer
+          description: their time in µs, over all of them
+        partial:
+          type: boolean
+          description: more than the limit matched (rows are then the longest ones)
+        rows:
+          type: array
+          description: by start (tim - ela), then in trace order
+          items:
+            $ref: "#/components/schemas/LockWait"
+    LockWait:
+      type: object
+      description: analyze.LockWait, one enqueue wait and the lock its parameters name
+      required: [line, ctx, stmt, call, tim, ela, event, type, mode, id1, id2, obj]
+      properties:
+        line:
+          type: integer
+          description: trace line of the WAIT
+        ctx:
+          type: integer
+          description: session context
+        stmt:
+          type: integer
+          description: statement id, -1 none
+        call:
+          type: integer
+          description: call id, -1 none
+        tim:
+          type: integer
+          description: the wait's end, µs
+        ela:
+          type: integer
+          description: µs
+        event:
+          type: integer
+          description: event id
+        type:
+          type: string
+          description: the lock type (TX, TM, ...), from p1
+        mode:
+          type: integer
+          description: the mode asked for (1 null ... 6 exclusive), from p1
+        id1:
+          type: integer
+          description: p2
+        id2:
+          type: integer
+          description: p3
+        obj:
+          type: integer
+          description: obj# of the WAIT line, -1 none

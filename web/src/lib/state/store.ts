@@ -120,7 +120,7 @@ export interface State {
   /** the Overview lanes' zoom stack: the last entry is the range they show (padded, see `zoomedAxis`), `[]` the whole axis; visual only, not a filter */
   lanesZoom: TimeWindow[]
   /** the Timeline's lanes: a lane per statement or per session (a set with more than one session) */
-  timelineBy: 'statement' | 'session'
+  timelineBy: 'statement' | 'session' | 'lock' | 'cursor'
   contexts: Set<ID> | null // explicit context selection (Sessions view); null = all
   /** input files whose traces the views show (Files panel); null = all. The server filter is `scopeOf(state).contexts`. */
   files: Set<number> | null

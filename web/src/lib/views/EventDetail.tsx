@@ -1,6 +1,7 @@
 import { useConsoleLayout } from './consoleLayout'
 import { useMemo } from 'react'
 import { isBlockIO } from '../data/iomap'
+import { isEnqueue } from '../data/lockqueue'
 import type { EChartsOption } from 'echarts'
 import type { TraceDoc } from '../data/doc'
 import { StmtLink } from '../components/StmtLink'
@@ -103,6 +104,7 @@ export function EventDetail({ doc, id }: { doc: TraceDoc; id: ID }) {
         <dt>Class</dt><dd>{ev.class || 'unknown'}{ev.idle ? ' (idle)' : ''}</dd>
         <dt>Parameters</dt><dd className="mono">{[ev.p1Name, ev.p2Name, ev.p3Name].filter(Boolean).join(' · ') || '–'}</dd>
         {source.ready && isBlockIO(ev) && <><dt>I/O map</dt><dd><button type="button" className="link" onClick={() => actions.showBlocks({ event: id })} title="the I/O map, filtered to this event">the file blocks these waits read or wrote</button></dd></>}
+        {source.ready && isEnqueue(ev) && <><dt>Lock queues</dt><dd><button type="button" className="link" onClick={() => { actions.setTimelineBy('lock'); actions.setView('timeline') }} title="the Timeline by lock: a row per locked resource, the sessions that waited for it">the resources these waits queued for</button></dd></>}
         {agg && <><dt>Whole trace</dt><dd>{fmtInt(agg.count)} waits · {fmtDur(agg.us)} · avg {fmtDur(agg.us / agg.count)} · max {fmtDur(agg.maxUs)}</dd></>}
         {(state.window || state.contexts || state.files || state.events) && <><dt>In filter</dt><dd>{fmtInt(filteredCount)} waits · {fmtDur(total)}</dd></>}
       </dl>

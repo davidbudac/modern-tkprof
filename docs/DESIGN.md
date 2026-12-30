@@ -2360,3 +2360,65 @@ think time) and lets any of them become the scope.
 - **Not done (open)**: a pivot dimension `island`, an MCP `experiences` tool, other boundaries (`xct`, a change of
   module/action), a histogram of the experiences' durations, *Cut this experience* in the desktop app, experiences in
   an aggregate document without facts (`html -aggregate`).
+
+## Lock queues (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` § 7: the Timeline "by lock")
+
+A trace of a session that waited for a lock says what it waited for and for how long; a set of traces says who else
+waited for the same thing, in what order they arrived and in what order they were let go. The Timeline's third lane
+mode draws that: a row per locked resource, and one resource opened as a staircase.
+
+- **No new tab.** It is a value of the Timeline's lane mode (`timelineBy`: `by statement | by session | by lock`), under
+  the same minimap, window bar and experience strip. The segment is drawn when the trace can show two or more modes;
+  `by session` needs more than one session, `by lock` needs an enqueue wait in the selected files and sessions (one
+  request with `limit=1`, without the window, so a window does not take the mode away). A stored mode the trace cannot
+  show falls back to `by statement`. The mode stays in the store (in memory, per tab in the desktop app), not in the
+  URL hash, as `by session` does.
+- **An enqueue wait** is a wait whose event's first parameter is named `name|mode`: classified by the parameter name,
+  as the I/O map classifies block I/O, not by a list of events. The lock type is the two high bytes of p1 as characters
+  (written `0xHHHH` when they are not printable), the mode its low 16 bits. One decoder in Go (`analyze.EnqueueOf`) and
+  one in TS (`enqueueOf`, by division: p1 can exceed 2³¹), tested on the same list.
+- **A resource** is (type, p2, p3). `TX usn.slot.wrap` (usn = p2 >> 16, slot = p2 & 0xffff, wrap = p3); `TM` by its
+  object (p2, named from the reference bundle or the plans when known); any other type `TYPE p2.p3`. The object
+  beside a resource that is not a TM is the first `obj#` its wait lines carry: for a row lock that is the table of the
+  row, for other types it is what the session touched last and is shown dimmed.
+- **A queue** is a resource with waits of two or more sessions that overlap. The waits of a resource are cut into
+  groups that overlap transitively (a new group starts when a wait starts at or after every earlier end). *Sessions*,
+  *Waits*, *Total* and *Longest* are of the resource; **Drain** (last release − first release) and **In order**
+  (released in the order of arrival) are of its last group, the one the opened row shows first; a resource whose
+  waits never overlap has neither.
+- **No holder is named.** The trace records who waited and when, not who held the lock. The commits and rollbacks of
+  the sessions that do not wait in the group (`XCTEND`, same clock) are drawn as ticks over the staircase, in ink and
+  not in the waits' hue, as candidates and no more. The caption says so, and that the time from such a commit to a
+  release is the lock's hand-off plus the waiter's wake-up, which the trace cannot tell apart.
+- **No rule calls a queue abnormal.** Depth, drain and order are written; the reader judges.
+- **Row lock waits stay "Other waits"** (the user, 2026-12-30): the hue of a lock type is the role of its event's wait
+  class, no new colour role. The mode is a pattern (reduced opacity in the strip, a hatch in the staircase) and a
+  legend entry only when more than one mode occurs in the answer.
+- **The layout is a table with a figure column**, because a queue lasts a second in a minute of trace: resource,
+  mode, sessions, waits, total, longest, drain, in order, and a strip on the scope's time axis (the window when one
+  is set) with a thin bar per wait, stacked by arrival. Sorted by total wait; every head sorts. A drag on a strip sets
+  the window, a click clears it, as the session lanes do.
+- **Every row opens**, not only a queue's (the plan had the staircase empty for one waiter): the opened row is where a
+  wait reaches its session, its statement and its trace line, and nothing may be hover-only. It shows the group's own
+  range with a bar per waiter by arrival, and beside it the same bars' ends on an axis around the releases (from
+  max(250 µs, 25 % of the drain) before the first to max(50 µs, 8 %) after the last), with the gap from the release
+  before it written in a column: a drain of a millisecond cannot be read on an axis of half a second. A resource with
+  several groups has a stepper (the last group first). At most 40 bars and the 200 ticks nearest the releases are
+  drawn; the counts say when there are more.
+- **One clock.** `tim` values of two clocks do not compare. The clock with the most enqueue waits is drawn; the waits
+  on other clocks are counted in a callout.
+- **Limits.** The endpoint returns the waits by start, 20,000 by default (`limit`, at most 200,000). Over the limit
+  the rows are the longest waits (ties: the earlier), `partial` is set, the totals are still of all, and the view
+  says so. The grouping into resources is done in TS for both sources, so the standalone report and the engine give
+  the same table.
+- **One session** still gets the table: every resource has one waiter, Drain and In order are empty and the legend
+  says "one session: waits only". A trace without enqueue waits does not offer the mode.
+- **Longest calls** stay under the lanes in this mode, as in `by session`: they follow the window a strip sets.
+- **States**: no fact tables (`html -aggregate`) → a callout; an engine without the route (404) → "not available",
+  asked once; no enqueue wait in the scope → a line saying so.
+- **Acceptance** (`testdata/sets/lock_episodes_big`, the tests assert it): 123 waits, 36,443,068 µs, all TX mode 6;
+  42 resources, 18 queues; deepest `TX 9.1.26468` with 10 waiters (3,305,916 µs, drain 1,248 µs); most expensive
+  `TX 5.32.25930` (9 waiters, 7,525,564 µs); largest drain 1,286 µs (`TX 4.7.22193`); release order = arrival order
+  in the deepest three. `io_waits.trc`: three KO waits of one session.
+- **Not done (open)**: a pivot dimension for the lock; the holder from `v$lock` or an ASH sample (not in a 10046
+  trace); a lane per waiter coloured by statement; the mode in the URL hash.
