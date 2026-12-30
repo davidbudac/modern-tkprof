@@ -51,14 +51,18 @@ func TestFindingsDocsCurrent(t *testing.T) {
 	}
 	tr := "../../testdata/traces/19c/"
 	sets := map[string][]string{
-		"io_waits":        {tr + "io_waits.trc"}, // also the Dialogue's fixture (dialogue.test.ts)
-		"multisession":    {tr + "multisession_a.trc", tr + "multisession_b.trc"},
-		"nasty_sql":       {tr + "nasty_sql.trc"}, // the plan advisor's INLIST ITERATOR case (advisor.test.ts)
-		"parallel":        {tr + "parallel.trc", tr + "parallel_slave.trc"},
-		"plan_change":     {tr + "plan_change.trc"},
-		"plsql_recursive": {tr + "plsql_recursive.trc"},
-		"two_boots":       {tr + "basic_binds.trc", tr + "bind_types.trc"}, // tim 12.27 h apart: two instance starts
-		"workload":        {"../../testdata/sets/workload"},
+		"cursor_cache":      {tr + "cursor_cache.trc"},                 // closes of type 0, 1 and 3 (the cursor ledger)
+		"io_waits":          {tr + "io_waits.trc"},                     // also the Dialogue's fixture (dialogue.test.ts)
+		"lock_episodes_big": {"../../testdata/sets/lock_episodes_big"}, // 11 sessions queueing on row locks (the swarm, the lock queues)
+		"multisession":      {tr + "multisession_a.trc", tr + "multisession_b.trc"},
+		"nasty_sql":         {tr + "nasty_sql.trc"}, // the plan advisor's INLIST ITERATOR case (advisor.test.ts)
+		"parallel":          {tr + "parallel.trc", tr + "parallel_slave.trc"},
+		"pinx_worker_w01":   {tr + "pinx_worker_w01.trc"}, // 13,156 calls, every close of type 3 (the cursor ledger)
+		"plan_change":       {tr + "plan_change.trc"},
+		"plsql_recursive":   {tr + "plsql_recursive.trc"},
+		"think_time":        {tr + "think_time.trc"},                         // client pauses of 0.2 to 4 s (the client rhythm)
+		"two_boots":         {tr + "basic_binds.trc", tr + "bind_types.trc"}, // tim 12.27 h apart: two instance starts
+		"workload":          {"../../testdata/sets/workload"},
 	}
 	for name, paths := range sets {
 		t.Run(name, func(t *testing.T) {
