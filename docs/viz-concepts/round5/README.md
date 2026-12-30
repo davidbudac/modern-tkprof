@@ -24,3 +24,6 @@ Observed on the way, not traced to engine code:
   large private trace (it often points at a later CLOSE of the same cursor);
 - idle `PL/SQL lock timer` waits carry the obj# of earlier I/O (150 ms on MTK_ORDERS in the workload set);
 - `owner` on plan lines and `object_name` on waits are empty in these exports.
+
+Implementation plan: `docs/PLAN-VIEWS-2.md`. Its acceptance numbers, recomputed on committed fixtures under the
+app's definitions, are in `acceptance.md` here (`2-swarm/acceptance.py` prints the Swarm ones).

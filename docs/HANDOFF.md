@@ -490,6 +490,12 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 - **History**: the stray 32 MB `mtkprof` binary (removed in `a89bc12`) is still in the history of the now
   public repo; rewriting it means a force-push.
 
+### Five more views (2026-12-30; `docs/PLAN-VIEWS-2.md`)
+
+Planned, not started: Swarm, Client rhythm, Queue, Cursor ledger, Object matrix, from the round 5 mock-ups in
+`docs/viz-concepts/round5/` (acceptance numbers in its `acceptance.md`). Four need a new GET endpoint; none needs a
+cache-format bump. Three questions for the user are in the plan's § 10.
+
 ### Trace sets: clocks and the set check (2026-12-16; DESIGN § Inputs, ARCHITECTURE § Trace sets)
 
 - **Single-offset callers.** `Model.WallOf(tim)` anchors every tim with the span's first offset; across tim clocks
