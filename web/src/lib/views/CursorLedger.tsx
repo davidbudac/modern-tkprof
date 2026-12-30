@@ -13,8 +13,9 @@ import { Shimmer } from '../components/motion'
 import { StmtLink } from '../components/StmtLink'
 import { LineRef } from '../components/LineRef'
 import { clockOffsetUs } from '../data/sessionlanes'
+import { sessionsOf } from '../data/response'
 import {
-  closeTypeLabel, ledgerLanes, ledgerLayout, ledgerSum, parseLabel, topKind, LEDGER_LIMIT,
+  closeTypeLabel, ledgerLanes, ledgerLayout, ledgerSum, ledgerQueryKeys, parseLabel, parseNote, topKind, LEDGER_LIMIT,
   type CursorLife, type CursorStmtStat, type LedgerLane, type LedgerMark, type LedgerOrder,
 } from '../data/cursorlives'
 import '../styles/timeline.css'
@@ -86,13 +87,17 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
 
   const source = sourceOf(doc)
   // the event filter is not part of the key: a life is whole or not there (the figure says so)
-  const q = useSourceQuery(source, `ledger:${scopeKey({ window: scope.window, contexts: scope.contexts, events: null })}:${stmtSel ?? ''}`,
-    (signal) => (source.ready ? source.cursorLives(scope, { stmt: stmtSel ?? undefined, limit: LEDGER_LIMIT }, signal) : null), 'ledger')
+  const qk = ledgerQueryKeys(scopeKey({ window: scope.window, contexts: scope.contexts, events: null }), stmtSel)
+  const q = useSourceQuery(source, qk.key,
+    (signal) => (source.ready ? source.cursorLives(scope, { stmt: stmtSel ?? undefined, limit: LEDGER_LIMIT }, signal) : null), qk.keep)
   const lives = q.data
+  // the answer of another window or selection, kept while this one loads: dimmed, said to be updating, and not to be picked from
+  const stale = q.stale
   const ledger = useMemo(() => {
     if (!lives) return null
     const files = doc.file.files ?? []
-    return ledgerLanes(lives, { max: MAX_LANES, order, clockOf: (ctx) => files[doc.contexts[ctx]?.fileIdx ?? 0]?.clock ?? 0 })
+    const sess = sessionsOf(doc).of
+    return ledgerLanes(lives, { max: MAX_LANES, order, clockOf: (ctx) => files[doc.contexts[ctx]?.fileIdx ?? 0]?.clock ?? 0, sessionOf: (ctx) => sess[ctx] ?? -1 - ctx })
   }, [doc, lives, order])
   const rows = useMemo<LedgerLane[]>(() => (ledger ? (ledger.rest ? [...ledger.lanes, ledger.rest] : ledger.lanes) : []), [ledger])
   const sum = useMemo(() => (lives ? ledgerSum(lives.stmts) : null), [lives])
@@ -123,11 +128,11 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
 
   // the picked mark: the one that holds the picked life now (a narrower axis splits a cell, the life stays picked)
   const picked = useMemo(() => {
-    if (!pick) return null
+    if (!pick || stale) return null
     const li = rows.findIndex((l) => l.key === pick.lane)
     const mark = li < 0 ? undefined : layout[li]?.marks.find((m) => m.lives.some((l) => l.line === pick.line && l.ctx === pick.ctx))
     return mark ? { lane: rows[li], li, mark } : null
-  }, [pick, rows, layout])
+  }, [pick, stale, rows, layout])
   // Esc drops the pick: after an open line viewer (the shell's Esc chain closes that), before the rest of the chain (the window)
   useEffect(() => {
     if (!picked) return
@@ -146,7 +151,7 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
     return r ? base + Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * span : base
   }
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0) return
+    if (e.button !== 0 || stale) return // marks of another scope: nothing to pick, and the axis is about to change
     const g = (e.target as Element).closest?.('[data-mark]')
     const lane = rows[Number(g?.getAttribute('data-lane') ?? -1)]
     const first = lane && layout[rows.indexOf(lane)]?.marks[Number(g?.getAttribute('data-mark'))]?.lives[0]
@@ -214,8 +219,9 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
 
   return (
     <>
-      <p className="ledger-sum" aria-label="Cursor lives in the selection">
-        <span><b>{fmtInt(sum.lives)}</b> {sum.lives === 1 ? 'life' : 'lives'} in {fmtInt(lives.calls)} calls</span>
+      <p className={'ledger-sum' + (stale ? ' stale' : '')} aria-label="Cursor lives in the selection" aria-busy={stale || undefined}>
+        {stale && <span className="ledger-wait"><Shimmer>updating…</Shimmer></span>}
+        <span title="the calls that make up these lives; XCTEND and the calls on cursor #0 belong to no life, so the trace has more"><b>{fmtInt(sum.lives)}</b> {sum.lives === 1 ? 'life' : 'lives'} in their {fmtInt(lives.calls)} {lives.calls === 1 ? 'call' : 'calls'}</span>
         <span><b>{fmtInt(sum.soft + sum.hard)}</b> PARSE calls, <b className={sum.hard ? 'hot' : undefined}>{fmtInt(sum.hard)}</b> hard</span>
         <span><b>{fmtInt(sum.noParse)}</b> ({fmtPct(sum.noParse, sum.lives)}) with no PARSE call</span>
         <span>closes: <b>{fmtInt(sum.close[0])}</b> hard · <b>{fmtInt(sum.close[1])}</b> put into the cache{sum.close[2] > 0 && <> · <b>{fmtInt(sum.close[2])}</b> in place of another</>} · <b>{fmtInt(sum.close[3])}</b> already cached{sum.open > 0 && <> · <b>{fmtInt(sum.open)}</b> never closed</>}</span>
@@ -243,9 +249,9 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
         <p className="callout">{`The first ${fmtInt(lives.rows.length)} of ${fmtInt(lives.total)} lives are drawn (by start); the counts are of all. Set a window to see the later ones.`}</p>
       )}
       {ledger.otherLives > 0 && (
-        <p className="callout">{`${fmtInt(ledger.otherLives)} ${ledger.otherLives === 1 ? 'life' : 'lives'} of sessions on another tim clock are counted but not drawn: their tim values do not compare with these. Select their files to see them.`}</p>
+        <p className="callout">{`${fmtInt(ledger.otherLives)} ${ledger.otherLives === 1 ? 'life' : 'lives'} of ${fmtInt(ledger.otherSessions)} ${ledger.otherSessions === 1 ? 'session' : 'sessions'} on another tim clock ${ledger.otherLives === 1 ? 'is' : 'are'} counted but not drawn: the lanes show the clock with the most sessions, and tim values of two clocks do not compare. Select their files to see them.`}</p>
       )}
-      <div className={'lanes curledger' + (q.loading ? ' stale' : '')}>
+      <div className={'lanes curledger' + (q.loading ? ' stale' : '')} aria-busy={stale || undefined}>
         <div className="lanes-labels ledger-left">
           <div className="ledger-head" style={{ height: HEAD_H }}>
             <span className="t">statement</span>
@@ -320,7 +326,7 @@ export function CursorLedger({ doc }: { doc: TraceDoc }) {
       </div>
       {picked && <Picked doc={doc} lane={picked.lane} mark={picked.mark} stamp={stamp} onClose={() => setPick(null)}
         onZoom={() => { const pad = Math.max((picked.mark.to - picked.mark.from) * 0.5, 200); actions.setWindow({ startTim: picked.mark.from - pad, endTim: picked.mark.to + pad }) }} />}
-      {restOpen && ledger.rest && (
+      {restOpen && ledger.rest && !stale && (
         <div className="tbl-wrap ledger-rest">
           <table className="tbl">
             <thead><tr>
@@ -356,8 +362,8 @@ function Picked({ doc, lane, mark, stamp, onClose, onZoom }: { doc: TraceDoc; la
         <header><b>Cursor life</b> <StmtLink doc={doc} id={l.stmt} /> <span className="dim">cursor #{l.number} · session {sessionLabel(doc.contexts[l.ctx] ?? { sessionId: '', process: '' })}</span>{close}</header>
         <dl>
           <dt>From</dt><dd>{stamp(l.start)}, {fmtDur(l.end - l.start)} to its {l.close < 0 ? 'last call' : 'CLOSE'} · first call at {line(l)}</dd>
-          <dt>Parse</dt><dd>{parseLabel[l.parse]}{l.parse > 0 && <>, {fmtDur(l.parseUs)} elapsed (its recursive SQL included)</>}{l.parse === 0 && ': the cursor was still open or cached, the client executed it again'}</dd>
-          <dt>Calls</dt><dd>{fmtInt(l.execs)} EXEC{l.execMiss > 0 && ' (it missed: mis > 0)'} · {fmtInt(l.fetches)} FETCH · {fmtInt(l.r)} row{l.r === 1 ? '' : 's'} · {fmtDur(l.us)} elapsed after the PARSE</dd>
+          <dt>Parse</dt><dd>{parseNote(l)}{l.parse > 0 && <>, {fmtDur(l.parseUs)} elapsed (its recursive SQL included)</>}</dd>
+          <dt>Calls</dt><dd>{fmtInt(l.execs)} EXEC{l.execMiss > 0 && ' (it missed: mis > 0)'} · {fmtInt(l.fetches)} FETCH · {fmtInt(l.r)} row{l.r === 1 ? '' : 's'} · {fmtDur(l.us)} elapsed{l.parse > 0 && ' after the PARSE'}</dd>
           <dt>Close</dt><dd>{closeWord(l.close)}</dd>
         </dl>
       </div>

@@ -4,6 +4,10 @@
 .ledger-sum { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-4); margin-block: var(--sp-2) var(--sp-1); font-size: var(--text-sm); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ledger-sum b { color: var(--ink); font-weight: 600; }
 .ledger-sum b.hot { color: var(--s-critical); }
+/* the answer of another window or selection, kept while this one loads: not to be read as this one's */
+.ledger-sum.stale > span:not(.ledger-wait) { opacity: 0.45; }
+.ledger-wait { color: var(--ink-2); }
+.lanes.curledger[aria-busy] .lg-mark { cursor: default; }
 .ledger-legend { align-items: center; margin-block-end: var(--sp-2); }
 .ledger-keys { display: contents; }
 .ledger-legend .k { gap: 0.25rem; }

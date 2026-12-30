@@ -183,9 +183,10 @@ export interface Ledger {
   lanes: LedgerLane[]
   /** the statements past `max`, in one lane; null when every statement has its own */
   rest: LedgerLane | null
-  /** the tim clock of the lives drawn (`FileEntry.clock`), and the lives among the rows on other clocks, left out of the lanes */
+  /** the tim clock of the lives drawn (`FileEntry.clock`); the lives among the rows on other clocks, left out of the lanes, and their sessions */
   clock: number
   otherLives: number
+  otherSessions: number
   /** the first start and the last end of the lives drawn (0, 0 when there are none) */
   from: number
   to: number
@@ -195,17 +196,28 @@ export interface Ledger {
  * One lane per statement for the `max` statements with the most lives (order `hard`: the most hard parses), the others in one
  * "rest" lane. Order `time` lists the lanes by their first life, the others by rank. The lanes' counts are the answer's exact
  * `stmts`; their lives are the answer's rows (the first by start when it is partial). With `clockOf` (a context's tim clock)
- * only the lives of the clock with the most of them are drawn: the tims of two clocks do not compare.
+ * only the lives of one clock are drawn, since the tims of two clocks do not compare: the clock with the most sessions among
+ * the rows (`sessionOf`: a context's session; absent, a context counts as one), the lowest clock on a tie, as `sessionLanes()`
+ * chooses (docs/PLAN-VIEWS-2.md § 3). The lives and the sessions of the other clocks are counted, to be named on the figure.
  */
-export function ledgerLanes(l: CursorLives, o: { max: number; order: LedgerOrder; clockOf?: (ctx: ID) => number }): Ledger {
-  let clock = 0, otherLives = 0
+export function ledgerLanes(l: CursorLives, o: { max: number; order: LedgerOrder; clockOf?: (ctx: ID) => number; sessionOf?: (ctx: ID) => number }): Ledger {
+  let clock = 0, otherLives = 0, otherSessions = 0
   let rows = l.rows
   if (o.clockOf) {
-    const per = new Map<number, number>()
-    for (const r of rows) { const k = o.clockOf(r.ctx); per.set(k, (per.get(k) ?? 0) + 1) }
+    const per = new Map<number, Set<number>>() // clock -> its sessions with a life among the rows
+    for (const r of rows) {
+      const k = o.clockOf(r.ctx)
+      let ss = per.get(k)
+      if (!ss) per.set(k, (ss = new Set()))
+      ss.add(o.sessionOf ? o.sessionOf(r.ctx) : r.ctx)
+    }
     let most = -1
-    for (const [k, n] of [...per].sort((a, b) => a[0] - b[0])) if (n > most) { clock = k; most = n }
-    if (per.size > 1) { rows = rows.filter((r) => o.clockOf!(r.ctx) === clock); otherLives = l.rows.length - rows.length }
+    for (const [k, ss] of [...per].sort((a, b) => a[0] - b[0])) if (ss.size > most) { clock = k; most = ss.size }
+    if (per.size > 1) {
+      rows = rows.filter((r) => o.clockOf!(r.ctx) === clock)
+      otherLives = l.rows.length - rows.length
+      for (const [k, ss] of per) if (k !== clock) otherSessions += ss.size
+    }
   }
   const lives = new Map<ID, CursorLife[]>()
   let from = 0, to = 0
@@ -231,7 +243,7 @@ export function ledgerLanes(l: CursorLives, o: { max: number; order: LedgerOrder
     for (const s of left) { const a = lives.get(s.stmt); if (a) for (const r of a) all.push(r) }
     rest = { key: 'rest', stmt: -1, stat: ledgerSum(left), lives: all.sort(byStart), members: left }
   }
-  return { lanes, rest, clock, otherLives, from, to }
+  return { lanes, rest, clock, otherLives, otherSessions, from, to }
 }
 
 // ---- layout ----------------------------------------------------------------------
@@ -341,3 +353,22 @@ export function topKind(counts: readonly number[], extra = 0): number {
 export const closeTypeLabel = ['hard close', 'put into the session cursor cache', 'put into the session cursor cache in place of another', 'already in the session cursor cache']
 /** What the PARSE of a life was. */
 export const parseLabel = ['no PARSE call', 'soft parse', 'hard parse']
+
+/**
+ * How a life's parse reads in words, from what the trace recorded and no more: a life without a PARSE call is said to have
+ * been executed without one only when it has an EXEC (a life can be a CLOSE alone: the cursor was opened before the trace).
+ */
+export function parseNote(l: Pick<CursorLife, 'parse' | 'execs'>): string {
+  if (l.parse > 0) return parseLabel[l.parse]
+  return l.execs > 0 ? 'no PARSE call in this life: the cursor was executed without one (it was still open or in the session cursor cache)' : 'no PARSE call in this life'
+}
+
+/**
+ * The ledger's query key and its retention key (`useSourceQuery`'s `keep`). The key holds everything the answer depends on.
+ * The retention key names the statement filter: while the answer for another window or selection loads, the previous one of
+ * the same filter stays (flagged stale, the view dims it), but an answer for every statement is never shown under one
+ * statement's filter, nor the reverse.
+ */
+export function ledgerQueryKeys(scopeKey: string, stmt: ID | null): { key: string; keep: string } {
+  return { key: `ledger:${scopeKey}:${stmt ?? ''}`, keep: `ledger:${stmt ?? ''}` }
+}

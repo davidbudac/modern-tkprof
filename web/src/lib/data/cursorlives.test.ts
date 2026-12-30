@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url'
 import { TraceDoc } from './doc'
 import { CallKind, type RawDocument } from './types'
 import { makeDoc } from './testdoc'
-import { LocalSource, RemoteSource } from './source'
+import { LocalSource, RemoteSource, queryView, type DataSource } from './source'
 import type { ApiClient } from './client'
 import {
-  cursorLivesOf, ledgerLanes, ledgerLayout, ledgerSum, topKind, LEDGER_GLYPH, LEDGER_LIMIT, LEDGER_ROWS, LEDGER_SLOT,
+  cursorLivesOf, ledgerLanes, ledgerLayout, ledgerQueryKeys, ledgerSum, parseNote, topKind, LEDGER_GLYPH, LEDGER_LIMIT, LEDGER_ROWS, LEDGER_SLOT,
   type CursorLife, type CursorLives, type LedgerLane,
 } from './cursorlives'
 
@@ -155,10 +155,23 @@ describe('ledgerLanes', () => {
     const t = ledgerLanes(p, { max: 40, order: 'time' })
     expect(t.lanes.map((x) => [x.stmt, x.stat.lives, x.lives.length])).toEqual([[3, 1, 1], [1, 1, 1], [2, 2, 1], [0, 3, 0]])
   })
-  it('only the lives of the tim clock with the most of them are drawn', () => {
+  it('the clock drawn is the one with the most sessions, not the most lives; the others\' lives and sessions are counted', () => {
+    // clock 0: one session (contexts 0 and 1) with five lives; clock 1: two sessions (contexts 5, 6) with one life each
+    const rows = [life(0, 10, 20), life(0, 30, 40), life(0, 50, 60, { ctx: 1 }), life(0, 70, 80), life(1, 90, 100), life(0, 9e9, 9e9 + 10, { ctx: 5 }), life(1, 9e9 + 20, 9e9 + 30, { ctx: 6 })]
+    const o = { max: 40, order: 'time' as const, clockOf: (ctx: number) => (ctx >= 5 ? 1 : 0), sessionOf: (ctx: number) => (ctx <= 1 ? 0 : ctx) }
+    const t = ledgerLanes(answer(rows), o)
+    expect({ clock: t.clock, lives: t.otherLives, sessions: t.otherSessions, from: t.from, to: t.to }).toEqual({ clock: 1, lives: 5, sessions: 1, from: 9e9, to: 9e9 + 30 })
+    expect(t.lanes.map((x) => [x.stmt, x.stat.lives, x.lives.length])).toEqual([[0, 5, 1], [1, 2, 1]])
+    // a tie in sessions: the lowest clock, as sessionLanes() chooses
+    const tie = ledgerLanes(answer(rows.slice(0, 6)), o)
+    expect({ clock: tie.clock, lives: tie.otherLives, sessions: tie.otherSessions }).toEqual({ clock: 0, lives: 1, sessions: 1 })
+    // without sessionOf a context counts as a session: contexts 0 and 1 against 5 and 6, a tie
+    expect(ledgerLanes(answer(rows), { ...o, sessionOf: undefined }).clock).toBe(0)
+  })
+  it('only the lives of one tim clock are drawn', () => {
     const two = answer([life(0, 10, 20), life(0, 30, 40), life(0, 9e9, 9e9 + 10, { ctx: 5 }), life(1, 9e9 + 20, 9e9 + 30, { ctx: 5 }), life(1, 50, 60)])
     const t = ledgerLanes(two, { max: 40, order: 'time', clockOf: (ctx) => (ctx === 5 ? 1 : 0) })
-    expect({ clock: t.clock, other: t.otherLives, from: t.from, to: t.to }).toEqual({ clock: 0, other: 2, from: 10, to: 60 })
+    expect({ clock: t.clock, other: t.otherLives, sessions: t.otherSessions, from: t.from, to: t.to }).toEqual({ clock: 0, other: 2, sessions: 1, from: 10, to: 60 })
     expect(t.lanes.map((x) => [x.stmt, x.stat.lives, x.lives.length])).toEqual([[0, 3, 2], [1, 2, 1]]) // the counts stay those of all
     expect(ledgerLanes(two, { max: 40, order: 'time', clockOf: () => 0 }).otherLives).toBe(0)
   })
@@ -274,5 +287,28 @@ describe('DataSource.cursorLives', () => {
     expect(old.fetch).toHaveBeenCalledTimes(1)
     const bad = fakeClient(() => new Response('boom', { status: 500 }))
     await expect(new RemoteSource(doc, bad.client).cursorLives(scope(), { limit: 10 })).rejects.toThrow(/boom/)
+  })
+})
+
+describe('the words and the query keys', () => {
+  it('parseNote says only what was recorded: re-execution only with an EXEC (cursor_cache.trc line 34 is a life of a CLOSE alone)', async () => {
+    const doc = await loadDoc('cursor_cache')
+    const lone = cursorLivesOf(doc, all, { limit: LEDGER_LIMIT }).rows.find((r) => r.line === 34)!
+    expect(lone).toMatchObject({ parse: 0, execs: 0, fetches: 0, close: 1 })
+    expect(parseNote(lone)).toBe('no PARSE call in this life')
+    expect(parseNote({ parse: 0, execs: 1 })).toMatch(/^no PARSE call in this life: the cursor was executed without one/)
+    expect(parseNote({ parse: 1, execs: 1 })).toBe('soft parse')
+    expect(parseNote({ parse: 2, execs: 0 })).toBe('hard parse')
+  })
+  it('an answer for every statement is not kept under one statement\'s filter; another window\'s is kept, flagged stale', () => {
+    const src = {} as DataSource
+    const allStmts = ledgerQueryKeys('w1', null), one = ledgerQueryKeys('w1', 5), oneLater = ledgerQueryKeys('w2', 5)
+    expect(new Set([allStmts.key, one.key, oneLater.key]).size).toBe(3)
+    const slot = { source: src, key: allStmts.key, keep: allStmts.keep, data: 'all', settled: true }
+    expect(queryView(slot, src, one.key, one.keep)).toMatchObject({ data: undefined, loading: true })      // "only this": nothing of the others shown
+    const back = { source: src, key: one.key, keep: one.keep, data: 'one', settled: true }
+    expect(queryView(back, src, allStmts.key, allStmts.keep)).toMatchObject({ data: undefined, loading: true }) // and the reverse
+    expect(queryView(back, src, oneLater.key, oneLater.keep)).toEqual({ data: 'one', loading: true, error: null, stale: true }) // a new window: kept, stale
+    expect(queryView(back, src, one.key, one.keep)).toMatchObject({ data: 'one', loading: false, stale: false })
   })
 })
