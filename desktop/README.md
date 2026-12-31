@@ -148,10 +148,14 @@ and `MTKPROF_SMOKE_SHOTS=<dir>`: the app opens the fixture on start (log line `s
 the shell kills its engine once, that many seconds after it is first ready, and the app captures
 its own window 3 s after each `session ready` and logs the toasts showing then, so the capture
 needs no Screen Recording permission and is right even under other windows. The step keeps
-`<leg>-ready.png` (the fixture's Overview) and `<leg>-restarted.png` (toast "Engine restarted",
-the fixture re-opened) and fails unless the log shows the kill, a second ready engine, the session
-ready twice and the toast, and every engine pid is gone after the app quits. On Linux it runs
-under Xvfb and `dbus-run-session`, with `--no-sandbox` as root.
+`<leg>-ready.png` (the fixture's Overview) and `<leg>-restarted.png` (the fixture re-opened, with
+the toast "Engine restarted" if the re-open took under the toast's 10 s) and fails unless the log
+shows the kill, a second ready engine, the session ready twice and the toast, and every engine pid
+is gone after the app quits. The toast is read from the page's log line `toast: Engine restarted`,
+written when it is shown, not from the second screenshot: an x64 app under Rosetta on a Mac in use
+needs 12 to 27 s to re-open the fixture, and the screenshot then comes after the toast has gone
+(the v0.13.0 desktop release failed on that twice). On Linux it runs under Xvfb and
+`dbus-run-session`, with `--no-sandbox` as root.
 
 Assistant keys (`electron/secrets.ts`, `vault.ts`): a remembered key is encrypted with Electron's
 `safeStorage` (its key in Keychain Services, DPAPI or the Secret Service / kwallet) into

@@ -6,7 +6,7 @@ import { EngineProvider, useEngine } from './engine'
 import { StatusBar } from './StatusBar'
 import { pages } from './pages'
 import { EXIT_MS, useExit } from '@lib/components/motion'
-import { onDrop } from './platform'
+import { logInfo, onDrop } from './platform'
 import { PromptHost } from './prompts/PromptHost'
 import { SettingsProvider, engineOptionsOf, useSettings } from './settings/settings'
 import { PlanVizProvider } from './settings/planviz'
@@ -222,6 +222,11 @@ function CrashToast() {
   }, [crashes, status])
   // the text changing from "restarting" to "restarted" updates the open toast; only dismissing or the timeout exits it
   const { shown: toast, closing } = useExit(crashes === shown || status === 'failed' ? null : { back: status === 'ready', crash: lastCrash }, EXIT_MS.fast)
+  // the app log says what the user was told, when it was shown (the smoke run reads it: a screenshot taken after a slow re-open comes too late for the toast)
+  const back = !!toast?.back
+  useEffect(() => {
+    if (back) logInfo('toast: Engine restarted')
+  }, [back])
   if (!toast) return null
   return (
     <div className={'toast' + (closing ? ' closing' : '')} role="status" inert={closing}>

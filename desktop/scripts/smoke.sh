@@ -8,8 +8,11 @@
 # takes the screenshots itself (MTKPROF_SMOKE_SHOTS: the window's own pixels, 3 s after each
 # "session ready") and logs the toasts showing then. The steps wait for the app's log lines, not clocks.
 # Screenshots: out-smoke/<name>-ready.png before the kill (the fixture's Overview, the green engine
-# dot), out-smoke/<name>-restarted.png after it (toast "Engine restarted", the fixture re-opened).
-# Fails unless the log shows the kill, a second ready engine, the session ready twice and the toast,
+# dot), out-smoke/<name>-restarted.png after it (the fixture re-opened; the toast "Engine restarted"
+# too when the re-open took under its 10 s).
+# Fails unless the log shows the kill, a second ready engine, the session ready twice and the toast
+# (the page logs "toast: Engine restarted" when it shows it: on a slow machine, an x64 app under
+# Rosetta, the re-open takes 12 to 27 s and the second screenshot comes after the toast has gone),
 # and every engine the app started is gone after it quits.
 # usage: scripts/smoke.sh <app executable> <name>
 set -u
@@ -71,7 +74,8 @@ n=$(grep -c 'ready on 127.0.0.1' "$log")
 [ "$n" -ge 2 ] || { echo "smoke: engine ready $n time(s), want 2 (start + restart)"; ok=1; }
 n=$(grep -c 'session ready' "$log")
 [ "$n" -ge 2 ] || { echo "smoke: session ready $n time(s), want 2 (open + re-open after the restart)"; ok=1; }
-grep -q 'screenshot session-2.png; toasts: .*Engine restarted' "$log" || { echo "smoke: no 'Engine restarted' toast after the restart"; ok=1; }
+# the toast, after the second engine was ready
+awk '/ready on 127.0.0.1/ { n++ } n >= 2 && /toast: Engine restarted/ { found = 1 } END { exit !found }' "$log" || { echo "smoke: no 'Engine restarted' toast after the restart"; ok=1; }
 # the app quit must stop the engine too
 for p in $pids; do
   if kill -0 "$p" 2>/dev/null; then echo "smoke: engine pid $p outlived the app"; ok=1; fi
