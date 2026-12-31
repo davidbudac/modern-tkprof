@@ -14,8 +14,8 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
 - `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
   `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
   `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- **v0.13.1 is tagged (2026-12-31), its release is being made**: five more views (Swarm, Client gaps, Lock queues,
-  Cursor ledger, Object map; notes `docs/releases/v0.13.1.md`). **v0.13.0** (`f3b0c73`) is a pre-release with the CLI
+- Latest release **v0.13.1** (2026-12-31, from `7c8a665`; 21 assets, the same names as v0.12.0's): five more views (Swarm,
+  Client gaps, Lock queues, Cursor ledger, Object map; notes `docs/releases/v0.13.1.md`). **v0.13.0** (`f3b0c73`) is a pre-release with the CLI
   binaries only: its desktop leg failed twice at `macos-x64: smoke` ("no 'Engine restarted' toast after the restart").
   Not the app: the x64 app runs under Rosetta and needed 24 to 27 s to re-open the fixture after the restart, the
   toast lives 10 s and the check read it from the screenshot taken after the re-open. An A/B on that Mac the same
@@ -23,14 +23,11 @@ sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is
   18 s for both, against 4 s for v0.12.0 on 2026-12-22; the frontend needs about 0.4 s of main-thread time for that
   open on Linux. Why x64 was four times slower that day was not found (the Mac was in use: VS Code, Safari, T3 Code,
   `softwareupdated` at 50 %). The smoke now reads the page's log line `toast: Engine restarted` (`834cd2a`). A tag
-  with published binaries is not moved, hence v0.13.1. To finish if it is not out: on the Mac, lid open and on power,
-  in a clean checkout of the tag (the main checkout there has untracked files, which both scripts refuse; the
-  worktree `~/.t3/worktrees/modern-tkprof/release-v0.13.0` was used for v0.13.0): `scripts/release-local.sh v0.13.1
-  --notes-file docs/releases/v0.13.1.md`, then `caffeinate -i desktop/scripts/release-local.sh v0.13.1` (Docker legs:
-  `DOCKER_CONTEXT=orbstack` when Docker Desktop is not running). Then on `main`: `git revert 30d581b` with 0.13.0
-  replaced by 0.13.1 (the site shows the views as "coming" until then, with the downloads on v0.12.0), the
-  installers' sizes in `site/index.html` and `site/download.js`, `scripts/publish-site.sh`, and this entry.
-- Latest release **v0.12.0** (2026-12-22, from `2aa35e3`): remote inputs, compressed traces, listing by command, the
+  with published binaries is not moved, hence v0.13.1; both its legs passed at the first attempt (x64 re-open 16 s,
+  the log line 3 s after the engine was back). Made on the Mac in a clean worktree of the tag, because the main
+  checkout there has untracked files and both scripts refuse them (`~/.t3/worktrees/modern-tkprof/release-v0.13.0`,
+  2.5 GB, left in place; Docker legs with `DOCKER_CONTEXT=orbstack`, OrbStack left running). The site shows v0.13.1.
+- Before it **v0.12.0** (2026-12-22, from `2aa35e3`): remote inputs, compressed traces, listing by command, the
   event filter and highlight, session lanes, the set check, and the ORA-04031, ORA-04036 and `_px_trace` readings;
   cache format 15 (was 12); notes `docs/releases/v0.12.0.md`. The desktop leg first refused because this Mac had no
   notary profile `mtkprof-notary` (the owner stored it again), then ran for hours because the Mac was on battery and
