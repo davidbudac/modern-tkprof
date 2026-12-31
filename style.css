@@ -500,6 +500,8 @@ strong { font-weight: 500; }
   box-shadow: var(--shadow-float);
 }
 .shot img { inline-size: 100%; }
+.shot video { inline-size: 100%; block-size: auto; aspect-ratio: 1440 / 900; background: var(--surface-raised); }
+.tour-video { margin-block-end: clamp(4rem, 3rem + 4vw, 7rem); }
 
 /* tables */
 .table-wrap { overflow-x: auto; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface-raised); }

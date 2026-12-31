@@ -27,12 +27,26 @@ Opening the files directly (`file://`) also works.
   same way. Without `MTKPROF_PROFILE` it would show your own tabs.
 
 All of them show the **released** version, not `main`: build the CLI from the
-release's tag (`git archive <tag>`). `desktop-dark.webp` is v0.12.0; the other
-four were taken with v0.11.1 and look the same in v0.12.0. With the system in
+release's tag (`git archive <tag>`). `desktop-dark.webp` is v0.12.0; the
+four older ones were taken with v0.11.1 and look the same since. The five of
+v0.13.0 (`swarm`, `client-gaps`, `lock-queues`, `cursor-ledger`, `object-map`)
+are `mtkprof html` of `testdata/sets/lock_episodes_big`, `io_waits.trc`,
+`cursor_cache.trc` and `testdata/sets/workload`, taken on Linux and converted
+with Pillow (`quality=82`, 2000 px wide) where `cwebp` is missing. With the system in
 light mode, `{"theme":"graphite"}` in `<profile>/data/settings.json` gives the
 dark look.
 
 Retake them when the UI changes visibly.
+
+## Video
+
+`video/five-views-0.13.mp4` (3 min, 1440×900, H.264, 4.9 MB) is the tour of the
+five views of v0.13.0 in the desktop app's frontend (dev browser mode of the
+`verify-mtkprof` skill, engine built as v0.13.0), recorded with Playwright
+(a script that moves a drawn cursor and writes the captions) and encoded with
+GStreamer (`x264enc pass=quant quantizer=30`, 15 fps). `img/five-views-poster.webp`
+is a frame of it. A video belongs to its release: replace it, do not add one per
+version.
 
 ## Interactive sample
 
