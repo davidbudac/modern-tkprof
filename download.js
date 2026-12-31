@@ -9,16 +9,16 @@
   'use strict';
 
   var REPO = 'davidbudac/modern-tkprof';
-  var FALLBACK_VERSION = '0.12.0';
+  var FALLBACK_VERSION = '0.13.1';
 
   // key -> file name for a version, what the button says, size in bytes (fallback)
   var ASSETS = {
     // the Apple Silicon DMG is `_arm64` since v0.7.0 (Electron); the Tauri builds named it `_aarch64`
-    'dmg-arm':   { name: function (v) { return 'mtkprof_' + v + '_arm64.dmg'; },        meta: 'Apple Silicon · .dmg', alt: 'Apple Silicon Mac', kind: '.dmg',      size: 128035567 },
-    'dmg-x64':   { name: function (v) { return 'mtkprof_' + v + '_x64.dmg'; },          meta: 'Intel · .dmg',         alt: 'Intel Mac',         kind: '.dmg',      size: 135905609 },
-    'win-setup': { name: function (v) { return 'mtkprof_' + v + '_x64-setup.exe'; },    meta: 'Windows 10/11 x64 · installer', kind: '.exe', size: 109401328 },
-    'appimage':  { name: function (v) { return 'mtkprof_' + v + '_amd64.AppImage'; },   meta: 'x64 · AppImage',      kind: '.AppImage', size: 134831831 },
-    'deb':       { name: function (v) { return 'mtkprof_' + v + '_amd64.deb'; },        alt: 'Debian and Ubuntu',    kind: '.deb',      size: 107301112 },
+    'dmg-arm':   { name: function (v) { return 'mtkprof_' + v + '_arm64.dmg'; },        meta: 'Apple Silicon · .dmg', alt: 'Apple Silicon Mac', kind: '.dmg',      size: 128189510 },
+    'dmg-x64':   { name: function (v) { return 'mtkprof_' + v + '_x64.dmg'; },          meta: 'Intel · .dmg',         alt: 'Intel Mac',         kind: '.dmg',      size: 136051397 },
+    'win-setup': { name: function (v) { return 'mtkprof_' + v + '_x64-setup.exe'; },    meta: 'Windows 10/11 x64 · installer', kind: '.exe', size: 109502967 },
+    'appimage':  { name: function (v) { return 'mtkprof_' + v + '_amd64.AppImage'; },   meta: 'x64 · AppImage',      kind: '.AppImage', size: 134987598 },
+    'deb':       { name: function (v) { return 'mtkprof_' + v + '_amd64.deb'; },        alt: 'Debian and Ubuntu',    kind: '.deb',      size: 107431680 },
     'cli-darwin-arm64': { name: function () { return 'mtkprof-darwin-arm64'; } },
     'cli-darwin-amd64': { name: function () { return 'mtkprof-darwin-amd64'; } },
     'cli-linux-amd64':  { name: function () { return 'mtkprof-linux-amd64'; } },
