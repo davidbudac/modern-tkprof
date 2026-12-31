@@ -60,7 +60,7 @@ Implemented in the desktop and its pinned engine, beyond the original core list:
   the `view` option opens a file another way; a statement or session of a 10046 tab and a dump that names it jump to
   each other. A best-effort add-on; 19c is tested. Since 2026-12-21 also ORA-04031 (the SGA memory summary), processes over
   `pga_aggregate_limit` (ORA-04036) and the parallel execution trace (`_px_trace`).
-- Five more views (2026-12-31, `docs/PLAN-VIEWS-2.md`, v0.13.0), each inside an existing view, in both clients and
+- Five more views (2026-12-31, `docs/PLAN-VIEWS-2.md`, v0.13.0; installers from v0.13.1), each inside an existing view, in both clients and
   the standalone HTML: Swarm (a statement's executions as dots on a log axis of elapsed), Client gaps (the pauses
   between calls by length, with the experiences' think time as a line to drag), Lock queues and the Cursor ledger
   (Timeline *by lock* and *by cursor*), the Object map (graph and matrix of the objects the plans touch).

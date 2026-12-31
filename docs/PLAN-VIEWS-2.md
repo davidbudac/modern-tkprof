@@ -1,7 +1,7 @@
 # Five more views: implementation plan (Swarm, Client rhythm, Queue, Cursor ledger, Object map)
 
 Written 2026-12-30 from round 5 of the concept study (`docs/viz-concepts/round5/`: five mock-ups on real
-fixture data, the user asked for all five). **Implemented 2026-12-31** (v0.13.0): § 11 is the status table, with
+fixture data, the user asked for all five). **Implemented 2026-12-31** (v0.13.0; installers from v0.13.1): § 11 is the status table, with
 the commits and where the code differs from this plan; the decisions as built are in `docs/DESIGN.md` (a section
 per view).
 
