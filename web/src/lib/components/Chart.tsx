@@ -43,7 +43,14 @@ export function Chart({ option, className, onEvents }: { option: EChartsOption; 
     mq.addEventListener('change', rethemed)
     const mo = new MutationObserver(rethemed)
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => { ro.disconnect(); mq.removeEventListener('change', rethemed); mo.disconnect(); chart.dispose(); chartRef.current = null }
+    return () => {
+      ro.disconnect(); mq.removeEventListener('change', rethemed); mo.disconnect()
+      // zrender 5.6 paints a long list over several animation frames and the frame after dispose() throws ("reading '0'" in
+      // eachBuiltinLayer): a new redraw id makes that frame return at once
+      const painter = (chart.getZr() as unknown as { painter?: { _redrawId?: number } }).painter
+      if (painter) painter._redrawId = Math.random()
+      chart.dispose(); chartRef.current = null
+    }
   }, [])
   useEffect(() => {
     const chart = chartRef.current
