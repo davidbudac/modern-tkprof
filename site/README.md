@@ -43,8 +43,9 @@ Retake them when the UI changes visibly.
 `video/five-views-0.13.mp4` (3 min, 1440×900, H.264, 4.9 MB) is the tour of the
 five views of v0.13.0 in the desktop app's frontend (dev browser mode of the
 `verify-mtkprof` skill, engine built as v0.13.0), recorded with Playwright
-(a script that moves a drawn cursor and writes the captions) and encoded with
-GStreamer (`x264enc pass=quant quantizer=30`, 15 fps). `img/five-views-poster.webp`
+(`scripts/site-tour/tour.mjs`: it moves a drawn cursor and writes the captions; its
+header has the commands) and encoded with GStreamer (`x264enc pass=quant quantizer=30`,
+15 fps). `scripts/site-tour/shots.mjs` takes the five screenshots. `img/five-views-poster.webp`
 is a frame of it. A video belongs to its release: replace it, do not add one per
 version.
 
