@@ -49,7 +49,7 @@ export function statementOf(doc: TraceDoc, sql: string | null | undefined): numb
 export function openChip(store: Store, hash: string): boolean {
   const doc = store.getState().doc
   if (!doc || unresolved(doc, hash).length > 0) return false
-  apply(store, doc, hash)
+  apply(store, doc, hash, true) // a link the user followed: a statement it names is shown, not the object map
   return true
 }
 

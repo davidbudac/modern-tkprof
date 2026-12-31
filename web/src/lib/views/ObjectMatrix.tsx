@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { TraceDoc } from '../data/doc'
 import { fmtDur, fmtInt, preview } from '../data/format'
 import { useScope } from '../data/scopedstmts'
@@ -18,22 +18,36 @@ type Sel =
   | { kind: 'cell'; row: string; path: Path }
   | { kind: 'edge'; link: ObjLink['kind']; a: string; b: string }
 
-/** statements listed in the inspector before "and N more" */
-const USES_MAX = 60
+/** statements the inspector lists at first, and adds with each "show more" */
+const USES_STEP = 60
 
-/** The width of an element, followed. */
-function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
-  const ref = useRef<T>(null)
+/** How many of a list are shown: the first USES_STEP, more on request; back to the first when the list is another one. */
+function useShown(list: readonly unknown[]): [number, ReactNode] {
+  const [n, setN] = useState(USES_STEP)
+  useEffect(() => setN(USES_STEP), [list])
+  const left = list.length - n
+  const more = left > 0 ? (
+    <p className="xs dim om-more">
+      {plural(left, 'statement')} more with less self time:{' '}
+      <button className="link" onClick={() => setN(n + USES_STEP)}>show {fmtInt(Math.min(left, USES_STEP))} more</button>
+      {left > USES_STEP && <> · <button className="link" onClick={() => setN(list.length)}>show all</button></>}
+    </p>
+  ) : null
+  return [n, more]
+}
+
+/** The width of an element, followed. A callback ref: the element may mount after its component (the graph, once there are two nodes). */
+function useWidth<T extends HTMLElement>(): [(el: T | null) => void, number] {
+  const [el, setEl] = useState<T | null>(null)
   const [w, setW] = useState(0)
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
+    if (!el) { setW(0); return }
     const ro = new ResizeObserver(() => setW(el.clientWidth))
     ro.observe(el)
     setW(el.clientWidth)
     return () => ro.disconnect()
-  }, [])
-  return [ref, w]
+  }, [el])
+  return [setEl, w]
 }
 
 const plural = (n: number, one: string, many = one + 's') => `${fmtInt(n)} ${n === 1 ? one : many}`
@@ -119,7 +133,7 @@ export function ObjectMatrix({ doc, consoleLayout = false, switcher }: { doc: Tr
             <p className="callout">No plan dump in the selected files and sessions ({plural(m.allDumps, 'dump')} in the whole trace).</p>
           ) : (
             <>
-              {!m.hasStats && <p className="callout">No row-source statistics in these plan dumps (statistics_level basic, or the cursors were not closed before the dumps): the map shows which statements reach an object and how; rows, gets and times are 0.</p>}
+              {!m.hasStats && <p className="callout">No row-source statistics in these plan dumps (statistics_level basic, or the cursors were not closed before the dumps): the map shows which statements reach an object and how, with the row counts of the STAT lines; gets and times are 0.</p>}
               {m.skipped > 0 && <p className="callout">{plural(m.skipped, 'plan line is', 'plan lines are')} left out: their dump repeats a line id or lacks a parent line (Row flow notes the same on those dumps).</p>}
               <GraphFigure m={m} g={graph} dictHidden={dictionary ? 0 : dict.rows} selNode={selNode} selEdge={selEdge}
                 onNode={(i) => pickRow(graph.nodes[i].row)} onEdge={(i) => pickLink(graph.edges[i], graph.nodes[graph.edges[i].a].row, graph.nodes[graph.edges[i].b].row)} onClear={() => setSel(null)} />
@@ -250,10 +264,10 @@ function MatrixTable({ m, rows, fold, dict, onDict, selRow, selPath, onRow, onCe
   selRow?: string; selPath?: Path; onRow(r: ObjRow): void; onCell(r: ObjRow, p: Path): void
 }) {
   const lines = useMemo(() => {
-    const out: { row: ObjRow; cells: ObjRow['cells']; child: boolean }[] = []
+    const out: { row: ObjRow; cells: ObjRow['cells']; total: ObjRow['ownTotals']; child: boolean }[] = []
     for (const r of rows) {
-      out.push({ row: r, cells: fold ? r.cells : r.own, child: false })
-      if (!fold) for (const c of r.children) out.push({ row: c, cells: c.own, child: true })
+      out.push({ row: r, cells: fold ? r.cells : r.own, total: fold ? r : r.ownTotals, child: false })
+      if (!fold) for (const c of r.children) out.push({ row: c, cells: c.own, total: c.ownTotals, child: true })
     }
     return out
   }, [rows, fold])
@@ -267,11 +281,11 @@ function MatrixTable({ m, rows, fold, dict, onDict, selRow, selPath, onRow, onCe
             <tr>
               <th scope="col">object</th>
               {PATHS.map((p) => <th key={p} scope="col"><i className={`om-sw p-${p}`} aria-hidden="true" />{PATH_LABEL[p]}</th>)}
-              <th scope="col" className="num" title="the object's lines (a table: with its indexes)">self time · statements</th>
+              <th scope="col" className="num" title={fold ? "the object's lines (a table: with its indexes)" : "the object's own lines (an index is a row of its own)"}>self time · statements</th>
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ row: r, cells, child }) => (
+            {lines.map(({ row: r, cells, total, child }) => (
               <tr key={r.key} className={(child ? 'om-child' : '') + (r.dict ? ' om-dict' : '')} aria-selected={selRow === r.key}>
                 <th scope="row">
                   <button className="om-obj" aria-pressed={selRow === r.key && selPath === undefined} onClick={() => onRow(r)}
@@ -295,7 +309,7 @@ function MatrixTable({ m, rows, fold, dict, onDict, selRow, selPath, onRow, onCe
                     </td>
                   )
                 })}
-                <td className="num om-total">{fmtDur(r.selfUs)} · {fmtInt(r.stmts.length)}</td>
+                <td className="num om-total">{fmtDur(total.selfUs)} · {fmtInt(total.stmts.length)}</td>
               </tr>
             ))}
             {dict && dict.rows > 0 && (
@@ -368,7 +382,8 @@ const Facts = ({ c }: { c: Pick<ObjCell, 'stmts' | 'lines' | 'rows' | 'cr' | 'pr
 /** The statements of a cell or an object: sql_id, the operations of their lines, rows, gets and self time, the plan line and the way into Row flow. */
 function Uses({ doc, uses }: { doc: TraceDoc; uses: ObjUse[] }) {
   const actions = useActions()
-  const list = uses.slice(0, USES_MAX)
+  const [n, more] = useShown(uses)
+  const list = uses.slice(0, n)
   return (
     <>
       <ul className="om-uses">
@@ -387,7 +402,7 @@ function Uses({ doc, uses }: { doc: TraceDoc; uses: ObjUse[] }) {
           )
         })}
       </ul>
-      {uses.length > list.length && <p className="xs dim">and {plural(uses.length - list.length, 'statement')} more with less self time</p>}
+      {more}
     </>
   )
 }
@@ -419,6 +434,7 @@ function RowDetail({ doc, m, row, top, fold, onRow, onCell, onLink }: {
   const i = m.rows.indexOf(row)
   const links = i >= 0 ? m.links.filter((l) => l.a === i || l.b === i) : []
   const cells = fold ? row.cells : row.own
+  const total = fold ? row : row.ownTotals // own rows: the table without its indexes
   return (
     <>
       <div className="title"><h1 className="mono">{objLabel(row)}</h1></div>
@@ -427,7 +443,7 @@ function RowDetail({ doc, m, row, top, fold, onRow, onCell, onLink }: {
         {row !== top && <> · folded under <button className="link mono" onClick={() => onRow(top)}>{objLabel(top)}</button>: its lines feed that table's access by rowid, or its UPDATE or DELETE{row.also ? ` (the plans also show it feeding ${row.also.join(', ')})` : ''}</>}
       </p>
       <section className="section">
-        <header><h2>Access paths</h2><span className="hint">{fmtDur(row.selfUs)} · {plural(row.stmts.length, 'statement')}</span></header>
+        <header><h2>Access paths</h2><span className="hint">{fmtDur(total.selfUs)} · {plural(total.stmts.length, 'statement')}{total !== row && row.children.length > 0 ? ' · without its indexes' : ''}</span></header>
         <ul className="om-paths">
           {PATHS.filter((p) => cells[p]).map((p) => {
             const c = cells[p]!
@@ -443,7 +459,7 @@ function RowDetail({ doc, m, row, top, fold, onRow, onCell, onLink }: {
       </section>
       {row.children.length > 0 && (
         <section className="section">
-          <header><h2>Indexes</h2><span className="hint">folded in by what the plans show</span></header>
+          <header><h2>Indexes</h2><span className="hint">{fold ? 'folded in by what the plans show' : 'the table of each by what the plans show'}</span></header>
           <ul className="om-paths">
             {row.children.map((c) => (
               <li key={c.key}>
@@ -476,7 +492,7 @@ function RowDetail({ doc, m, row, top, fold, onRow, onCell, onLink }: {
       )}
       <section className="section">
         <header><h2>Statements</h2><span className="hint">over every path, most self time first</span></header>
-        <Uses doc={doc} uses={row.uses} />
+        <Uses doc={doc} uses={total.uses} />
       </section>
     </>
   )
@@ -505,9 +521,11 @@ function EdgeDetail({ doc, m, link, onRow }: { doc: TraceDoc; m: Matrix; link: O
 
 function EdgeUses({ doc, uses }: { doc: TraceDoc; uses: EdgeUse[] }) {
   const actions = useActions()
+  const [n, more] = useShown(uses)
   return (
+    <>
     <ul className="om-uses">
-      {uses.slice(0, USES_MAX).map((u) => {
+      {uses.slice(0, n).map((u) => {
         const st = doc.statements[u.stmt]
         return (
           <li key={u.stmt}>
@@ -520,7 +538,8 @@ function EdgeUses({ doc, uses }: { doc: TraceDoc; uses: EdgeUse[] }) {
           </li>
         )
       })}
-      {uses.length > USES_MAX && <li className="xs dim">and {plural(uses.length - USES_MAX, 'statement')} more</li>}
     </ul>
+    {more}
+    </>
   )
 }

@@ -2915,7 +2915,8 @@ The second pane of Statements (`Statements.tsx` is the switch, `mtkprof.stmt.pan
   pixels: discs, name labels on the free side, edge labels clear of nodes. `ringOf` and `arcPath` draw a node's ring.
 - The view draws the SVG (nodes and edges are buttons), the matrix (`table.om-tbl`, a button per cell) and the pane
   on the right (`MapSummary`, `RowDetail`, `CellDetail`, `EdgeDetail`). Its links: `StmtLink`, `LineRef`, and *Row flow*
-  through `actions.openPlanFlow` (`State.planGo`, taken by `Plans` in `StatementDetail.tsx`).
+  through `actions.openPlanFlow` (`State.planGo`, taken by `Plans` in `StatementDetail.tsx`; `data/planpick.ts` says
+  which dumps the plan sections show and which is picked).
 - `splitOp` (operation and object of a plan line, without the partition range) is in `data/objnames.ts`, shared with
   SQL heat.
 - Tests: `data/objmatrix.test.ts` (the figures of `docs/PLAN-VIEWS-2.md` §2 on `findings-workload.json.gz`, io_waits'

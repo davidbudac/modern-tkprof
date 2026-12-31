@@ -24,6 +24,8 @@ const BY_ROWID = /^(TABLE|MAT_VIEW(?: REWRITE)?) ACCESS BY .*ROWID/
 const FULL = /^(TABLE|MAT_VIEW(?: REWRITE)?) ACCESS\b.* FULL\b/
 const DML = /^(LOAD |INSERT|UPDATE|DELETE|MERGE(?! JOIN)|MULTI-TABLE INSERT|DIRECT LOAD INTO)/
 const JOIN = /^(NESTED LOOPS|HASH JOIN|MERGE JOIN)/
+const NESTED = /^NESTED LOOPS\b/
+const BY_INDEX_ROWID = / ACCESS BY (LOCAL |GLOBAL )?INDEX ROWID/
 /** between an index line and the table access it feeds (as SQL heat's `UP_TO_TABLE`) */
 const BETWEEN = /^(BITMAP (CONVERSION|AND|OR|MERGE|MINUS|KEY ITERATION)|INLIST ITERATOR|PARTITION |SORT CLUSTER BY ROWID|PX BLOCK ITERATOR)/
 
@@ -103,6 +105,8 @@ export interface ObjRow {
   lines: number
   /** per statement over every path, most self time first */
   uses: ObjUse[]
+  /** the same four of `own`: the row when its indexes are rows of their own (the row's values when it has none) */
+  ownTotals: Pick<ObjRow, 'selfUs' | 'stmts' | 'lines' | 'uses'>
   /** a folded index: the other tables the plans also show it feeding (it is listed under the first by name) */
   also?: string[]
 }
@@ -193,11 +197,14 @@ function tableOfIndexLine(x: FlowNode, rec: Map<FlowNode, Rec>): Rec | null {
   while (p && p.index >= 0 && BETWEEN.test(p.line.op.toUpperCase())) p = p.parent
   const up = p ? rec.get(p) : undefined
   if (up && (up.path === 'rowid' || /^(UPDATE|DELETE)/.test(up.op))) return up
-  // NESTED LOOPS (NESTED LOOPS (outer, this index), TABLE ACCESS BY INDEX ROWID t): the rowids go to t one level up
-  const nl = x.parent, top = nl?.parent
-  if (nl && top && nl.index >= 0 && top.index >= 0 && JOIN.test(nl.line.op.toUpperCase()) && JOIN.test(top.line.op.toUpperCase()) && nl.children[nl.children.length - 1] === x) {
-    const t = rec.get(top.children[top.children.length - 1])
-    if (t && t.node !== nl && t.path === 'rowid') return t
+  // NESTED LOOPS (NESTED LOOPS (outer, this index), TABLE ACCESS BY INDEX ROWID t): the batched nested loop, where the rowids
+  // go to t one level up. Only that shape: both joins are nested loops, the index is the inner side of the inner one and a
+  // scan that gives rowids (not a fast full scan), and t is read by index rowid with no row source of its own under it.
+  const nl = x.parent, top = nl?.parent, own = rec.get(x)
+  if (nl && top && own && nl.index >= 0 && top.index >= 0 && NESTED.test(nl.line.op.toUpperCase()) && NESTED.test(top.line.op.toUpperCase())
+    && nl.children.length === 2 && nl.children[1] === x && top.children.length === 2 && top.children[0] === nl && (own.path === 'irange' || own.path === 'iunique')) {
+    const inner = top.children[1], t = rec.get(inner)
+    if (t && t.path === 'rowid' && BY_INDEX_ROWID.test(t.op) && inner.children.length === 0) return t
   }
   return null
 }
@@ -302,10 +309,13 @@ export function objMatrix(doc: TraceDoc, scope: Pick<Scope, 'contexts' | 'window
     const own = cellsOf(o.recs)
     const allRecs = kids.length ? [...o.recs, ...kids.flatMap((k) => k.recs)] : o.recs
     const cells = kids.length ? cellsOf(allRecs) : own
-    const st = [...new Set(allRecs.map((r) => r.plan.statement))].sort((a, b) => a - b)
+    const totals = (recs: readonly Rec[]): ObjRow['ownTotals'] => ({
+      selfUs: recs.reduce((a, r) => a + r.node.selfUs, 0), stmts: [...new Set(recs.map((r) => r.plan.statement))].sort((a, b) => a - b), lines: recs.length, uses: usesOf(recs),
+    })
+    const all = totals(allRecs), st = all.stmts
     const row: ObjRow = {
       key: o.key, obj: o.obj, name: o.name, owner: o.owner, type, kind: kindOf(type, o.recs), dict: false, children, own, cells,
-      selfUs: allRecs.reduce((a, r) => a + r.node.selfUs, 0), stmts: st, lines: allRecs.length, uses: usesOf(allRecs),
+      ...all, ownTotals: kids.length ? totals(o.recs) : all,
     }
     row.dict = o.owner ? o.owner === 'SYS' : o.name.includes('$') || st.every((id) => sysRecursive(doc, id))
     const more = also.get(o.key)
@@ -664,13 +674,15 @@ export function graphLayout(g: ObjGraph, o: { width: number }): GraphLayout {
     const x1 = a.cx + (dx / d) * a.r, y1 = a.cy + (dy / d) * a.r, x2 = b.cx - (dx / d) * b.r, y2 = b.cy - (dy / d) * b.r
     const text = edgeText(e)
     const w = Math.ceil(text.length * SUB_CH) + 10, h = 16
-    let label: Rect | null = null
+    let label: Rect | null = null, clear = false
     if (labelled) {
       for (const t of [0.5, 0.36, 0.64, 0.24, 0.76]) {
         const c: Rect = { x: Math.round(x1 + (x2 - x1) * t - w / 2), y: Math.round(y1 + (y2 - y1) * t - h / 2), w, h }
         if (!label) label = c // the middle, when nothing better is found
-        if (c.x >= 0 && c.x + c.w <= width && !taken.some((r) => overlap(c, r, 2))) { label = c; break }
+        if (c.x >= 0 && c.x + c.w <= width && !taken.some((r) => overlap(c, r, 2))) { label = c; clear = true; break }
       }
+      // nothing clear: the middle, kept inside the figure (the SVG clips what is outside)
+      if (label && !clear) label = { ...label, x: Math.max(0, Math.min(label.x, width - w)), y: Math.max(0, Math.min(label.y, height - h)) }
       taken.push(label!)
     }
     return { edge: k, x1, y1, x2, y2, width: e.kind === 'feed' ? 1.5 : Math.min(12, 2 * e.stmts.length), text, label }

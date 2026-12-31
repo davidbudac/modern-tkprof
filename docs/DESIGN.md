@@ -2619,9 +2619,12 @@ experiences is chosen.
 - **Index folding** is by plan evidence only (the reference bundle has no index → table relation, so "the bundle wins"
   of the plan cannot be done): an index line belongs to the table whose by-rowid access (or UPDATE / DELETE) is its
   parent, through bitmap conversions, INLIST ITERATOR, PARTITION and PX BLOCK ITERATOR lines, or to the by-rowid table
-  of a batched nested loop (`NESTED LOOPS(NESTED LOOPS(outer, index), TABLE ACCESS BY ROWID t)`). Seen under several
+  of a batched nested loop (`NESTED LOOPS(NESTED LOOPS(outer, index), TABLE ACCESS BY INDEX ROWID t)`: both joins
+  nested loops, the index a range or unique scan on the inner side of the inner one, `t` without a row source of its
+  own; any other join method leaves the index a row of its own). Seen under several
   tables: the first by name, the others named on the row. An object the plans also read as a table (an IOT) is not
-  folded. An index without evidence is a row of its own. `indexes folded | own rows` shows either sum.
+  folded. An index without evidence is a row of its own. `indexes folded | own rows` shows either sum: in own rows a table's
+  total, statements and inspector are of its own lines (`ObjRow.ownTotals`).
 - **Dictionary objects** are hidden by default and summed in one row ("show them" beside it): owner SYS with a bundle;
   without one, a name with `$`, or an object every statement of which is recursive SQL parsed by SYS (the list's
   "no SYS" test). The second rule is an addition to the plan: with `$` alone, `I_OBJ5` and `I_USER#` of the workload set
@@ -2641,6 +2644,14 @@ experiences is chosen.
 - **Selection** (a node or a row, a cell, an edge; Esc clears) fills the pane on the right: the statements with their
   lines' operations, rows, gets, self time, the trace line of the plan (`LineRef`) and *Row flow*, which opens the
   statement with that dump as Row flow (`State.planGo`, `openPlanFlow`, taken once per tab like `optGo`). Asking for a
-  statement anywhere (`selectStmt`, `openStmtOn`, counted in `State.stmtAsk`) leaves the Objects pane for the list.
+  statement anywhere (`selectStmt`, `openStmtOn`, counted in `State.stmtAsk`) leaves the Objects pane for the list;
+  so does a URL hash that opens Statements on another statement than the selected one, and a link the user followed
+  (`apply(…, explicit)`: the desktop assistant's chips) even to the selected one. Back/Forward to the selected
+  statement keeps the pane.
+- **A link to a dump outside the window.** The map applies neither the window nor the event filter, the statement
+  inspector both. *Row flow* shows the dump it asked for regardless (`data/planpick.ts` `plansShown`), with a line
+  saying it is outside the selection; the window and the filter stay as the user set them (clearing them would undo
+  the user's scope for one link). The plan section keeps its picked dump by id, so the scoped statistics arriving
+  do not move it to another dump.
 - **Not done (open)**: predicates and the join columns (the trace has none), waits or block reads per object, a
   per-execution map, the graph for more than 24 objects, export.

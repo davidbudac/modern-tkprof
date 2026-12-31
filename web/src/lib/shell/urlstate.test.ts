@@ -117,6 +117,28 @@ describe('URL hash: the mtkprof: link grammar (exec=, contexts=)', () => {
   })
 })
 
+describe('URL hash: a statement in the hash asks for the statement list (stmtAsk)', () => {
+  it('counts a statement the hash opens, not the one already selected, nor one under another view', async () => {
+    const { doc, store } = await linkDoc()
+    const ask = () => store.getState().stmtAsk
+    expect(ask()).toBe(0)
+    apply(store, doc, '#view=statements&sql=sql0') // a restored URL: nothing was selected
+    expect([store.getState().selection.stmt, ask()]).toEqual([0, 1])
+    apply(store, doc, '#view=statements&sql=sql0') // Back/Forward to it, the document swapped under it: the pane stays
+    expect(ask()).toBe(1)
+    apply(store, doc, '#view=statements&sql=sql1')
+    expect([store.getState().selection.stmt, ask()]).toEqual([1, 2])
+    apply(store, doc, '#view=statements&sql=sql1', true) // a link the user followed, to the selected statement
+    expect(ask()).toBe(3)
+    apply(store, doc, '#view=waits&sql=sql0') // another view keeps the statement without showing it
+    expect([store.getState().view, store.getState().selection.stmt, ask()]).toEqual(['waits', 0, 3])
+    apply(store, doc, '#view=statements') // no statement named
+    expect(ask()).toBe(3)
+    apply(store, doc, '#sql=sql1') // a statement alone opens Statements
+    expect([store.getState().view, ask()]).toEqual(['statements', 4])
+  })
+})
+
 describe('URL hash: the 10053 view', () => {
   const file = optFileOf(3)
 

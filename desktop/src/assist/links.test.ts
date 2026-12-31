@@ -62,6 +62,15 @@ describe('chips round-trip through urlstate', () => {
     expect(doc.statements[0].sqlId).toBe('sql0')
   })
 
+  it('asks for the statement of a chip even when it is the selected one (the Objects pane gives way to the list)', async () => {
+    const { store } = await trace()
+    openChip(store, '#view=statements&sql=sql0')
+    const ask = store.getState().stmtAsk
+    expect(ask).toBeGreaterThan(0)
+    openChip(store, '#view=statements&sql=sql0')
+    expect(store.getState().stmtAsk).toBe(ask + 1)
+  })
+
   it('leaves the store as it is for a target the trace does not have', async () => {
     const { doc, store } = await trace()
     openChip(store, '#view=waits')

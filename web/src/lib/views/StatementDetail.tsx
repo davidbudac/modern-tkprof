@@ -32,6 +32,7 @@ import { kindGroups, type KindGroup } from '../data/callkinds'
 import { CheckIcon, CopyIcon } from '../components/icons'
 import { RowFlow } from './RowFlow'
 import { NO_STATS_NOTE, type FlowScale } from '../data/rowflow'
+import { askedOutside, dumpIndex, plansShown } from '../data/planpick'
 import { SqlHeat, useSqlHeat } from './SqlHeat'
 import { isBlockIO } from '../data/iomap'
 import { Shimmer } from '../components/motion'
@@ -457,12 +458,6 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
   const [stored, setView] = usePersisted<PlanView>('mtkprof.plan.view', 'table')
   const view: PlanView = PLAN_VIEWS.includes(stored) ? stored : 'table'
   const [flowScale, setFlowScale] = usePersisted<FlowScale>('mtkprof.plan.flowScale', 'sqrt')
-  const plans = useMemo(() => {
-    const all = doc.plansOf(id)
-    if (!inScope) return all
-    const keep = new Set(inScope)
-    return all.filter((p) => keep.has(p.id))
-  }, [doc, id, inScope])
   useEffect(() => { if (jump && (jump.to === 'flow' || jump.to === 'heat')) setView(jump.to) }, [jump?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
   // a request for one dump as Row flow (the object map's links, `State.planGo`): taken once per tab, like the 10053 view's `optGo`
   const store = useStoreApi()
@@ -470,6 +465,9 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
   const since = useRef(planGoTaken.get(store) ?? 0)
   const [asked, setFlowGo] = useState<{ stmt: ID; plan: ID; seq: number } | null>(null)
   const flowGo = asked && asked.stmt === id ? asked : null // kept in state, not reset by an effect: effects run twice under StrictMode
+  // the dumps of the selection, and the asked one whatever the window and the event filter leave (the object map applies neither)
+  const plans = useMemo(() => plansShown(doc.plansOf(id), inScope, flowGo?.plan ?? null), [doc, id, inScope, flowGo?.plan])
+  const outside = flowGo && askedOutside(inScope, flowGo.plan) ? flowGo.plan : null
   useEffect(() => {
     if (!go) return
     planGoTaken.set(store, go.seq)
@@ -482,7 +480,7 @@ function Plans({ doc, id, inScope, jump }: { doc: TraceDoc; id: ID; inScope: ID[
   const byHash = new Map<number, Plan[]>()
   for (const p of plans) { const l = byHash.get(p.planHash); if (l) l.push(p); else byHash.set(p.planHash, [p]) }
   return <>{[...byHash.entries()].map(([h, dumps], i) => <PlanSection key={`${id}:${h}`} doc={doc} hash={h} dumps={dumps} view={view} onView={setView} flowScale={flowScale} onFlowScale={setFlowScale}
-    scrollSeq={(i === 0 ? jump?.seq ?? 0 : 0) + (flowGo && dumps.some((d) => d.id === flowGo.plan) ? 1e6 * flowGo.seq : 0)} go={flowGo} />)}</>
+    scrollSeq={(i === 0 ? jump?.seq ?? 0 : 0) + (flowGo && dumps.some((d) => d.id === flowGo.plan) ? 1e6 * flowGo.seq : 0)} go={flowGo} outside={outside} />)}</>
 }
 
 /** The seq of the last `planGo` request a mounted statement inspector has taken, per tab: one that mounts again starts where it was, not at the old request. */
@@ -491,16 +489,19 @@ const planGoTaken = new WeakMap<Store, number>()
 type PlanView = 'table' | 'flow' | 'heat'
 const PLAN_VIEWS: readonly PlanView[] = ['table', 'flow', 'heat']
 
-function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, scrollSeq, go }: {
+function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, scrollSeq, go, outside }: {
   doc: TraceDoc; hash: number; dumps: Plan[]; view: PlanView; onView(v: PlanView): void; flowScale: FlowScale; onFlowScale(s: FlowScale): void; scrollSeq: number
   /** show this dump, when it is one of this section's */
   go: { plan: ID; seq: number } | null
+  /** the dump shown although the narrowed selection has no part of it (a link asked for it): said under the header */
+  outside: ID | null
 }) {
   const secRef = useRef<HTMLElement>(null)
   useScrollOn(scrollSeq, secRef)
-  const [pick, setPick] = useState(dumps.length - 1) // latest by default
-  useEffect(() => { const i = go ? dumps.findIndex((d) => d.id === go.plan) : -1; if (i >= 0) setPick(i) }, [go?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
-  const plan = dumps[Math.min(pick, dumps.length - 1)]
+  const [picked, setPicked] = useState<ID | null>(null) // a dump by id (the list changes when the scoped statistics arrive); null: the latest
+  useEffect(() => { if (go && dumps.some((d) => d.id === go.plan)) setPicked(go.plan) }, [go?.seq]) // eslint-disable-line react-hooks/exhaustive-deps
+  const pick = dumpIndex(dumps, picked)
+  const plan = dumps[pick]
   const lines = useMemo(() => doc.planLines.slice(plan.first, plan.first + plan.n), [doc, plan])
   const hasStats = useMemo(() => lines.some((l) => l.hasStats), [lines])
   const [editing, setEditing] = useState(false)
@@ -528,7 +529,7 @@ function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, s
           </span>
           {dumps.length > 1 && (
             <label className="small muted">dump:{' '}
-              <select value={pick} onChange={(e) => setPick(Number(e.target.value))} aria-label="Plan dump">
+              <select value={pick} onChange={(e) => setPicked(dumps[Number(e.target.value)]?.id ?? null)} aria-label="Plan dump">
                 {dumps.map((d, i) => <option key={d.id} value={i}>{i === dumps.length - 1 ? `latest (line ${fmtInt(d.line)})` : `#${i + 1} · line ${fmtInt(d.line)}`}</option>)}
               </select>
             </label>
@@ -536,6 +537,7 @@ function PlanSection({ doc, hash, dumps, view, onView, flowScale, onFlowScale, s
           <PlanVizActions ui={vizUi} cfgOpen={editing} onCfg={() => setEditing(!editing)} />
         </span>
       </header>
+      {outside === plan.id && <p className="callout">This plan dump is outside the time window or the filter of the selection: it is shown because the object map, which reads every dump of the selected sessions, linked to it.</p>}
       <PlanVizNote ui={vizUi} />
       {editing && viz.choice !== undefined && (
         <PlanVizConfig id={`pv-${plan.id}`} target={viz.target} builtin={viz.builtin} choice={viz.choice} setChoice={viz.setChoice} onDone={() => setEditing(false)} />

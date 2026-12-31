@@ -148,8 +148,13 @@ function optPosition(st: State, nDumps: number, dump: number | undefined): Pick<
   return d === st.optDump ? null : { optDump: d, optGo: { dump: d, seq: (st.optGo?.seq ?? 0) + 1 } }
 }
 
-/** Applies a hash to the store (unknown sql_ids / events / executions / contexts are ignored). */
-export function apply(store: Store, doc: TraceDoc, hash: string): TraceDoc {
+/**
+ * Applies a hash to the store (unknown sql_ids / events / executions / contexts are ignored). A hash that opens the
+ * Statements view on another statement than the selected one asks for that statement (`State.stmtAsk`: the view shows
+ * its list, not the object map); `explicit` (a link the user followed) asks for it even when it is the selected one.
+ * Back/Forward to the statement already selected, and a document swapped under the same hash, keep the pane.
+ */
+export function apply(store: Store, doc: TraceDoc, hash: string, explicit = false): TraceDoc {
   const w = parse(hash)
   const cmp = store.getState().compare
   const side: Side = cmp && w.side === 'b' ? 'b' : 'a'
@@ -165,9 +170,11 @@ export function apply(store: Store, doc: TraceDoc, hash: string): TraceDoc {
   const file = w.file !== undefined && w.file < files ? w.file : shown ? Math.min(...shown) : 0 // the Lines view starts on the first shown file
   const ctxs = w.contexts ? new Set([...w.contexts].filter((c) => c < doc.contexts.length)) : null // unknown contexts are ignored; none left = all
   const only = new Set(w.only ? doc.events.filter((e) => w.only!.includes(e.name)).map((e) => e.id) : []) // names the trace does not have are ignored; none left = no filter
+  const next = view ?? (doc.opt || doc.dump ? startView(doc) : stmt !== null ? 'statements' : 'overview')
   store.setState({
     doc, side: cmp ? side : 'a',
-    view: view ?? (doc.opt || doc.dump ? startView(doc) : stmt !== null ? 'statements' : 'overview'),
+    view: next,
+    ...(stmt !== null && next === 'statements' && (explicit || st.selection.stmt !== stmt) ? { stmtAsk: st.stmtAsk + 1 } : null),
     selection: { stmt, event: ev >= 0 ? ev : null, call: null, exec: execIn(doc, stmt, w.exec) },
     files: shown, contexts: contextsWithin(doc, ctxs && ctxs.size > 0 ? ctxs : null, shown),
     events: only.size ? only : null,

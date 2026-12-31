@@ -83,6 +83,22 @@ describe('the object matrix of the workload set', () => {
     expect(orders.selfUs).toBe(PATHS.reduce((a, p) => a + (orders.cells[p]?.selfUs ?? 0), 0))
   })
 
+  it('a table\'s own totals leave its indexes out: what "own rows" shows', async () => {
+    const m = objMatrix(await load('workload'), all)
+    const o = row(m, 'MTK_ORDERS')
+    expect([o.selfUs, o.stmts.length, o.uses.length]).toEqual([55_718, 31, 31])
+    expect([o.ownTotals.selfUs, o.ownTotals.stmts.length, o.ownTotals.uses.length]).toEqual([55_527, 30, 30])
+    // the own cells and the own totals are of the same lines
+    const cellsUs = (c: ObjRow['own']) => PATHS.reduce((a, p) => a + (c[p]?.selfUs ?? 0), 0)
+    for (const r of m.rows) {
+      expect(cellsUs(r.own), r.name).toBe(r.ownTotals.selfUs)
+      expect(cellsUs(r.cells), r.name).toBe(r.selfUs)
+      expect(r.ownTotals.selfUs + r.children.reduce((a, c) => a + c.selfUs, 0), r.name).toBe(r.selfUs)
+      for (const c of r.children) expect([c.ownTotals.selfUs, c.ownTotals.stmts, c.ownTotals.uses]).toEqual([c.selfUs, c.stmts, c.uses]) // an index has no rows under it
+      if (r.children.length === 0) expect(r.ownTotals.selfUs).toBe(r.selfUs)
+    }
+  })
+
   it('names 44 objects, four of them the application\'s, and keeps the dictionary apart', async () => {
     const m = objMatrix(await load('workload'), all)
     expect(m.objects).toBe(44)
@@ -246,6 +262,32 @@ describe('the rules, on hand-built plans', () => {
     expect(m.links.map((l) => [m.rows[l.a].name, m.rows[l.b].name, l.methods]).map(([a, b, x]) => [[a, b].sort().join('-'), x])).toEqual([['T_A-T_B', { 'NESTED LOOPS': 1 }]])
   })
 
+  it('only the batched nested loop gives an index to the table one level up: not another join method, not a table with its own index', async () => {
+    const doc = await makeDoc([], {
+      plans: [{ id: 0, statement: 1 }, { id: 1, statement: 1 }, { id: 2, statement: 1 }, { id: 3, statement: 1 }],
+      planLines: [
+        // HASH JOIN (HASH JOIN (A, INDEX FAST FULL SCAN B_IX), TABLE ACCESS BY INDEX ROWID C): B_IX is a row source of its own
+        { plan: 0, ...L(1, 0, 'HASH JOIN') }, { plan: 0, ...L(2, 1, 'HASH JOIN') }, { plan: 0, ...L(3, 2, 'TABLE ACCESS FULL', 'T_A', { timeUs: 9 }) },
+        { plan: 0, ...L(4, 2, 'INDEX FAST FULL SCAN', 'T_B_IX', { pos: 2, timeUs: 5 }) }, { plan: 0, ...L(5, 1, 'TABLE ACCESS BY INDEX ROWID', 'T_C', { pos: 2, timeUs: 3 }) },
+        // nested loops, but the table one level up has its own index: T_D_IX is not what gives its rowids
+        { plan: 1, ...L(1, 0, 'NESTED LOOPS') }, { plan: 1, ...L(2, 1, 'NESTED LOOPS') }, { plan: 1, ...L(3, 2, 'TABLE ACCESS FULL', 'T_A') },
+        { plan: 1, ...L(4, 2, 'INDEX RANGE SCAN', 'T_D_IX', { pos: 2 }) }, { plan: 1, ...L(5, 1, 'TABLE ACCESS BY INDEX ROWID', 'T_E', { pos: 2 }) }, { plan: 1, ...L(6, 5, 'INDEX UNIQUE SCAN', 'T_E_PK') },
+        // nested loops with the index on the outer side, and a fast full scan on the inner side: neither gives the rowids
+        { plan: 2, ...L(1, 0, 'NESTED LOOPS') }, { plan: 2, ...L(2, 1, 'NESTED LOOPS') }, { plan: 2, ...L(3, 2, 'INDEX RANGE SCAN', 'T_F_IX') },
+        { plan: 2, ...L(4, 2, 'INDEX FAST FULL SCAN', 'T_G_IX', { pos: 2 }) }, { plan: 2, ...L(5, 1, 'TABLE ACCESS BY INDEX ROWID', 'T_H', { pos: 2 }) },
+        // the shape of the batched loop with hash joins: a range scan is a row source there, not the rowids of the table above
+        { plan: 3, ...L(1, 0, 'HASH JOIN') }, { plan: 3, ...L(2, 1, 'HASH JOIN') }, { plan: 3, ...L(3, 2, 'TABLE ACCESS FULL', 'T_A') },
+        { plan: 3, ...L(4, 2, 'INDEX RANGE SCAN', 'T_I_IX', { pos: 2 }) }, { plan: 3, ...L(5, 1, 'TABLE ACCESS BY INDEX ROWID', 'T_J', { pos: 2 }) },
+      ],
+    })
+    const m = objMatrix(doc, all)
+    const kids = Object.fromEntries(m.rows.map((r) => [r.name, r.children.map((c) => c.name)]))
+    expect(kids).toEqual({ T_A: [], T_B_IX: [], T_C: [], T_D_IX: [], T_E: ['T_E_PK'], T_F_IX: [], T_G_IX: [], T_H: [], T_I_IX: [], T_J: [] })
+    // the first plan: three nodes and the three joins between them
+    const pairs = m.links.filter((l) => l.kind === 'join').map((l) => [m.rows[l.a].name, m.rows[l.b].name].sort().join('-'))
+    for (const p of ['T_A-T_B_IX', 'T_A-T_C', 'T_B_IX-T_C']) expect(pairs, p).toContain(p)
+  })
+
   it('an index the plans show under two tables goes to the first by name and names the other; one read as a table too is not folded', async () => {
     const doc = await makeDoc([], {
       plans: [{ id: 0, statement: 1 }, { id: 1, statement: 1 }, { id: 2, statement: 1 }],
@@ -301,6 +343,8 @@ describe('the rules, on hand-built plans', () => {
     const doc = await makeDoc([], { plans: [{ id: 0, statement: 1 }], planLines: [L(1, 0, 'TABLE ACCESS FULL', 'T_A', { hasStats: false, rows: 5 }), L(2, 0, 'TABLE ACCESS FULL', 'T_B', { hasStats: false, pos: 2 })] })
     const m = objMatrix(doc, all)
     expect([m.hasStats, m.selfUs, m.rows.length]).toEqual([false, 0, 2])
+    // the STAT line's cnt is still there without statistics: the rows are counted, gets and times are 0
+    expect(row(m, 'T_A').cells.full).toMatchObject({ rows: 5, cr: 0, selfUs: 0, stmts: [1] })
     const g = objGraph(m)
     expect(g.nodes.map((n) => n.r)).toEqual([0.5, 0.5])
     expect(ringOf(m.rows[0])).toEqual([{ path: 'full', from: 0, to: 1 }]) // by lines when there are no times
@@ -379,6 +423,20 @@ describe('the graph layout', () => {
     const many = chain(GRAPH_LABELLED_EDGES + 2)
     expect(graphLayout(many, { width: 900 }).edges.every((e) => e.label === null)).toBe(true)
     expect(edgeText({ kind: 'join', methods: { 'NESTED LOOPS': 1, 'HASH JOIN': 3, 'MERGE JOIN': 1 } })).toBe('HASH JOIN × 3 · MERGE JOIN × 1 …')
+  })
+
+  it('keeps every edge label inside the figure, also the one it finds no clear place for', async () => {
+    const g = objGraph(objMatrix(await load('workload'), all))
+    for (const width of [320, 420, 520, 640, 800, 1000, 1400]) {
+      const l = graphLayout(g, { width })
+      for (const e of l.edges) {
+        expect(e.label, `${width}`).not.toBeNull()
+        expect(e.label!.x, `${width} ${e.text}`).toBeGreaterThanOrEqual(0)
+        expect(e.label!.x + e.label!.w, `${width} ${e.text}`).toBeLessThanOrEqual(Math.max(width, e.label!.w))
+        expect(e.label!.y, `${width} ${e.text}`).toBeGreaterThanOrEqual(0)
+        expect(e.label!.y + e.label!.h, `${width} ${e.text}`).toBeLessThanOrEqual(l.height)
+      }
+    }
   })
 
   it('the workload graph at the width of the view', async () => {
