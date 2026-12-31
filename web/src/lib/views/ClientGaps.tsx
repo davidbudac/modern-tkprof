@@ -7,9 +7,9 @@ import type { TraceDoc } from '../data/doc'
 import { sourceOf, useSourceQuery } from '../data/source'
 import { useActions, useStore } from '../state/session'
 import { scopeKey, useScope } from '../data/scopedstmts'
-import { binRange, logBin, logX } from '../data/logscale'
+import { binRange, logX } from '../data/logscale'
 import {
-  caughtBy, cutLabel, gapAfter, gapAxis, gapBars, gapMedians, gapModes, placeLabels, roundCut, shareLabel, spectrum, stepCut, usAtX,
+  binRows, caughtBy, cutLabel, FOLD_UNDER, gapAfter, gapClockOffsetUs, gapsOpen, stmtColour, STMT_SHADES, gapAxis, gapBars, gapMedians, gapModes, placeLabels, roundCut, shareLabel, spectrum, stepCut, usAtX,
   DEFAULT_GAP_ROWS, NO_CALL, NO_CALL_STMT, OTHER_STMT, ROWS_BUCKET_LABELS, type GapColour, type GapMode, type GapRow, type Gaps,
 } from '../data/gaps2'
 import { CATEGORICAL } from '../data/blocklayout'
@@ -22,8 +22,6 @@ import { LineRef } from '../components/LineRef'
 import { StmtLink } from '../components/StmtLink'
 import '../styles/clientgaps.css'
 
-/** Under this many gaps the figure stays folded to its header line: a spectrum of a handful says little. */
-const FOLD_UNDER = 20
 /** The statements named in the legend when the bars are coloured by statement; the rest are counted. */
 const LEGEND_STMTS = 6
 
@@ -46,9 +44,10 @@ function fillOf(colour: GapColour, key: number, rank: Map<number, number>): stri
   if (key === NO_CALL_STMT) return null
   const k = rank.get(key)
   if (key === OTHER_STMT || k === undefined) return 'var(--c-idle)'
-  const shade = Math.min(3, Math.floor(k / CATEGORICAL.length))
-  const token = `var(${CATEGORICAL[k % CATEGORICAL.length]})`
-  return shade ? `color-mix(in srgb, ${token} ${100 - 20 * shade}%, var(--surface-raised))` : token
+  const c = stmtColour(k, CATEGORICAL.length)
+  if (!c) return 'var(--c-idle)' // past the palette: drawn as the other statements
+  const token = `var(${CATEGORICAL[c.hue]})`
+  return c.shade ? `color-mix(in srgb, ${token} ${100 - 20 * c.shade}%, var(--surface-raised))` : token
 }
 
 const plural = (n: number, one: string) => `${fmtInt(n)} ${one}${n === 1 ? '' : 's'}`
@@ -79,14 +78,15 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
   const [measure, setMeasure] = useState<'us' | 'n'>('us')
   const [colour, setColour] = useState<GapColour>('rows')
   const [bin, setBin] = useState<number | null>(null)
-  const [unfolded, setUnfolded] = useState<boolean | null>(null)
+  const [shown, setShown] = useState(false) // the figure of a handful of gaps, asked for
   const [dragUs, setDragUs] = useState<number | null>(null)
   const [width, setWidth] = useState(0)
   const box = useRef<HTMLDivElement>(null)
   const barRefs = useRef(new Map<number, SVGGElement>())
+  const grab = useRef(0) // px from the cut's line to where the pointer took it
   const hatch = useId()
 
-  const open = unfolded ?? (!!g && g.n >= FOLD_UNDER)
+  const open = !!g && gapsOpen(g.n, shown)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -95,7 +95,7 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
     setWidth(Math.floor(el.clientWidth))
     return () => ro.disconnect()
   }, [open, g === null])
-  useEffect(() => setBin(null), [key]) // a bin of another scope's spectrum is not this one's
+  useEffect(() => { setBin(null); setShown(false) }, [key]) // a bin of another scope's spectrum is not this one's, nor is its Show
 
   const sp = useMemo(() => (g ? spectrum(g, colour) : null), [g, colour])
   const modes = useMemo(() => (g ? gapModes(g) : []), [g])
@@ -118,19 +118,19 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
 
   // the table: the longest gaps, or the longest of the bin picked (asked for: the rows of the figure hold only the longest of all)
   const binQ = useSourceQuery(source, `gaps:${key}|bin${bin ?? ''}`, (signal) => (source.ready && bin !== null ? source.gaps(scope, DEFAULT_GAP_ROWS, bin, signal) : null), 'gapsbin')
-  const rows = useMemo(() => {
-    if (!g) return []
-    if (bin === null) return g.top
-    return binQ.data && !binQ.stale ? binQ.data.top : g.top.filter((r) => logBin(r.ela) === bin)
-  }, [g, bin, binQ.data, binQ.stale])
+  const picked = useMemo(() => (g && bin !== null ? binRows(g, bin, binQ) : null), [g, bin, binQ.data, binQ.stale, binQ.loading, binQ.error]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rows = picked ? picked.rows : g?.top ?? []
   const inBin = bin !== null ? sp?.bins.find((b) => b.bin === bin) : undefined
 
-  const wall = (tim: number) => (doc.wallOffsetUs ? fmtWall(doc.wallOf(tim), doc.tzOffsetMin, { micros: false }) : `+${fmtDur(tim - doc.span.firstTim)}`)
+  // a set of files can be on several clocks: a gap's time is read on its own file's
+  const offs = useMemo(() => doc.contexts.map((_, c) => gapClockOffsetUs(doc, c)), [doc])
+  const startOf = (r: GapRow) => r.tim - r.ela + (offs[r.ctx] ?? 0)
+  const wall = (r: GapRow) => (offs[r.ctx] ? fmtWall(startOf(r), doc.tzOffsetMin, { micros: false }) : `+${fmtDur(r.tim - r.ela - doc.span.firstTim)}`)
   const multiCtx = doc.contexts.length > 1
   const multiEvent = (g?.events.length ?? 0) > 1
   const cols = useMemo<Column<GapRow>[]>(() => [
     { key: 'ela', header: 'Gap', align: 'end', render: (r) => fmtDur(r.ela), sort: (r) => r.ela, bar: true, width: '7rem' },
-    { key: 'start', header: 'From', title: 'when the gap began: the client had its answer', render: (r) => wall(r.tim - r.ela), sort: (r) => r.tim - r.ela },
+    { key: 'start', header: 'From', title: 'when the gap began: the client had its answer', render: (r) => wall(r), sort: startOf },
     ...(multiEvent ? [{ key: 'event', header: 'Waiting for', className: 'clip', render: (r: GapRow) => doc.events[r.event]?.name ?? '–', sort: (r: GapRow) => doc.events[r.event]?.name ?? '' }] : []),
     { key: 'kind', header: 'After', title: 'the call before the gap: the last top-level call of the session before it', render: (r) => (r.kind < 0 ? <span className="dim">no earlier call</span> : callKindName[r.kind] ?? r.kind), sort: (r) => r.kind },
     { key: 'rows', header: 'Rows', title: 'the rows of that call', align: 'end', render: (r) => (r.kind < 0 ? <span className="dim">–</span> : fmtInt(r.r)), sort: (r) => (r.kind < 0 ? -1 : r.r) },
@@ -138,10 +138,10 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
     ...(multiCtx ? [{ key: 'sess', header: 'Session', className: 'clip', render: (r: GapRow) => { const c = doc.contexts[r.ctx]; return c ? `${sessionLabel(c)}${c.module ? ` · ${c.module}` : ''}` : '–' }, sort: (r: GapRow) => r.ctx }] : []),
     { key: 'call', header: 'Call line', align: 'end', render: (r) => (r.prevLine > 0 ? <LineRef line={r.prevLine} file={doc.fileOfCtx(r.ctx)} bare /> : <span className="dim">–</span>), sort: (r) => doc.fileOfCtx(r.ctx) * 1e9 + r.prevLine },
     { key: 'line', header: 'Line', title: 'the WAIT line of the gap', align: 'end', render: (r) => <LineRef line={r.line} file={doc.fileOfCtx(r.ctx)} bare />, sort: (r) => doc.fileOfCtx(r.ctx) * 1e9 + r.line },
-  ], [doc, multiCtx, multiEvent]) // eslint-disable-line react-hooks/exhaustive-deps
+  ], [doc, multiCtx, multiEvent, offs]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const head = (hint: string, tools?: ReactNode) => (
-    <header><h2>Client gaps</h2><span className="hint">{hint}</span>{tools && <span className="tools">{tools}</span>}</header>
+    <header><h2>Client gaps</h2><span className="hint" title="the idle waits between two calls of a session; the waits of parallel execution servers attached to a coordinator in the selection are not counted">{hint}</span>{tools && <span className="tools">{tools}</span>}</header>
   )
   const what = 'the pauses between database calls, by length'
   if (!source.ready) {
@@ -160,7 +160,7 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
   if (!open) {
     return (
       <section className="section cg">
-        {head(`${summary} · too few for a spectrum`, <button onClick={() => setUnfolded(true)} aria-expanded={false}>Show</button>)}
+        {head(`${summary} · too few for a spectrum`, <button onClick={() => setShown(true)} aria-expanded={false}>Show</button>)}
       </section>
     )
   }
@@ -182,18 +182,20 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
   const lastBarEnd = main && main.bars.length ? main.bars[main.bars.length - 1].x + main.bars[main.bars.length - 1].w : 0
   const fmtMain = (v: number) => (measure === 'us' ? (v === 0 ? '0' : cutLabel(v)) : fmtInt(v))
 
+  const plotX = (clientX: number) => clientX - (box.current?.getBoundingClientRect().left ?? 0) - PAD_L
   const usAt = (clientX: number) => {
-    const r = box.current?.getBoundingClientRect()
-    if (!r || !axis) return thinkUs
+    if (!box.current || !axis) return thinkUs
     // inside the axis, so that the axis does not have to grow under the pointer
-    return Math.min(roundCut(axis.maxUs * 0.99), Math.max(axis.minUs, roundCut(usAtX(clientX - r.left - PAD_L, axis, plotW))))
+    return Math.min(roundCut(axis.maxUs * 0.99), Math.max(axis.minUs, roundCut(usAtX(plotX(clientX) - grab.current, axis, plotW))))
   }
   const onCutDown = (e: PointerEvent<SVGGElement>) => {
     if (e.button !== 0) return
     e.preventDefault()
     try { e.currentTarget.setPointerCapture(e.pointerId) } catch { /* synthetic events have no active pointer */ }
     e.currentTarget.focus()
-    setDragUs(usAt(e.clientX))
+    // taken where it is: the cut moves only as far as the pointer does
+    grab.current = axis ? plotX(e.clientX) - logX(thinkUs, axis.minUs, axis.maxUs, plotW) : 0
+    setDragUs(thinkUs)
   }
   const onCutMove = (e: PointerEvent<SVGGElement>) => { if (dragUs !== null) setDragUs(usAt(e.clientX)) }
   const onCutUp = () => {
@@ -226,6 +228,8 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
   const named = byStmt ? legendKeys.filter((k) => k.key >= 0).slice(0, LEGEND_STMTS) : legendKeys
   const moreStmts = byStmt ? legendKeys.filter((k) => k.key >= 0).slice(LEGEND_STMTS) : []
   const tail = byStmt ? legendKeys.filter((k) => k.key < 0) : []
+  const palette = CATEGORICAL.length * STMT_SHADES
+  const greyStmts = byStmt ? legendKeys.filter((k) => k.key >= 0 && (rank.get(k.key) ?? Infinity) >= palette).length : 0
   const keyLabel = (k: number) => {
     if (colour === 'rows') return k === NO_CALL ? 'no earlier call' : ROWS_BUCKET_LABELS[k] ?? `bucket ${k}`
     if (colour === 'kind') return k === NO_CALL ? 'no earlier call' : callKindName[k] ?? `kind ${k}`
@@ -243,14 +247,14 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
         <span className="seg" role="group" aria-label="Colour by">
           {COLOURS.map((c) => <button key={c.id} aria-pressed={colour === c.id} onClick={() => setColour(c.id)} title={c.title}>{c.label}</button>)}
         </span>
-        {g.n < FOLD_UNDER && <button onClick={() => setUnfolded(false)} aria-expanded>Hide</button>}
+        {g.n < FOLD_UNDER && <button onClick={() => setShown(false)} aria-expanded>Hide</button>}
       </>)}
       <div className="cg-legend">
         <span className="cg-legend-t">{colour === 'rows' ? 'rows of the call before the gap' : colour === 'kind' ? 'the call before the gap' : 'statement of the call before the gap'}</span>
         {named.map((k) => (
           <span key={k.key} className="cg-key">{swatch(k.key)}{byStmt ? <StmtLink doc={doc} id={k.key} /> : keyLabel(k.key)} <span className="cg-n">{fmtInt(k.n)}</span></span>
         ))}
-        {moreStmts.length > 0 && <span className="cg-key" title="each has its own shade in the bars">{plural(moreStmts.length, 'more statement')} <span className="cg-n">{fmtInt(moreStmts.reduce((n, k) => n + k.n, 0))}</span></span>}
+        {moreStmts.length > 0 && <span className="cg-key" title={`the ${fmtInt(palette)} statements with the most gap time have a colour each`}>{plural(moreStmts.length, 'more statement')} <span className="cg-n">{fmtInt(moreStmts.reduce((n, k) => n + k.n, 0))}</span>{greyStmts > 0 && <span className="cg-n"> · a colour each for the first {fmtInt(palette)}, the other {fmtInt(greyStmts)} grey</span>}</span>}
         {tail.map((k) => <span key={k.key} className="cg-key">{swatch(k.key)}{keyLabel(k.key)} <span className="cg-n">{fmtInt(k.n)}</span></span>)}
       </div>
       <div className="cg-fig" ref={box}>
@@ -335,12 +339,13 @@ export function ClientGaps({ doc }: { doc: TraceDoc }) {
         <span className="hint">
           {bin === null
             ? (g.top.length < g.n ? `the ${fmtInt(g.top.length)} longest of ${fmtInt(g.n)}` : `all ${fmtInt(g.n)}`) + ' · click a bar: the gaps of that bin'
-            : `${plural(inBin?.n ?? rows.length, 'gap')}, ${fmtDur(inBin?.us ?? 0)}${rows.length < (inBin?.n ?? 0) ? ` · the ${fmtInt(rows.length)} longest listed` : ''}`}
+            : `${plural(inBin?.n ?? rows.length, 'gap')}, ${fmtDur(inBin?.us ?? 0)}${picked?.state === 'loading' ? ' · finding them…' : picked?.state === 'error' ? ` · their list could not be read (${binQ.error}): ${rows.length ? `the ${fmtInt(rows.length)} among the longest of all` : 'none is among the longest of all'}` : rows.length < (inBin?.n ?? 0) ? ` · the ${fmtInt(rows.length)} longest listed` : ''}`}
         </span>
         {bin !== null && <button className="cg-clear" onClick={() => setBin(null)} title="list the longest gaps of every bin (Esc on a bar)">All bins</button>}
       </div>
       <DataTable label={bin === null ? 'Longest client gaps' : `Client gaps of ${binText(bin)}`} columns={cols} rows={rows} rowKey={(r) => `${r.ctx}:${r.line}`}
-        defaultSort={{ key: 'ela', dir: 'desc' }} maxHeight="32dvh" rowHeight={28} empty="No gap in this bin" />
+        defaultSort={{ key: 'ela', dir: 'desc' }} maxHeight="32dvh" rowHeight={28}
+        empty={picked?.state === 'loading' ? 'Finding the gaps of this bin…' : picked?.state === 'error' ? `The gaps of this bin could not be read: ${binQ.error}` : 'No gap in this bin'} />
     </section>
   )
 }

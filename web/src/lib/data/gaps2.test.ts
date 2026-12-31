@@ -8,8 +8,8 @@ import { binRange, logBin, logX } from './logscale'
 import { makeDoc } from './testdoc'
 import { LocalSource } from './source'
 import {
-  caughtBy, cutLabel, gapAfter, gapAxis, gapBars, gapMedians, gapModes, gapsOf, placeLabels, roundCut, rowsBucket, shareLabel, spectrum, stepCut, usAtX,
-  GAP_STMTS, MIN_BAR, NO_CALL, NO_CALL_STMT, OTHER_STMT, type Gaps,
+  binRows, caughtBy, cutLabel, FOLD_UNDER, gapAfter, gapClockOffsetUs, gapsOpen, stmtColour, STMT_SHADES, gapAxis, gapBars, gapMedians, gapModes, gapsOf, placeLabels, roundCut, rowsBucket, shareLabel, spectrum, stepCut, usAtX,
+  GAP_STMTS, MIN_BAR, NO_CALL, NO_CALL_STMT, OTHER_STMT, type GapRow, type Gaps,
 } from './gaps2'
 
 // The twin of internal/analyze GapsOn: testdata/gaps-case.json holds its answers for trace sets of the findings documents
@@ -136,6 +136,70 @@ describe('caughtBy without every gap listed', () => {
     expect(Math.abs(c.n - exact.n)).toBeLessThan(60)
     expect(c.n).toBeGreaterThan(20)
     expect(c.n).toBeLessThan(200)
+  })
+  it('never counts fewer than the listed gaps at or above the cut', () => {
+    // one gap of 1,000 µs and 500 of 1,100 µs in one cell, the 500 listed: a cut at 1,100 µs catches the 500, not none
+    const row = (line: number, ela: number): GapRow => ({ line, ctx: 0, tim: line * 10_000, ela, event: 0, kind: CallKind.fetch, stmt: 0, r: 1, prevLine: line - 1 })
+    const cells = [{ bin: 30, kind: CallKind.fetch, rowsBucket: 1, stmt: 0, n: 501, us: 551_000, min: 1000, max: 1100 }]
+    const top = Array.from({ length: 500 }, (_, k) => row(k + 2, 1100))
+    expect(caughtBy({ n: 501, cells, top }, 1100)).toEqual({ n: 500, us: 550_000, exact: true }) // the one left is 1,000 µs long: the time left says so
+    expect(caughtBy({ n: 501, cells, top }, 1000)).toEqual({ n: 501, us: 551_000, exact: true })
+    expect(caughtBy({ n: 501, cells, top }, 1101)).toEqual({ n: 0, us: 0, exact: true })
+    // 400 of them listed: the 100 not listed are 1,100 µs at most, and one of the 101 left is shorter
+    const some = caughtBy({ n: 501, cells, top: top.slice(0, 400) }, 1100)
+    expect(some.exact).toBe(false)
+    expect(some.n).toBeGreaterThanOrEqual(400)
+    expect(some.n).toBeLessThanOrEqual(501)
+    expect(some.us).toBeGreaterThanOrEqual(440_000)
+  })
+  it('is a number for gaps of 0 µs', () => {
+    const row = (line: number, ela: number): GapRow => ({ line, ctx: 0, tim: line * 10, ela, event: 0, kind: CallKind.exec, stmt: 0, r: 0, prevLine: line - 1 })
+    const cells = [{ bin: 0, kind: CallKind.exec, rowsBucket: 0, stmt: 0, n: 6, us: 3, min: 0, max: 1 }] // three of 0 µs, three of 1 µs
+    const c = caughtBy({ n: 6, cells, top: [row(2, 1)] }, 1)
+    expect(Number.isFinite(c.n) && Number.isFinite(c.us)).toBe(true)
+    expect(c.n).toBeGreaterThanOrEqual(1)
+    expect(c.n).toBeLessThanOrEqual(6)
+    expect(c.us).toBeLessThanOrEqual(3)
+    expect(c.exact).toBe(false)
+    expect(caughtBy({ n: 6, cells, top: [] }, 1).n).toBeLessThanOrEqual(6)
+  })
+})
+
+describe('what the view decides', () => {
+  it('reads a gap on the clock of its own file', () => {
+    // two files on two clocks: the second's tim values are far from the first's
+    const doc = {
+      wallOffsetUs: 1_000_000,
+      file: { files: [{ clock: 0, firstWallUs: 1_500_000, firstTim: 500_000 }, { clock: 1, firstWallUs: 90_000_000, firstTim: 40_000_000 }, { clock: 1, firstWallUs: 0, firstTim: 0 }, { clock: 2, firstWallUs: 0, firstTim: 7 }] },
+      fileOfCtx: (c: number) => [0, 1, 2, 3][c] ?? 0,
+    } as unknown as TraceDoc
+    expect([0, 1, 2, 3].map((c) => gapClockOffsetUs(doc, c))).toEqual([1_000_000, 50_000_000, 50_000_000, 0]) // a file without a stamp reads its clock's; a clock without one has none
+    expect(gapClockOffsetUs({ wallOffsetUs: 42, file: {}, fileOfCtx: () => 0 } as unknown as TraceDoc, 0)).toBe(42) // one file: the document's
+  })
+  it('shows the figure from 20 gaps whatever was hidden before', () => {
+    expect([gapsOpen(FOLD_UNDER, false), gapsOpen(328, false), gapsOpen(FOLD_UNDER - 1, false), gapsOpen(7, true)]).toEqual([true, true, false, true])
+  })
+  it('gives no two statements one colour', () => {
+    const hues = 7, seen = new Set<string>()
+    for (let k = 0; k < hues * STMT_SHADES; k++) { const c = stmtColour(k, hues)!; seen.add(`${c.hue}/${c.shade}`); expect(c.shade).toBeLessThan(STMT_SHADES) }
+    expect(seen.size).toBe(28)
+    expect([stmtColour(28, hues), stmtColour(49, hues), stmtColour(-1, hues)]).toEqual([null, null, null])
+    expect(stmtColour(22, hues)).not.toEqual(stmtColour(29, hues))
+  })
+  it('lists a bin from the answer asked for, and says when it is not there', () => {
+    const g = shared.sets.io_waits[0].expect, short: Gaps = { ...g, top: g.top.slice(0, 20) }
+    const bin = 31, n = g.cells.filter((c) => c.bin === bin).reduce((k, c) => k + c.n, 0)
+    const own = g.top.filter((r) => logBin(r.ela) === bin)
+    expect(n).toBe(own.length)
+    const answer: Gaps = { ...g, top: own }
+    expect(binRows(short, bin, { data: answer, loading: false, stale: false, error: null })).toEqual({ rows: own, n, state: 'listed' })
+    // while it is asked, and when it failed: the gaps of the bin among the longest of all, never "no gap"
+    const among = short.top.filter((r) => logBin(r.ela) === bin)
+    expect(among.length).toBeLessThan(n)
+    expect(binRows(short, bin, { data: null, loading: true, stale: false, error: null })).toEqual({ rows: among, n, state: 'loading' })
+    expect(binRows(short, bin, { data: answer, loading: true, stale: true, error: null }).state).toBe('loading')
+    expect(binRows(short, bin, { data: null, loading: false, stale: false, error: 'HTTP 500' })).toEqual({ rows: among, n, state: 'error' })
+    expect(binRows(g, bin, { data: null, loading: true, stale: false, error: null })).toEqual({ rows: own, n, state: 'listed' }) // every gap is listed: nothing to wait for
   })
 })
 

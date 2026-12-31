@@ -292,23 +292,43 @@ function median(v: number[]): number {
 
 // ---- the think-time cut ---------------------------------------------------------
 
-/** The gaps at or above a cut. `exact` is false when the cut falls inside a cell whose gaps are not listed: then they are split by where the cut lies between its shortest and longest. */
+/** The gaps at or above a cut. `exact` is false when gaps that are not listed lie in a bin the cut falls into: those are split by where the cut lies between the shortest and longest they can be. */
 export interface Caught { n: number; us: number; exact: boolean }
 
-/** The gaps of at least `thinkUs` (the think time that separates two user experiences) and their time. `g.top` must be of every bin. */
+/**
+ * The gaps of at least `thinkUs` (the think time that separates two user experiences) and their time. `g.top` must be of every bin.
+ * The listed gaps are counted as they are; the gaps not listed are no longer than the shortest listed one, and per bin their number
+ * and time are known (the cells less the listed gaps of the bin): all of them when the bin's shortest gap reaches the cut, none when
+ * the longest they can be does not, the one gap of a bin by its length, otherwise an estimate (never more than the bin holds).
+ */
 export function caughtBy(g: Pick<Gaps, 'n' | 'cells' | 'top'>, thinkUs: number): Caught {
   const out: Caught = { n: 0, us: 0, exact: true }
-  // the rows are the longest gaps: they hold every gap above their shortest
-  if (g.top.length === g.n || (g.top.length > 0 && thinkUs > g.top[g.top.length - 1].ela)) {
-    for (const r of g.top) if (r.ela >= thinkUs) { out.n++; out.us += r.ela }
-    return out
+  const listed = new Map<number, { n: number; us: number }>()
+  for (const r of g.top) {
+    if (r.ela >= thinkUs) { out.n++; out.us += r.ela }
+    const b = logBin(r.ela), l = listed.get(b)
+    if (l) { l.n++; l.us += r.ela } else listed.set(b, { n: 1, us: r.ela })
   }
+  // the rows are the longest gaps: they hold every gap above their shortest
+  const shortest = g.top.length ? g.top[g.top.length - 1].ela : Infinity
+  if (g.top.length >= g.n || thinkUs > shortest) return out
+  const bins = new Map<number, { n: number; us: number; min: number; max: number }>()
   for (const c of g.cells) {
-    if (c.max < thinkUs) continue
-    if (c.min >= thinkUs) { out.n += c.n; out.us += c.us; continue }
-    const part = Math.log(c.max / thinkUs) / Math.log(c.max / Math.max(1, c.min))
-    out.n += Math.round(c.n * part)
-    out.us += Math.round(c.us * part)
+    const b = bins.get(c.bin)
+    if (b) { b.n += c.n; b.us += c.us; b.min = Math.min(b.min, c.min); b.max = Math.max(b.max, c.max) } else bins.set(c.bin, { n: c.n, us: c.us, min: c.min, max: c.max })
+  }
+  for (const [bin, b] of bins) {
+    const l = listed.get(bin), n = b.n - (l?.n ?? 0), us = b.us - (l?.us ?? 0) // the gaps of the bin that are not listed
+    if (n <= 0) continue
+    const max = Math.min(b.max, shortest)
+    if (max < thinkUs) continue
+    if (b.min >= thinkUs) { out.n += n; out.us += us; continue }
+    if (n === 1) { if (us >= thinkUs) { out.n++; out.us += us }; continue } // one gap: its length is the time left
+    // on the log scale of the figure; linear where that has no meaning (a gap of 0 µs)
+    const part = b.min >= 1 && max > b.min ? Math.log(max / thinkUs) / Math.log(max / b.min) : (max - thinkUs + 1) / (max - b.min + 1)
+    const f = Math.min(1, Math.max(0, Number.isFinite(part) ? part : 0))
+    out.n += Math.round(n * f)
+    out.us += Math.round(us * f)
     out.exact = false
   }
   return out
@@ -441,3 +461,47 @@ export function gapKindLabel(kind: number, names: readonly string[]): string {
 
 /** The call kinds a colouring by kind tells apart with a colour of their own; the others share one. */
 export const GAP_KINDS = [CallKind.parse, CallKind.exec, CallKind.fetch, CallKind.close] as const
+
+// ---- what the view decides, kept here to be tested -------------------------------
+
+/** Wall clock minus tim for the gaps of a context: its file's own clock in a set of files (they can be on different clocks), the document's in a single file. 0: no stamp. */
+export function gapClockOffsetUs(doc: Pick<TraceDoc, 'file' | 'wallOffsetUs' | 'fileOfCtx'>, ctx: number): number {
+  const files = doc.file.files
+  if (!files?.length) return doc.wallOffsetUs
+  const clock = files[doc.fileOfCtx(ctx)]?.clock ?? 0
+  for (const f of files) if ((f.clock ?? 0) === clock && f.firstWallUs > 0 && f.firstTim > 0) return f.firstWallUs - f.firstTim
+  return 0
+}
+
+/** Under this many gaps the figure stays folded to its header line: a spectrum of a handful says little. */
+export const FOLD_UNDER = 20
+
+/** Whether the figure is shown: always from `FOLD_UNDER` gaps, under that when the reader asked (`shown`). */
+export function gapsOpen(n: number, shown: boolean): boolean {
+  return n >= FOLD_UNDER || shown
+}
+
+/** The shades a hue is drawn in when the bars are coloured by statement. */
+export const STMT_SHADES = 4
+
+/** The colour of the statement of rank `rank` (0: the most gap time) among `hues` hues: its hue and shade (0 the full colour), or null past the palette (drawn as the other statements, so that no two statements share a colour). */
+export function stmtColour(rank: number, hues: number): { hue: number; shade: number } | null {
+  if (!(rank >= 0) || rank >= hues * STMT_SHADES) return null
+  return { hue: rank % hues, shade: Math.floor(rank / hues) }
+}
+
+/** The answer of a source to "the gaps of one bin", as `useSourceQuery` gives it. */
+export interface BinAnswer { data?: Gaps | null; loading: boolean; stale: boolean; error?: string | null }
+
+/**
+ * The rows under the figure when a bin is picked: the source's answer for the bin, and until it is there (or when it failed) the
+ * gaps of the bin among the longest of all. `state` says which, `n` how many gaps the bin holds by the histogram.
+ */
+export function binRows(g: Pick<Gaps, 'cells' | 'top'>, bin: number, asked: BinAnswer): { rows: GapRow[]; n: number; state: 'listed' | 'loading' | 'error' } {
+  let n = 0
+  for (const c of g.cells) if (c.bin === bin) n += c.n
+  if (asked.data && !asked.stale && !asked.error) return { rows: asked.data.top, n, state: 'listed' }
+  const rows = g.top.filter((r) => logBin(r.ela) === bin)
+  if (asked.error) return { rows, n, state: 'error' }
+  return { rows, n, state: rows.length >= n ? 'listed' : 'loading' } // every gap of the bin is among the longest: nothing to wait for
+}

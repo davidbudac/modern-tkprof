@@ -2553,7 +2553,9 @@ experiences is chosen.
 - **Where.** No new tab (plan § 10): a section of the Sessions view, beside the experiences, whose threshold it sets.
 - **A gap** is an idle wait between two calls (`waits.flags`: `Between` and `Idle`; in the fixtures every one is
   `SQL*Net message from client`, a trace can hold others and the header then names them with their counts). Its length
-  is the wait's `ela`. Gaps of PX slaves attached to a coordinator in scope are left out, as their lanes are elsewhere.
+  is the wait's `ela`. Gaps of PX slaves attached to a coordinator in scope are left out, as the engine leaves their calls out of the
+  coordinator's executions: a slave waiting for its coordinator is not a client pause (`parallel`: 9 gaps, 1,920 µs,
+  against 12 gaps, 49,150 µs by the flags alone). The header's tooltip says so.
 - **The call before a gap** is the last top-level call (`dep=0`) of the gap's *context* on an earlier trace line; never
   the wait's own call, which is the next call on that cursor number. A gap before any top-level call of its context has
   none ("no earlier call", hatched in every colouring).
@@ -2572,16 +2574,21 @@ experiences is chosen.
 - **Medians only when exact.** A label gives the median gap and median rows only when the listed gaps hold every gap of
   the mode (a trace with more gaps than rows listed has the longest only); otherwise the range alone.
 - **The think-time cut** is the store's `thinkUs`, drawn as a line: drag it (or the arrow keys, ten round steps a decade)
-  and the experiences recompute on release. Its flag counts the gaps at or above it: exact from the listed gaps when they
-  reach down to the cut, otherwise from the cells and marked "about". A dragged cut is rounded to two significant digits.
+  and the experiences recompute on release. Its flag counts the gaps at or above it: the listed gaps as they are, and of the gaps
+  not listed (none is longer than the shortest listed) per bin all, none, or an estimate marked "about" that never
+  exceeds what the bin holds. The cut is taken where it is grabbed: a press without a move changes nothing, and its flag
+  is a label that takes no pointer. A dragged cut is rounded to two significant digits.
 - **Every mark leads to its trace lines.** A bar is a button: it restricts the table under the figure to the gaps of that
   bin (asked from the source with `bin=`, so a bar of a large trace lists its own gaps, not the longest of all); each row
-  links the WAIT line and the line of the call before. Nothing is hover-only: the counts are in the legend, the labels
+  links the WAIT line and the line of the call before, and reads its time on the clock of its own file (a set of files
+  can be on several). A bin's list that is still asked for or failed says so, with the bin's gaps among the longest of all. Nothing is hover-only: the counts are in the legend, the labels
   and the table.
 - **Colourings.** Rows of the call before (one ramp of the CPU hue), its kind (the Timeline's phase shades), its
-  statement (the categorical colours, seven hues in up to four shades for the 50; the folded rest grey). Bar height is
+  statement (the categorical colours, seven hues in four shades: the 28 statements with the most gap time have a
+  colour each, the others are grey and the legend says how many). Bar height is
   the time in the gaps or their count; the other is the strip underneath.
-- **Under 20 gaps** the section is a header line with a *Show* button (a spectrum of a handful says little).
+- **Under 20 gaps** the section is a header line with a *Show* button (a spectrum of a handful says little); from 20
+  it is always drawn, and a *Show* does not outlive its selection.
 - **Differences from the plan's shape.** `Gaps` also carries `events` (the idle events of the gaps), `min`/`max` per
   cell and the event of each listed gap; the request takes `bin`; `GapsOn` takes the model (PX slaves) and the bin. The
   mock-up's per-statement table is not built (the statement colouring and the table's Statement column cover it).

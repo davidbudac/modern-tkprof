@@ -7,7 +7,7 @@
   --cg-r2: color-mix(in oklch, var(--c-cpu) 58%, var(--surface-raised));
   --cg-r3: color-mix(in oklch, var(--c-cpu) 72%, var(--surface-raised));
   --cg-r4: color-mix(in oklch, var(--c-cpu) 86%, var(--surface-raised));
-  --cg-r5: light-dark(oklch(36% 0.13 260), oklch(86% 0.08 250));
+  --cg-r5: color-mix(in oklch, var(--c-cpu) 60%, var(--ink)); /* past the full hue: towards the ink, darker in the light theme and lighter in the dark */
   --cg-hatch: var(--ink-3);
 }
 .cg.stale .cg-fig, .cg.stale .tbl { opacity: 0.6; transition: opacity var(--dur); }
@@ -46,7 +46,7 @@
 .cg-cut { cursor: ew-resize; outline: none; touch-action: none; }
 .cg-cut-line { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 4 3; }
 .cg-cut-grip { fill: var(--surface-raised); stroke: var(--ink); stroke-width: 1; }
-.cg-svg .cg-flag { fill: var(--ink); }
+.cg-svg .cg-flag { fill: var(--ink); pointer-events: none; } /* a label: only the line and its grip take the pointer */
 .cg-cut.drag .cg-cut-line, .cg-cut:focus-visible .cg-cut-line { stroke-width: 2; stroke-dasharray: none; }
 .cg-cut.drag .cg-cut-grip, .cg-cut:focus-visible .cg-cut-grip { fill: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .cg-cut:hover .cg-cut-grip { fill: var(--ink); } }
