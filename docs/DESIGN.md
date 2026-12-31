@@ -2420,6 +2420,12 @@ mode draws that: a row per locked resource, and one resource opened as a stairca
   42 resources, 18 queues; deepest `TX 9.1.26468` with 10 waiters (3,305,916 µs, drain 1,248 µs); most expensive
   `TX 5.32.25930` (9 waiters, 7,525,564 µs); largest drain 1,286 µs (`TX 4.7.22193`); release order = arrival order
   in the deepest three. `io_waits.trc`: three KO waits of one session.
+- **After review (2026-12-31).** A queue and its depth count distinct **sessions** waiting at once (two contexts of
+  one process on a resource are no queue; such a group has no drain and no order). A strip never draws outside its
+  height: when more waits overlap than it has rows, lanes share rows. The candidates are also written under the
+  staircase (session, time, offset from the first release, trace line; the 8 nearest the first release, then *show
+  all*), since a tick alone would be hover-only; of more than 200 ticks the ones nearest a release are kept, and
+  always the last before the first release. The local twin holds at most `limit` waits in a heap, as the engine does.
 - **Not done (open)**: a pivot dimension for the lock; the holder from `v$lock` or an ASH sample (not in a 10046
   trace); a lane per waiter coloured by statement; the mode in the URL hash.
 ## Swarm (decided 2026-12-30, `docs/PLAN-VIEWS-2.md` § 5)
@@ -2473,7 +2479,7 @@ Decided while implementing (where the code differs from the plan):
   over it (the mock-up's rule; half a column of dots under a bar reads as fewer executions than a short column).
   Counts nearer than 34 px share one. A click on a bar selects the range of its column; its executions are opened
   from the list or with the arrow keys.
-- **Over time** draws one tim clock, the one with the most executions (`FileEntry.clock`), on the scope's axis (the
+- **Over time** draws one tim clock, the one with the most sessions among the executions (`FileEntry.clock`, as the session lanes choose theirs), on the scope's axis (the
   window, else the selected files' range); the executions of other clocks are counted in a note.
 - **Keys.** With the figure focused ← and → step through the executions by elapsed (by start in Over time), Enter
   pins the open one's figures. `Esc` closes the pinned figures, then clears the range, then closes the open execution

@@ -1,4 +1,4 @@
-# Handoff — state of mtkprof on 2026-12-22
+# Handoff — state of mtkprof on 2026-12-31
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
@@ -490,11 +490,38 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 - **History**: the stray 32 MB `mtkprof` binary (removed in `a89bc12`) is still in the history of the now
   public repo; rewriting it means a force-push.
 
-### Five more views (2026-12-30; `docs/PLAN-VIEWS-2.md`)
+### Five more views (2026-12-31; DESIGN §§ Swarm, Client gaps, Lock queues, Cursor ledger, Object map; `docs/PLAN-VIEWS-2.md`)
 
-Planned, not started: Swarm, Client rhythm, Queue, Cursor ledger, Object map (graph and matrix), from the round 5 mock-ups in
-`docs/viz-concepts/round5/` (acceptance numbers in its `acceptance.md`). Four need a new GET endpoint; none needs a
-cache-format bump. The user's answers to its four questions are in the plan's § 10.
+Built 2026-12-30/31 and released as v0.13.0: **Swarm** (Statements, a statement's executions), **Client gaps**
+(Sessions), **Lock queues** (Timeline *by lock*), **Cursor ledger** (Timeline *by cursor*), **Object map**
+(Statements *Objects*). Four new GET endpoints (`/api/exec/swarm`, `/api/gaps`, `/api/locks/waits`,
+`/api/cursors/lives`), protocol 1, no cache-format change; the Object map is lib only. Each has a Go analyzer and a
+TS twin tested on one shared JSON case (`web/src/lib/data/testdata/*-case.json`). Commits and the differences from
+the plan: PLAN-VIEWS-2 § 11. Each package was built by one agent in a worktree, read by an independent reviewer
+(another model), and the findings fixed in a second commit.
+
+- **Tested**: the acceptance numbers of PLAN-VIEWS-2 § 2 in Go and TS tests and in both shells (desktop dev mode and
+  `mtkprof serve`, light and dark); `scripts/ci-local.sh --strict`. Not run: an installed app, a trace of several GB
+  (the new endpoints scan the calls and waits once per request), a set on two clocks in a UI (unit tests only: no
+  fixture has two).
+- **The time window is whole µs** (`store.setWindow` floors the start and ceils the end): the engine rounded a dragged
+  window outward and a document did not, so the two selected different rows. It applies to every view.
+- **A chart disposed while it still paints** threw "Cannot read properties of null (reading '0')" in zrender's next
+  animation frame (leaving the Timeline *by statement* on a set; older than these views). `Chart.tsx` ends the paint
+  before `dispose()`.
+- **Review findings not fixed**: Lock queues over the row limit keep the clock of the rows they have, not of all
+  waits; a missing route (404) is asked once per tab, not again after an engine update; the Cursor ledger keeps cursor
+  handles as numbers (a 64-bit handle above 2^53 would lose digits; the fixtures' are small) and sorts the local
+  twin's lives in one array.
+- **Seen on the way, not fixed** (reported by the implementing agents): the Sessions view's context table and *By module* roll-up (`Sessions.tsx` `time()`) use the
+  document's first clock for every file of a set on several clocks (`basic_binds` + `bind_types`: 23:51 where 09:30
+  is meant; Client gaps resolve the row's own clock); the local `executions()` (`derive.ts`) does not leave out attached PX
+  slave contexts as the engine does; `mtkprof serve` logs a 404 for `/api/at?line=1` on load; the pressed *no SYS*
+  button is hard to read on hover; the no-facts callouts say "open with `mtkprof serve -facts=false`" where `serve`
+  alone is meant; `clockWallOffset` (`swarm.ts`) repeats `clockOffsetUs` (`sessionlanes.ts`) with a fallback.
+- **Open** (per view in DESIGN, "Not done"): the Timeline's lane mode is not in the URL hash; no pivot dimension for
+  locks or gaps; the call before a gap is looked for in the gap's context, not its session; the graph draws at most
+  24 objects; no MCP tool for any of the five.
 
 ### Trace sets: clocks and the set check (2026-12-16; DESIGN § Inputs, ARCHITECTURE § Trace sets)
 

@@ -1640,9 +1640,9 @@ wipe`). `TestCacheIndexFormatCoversParts` fails when a part version changes with
 struct-shape guards (`TestAccumPersistCoversEveryField`,
 `TestPersistCoversEveryField` in `internal/model`) fail when a field is added
 without a bump. A change of meaning with the same shapes bumps
-`CacheIndexFormat` alone. Current values: `CacheIndexFormat` 5, `PersistVersion` 2,
-`AccumPersistVersion` 3, `SpillIdxVersion` 2, `LineIndexVersion` 1 (the last
-bump, 5 alone: a WAIT line's obj#=4294967295, 23ai's "no object", is read as -1,
+`CacheIndexFormat` alone. Current values are the constants' (2026-12-31: `CacheIndexFormat` 15, `PersistVersion` 6,
+`AccumPersistVersion` 5, `SpillIdxVersion` 2). When this paragraph was written they were 5, 2, 3, 2 and
+`LineIndexVersion` 1 (the bump to 5 alone: a WAIT line's obj#=4294967295, 23ai's "no object", is read as -1,
 so a 23ai trace's waits and object aggregates changed; 3/3/2 before: in-call idle
 waits count as in-call, so idle totals, `IdleEla` and the waits' `between` flag
 changed meaning).

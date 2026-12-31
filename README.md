@@ -269,6 +269,17 @@ The text and HTML reports share one model:
 * **Event filter**: every view narrowed to the calls a wait event happened in.
 * **Sets**: the Timeline has a lane per session, and the report's Notes and the
   Overview say when the files mix databases, hosts, versions or clocks.
+* **Swarm** (UI): a statement's executions as dots at their elapsed time on a
+  log axis, coloured by their largest component (CPU, a wait class,
+  unaccounted): a statement that is sometimes fast and sometimes slow shows as
+  two groups.
+* **Client gaps** (UI, Sessions): the pauses between calls by length; the think
+  time of the user experiences is a line in it that can be dragged.
+* **Lock queues** and **Cursor ledger** (UI, Timeline *by lock* and *by cursor*):
+  who waited for which lock and in what order they were released; every life of
+  a cursor with how it was parsed and what its CLOSE did.
+* **Object map** (UI, Statements *Objects*): the tables and indexes the plans
+  touch, how each is reached and which the plans join.
 * **Compare** (two traces, before/after a change): `mtkprof compare a.trc b.trc`
   or `html|serve|json a.trc b.trc -compare`. Statements are matched by sql_id
   (statements without one by kind and normalised text), wait events by name.

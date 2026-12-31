@@ -1,8 +1,9 @@
 # Five more views: implementation plan (Swarm, Client rhythm, Queue, Cursor ledger, Object map)
 
 Written 2026-12-30 from round 5 of the concept study (`docs/viz-concepts/round5/`: five mock-ups on real
-fixture data, the user asked for all five). Nothing is implemented. § 11 is the status table: fill it in
-as the packages land, with the commit and where the code differs from this plan.
+fixture data, the user asked for all five). **Implemented 2026-12-31** (v0.13.0): § 11 is the status table, with
+the commits and where the code differs from this plan; the decisions as built are in `docs/DESIGN.md` (a section
+per view).
 
 Before starting: `CLAUDE.md`, `docs/HANDOFF.md`, `docs/ARCHITECTURE.md` §§ "Server-side slicing",
 "Trace sets", "Shell module", `desktop/CLAUDE.md`, and `docs/PLAN-VIEWS.md` (the plan of the first
@@ -123,7 +124,7 @@ next call on that cursor number): § 6 says what to use.
 | longest single wait | 1,163,376 µs, on `TX 5.32.25930` |
 | last release minus first release, largest over the 18 queues | 1,286 µs (`TX 4.7.22193`) |
 | release order in the three deepest | the arrival order |
-| clocks | one: the 11 files' `wall − tim` lie within 703 µs |
+| clocks | one: the 11 files' `wall − tim` lie within 703 µs (over every wait; 460 µs over the files' first stamps and 698 µs over first and last, which the test asserts) |
 
 ### Cursor ledger
 
@@ -494,7 +495,8 @@ bars whose ends lie within the 1,286 µs bound of § 2.
 
 - A **life** is cut by the ledger itself; the model's cursor id is not a life (a CLOSE marks the
   cursor closed but a cached cursor that is used again without a PARSING IN CURSOR section stays
-  on the same id). Rule, per context and cursor **number**, calls in line order, cursor number 0
+  on the same id). Rule, per **session** and cursor **number** (this said "per context"; a module or action
+  change opens a new context in the middle of a life and § 2's numbers need the session: § 11), calls in line order, cursor number 0
   (the synthetic commit, rollback, lob and rpc cursors) and XCTEND left out: a life ends at a
   CLOSE; a new life also starts at a PARSE, and when the statement on the number changes.
 - A life carries: statement, context, number, first line, start (`tim − e` of its first call), end
@@ -702,12 +704,17 @@ separate step: ask).
 
 | # | package | state | commit | notes |
 |---|---|---|---|---|
-| 1 | G groundwork | open | | |
-| 2 | S Swarm | open | | |
-| 3 | C Client rhythm | open | | |
-| 4 | Q Queue | open | | |
-| 5 | L Cursor ledger | open | | |
-| 6 | O Object map | open | | |
+| 1 | G groundwork | done 2026-12-30 | `e2a5084` | `logscale.ts`, `makeDoc` options, four test documents |
+| 2 | S Swarm | done 2026-12-31 | `cad4868`, fixes `8f839d7` | the answer carries the figures of all executions (median, p95, tail, decades) and each row its largest wait event; a column that does not fit is a whole bar; the event filter is not applied |
+| 3 | C Client rhythm | done 2026-12-31 | `4281d15`, fixes `58afb19` | `Gaps` also carries the events and min/max per cell; the request takes `bin`; gaps of attached PX slaves are left out; the mock-up's per-statement table is not built |
+| 4 | Q Queue | done 2026-12-31 | `66136bd`, fixes `0379c10` | every row opens, not only a queue's; a queue is two or more **sessions**; the candidates (commits of non-waiters) are also listed in words; no holder is named |
+| 5 | L Cursor ledger | done 2026-12-31 | `edee3ae`, fixes `997a64e` | a life is cut per session and cursor number, not per context (L1); marks merge by room (a 16 px slot), not under 2 px |
+| 6 | O Object map | done 2026-12-31 | `c7bd94c`, fixes `997abfd` | index folding by plan evidence only (the bundle has no index → table relation); a second dictionary rule (recursive SQL parsed by SYS); *Row flow* shows the asked dump whatever the window leaves |
+
+Merged in `f8a615e` (56 session routes; the time window is whole µs in the store, so a document and the engine
+select the same rows) and `aeea777` (built UI). Each package was built by one agent in its own worktree, read by
+an independent reviewer, and its findings fixed in the second commit of its row; what was declined is in
+`docs/HANDOFF.md` § Five more views.
 
 Swarm first (the strongest picture), then Client rhythm (it improves the experiences' cut), then
 the two Timeline modes, then the Object map (no engine work, the least new information). The packages
@@ -720,7 +727,7 @@ after G are independent: any can be dropped or reordered.
 - Idle `PL/SQL lock timer` waits carry the obj# of earlier I/O.
 - `owner` on plan lines and `object_name` on waits are empty in `mtkprof export` without a
   reference bundle.
-- ARCHITECTURE § Persistent index cache says `CacheIndexFormat` 5; the code says 15.
+- ARCHITECTURE § Persistent index cache said `CacheIndexFormat` 5; the code says 15 (corrected 2026-12-31).
 - The assistant's view lists do not name the I/O map.
 
 ## 13. Later

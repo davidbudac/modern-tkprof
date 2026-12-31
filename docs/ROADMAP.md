@@ -60,6 +60,10 @@ Implemented in the desktop and its pinned engine, beyond the original core list:
   the `view` option opens a file another way; a statement or session of a 10046 tab and a dump that names it jump to
   each other. A best-effort add-on; 19c is tested. Since 2026-12-21 also ORA-04031 (the SGA memory summary), processes over
   `pga_aggregate_limit` (ORA-04036) and the parallel execution trace (`_px_trace`).
+- Five more views (2026-12-31, `docs/PLAN-VIEWS-2.md`, v0.13.0), each inside an existing view, in both clients and
+  the standalone HTML: Swarm (a statement's executions as dots on a log axis of elapsed), Client gaps (the pauses
+  between calls by length, with the experiences' think time as a line to drag), Lock queues and the Cursor ledger
+  (Timeline *by lock* and *by cursor*), the Object map (graph and matrix of the objects the plans touch).
 
 Remaining work:
 
@@ -118,3 +122,6 @@ The list below is the original roadmap, retained as history rather than a curren
     Row flow (Sankey of a plan dump in the statement inspector), Dialogue
     (sequence diagram of one execution), Blocks (the I/O address space, new
     tab and `api/io/map` endpoint). Planned 2026-11-03; Row flow, Dialogue and Blocks done 2026-11-03.
+12. **Five more views** (`docs/PLAN-VIEWS-2.md`, concept study `docs/viz-concepts/round5/`): Swarm, Client
+    rhythm, Queue, Cursor ledger, Object map. Planned 2026-12-30, done 2026-12-31. Later (its § 13): a
+    whole-trace swarm, a queue fed by a holder's own trace, ledger lanes by literal-SQL family.
