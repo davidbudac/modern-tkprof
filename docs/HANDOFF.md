@@ -234,8 +234,6 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   (`ssh.exe` + `SSH_ASKPASS`, the OpenSSH agent pipe). The NSIS update flags (`--updated /S --force-run`) are not
   checked against the NSIS sources.
 - **x64 Macs**: the x64 DMG has never run on Intel hardware.
-- **Leftover from the v0.13.1 release**: the worktree `~/.t3/worktrees/modern-tkprof/release-v0.13.0` (2.5 GB) on
-  the Mac can be removed; OrbStack was left running.
 - **Remote** (`docs/REMOTE.md` § Open): TCPS (dbmint has no TCPS listener; needs a wallet and a listener
   restart), the AIX/Solaris scripts.
 - **Visualizer** has no LICENSE file. It shows "0ms" for µs-scale plans (its display rounds to ms).
