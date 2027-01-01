@@ -1,306 +1,25 @@
-# Handoff — state of mtkprof on 2026-12-31
+# Handoff — state of mtkprof on 2027-01-01
 
 Read this, then `docs/DESIGN.md` (the decisions), `docs/ARCHITECTURE.md` (how the code is shaped) and
 `docs/trace-format-19c.md` (what the parser must accept). Desktop: `desktop/CLAUDE.md`, the user guide
 `docs/DESKTOP.md`, the remote part `docs/REMOTE.md`. Longer tail: `docs/ROADMAP.md`.
 
-This file holds the current state and what is open. The history (dated round-by-round entries, the desktop
-package table, the two-repo workflow, milestones 1 to 6) was pruned on 2026-11-07; older plans cite those
-sections, read them with `git show 27932c3:docs/HANDOFF.md`. Per-round detail is also in the plans' logs
-(`docs/PLAN-*.md`, `desktop/docs/PLAN-*.md`) and the release notes (`docs/releases/`).
+This file holds the current state and what is open, not history. Release history is in `docs/releases/`, per-round
+detail in the plans' logs (`docs/PLAN-*.md`, `desktop/docs/PLAN-*.md`). The dated round-by-round entries that
+used to be here: `git show 12ee728:docs/HANDOFF.md`; anything older: `git show 27932c3:docs/HANDOFF.md`.
 
 ## Where things stand
 
-- `davidbudac/modern-tkprof` is **public**, `main` pushed. One repository, two clients (since 2026-11-02;
-  `davidbudac/mtkprof-desktop` is archived): engine + CLI at the root, `web/` (CLI UI and the shared lib
-  `web/src/lib`), `desktop/` (Electron since v0.7.0; Tauri 2 until `tauri-final`, see below). One version and one tag for both.
-- Latest release **v0.13.1** (2026-12-31, from `7c8a665`; 21 assets, the same names as v0.12.0's): five more views (Swarm,
-  Client gaps, Lock queues, Cursor ledger, Object map; notes `docs/releases/v0.13.1.md`). **v0.13.0** (`f3b0c73`) is a pre-release with the CLI
-  binaries only: its desktop leg failed twice at `macos-x64: smoke` ("no 'Engine restarted' toast after the restart").
-  Not the app: the x64 app runs under Rosetta and needed 24 to 27 s to re-open the fixture after the restart, the
-  toast lives 10 s and the check read it from the screenshot taken after the re-open. An A/B on that Mac the same
-  morning (smoke on the published v0.12.0 x64 app and the built v0.13.0 x64 app, twice each, alternating) gave 12 to
-  18 s for both, against 4 s for v0.12.0 on 2026-12-22; the frontend needs about 0.4 s of main-thread time for that
-  open on Linux. Why x64 was four times slower that day was not found (the Mac was in use: VS Code, Safari, T3 Code,
-  `softwareupdated` at 50 %). The smoke now reads the page's log line `toast: Engine restarted` (`834cd2a`). A tag
-  with published binaries is not moved, hence v0.13.1; both its legs passed at the first attempt (x64 re-open 16 s,
-  the log line 3 s after the engine was back). Made on the Mac in a clean worktree of the tag, because the main
-  checkout there has untracked files and both scripts refuse them (`~/.t3/worktrees/modern-tkprof/release-v0.13.0`,
-  2.5 GB, left in place; Docker legs with `DOCKER_CONTEXT=orbstack`, OrbStack left running). The site shows v0.13.1.
-- Before it **v0.12.0** (2026-12-22, from `2aa35e3`): remote inputs, compressed traces, listing by command, the
-  event filter and highlight, session lanes, the set check, and the ORA-04031, ORA-04036 and `_px_trace` readings;
-  cache format 15 (was 12); notes `docs/releases/v0.12.0.md`. The desktop leg first refused because this Mac had no
-  notary profile `mtkprof-notary` (the owner stored it again), then ran for hours because the Mac was on battery and
-  fell asleep: run it as `caffeinate -i desktop/scripts/release-local.sh <tag>` with the lid open. The build finished;
-  sleep broke the uploads off, so the last installers, `latest.json` and the switch to latest were done by hand from
-  the same `out/`, every asset's digest compared first. The Windows installer was not smoked at
-  release time; tried on 2026-12-28 (below).
-  Before it **v0.11.1** (2026-12-16, from `0e11fb1`): v0.11.0 plus zoom shortcuts on macOS; notes
-  `docs/releases/v0.11.1.md`. Before it **v0.11.0** (2026-12-15, from `9f4182c`): the Expert Console desktop layout, the command
-  palette (⌘⇧P), five more themes, Top SQL on the Overview, the Waits SQL breakdown and the longest-wait jump;
-  cache format unchanged (12); notes `docs/releases/v0.11.0.md`. The first release with the pre-release → latest
-  order (`1d3d892`); it worked. The desktop leg first stopped because OrbStack was not running (`orbctl start`).
-  Before it **v0.10.3** (2026-12-13, from `d868352`): no feature changes, like v0.10.2 (2026-12-10, from
-  `2dc9837`); both released to test updates between signed macOS builds (PLAN-MACOS-SIGNING Phase D step 3):
-  0.10.1 → 0.10.2 → 0.10.3 installed themselves on the owner's Mac ("all good", 2026-12-14). Since `1d3d892` the
-  CLI leg publishes a pre-release and the desktop leg makes it the latest after `latest.json` (during the v0.10.3
-  build an app was offered it without its feed: HTTP 404). The desktop release now
-  uploads one file at a time with three tries each; this run needed none. Notes `docs/releases/v0.10.2.md`.
-  Before it **v0.10.1** (2026-12-08, from `371040e`): the first with Developer ID signed and notarized macOS
-  builds (`docs/PLAN-MACOS-SIGNING.md`, team UN99B3NKXM, notary profile `mtkprof-notary`) and user experiences;
-  notes `docs/releases/v0.10.1.md`. The desktop leg failed twice at the DMG codesign ("A timestamp was expected but
-  was not found": Apple's timestamp server once, a local outage once); the third run built everything but the
-  upload stopped on HTTP 408 (AppImage), so the installers were uploaded by hand from the same `out/`, one file at a
-  time, `latest.json` last. Migration test v0.10.0 → v0.10.1 (PLAN-MACOS-SIGNING Phase D step 2): the Mac ended on the signed 0.10.1;
-  whether by the in-app update or the DMG was not recorded.
-  Before it **v0.10.0** (2026-12-07, from `fb7e4b1`, released from the MacBook): the 2026-12-07 round and the
-  in-place updates below, the engine memory fix and three model fixes; notes `docs/releases/v0.10.0.md`. The
-  installers' first `gh release upload` failed on a network error and was redone by hand from the same `out/`
-  (the script's three upload steps); a Docker Hub TLS error right after `orbctl start` went away on retry.
-  Before it **v0.9.1** (2026-11-26): the keychain prompt after a macOS update gone (cookie-encryption fuse
-  off), *Context* and *Recursive statements* at the bottom of the statement detail, leftover *Lines* labels now
-  *Trace*. Notes `docs/releases/v0.9.1.md`. Before it **v0.9.0** (2026-11-19): the dump reader, SQL heat and the Search map. CLI binaries, the
-  installers (DMG arm64/x64, deb, AppImage, NSIS) and the Tauri bridge (`.app.tar.gz` per arch and `latest.json`,
-  signed with `~/.tauri/mtkprof-updater.key`; no Windows entry) in one GitHub release; notes
-  `docs/releases/v0.9.0.md`. Before it: v0.8.0 (2026-11-18, the 10053 reader and Plan replay; Windows unsmoked), v0.7.0 (2026-11-09, from `36f1e14`, PR #16), the first with the Electron app.
-- **Windows, first run** (2026-12-28, the released v0.12.0 on Windows 11 build 26300):
-  - The installer's app unpacked, throwaway profile: `desktop/scripts/smoke.sh <unpacked mtkprof.exe> <name>` from Git
-    Bash passes (open, engine kill, restart, reopen). Also opened: a name with spaces in an accented folder,
-    `.trc.gz` and `.zip` (no unpacked copy left afterwards), a 10053 file, a deadlock dump.
-  - The owner's install upgraded from v0.7.0 with `setup.exe /S`: version, engine, Start menu shortcut and `.trc`
-    association right; a copy of the v0.7.0 profile restored its tab; a window close left no process behind.
-  - Seen: the installer is unsigned; `latest.json` has no Windows entry, so no in-place update there. On Windows the
-    smoke script's "engine outlived the app" check proves nothing (`kill -0` does not see Windows pids): use
-    `tasklist`.
-  - Not tried: the installer's UI and SmartScreen (run silently, downloaded by script), a first install on a clean
-    machine, the Tauri-removing step, double-click on a `.trc`, native dialogs, drag and drop, a second instance,
-    safeStorage (no saved secrets), SSH.
-- **Go tests on Windows** (2026-12-28): `go test ./...` passes (all 23 packages), from Git Bash and from PowerShell; Git for Windows must be
-  installed (its `sh` runs the fake host's commands). A test's folder on the host is `sshtest.HostDir(t)` joined with `path.Join`, never
-  `t.TempDir()`: a `C:\` path is not a remote path. TMP must be on the repository's drive, else those tests skip. This covers the library
-  transport (sshlib) only: every test of the ssh client transport (sshcli, the `/cli` cases) skips on Windows, its fakes are shell scripts.
-- **Compressed traces** (2026-12-21, released in v0.12.0; DESIGN § Compressed traces): `.trc.gz` and `.zip`
-  open in the CLI, the desktop app and MCP (`internal/unpack`). Protocol additive (job phase `unpack`), cache format
-  unchanged. Driven in dev browser mode on macOS; the native dialog's filter is not
-  checked yet (the packaged app on Windows was, 2026-12-28). Open: `.bz2`, a split chain across single
-  `.trc.gz` files. From a host (second cut, 2026-12-21, REMOTE § Remote inputs "A compressed file", DESKTOP
-  § Compressed files on a host): the picker, the Connections page and pasted `user@host:/path` lines fetch a
-  `.trc.gz`, `.gz` or `.zip` whole and open the copy as a local tab that does not follow the host (mixed with plain
-  files, and Follow, are disabled with the reason shown); the peek route answers `compressed` and reads the head of
-  a `.trc.gz` (`peek.CappedGzip`, 66,184 bytes on the wire for a 95,207-byte file). A file inside an archive on a
-  host (`.../x.zip/member`) is refused with the commands that work (CLI, engine, desktop). Still not done: a
-  fetched archive is resumed by size like every fetch, so a cancelled copy of an archive that was rewritten longer
-  can resume into a corrupt copy (documented in REMOTE); same-named files from two directories share
-  `remote/<connection>/<name>` (the desktop says so and opens neither).
-- **Remote inputs** (2026-12-21, released in v0.12.0; REMOTE § Remote inputs, DESIGN § Inputs and "Remote inputs in the
-  desktop", DESKTOP § Open screen and § Connections): a trace on an ssh host opens like a local one. CLI: every
-  command that reads traces takes `user@host[:port]:/abs/path` or `ssh://user@host[:port]/abs/path`
-  (`cmd/mtkprof/remote_input.go`; not `mcp` and `open`, which say to `fetch` first); the copy goes to
-  `<cache>/remote/<user@host[@port]>/<hash of the remote directory>/<name>` (`MTKPROF_CACHE` moves the cache),
-  chain parts are copied with it (`internal/remote/inputs`), outputs are named after the remote base name in the
-  current directory and reports show the origin. Engine: `POST /engine/sessions` with `remote: {connection}`, one
-  job with a `fetch` phase, `SessionInfo.remote`; additive, protocol 1, no cache format change. Desktop: *Open from
-  ssh host…* on the open screen, *Open* on the Connections page, pasted `user@host:/path` lines; tabs, Recent and
-  the restored workspace keep connection + remote path. Checked on dbmint (2026-12-21, system ssh and `-transport
-  lib`): `report` of a 10.4 MB remote trace equals the report of its scp copy, the copy is byte-equal, a second run
-  copies nothing, a directory is refused; the engine opened the same file through a `lab` connection (`active:
-  cli`) and its document shows the origin. The desktop flow was driven in dev browser mode against the in-process
-  test server only (lib transport). Two follow-ups, same day (REMOTE §
-  Remote inputs "When the host is away" and § Peeking at remote files; DESIGN has both decisions):
-  (1) a copy is opened when the host cannot be reached at all, if every file has a completeness marker
-  (`<copy>.mtkprof-complete`); the session, the job, the CLI line and the desktop (badge *ssh · copy*, popover
-  line, *Try the host again*, a restored workspace with the host away) say so; a set with a file without a complete
-  copy fails and names it; copies from before have no marker. (2) the remote picker and the Connections listing
-  show From, To, Traced, Sessions and the file facts of each `.trc` file, read from its first and last 64 KiB
-  (`POST /engine/connections/{id}/peek`, `peek.Capped`, ranged `Fetch` in both transports, `partial` on the
-  summary), only for the rows in view and the ticked ones. Open: PX slave traces are not found for a remote
-  coordinator (name each); two `mtkprof` processes copying one file are not coordinated; a remote file replaced by
-  another of the same size is not noticed (resume compares sizes); re-registration after an engine restart has a
-  unit test only; Follow tabs and tabs opened from a Fetch job still show the cache path; the copies under
-  `remote/` are never removed and are outside the cache limit (REMOTE § Remote inputs, "Lifetime of the copies");
-  on dbmint (2026-12-21) the peek route read six files of the trace directory (4,308 `.trc`), among them the
-  2.35 GB demo batch, in 2.7 s (system ssh, Linux `dd`) and 3.6 s (lib): the summaries are equal field by field
-  but for `modified`, which the system ssh's listing gives to the minute, and the CLI read
-  a marked copy for a name that does not resolve (both transports; a truncated copy and an unmarked one failed);
-  the desktop side of both ran against the in-process server only, and no AIX or Solaris `dd` was run; the peek's sort and filter are
-  on the listing's fields only (a deliberate limit, DESIGN); a cancelled or failed open leaves no marker, so its
-  partial copy is never read offline (the explicit *Fetch* keeps its copies elsewhere, `remote/<connection>/`, and
-  writes no marker).
-  Third round (2026-12-21, three rough spots; REMOTE § Security stance "One login per connection", § Remote inputs,
-  DESIGN § Remote inputs/Compressed traces): (1) a file inside a remote archive is refused clearly
-  (`remote.StatInput`, the CLI's and the engine's message with the commands that work); the host decides (a real
-  directory named `x.zip` is not refused). (2) compressed files from a host, see Compressed traces above.
-  (3) one authentication per connection for concurrent first uses: `internal/remote/sshconn` has a login gate (the
-  first operation logs in, the others wait; a failure is shared once, the next operation logs in again; afterwards
-  operations run concurrently), `sshlib.Client.Connect`, and `sshcli.Answerer` remembers a cancelled or failed
-  prompt for one run of ssh. The cause was not the peek of three files (one first use already asked once): it was
-  concurrent first operations on the system ssh (four parallel `ls` gave four host-key and four password prompts
-  before a master existed), a cancelled prompt asked again by every waiter (3 on lib, 9 on cli), and a wrong
-  password tried by every request (9). The tests are in `internal/engine/prompt_once_test.go` and
-  `internal/remote/sshconn/login_test.go` (each fails with the gate disabled). Not covered: a second login after
-  the cli master expires (ControlPersist 60 s) or a lib redial with a one-time password; the cli's cancelled
-  prompt comes out as 502 `remote` (message says cancelled), lib's as 409 `cancelled`. Driven in dev browser mode
-  against the in-process server with `transport: lib` only: one host-key and one password prompt when the
-  picker's listing and peeks start together; the packaged app, native dialogs, a real host and the cli transport
-  in the desktop flow were not driven. **macOS: OpenSSH reads `~` from the password database, not `$HOME`, so a
-  test or run that uses the system ssh writes to the real `~/.ssh/known_hosts` whatever `HOME` is** (my cli tests
-  did, 57 to 89 lines, until `privateSSH` in `prompt_once_test.go` put a wrapper `ssh` first on the PATH with
-  `-F /dev/null` and a private `UserKnownHostsFile`; the 32 test entries were removed). Use `transport: lib` or
-  that wrapper for any engine run against a test host.
-  Listing by command (2026-12-21; REMOTE § Listing a directory): the slow SFTP listing of the lab's trace directory
-  (16 s with `sftp`, 19 s through the engine when first seen; 7.7-9.7 s through the engine with the unmodified
-  build when measured again, for a reason not found) is gone. Both transports run one `ls` on the host (GNU flags with
-  `--time-style=+%s`, else POSIX `ls -ln`, else the old SFTP code), one script and one parser in `internal/remote`
-  (`lscmd.go`), each transport only runs the command. Measured on dbmint through `GET .../ls` (8,376 entries): cli
-  8.4 s -> 0.4 s, lib 7.7 s -> 0.4 s once logged in (9.7 -> 1.9 s and 8.9 -> 1.7 s with the login); `/bin` and `/etc`
-  1.1-1.7 s -> 0.25 s. A missing or unreadable directory, an unreachable host and a refused login are not sent on to
-  SFTP and read as before. Costs: a command is 0.23 s on that host, an SFTP stat on a warm lib connection 0.09 s, so a
-  single file or a missing directory on lib is 0.15 s slower; lib entries come in name order, not the server's;
-  times are UTC, seconds on a GNU `ls`, minutes (days past six months) on a POSIX one (the cli's SFTP times were
-  client-zone minutes). No stored value compares a listing time (`RemoteModified` is only written). Names with a
-  newline send that directory through SFTP (a count that disagrees is run once more first, for a busy directory). Not run: AIX, Solaris, HP-UX, a Windows OpenSSH server (REMOTE "Open").
-  The cli transport cannot be used by an account that may not run commands at all, for its login test is a command
-  (older than this work). `MTKPROF_REMOTE_LS=sftp|posix` forces a variant. Found on the way: `sshcli.limitBuffer`
-  never enforced its limit (fixed). Tests: `internal/remote/lscmd_test.go`, `sshlib/ls_test.go`,
-  `sshcli/ls_cmd_test.go` (real OpenSSH, private known_hosts), `internal/engine/listing_cmd_test.go`.
-  Electron check (2026-12-21, `e92c2dd`, the app run from source with Playwright, private profiles, dbmint): add a
-  connection, list the trace directory (8,380 rows in about 2.5 s; filter and sort under 1 s), open from the picker, a
-  `user@host:/path` line in the paths box, quit and restore: all pass on the system ssh and on lib, no errors in the
-  logs. lib copied the 10.4 MB trace in 31 s, the system ssh in 2.3 s: the host's SFTP is slow for reads too (plain
-  `sftp get` 10 s for 6.4 MB, `ssh cat` 2.7 s). `auto` takes the system ssh. Not driven: an installed app, native
-  dialogs, password and host-key cards against a real host.
-  Older than this work (fails the same at `c786575`): `go test -race` on the askpass tests (`TestAskpassCommand`,
-  sshcli `TestAskpassRoundTrip`: `FakePrompter` written by the test while read).
-- **2026-12-07 round** (released in v0.10.0; owner's notes, five parallel worktrees merged to `main`):
-  - *Overview* on one grid (DESIGN § Overview): the masthead, the response-time bar, the timeline and the statement bars
-    share the lanes' label column and plot column; one shade per event everywhere (`data/eventshades.ts`); the
-    whole-trace strip moved into the Timeline (it is a clock, the bar is not). A trace without a file header no longer
-    crashes the masthead. Fixed after the round (branch of the fix round, DESIGN § Overview): axis tick labels that ran
-    into the end label are left out at every width (`fitTicks`), segment labels take white or dark ink by the fill's
-    contrast in both themes (`labelInk`, `data/ink.ts`), a share over 100 % (window) draws a bar cut at the column's end
-    with an axis break.
-  - *Statement marks* (DESIGN § Statement marks): pin and colour statements; pinned first in Statements and the picker,
-    coloured lines in the Trace view (highlight set, line map, `m`/`M`); kept with the notes (desktop, export v1 +
-    optional `marks`) or in localStorage (CLI page). Fixed after the round: Esc in the colour menu from the popover
-    closes only the menu (popups stack, `popoverStack.ts`); the assistant gets the marks with the notes (`marks` on the
-    conversation and message requests, listed by the `notes` tool), and so does `mtkprof mcp` in desktop bridge mode;
-    the standalone MCP server has neither notes nor marks (MCP.md). Open: a second tab on the same trace does not update
-    live; the brief (*Copy brief*) does not list marks.
-  - *Built-in plan visualizer* (DESIGN § Plans, ARCHITECTURE): the viz's single-file build ships gzipped in
-    `internal/planviz` (+684 KB), served at `/planviz/` by serve and the engine; desktop Settings → Plan visualizer
-    (Built-in in an app window at `mtkprof://planviz` / Hosted / Custom), applied at once; Copy link; per-target link
-    limits, every failure said with Copy JSON. Open items under § Smaller gaps.
-  - *Desktop*: dialogs remember their folder (`electron/dialogdirs.ts`, `dialog-dirs.json`); the *Make a 10046 trace*
-    page reviewed (one Copy per step, new cards, lab-checked on 19.27; RAC and JDBC notes from the documentation).
-  - *Demo* (`docs/DEMO.md`): `run_gen.sh demo_pool` (300 small files) and `demo_batch` (one 2.35 GB trace), measured.
-    The fresh open of the 2.35 GB file peaked at 2.8 GB RSS (the 2 GB file measured before: 146 MB): the builder's
-    queue of recursive calls waiting for their parent, 56 bytes a call in a growing slice, and the batch's one PL/SQL
-    block holds all 15.4M calls until it ends (the 2 GB file was big_loop ×17: 17 blocks of 0.6M). Now varint-encoded,
-    ~7 bytes a call (`model.childQueue`, ARCHITECTURE § Aggregation-only mode): engine fresh open 0.22 GB,
-    `-aggregate` 0.20 GB, outputs and cache files byte-identical; no default memory limit (measured, DESIGN § Inputs).
-  - *Method R comparison* (`docs/COMPARE-METHOD-R.md`): the gaps worth closing, first the user-experience
-    segmentation (islands) and an mrskew-like `where` over the pivot.
-- **User experiences** (released in v0.10.1; DESIGN § User experiences, Method R gap 1): every session cut
-  into experiences at client think time (`-think`, default 1 s): report section USER EXPERIENCES, `-experience ID`
-  as a scope for report, brief and pivot, `/api/experiences` (serve `-spill`, engine; additive), a strip on the
-  Overview lanes and in the Timeline (a click scopes the app), a list in Sessions. Real fixture
-  `19c/think_time.trc` (`run_gen.sh think_time`): four experiences at 1 s, seven at 100 ms. Next from the
-  comparison: an mrskew-like `where` over the pivot.
-- **In-place updates** (2026-11-26, released in v0.10.0; DESIGN § Desktop app, desktop/README.md § Updates): the
-  Electron app installs updates itself from the release's signed `latest.json` (the Tauri feed and key,
-  `desktop/scripts/update-feed.mjs`, was `tauri-bridge.mjs`), verified in the main process
-  (`electron/updatesig.ts`: minisign, BLAKE2b-512 from `@noble/hashes`, file name and version signed).
-  Verified on macOS arm64: this code built as 0.9.0 in a scratch folder downloaded the real v0.9.1 from
-  GitHub, verified it, swapped the bundle and relaunched into 0.9.1 with the test profile (`codesign
-  --verify --deep --strict` passes), driven from the main process (`MTKPROF_SMOKE_UPDATE=install`) and
-  through the page's own button path (`=page`); the next start removes the leftovers. It found an old
-  bug: `will-quit` dropped the quit when the engine was already stopped (the app stayed open); fixed.
-  Not tried: an install in `/Applications` that came from a browser-downloaded DMG (quarantine, macOS's
-  App Management; the first real update is that test, a refusal shows the release link), the AppImage,
-  the `.deb` (`pkexec`), Windows (its feed entry `windows-x86_64-electron` only with `update-feed.mjs
-  --with-windows`; the NSIS flags `--updated /S --force-run` follow electron-updater, not checked in the
-  NSIS sources), the x64 Mac. Installs of v0.9.1
-  and older offer *Download* once more; the first release with this code updates itself from then on.
-- **2026-11-08 desktop review round** (`docs/REVIEW-DESKTOP-PERFORMANCE-UX-2026-11-08.md`): 14 findings on
-  transitions, work preservation, opening, prompts, keyboard and the Cut view, all fixed on `main` after v0.6.0 in one
-  multi-agent run (five parallel worktrees, reviewed, merged); the tracking table there has the evidence per finding,
-  DESIGN § Transitions and § Cut the decisions. Released in **v0.7.0**.
-- **Electron shell, v0.7.0** (2026-11-09; DESIGN § Desktop app; the last Tauri commit is tag `tauri-final`):
-  `desktop/src-tauri` (Rust) replaced by `desktop/electron/` (TypeScript main process, preload bridge
-  `window.mtkprof`, esbuild), packaged by electron-builder (`electron-builder.yml`); the UI reaches the shell
-  only through `src/shell.ts`. Hardened after two reviews of the shell (least-privilege file access, fuses,
-  permission handlers, CSP, checked engine options; the engine's cache cleanup deletes only its own names).
-  Tauri installs (v0.6.0) move over through their own updater: `scripts/update-feed.mjs` signs the Electron
-  builds with the old key and writes `latest.json` (desktop/README.md § Updates); Windows is left out of it
-  (`--with-windows`) until tried there. Verified on 2026-11-09:
-  - CI (`desktop/scripts/ci-local.sh --arm64` and the Linux/Windows legs, root `scripts/ci-local.sh --strict`):
-    checks, the arm64 DMG and its smoke, the Linux `.deb`/AppImage and their smoke in Docker, the NSIS build.
-  - The bridge end to end on macOS arm64: a Tauri 0.6.0 build with a local feed installed the signed 0.7.0
-    Electron app, relaunched it, and it ran. The `.deb` upgrade from the Tauri 0.6.0 package in Docker
-    (one package `mtkprof`, `/usr/bin/mtkprof-desktop` now the Electron app, the old engine gone; it starts).
-  - A copy of a real profile: tabs, settings, theme, the team-file record and the index cache (cache hits).
-  - By hand on macOS (driven through the accessibility API, test profile): `open -a` / Finder open of a
-    `.trc`, Cmd+W, window size restore, the open and save panels, a streamed report save, *Open standalone
-    HTML*, *Check now*, the releases page, a drag from Finder.
-  - Linux x64 natively on Oracle Linux 9 (dbmint, `~oracle/mtkprof-electron`, no root: Node, the GUI
-    libraries and Xvfb unpacked from RPMs into `~/.local/sysroot`, env in `~/.mtkprof-env`): built, smoke
-    passes. The Tauri shell cannot run there (OL9 has only WebKitGTK 4.0; the Tauri AppImage needs glibc 2.35).
-  Not tried: Windows at all (install, the Tauri-removing `build/installer.nsh`, safeStorage/DPAPI, second
-  instance argv), the x64 DMG on Intel hardware, the AppImage swap by the Tauri updater on Linux (the
-  package-level upgrade was). Installers are ~100-125 MB (Tauri: ~12 MB). `MTKPROF_PROFILE=<dir>` (with
-  `MTKPROF_SMOKE=1` for a packaged app) gives a run its own data, cache and logs: never launch a packaged
-  build without it on a machine where someone uses the app (a second launch hands its argv to the running
-  instance as files to open).
-- **Folder picker** (2026-11-08, DESIGN § Opening a folder): a folder no longer opens all its traces;
-  the desktop lists them with a quick peek (`internal/peek`, `POST /engine/files`, `POST /engine/peek`)
-  and opens what the user picks. Cutting from the picker before loading (for very large files) is the
-  agreed next step, not started. With it: the 11g marker fix (`*** SESSION ID:(15.1335) 2013-05-10
-  07:26:55.095` kept the time in the value) and `CacheIndexFormat` 7. Released in **v0.7.0**.
-- **The 10053 reader** (2026-11-11; DESIGN § The 10053 reader, `docs/PLAN-10053.md`, ARCHITECTURE § The 10053 reader,
-  DESKTOP § The 10053 view; format `docs/trace-format-10053.md`; mock-up `docs/mockups/10053-reader/`). Optimizer
-  (event 10053) traces are an input: a file of dumps and no 10046 record opens in a tab of its own with the 10053
-  view (outline in file order, Formatted | Raw text, landmarks, folds, costing runs, SQL versions with a diff, the
-  plan, a sourced guide, search, line map, notes and bookmarks); the CLI prints a text digest (`report`) and writes
-  the standalone HTML (`html`); a statement of a 10046 tab and a dump of the same sql_id jump to each other. It
-  computes nothing from the costs (the Search map, below, plots its printed costs). 19c is tested (ten lab scenarios and an interleaved file, `testdata/opt/19c`,
-  `testdata/traces/19c/opt_interleaved.*`); another version opens best effort. An interleaved file (10046 and 10053
-  in one session) still opens as a 10046 trace, with a note (since the dump reader it can also be opened as
-  10053 on request, below). The scan (`internal/opt`) reads ~290 MB/s (Apple M4) in 24 MB for a
-  two-million-line dump; snapshots pin its output. Released in **v0.8.0**
-  (`docs/releases/v0.8.0.md`). Cache format 8 (`engine.CacheIndexFormat`, `model.PersistVersion`
-  3): a session cached before holds unknown-line counts for a file with dumps.
-- **SQL heat and Search map** (2026-11-19; DESIGN § SQL heat, § Search map, ARCHITECTURE § SQL heat, § The Search
-  map, DESKTOP § Row flow, § The 10053 view; concepts 3 and 4 of `docs/viz-concepts/round3/`, kept local). SQL heat:
-  a third plan view, the statement's text tinted by its plan lines' share of self time, with how much of the covered
-  execution the plan accounts for and recursive SQL outside the plan as a share of its own (lib only). Search map: a
-  panel of the 10053 view drawing one costing run's join-order search from the costs the trace prints (model fields
-  `ref`, `accCost`, `stepCost`, `posCosts`, `finalCost`; no cache format change). Released in **v0.9.0**.
-- **Plan replay** (2026-11-18; DESIGN § Plan replay, `docs/PLAN-REPLAY.md`, ARCHITECTURE § Plan replay, DESKTOP §
-  Replay; prototype `docs/viz-concepts/plan-replay/`): a third mode of a picked execution, `Binds | Dialogue | Replay`,
-  plays the execution back on its STAT plan (lines lit by their waits and CPU, rows as dots, the blocks touched as
-  grids, fetches to the client, lanes with chapters and a scrub). Lib only, no engine work (`executions/trace` + the
-  plan dump); one session (PX later). Verified on io_waits (stmt 22 hash join, stmt 21 sort) and opt_interleaved (cached
-  adaptive plan) in the CLI's serve UI and the desktop's dev browser mode. Released in **v0.8.0**.
-- **The dump reader** (2026-11-17 to 18; DESIGN § Diagnostic dumps, `docs/PLAN-DIAG.md` with the dated log of the build,
-  ARCHITECTURE § The dump reader, DESKTOP § The dump reader; format `docs/trace-format-diag.md`; mock-up
-  `docs/mockups/diag-reader/`). The diagnostic dumps Oracle writes to trace files are a third input, a best-effort
-  add-on beside 10046 and 10053: the parser finds nine kinds of section (heap, PGA summary and detail, the diagnostic
-  dump of an errorstack, process state, system state, hang analysis, deadlock graph, incident) and counts their lines
-  as `diagnostic`; a file of dumps only opens in a *dump* tab with the dump reader (outline on demand, paged text,
-  search, line map, folds, a sourced guide, notes and bookmarks) and a computed reading for every kind (a heap's sums
-  checked against the totals the dump prints, and against `heapdump_analyzer`; the PGA tables; the call stack; the process; the system state's process table and blocker tree; the hang chains; the
-  deadlock cycle); the CLI prints a text digest and writes the standalone HTML; the session option `view` (`-view`)
-  opens a file another way (a 10046 trace with an errorstack in the dump reader, an interleaved file as 10053); a
-  statement or session of a 10046 tab and a dump that names it jump to each other (desktop). 19c is tested (15 lab
-  fixtures in `testdata/diag/19c`, `testdata/traces/19c/diag_in_10046.*` with tkprof output). Released in **v0.9.0**
-  (`docs/releases/v0.9.0.md`). Cache
-  format 9 (`engine.CacheIndexFormat`, `model.PersistVersion` 4): a session cached before holds unknown-line counts
-  for a file with sections.
-- Website `site/` is published on GitHub Pages (https://davidbudac.github.io/modern-tkprof/) with
-  `scripts/publish-site.sh`; last published 2026-12-23: it describes v0.12.0; nothing is listed as the next release (`site/README.md`
-  § Content says how to add that section again). Ask before publishing again.
-- The plan visualizer (`~/claude_projects/ora_explain_plan_viz`) is pushed, `@davidbudac/ora-plan-core`
-  included; mtkprof vendors the built package in `web/vendor/ora-plan-core` (`web/scripts/sync-core.sh`).
+- `davidbudac/modern-tkprof` is public. One repository, two clients: engine + CLI at the root, `web/` (CLI UI and
+  the shared lib `web/src/lib`), `desktop/` (Electron; the last Tauri commit is tag `tauri-final`). One version and
+  one tag for both. `davidbudac/mtkprof-desktop` is archived.
+- Latest release **v0.13.1** (2026-12-31, `docs/releases/v0.13.1.md`). v0.13.0 is a pre-release with CLI binaries only.
+- macOS builds are Developer ID signed and notarized (`docs/PLAN-MACOS-SIGNING.md`); the Windows installer is not.
+- Website `site/` is on GitHub Pages (https://davidbudac.github.io/modern-tkprof/), published with
+  `scripts/publish-site.sh`; `site/README.md` § Content says how to announce a next release. Ask before publishing.
+- The plan visualizer (`~/claude_projects/ora_explain_plan_viz`) is vendored twice: its core package in
+  `web/vendor/ora-plan-core` (`web/scripts/sync-core.sh`), its single-file build in `internal/planviz`
+  (`node scripts/sync-planviz.mjs`).
 
 | Area | Location | Status |
 |---|---|---|
@@ -359,6 +78,19 @@ Stop it with SIGTERM to the pid found by port. The per-session endpoints and par
 `serve -spill`; the schema is `api/engine.openapi.yaml`. Live sessions: `options.follow`, state `live`, `rev`
 per snapshot, `api/doc?rev=` long poll (ARCHITECTURE § Engine mode).
 
+## Releasing
+
+1. Bump the app version, tag, `scripts/release-local.sh <tag>` (publishes the CLI as a pre-release).
+2. On the Mac: `caffeinate -i desktop/scripts/release-local.sh <tag>`, lid open (needs the updater key in
+   `~/.tauri/`, the notary profile `mtkprof-notary` and a running OrbStack). It makes the release the latest after
+   `latest.json`.
+
+- Both scripts refuse untracked files: if the checkout has some, run them in a clean worktree of the tag.
+- A tag with published binaries is not moved; release the next patch version instead.
+- If an upload fails, upload the rest by hand from the same `out/`, one file at a time, `latest.json` last, and
+  compare every asset's digest.
+- The x64 smoke runs under Rosetta and can be slow on a busy Mac (v0.13.0 failed on it).
+
 ## Things that are easy to get wrong
 
 - **tkprof prints exclusive numbers.** Parent calls include their recursive children in `c/e/p/cr/cu`; the
@@ -382,8 +114,7 @@ per snapshot, `api/doc?rev=` long poll (ARCHITECTURE § Engine mode).
   waits have a `file#` p1 that is not a datafile (`Event.IsFileP1` skips them).
 - **Wait classes** come from `internal/ref/data/event_name_19c.csv` (a real `v$event_name` export); idle
   detection uses the `Idle` class.
-- **Cache formats**: a persisted struct change bumps its version and `engine.CacheIndexFormat` (now 12; 10 to 12 are the 2026-11-26 model fixes under Open: commit parents, CRLF statement texts, whole STAT dumps
-  with `model.PersistVersion` 5; 9 was the
+- **Cache formats**: a persisted struct change bumps its version and `engine.CacheIndexFormat` (now 15, `model.PersistVersion` 6; 10 to 12 were the 2026-11-26 model fixes: commit parents, CRLF statement texts, whole STAT dumps with `model.PersistVersion` 5; 9 was the
   line kind `diagnostic` and the section ranges of a file in `FileEntry.Sections`, `model.PersistVersion` 4; 8 was the
   line kind `optimizer` and `FileEntry.Dumps`); see CLAUDE.md.
 - **An engine session's model has no waits** (aggregation-only): anything that needs the waits' obj# or file#
@@ -449,6 +180,16 @@ per snapshot, `api/doc?rev=` long poll (ARCHITECTURE § Engine mode).
   `testdata/gen/run_gen.sh` regenerates the fixtures idempotently and runs tkprof on them (generator copy in
   `~/mtk_gen`; `docs/REMOTE.md` § Re-running the lab checks). Never run destructive SQL there.
 - **Desktop Docker legs** leave the pnpm store in `/.pnpm-store/` (ignored, a cache; safe to delete).
+- **macOS OpenSSH reads `~` from the password database, not `$HOME`**: a test or run that uses the system ssh
+  writes to the real `~/.ssh/known_hosts`. Use `transport: lib`, or the wrapper `privateSSH` in
+  `internal/engine/prompt_once_test.go`, for any engine run against a test host.
+- **Linux x64 natively on the lab host** (dbmint, Oracle Linux 9, no root): the Electron build runs from
+  `~oracle/mtkprof-electron`, with Node, GUI libraries and Xvfb in `~/.local/sysroot`, env in `~/.mtkprof-env`.
+- **Never launch a packaged build without `MTKPROF_PROFILE=<dir>` (and `MTKPROF_SMOKE=1`)** on a machine where
+  someone uses the app: a second launch hands its arguments to the running instance as files to open.
+- **Go tests on Windows** need Git for Windows and TMP on the repository's drive. A test's folder on the host is
+  `sshtest.HostDir(t)` with `path.Join`, never `t.TempDir()`. The ssh client transport tests skip there, and the
+  desktop smoke's "engine outlived the app" check proves nothing there (use `tasklist`).
 
 ## Measured budgets
 
@@ -464,7 +205,7 @@ per snapshot, `api/doc?rev=` long poll (ARCHITECTURE § Engine mode).
 | follow latency | < 2 s | dbmint 149 ms (cli) / 501 ms (lib) |
 | SSH fetch | line speed, resume | 117.7 MB in 0.97 s (gzip), resume correct |
 | ADR (db) fetch | | 0.39 to ~1 MB/s |
-| minimap / Timeline pan, zoom; Lines LRU on 2 GB | 60 fps on WebView2 | **not measured** on WebView2, WKWebView or WebKitGTK |
+| minimap / Timeline pan, zoom; Lines LRU on 2 GB | 60 fps | **not measured** in the packaged app |
 | dump reader: diag scan | ≥ 200 MB/s (`TestThroughput`) | 1.0 to 2.1 GB/s on every fixture incl. the 32.7 MB shared pool dump, 0.3 MB allocated (Apple M4); with the marks 1.3 to 1.9 GB/s |
 | dump reader: memory held by the scan | < 64 MB for a 2 GB file | 0.3 MB allocated on the fixtures; no 2 GB dump file to measure |
 | dump reader: children of a 100,000-line node | < 50 ms | 2 ms; 28 ms for a 357,000-line node |
@@ -483,17 +224,18 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
 
 ### Needs you (a decision or a machine)
 
-- **Release**: bump the app version, tag, `scripts/release-local.sh <tag>`, then
-  `desktop/scripts/release-local.sh <tag>` on the Mac (needs the updater key).
-- **Updater on Windows and Linux**: v0.6.0 → next is the first real update there; the macOS install and
-  relaunch were tested end to end against a local feed, Windows (NSIS passive) and Linux (AppImage, deb
-  via pkexec) never (Windows was upgraded by hand on 2026-12-28, not by the updater). The same holds for the Electron app's own in-place install (2026-11-26): tried on
-  macOS arm64 only. To try the AppImage: a build as an older version with `MTKPROF_SMOKE=1
-  MTKPROF_PROFILE=… MTKPROF_SMOKE_UPDATE=install`; Windows: release with `--with-windows` once tried.
-- **Windows 11** (first run 2026-12-28, see "Where things stand"): `ssh.exe` + `SSH_ASKPASS`, the OpenSSH agent pipe,
-  native dialogs and the in-place update are still untried.
-- **Installers** are built and smoke-tested as release binaries (v0.5.0: macOS arm64 and x64, Linux), never
-  installed and launched; the macOS drag-to-Applications hand install is open.
+- **In-place update on Windows and Linux**: never tried (NSIS, AppImage, deb via pkexec); it worked on the owner's
+  Mac (arm64), not tried on an x64 Mac. `latest.json` has no Windows entry: release with `--with-windows` once
+  tried. To try the AppImage: a build as an older version with `MTKPROF_SMOKE=1 MTKPROF_PROFILE=…
+  MTKPROF_SMOKE_UPDATE=install`.
+- **Windows 11** (first run 2026-12-28 with v0.12.0: smoke, upgrade from v0.7.0 and compressed files passed). Not
+  tried: the installer's UI and SmartScreen, a first install on a clean machine, the Tauri-removing step,
+  double-click on a `.trc`, native dialogs, drag and drop, a second instance, safeStorage (saved secrets), SSH
+  (`ssh.exe` + `SSH_ASKPASS`, the OpenSSH agent pipe). The NSIS update flags (`--updated /S --force-run`) are not
+  checked against the NSIS sources.
+- **x64 Macs**: the x64 DMG has never run on Intel hardware.
+- **Leftover from the v0.13.1 release**: the worktree `~/.t3/worktrees/modern-tkprof/release-v0.13.0` (2.5 GB) on
+  the Mac can be removed; OrbStack was left running.
 - **Remote** (`docs/REMOTE.md` § Open): TCPS (dbmint has no TCPS listener; needs a wallet and a listener
   restart), the AIX/Solaris scripts.
 - **Visualizer** has no LICENSE file. It shows "0ms" for µs-scale plans (its display rounds to ms).
@@ -502,6 +244,30 @@ CLI: 118 MB trace → text report 0.61 s / 220 MB RSS, HTML 12.7 MB in 0.78 s; 1
   diag_oom` writes another.
 - **History**: the stray 32 MB `mtkprof` binary (removed in `a89bc12`) is still in the history of the now
   public repo; rewriting it means a force-push.
+
+### Remote and compressed inputs (DESIGN § Inputs, REMOTE § Remote inputs)
+
+- `.bz2` and a split chain across single `.trc.gz` files do not open.
+- A fetched archive is resumed by size: a cancelled copy of an archive rewritten longer can resume into a corrupt
+  copy. A remote file replaced by another of the same size is not noticed.
+- Same-named files from two directories share `remote/<connection>/<name>`; the desktop opens neither.
+- PX slave traces are not found for a remote coordinator. Two processes copying one file are not coordinated.
+- Follow tabs and tabs opened from a Fetch job show the cache path. The copies under `remote/` are never removed
+  and are outside the cache limit.
+- Not run: AIX, Solaris, HP-UX, a Windows OpenSSH server; password and host-key cards against a real host in the
+  desktop; a second login after the ssh master expires, or a redial with a one-time password.
+- A cancelled password prompt comes out as 502 `remote` on the ssh client transport and 409 `cancelled` on the
+  library one. The client transport cannot be used by an account that may not run commands (its login test is one).
+- A cancelled or failed open leaves no completeness marker, so its partial copy is never used offline.
+- Re-registration of a remote session after an engine restart has a unit test only.
+- `go test -race` fails on the askpass tests (`TestAskpassCommand`, sshcli `TestAskpassRoundTrip`).
+
+### Other open items
+
+- Statement marks: a second tab on the same trace does not update live; *Copy brief* does not list marks.
+- The file dialog's filter for compressed traces is not checked on macOS.
+- Agreed next steps, not started: cutting from the folder picker before loading a very large file; an
+  mrskew-like `where` over the pivot (`docs/COMPARE-METHOD-R.md`).
 
 ### Five more views (2026-12-31; DESIGN §§ Swarm, Client gaps, Lock queues, Cursor ledger, Object map; `docs/PLAN-VIEWS-2.md`)
 
@@ -609,7 +375,7 @@ the plan: PLAN-VIEWS-2 § 11. Each package was built by one agent in a worktree,
   drawing: a grid coloured by slave, dots per slave on the slave lines, a lane per slave; `PX SEND QC` has no STAT in
   the slaves and takes its child's counts.
 - Not tried: a long execution with hundreds of thousands of waits (the lanes paint every wait once), 21c and 23ai
-  fixtures, WebKitGTK and WebView2 frame rates.
+  fixtures, frame rates of the packaged app on Linux and Windows.
 
 ### The 10053 reader (2026-11-11; DESIGN § The 10053 reader, `docs/PLAN-10053.md`)
 
@@ -650,7 +416,7 @@ Released in v0.8.0; see "Where things stand". Open:
 
 ### The dump reader (2026-11-18; DESIGN § Diagnostic dumps, `docs/PLAN-DIAG.md`)
 
-Released in v0.9.0; see "Where things stand". Since 2026-12-21, on `main` since `90f7cb6` (not released): the
+Released in v0.9.0; see "Where things stand". Since v0.12.0: the
 SGA memory summary (ORA-04031), the block of a process over `pga_aggregate_limit` (ORA-04036) and the parallel execution
 trace (`docs/trace-format-px.md`); cache format 15. Open:
 
@@ -691,8 +457,8 @@ trace (`docs/trace-format-px.md`); cache format 15. Open:
 - Whether a note editor is open is still component state: after a tab switch the draft comes back when the editor is
   reopened, not by itself (F03). The same note has two draft keys in the views and the Annotations page.
 - Same-statement scope changes in Statement detail keep the previous rows without a stale marking (F14).
-- Native keyboard and VoiceOver walkthrough in the Tauri app (F07: is the live region spoken, does Tab reach the sort
-  buttons in WKWebView). Two cut tabs side by side and `pruneCuts` on a real profile (F09) are Tauri-only checks too.
+- Native keyboard and VoiceOver walkthrough in the packaged app (F07: is the live region spoken, does Tab reach the sort
+  buttons in the window). Two cut tabs side by side and `pruneCuts` on a real profile (F09) are packaged-app checks too.
 - No fixture has more than 300 statements (max 210): the F12 picker past rank 300 was tested in vitest only.
 - Optional: a server-side singleflight in `slice.Server.wrap` (F05); whole-engine RSS during a cut check in the app (F13).
 - `ToolbarMenu` measures its popover during the drop-in animation, so its shift-back-into-view under-detects overflow
@@ -726,7 +492,7 @@ Open:
   clock's "line before" is the previous trace line, not the previous displayed row.
 - `z` on an opened framing handle does nothing (`Z` is for user folds). The raw view keeps its row tint, the
   cyan number cell of a selected row and the `exec #0` on a CLOSE in `.lv-head`.
-- A prebuilt desktop sidecar (`desktop/binaries/`, gitignored; `desktop/src-tauri/binaries/` on `main`) may predate `what=frame`, its `texts` or `api/lines/stmts`: run
+- A prebuilt desktop sidecar (`desktop/binaries/`, gitignored) may predate `what=frame`, its `texts` or `api/lines/stmts`: run
   `pnpm build:engine` before checking the framing folds, the SQL bands, the highlight, the filter or the line map in desktop dev mode.
 - The gets box on the amber selected row reads as a slightly cooler patch in the light theme. With the side panel open at 1280 px the groups of a call's Detail are clipped
   (the waiting share and the hard-parse pill stay whole); only the panel's width gives more room.
@@ -779,7 +545,7 @@ Open:
   before the range).
 - PDB of an object = the container of its first wait's session; obj# are keyed without the container, so the same obj#
   in two PDBs of one trace set are one object.
-- Not measured: wheel zoom on 100,000 marks on WebView2 / WebKitGTK.
+- Not measured: wheel zoom on 100,000 marks in the packaged app on Linux or Windows.
 
 ### Import names (2026-11-08; DESIGN § Enrichment, `docs/REF-BUNDLE.md` § Paste)
 
@@ -819,7 +585,7 @@ and the next `tim` was left out, else a generated one follows it.
 
 Open:
 
-- Not run in the Tauri window (native save dialog, *Open as new tab*).
+- Not run in the packaged app (native save dialog, *Open as new tab*).
 - tkprof on cut files not compared yet (dbmint).
 - Interleaving a join by time (trcsess's order) is not offered.
 - An implicit cursor (open before tracing, never parsed) whose number collides with another process's in a

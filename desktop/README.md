@@ -352,7 +352,7 @@ the download's progress events, its engine stop and `update_install`) or `=relau
 relaunch; the new run logs whether it kept the environment). A build of the current code as an older
 version: `electron-builder --mac dir --arm64 -c.extraMetadata.version=0.9.0` (package.json stays).
 Done 2026-11-26 on macOS arm64 with `=install` and `=page`: this code built as 0.9.0 in a scratch
-folder updated itself to the real v0.9.1 from GitHub (see HANDOFF). Keep a locally signed test version at or below
+folder updated itself to the real v0.9.1 from GitHub. Keep a locally signed test version at or below
 the newest release, so no "future" signed update exists.
 
 **The Tauri bridge.** Installs of v0.6.0 and older still run the Tauri updater: it reads
