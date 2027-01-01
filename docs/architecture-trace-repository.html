@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mtkprof and mtkrepo — the extract is the contract (proposal)</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #f5f5f5;
+      --color-ink:    #2d3142;
+      --color-muted:  #4f5d75;
+      --color-soft:   #5a6580;
+      --color-accent: #bf4520;
+      --font-sans:  'Geist', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', serif;
+      --font-mono:  'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; }
+    .eyebrow {
+      font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500;
+      letter-spacing: 0.18em; text-transform: uppercase;
+      color: var(--color-muted); margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif); font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400; letter-spacing: -0.02em; line-height: 1.15;
+      margin-bottom: 1.5rem;
+    }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · proposal · 39fea59 + local changes</p>
+    <h1>Two products, one engine: the extract is the contract</h1>
+    <div class="diagram-container">
+    <svg viewBox="0 0 1280 504" role="img" aria-labelledby="architecture-trace-repository-title architecture-trace-repository-desc" xmlns="http://www.w3.org/2000/svg">
+      <title id="architecture-trace-repository-title">Two products, one engine: the extract is the contract</title>
+      <desc id="architecture-trace-repository-desc">Proposed architecture: mtkprof turns one trace into an extract file of aggregates, and a separate client, mtkrepo, keeps extracts in a repository with a derived query index, answers questions across traces, and hands a trace back to mtkprof for the detail.</desc>
+
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+      </defs>
+
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+      <!-- Zones (before arrows and nodes) -->
+      <rect x="24" y="64" width="392" height="272" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <rect x="164" y="68" width="112" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="220" y="77" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">MTKPROF · ONE TRACE</text>
+
+      <rect x="660" y="64" width="596" height="272" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <rect x="898" y="68" width="120" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="958" y="77" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">MTKREPO · MANY TRACES</text>
+
+      <!-- Arrows (behind nodes) -->
+      <!-- row 1: the data path -->
+      <line x1="196" y1="128" x2="244" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="400" y1="128" x2="472" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="628" y1="128" x2="676" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="832" y1="128" x2="880" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <line x1="1036" y1="128" x2="1084" y2="128" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- model writes the cache entry (today) -->
+      <line x1="322" y1="160" x2="322" y2="256" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- cache entry -> extract builder, no parse -->
+      <path d="M 400,288 H 542 Q 550,288 550,280 V 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- CLI -> queries -->
+      <path d="M 958,256 V 208 Q 958,200 966,200 H 1128 Q 1136,200 1136,192 V 160" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <!-- desktop -> queries, through the engine routes -->
+      <line x1="1188" y1="256" x2="1188" y2="160" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <!-- drill-through: a row opens its trace -->
+      <path d="M 1162,320 V 368 Q 1162,376 1154,376 H 126 Q 118,376 118,368 V 160" fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+      <!-- Arrow labels -->
+      <rect x="202" y="108" width="36" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="220" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PARSE</text>
+
+      <rect x="414" y="108" width="44" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="436" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">EXTRACT</text>
+
+      <rect x="640" y="108" width="24" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="652" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">ADD</text>
+
+      <rect x="834" y="108" width="44" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="856" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">REBUILD</text>
+
+      <rect x="1044" y="108" width="32" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="1060" y="117" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">SCAN</text>
+
+      <rect x="330" y="202" width="36" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="348" y="211" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">WRITE</text>
+
+      <rect x="452" y="268" width="52" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="478" y="277" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">NO PARSE</text>
+
+      <rect x="1016" y="180" width="64" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="1048" y="189" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">IN-PROCESS</text>
+
+      <rect x="1196" y="202" width="32" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="1212" y="211" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">HTTP</text>
+
+      <rect x="602" y="356" width="76" height="12" rx="2" fill="#f5f5f5"/>
+      <text x="640" y="365" fill="#5a6580" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">MTKPROF OPEN</text>
+
+      <!-- Node: Trace files (input) -->
+      <rect x="40" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="40" y="96" width="156" height="64" rx="6" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <rect x="48" y="104" width="20" height="12" rx="2" fill="transparent" stroke="rgba(90,101,128,0.40)" stroke-width="0.8"/>
+      <text x="58" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">IN</text>
+      <text x="118" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Trace files</text>
+      <text x="118" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">files · dirs · ssh</text>
+
+      <!-- Node: Aggregate model (backend) -->
+      <rect x="244" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="244" y="96" width="156" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="252" y="104" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="262" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GO</text>
+      <text x="322" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Aggregate model</text>
+      <text x="322" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">-aggregate build</text>
+
+      <!-- Node: Index cache (store) -->
+      <rect x="244" y="256" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="244" y="256" width="156" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="252" y="264" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+      <text x="266" y="273" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DISK</text>
+      <text x="322" y="292" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Index cache</text>
+      <text x="322" y="308" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">dims.bin · agg.bin</text>
+
+      <!-- Node: Extract builder (focal) -->
+      <rect x="472" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="472" y="96" width="156" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <rect x="480" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+      <text x="494" y="113" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">FILE</text>
+      <text x="550" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Extract</text>
+      <text x="550" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">.extract.json.gz</text>
+
+      <!-- Node: Repository (focal) -->
+      <rect x="676" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="676" y="96" width="156" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <rect x="684" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+      <text x="698" y="113" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DISK</text>
+      <text x="754" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Repository</text>
+      <text x="754" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">extracts/ · tags.json</text>
+
+      <!-- Node: Query index (store, derived) -->
+      <rect x="880" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="880" y="96" width="156" height="64" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <rect x="888" y="104" width="28" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.40)" stroke-width="0.8"/>
+      <text x="902" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DISK</text>
+      <text x="958" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Query index</text>
+      <text x="958" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">index.bin · derived</text>
+
+      <!-- Node: Queries (backend) -->
+      <rect x="1084" y="96" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="1084" y="96" width="156" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="1092" y="104" width="20" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="1102" y="113" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">GO</text>
+      <text x="1162" y="132" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Queries</text>
+      <text x="1162" y="148" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">history · compare · pivot</text>
+
+      <!-- Node: CLI (backend) -->
+      <rect x="880" y="256" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="880" y="256" width="156" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="888" y="264" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="900" y="273" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CMD</text>
+      <text x="958" y="292" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">CLI</text>
+      <text x="958" y="308" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">mtkrepo</text>
+
+      <!-- Node: Desktop (backend) -->
+      <rect x="1084" y="256" width="156" height="64" rx="6" fill="#f5f5f5"/>
+      <rect x="1084" y="256" width="156" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <rect x="1092" y="264" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+      <text x="1104" y="273" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">APP</text>
+      <text x="1162" y="292" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">App</text>
+      <text x="1162" y="308" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">serve · desktop shell</text>
+
+      <!-- Legend -->
+      <line x1="24" y1="432" x2="1256" y2="432" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+      <text x="24" y="460" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.14em">LEGEND</text>
+
+      <rect x="112" y="452" width="16" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+      <text x="136" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">the contract, its store</text>
+
+      <rect x="272" y="452" width="16" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+      <text x="296" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">code</text>
+
+      <rect x="376" y="452" width="16" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+      <text x="400" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">on disk, rebuildable</text>
+
+      <rect x="576" y="452" width="16" height="10" rx="2" fill="rgba(79,93,117,0.10)" stroke="#5a6580" stroke-width="1"/>
+      <text x="600" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">input</text>
+
+      <line x1="688" y1="457" x2="716" y2="457" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+      <text x="724" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">data or call</text>
+
+      <line x1="848" y1="457" x2="876" y2="457" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+      <text x="884" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">mtkrepo serve</text>
+
+      <line x1="1016" y1="457" x2="1044" y2="457" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+      <text x="1052" y="460" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">a row opens in mtkprof</text>
+    </svg>
+    </div>
+  </div>
+</body>
+</html>
